@@ -1,0 +1,14 @@
+add_mlir_dialect_library(MLIRLFDialect
+    LFDialect.cpp
+    LFOps.cpp
+
+    ADDITIONAL_HEADER_DIRS
+   ${PROJECT_SOURCE_DIR}/include/Dialect/lf/IR
+
+    DEPENDS
+    LFDialectIncGen
+    LFOpsIncGen
+
+    LINK_LIBS PUBLIC
+    MLIRIR
+)

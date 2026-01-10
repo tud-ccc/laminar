@@ -1,0 +1,17 @@
+{
+    "cmake.generator": "Ninja",
+    "cmake.configureSettings": {
+        "CMAKE_CXX_STANDARD": "17",
+        "MLIR_DIR": "/home/bo2td/llvm-project/build/lib/cmake/mlir",
+        "LLVM_DIR": "/home/bo2td/llvm-project/build/lib/cmake/llvm",
+        "LLVM_USE_LINKER": "lld",
+    },
+  
+    "mlir.server_path": "build/bin/dfg-lsp-server",
+    "editor.formatOnSave": true,
+    "editor.fontFamily": "Fira Code",
+    "editor.fontLigatures": true,
+    "clangd.path": "clangd",
+    "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd",
+    "mlir.onSettingsChanged": "restart"
+}

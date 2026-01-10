@@ -1,0 +1,12 @@
+# ninja log v5
+2	8	1767902585533924134	include/Dialect/lf/IR/LFDialect.cpp.inc	6676bcc3445106dd
+2	8	1767902585533924134	/home/bo2td/lf-mlir/build/include/Dialect/lf/IR/LFDialect.cpp.inc	6676bcc3445106dd
+3	8	1767902585533924134	include/Dialect/lf/IR/LFDialect.h.inc	268b5033ed687c09
+8	32	1767902585559648565	include/Dialect/lf/IR/LFOps.cpp.inc	a81bd9afbc13d828
+8	33	1767902585559648565	include/Dialect/lf/IR/LFOps.h.inc	260d6aaa4b08bea
+8	33	1767902585559648565	/home/bo2td/lf-mlir/build/include/Dialect/lf/IR/LFOps.h.inc	260d6aaa4b08bea
+3	8	1767902585533924134	/home/bo2td/lf-mlir/build/include/Dialect/lf/IR/LFDialect.h.inc	268b5033ed687c09
+8	32	1767902585559648565	/home/bo2td/lf-mlir/build/include/Dialect/lf/IR/LFOps.cpp.inc	a81bd9afbc13d828
+33	4973	1767902590497103222	lib/Dialect/lf/IR/CMakeFiles/obj.MLIRLFDialect.dir/LFDialect.cpp.o	ad1ff4b9f7d203d6
+33	6663	1767902592179839047	lib/Dialect/lf/IR/CMakeFiles/obj.MLIRLFDialect.dir/LFOps.cpp.o	895a47d28c01b89e
+6663	6837	1767902592361056749	lib/libMLIRLFDialect.a	f8a13b90b30d28f7
