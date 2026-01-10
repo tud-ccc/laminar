@@ -39,6 +39,7 @@ public:
                  ::mlir::DialectAsmPrinter &os) const override;
 
         void registerOps();
+        void registerTypes();
     };
 
 } // namespace mlir::lf

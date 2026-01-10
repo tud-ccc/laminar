@@ -9,11 +9,10 @@
 					"childIndexes" : 
 					[
 						1,
-						2,
-						3
+						2
 					],
 					"hasInstallRule" : true,
-					"jsonFile" : "directory-.-Debug-f5ebdc15457944623624.json",
+					"jsonFile" : "directory-.-f5ebdc15457944623624.json",
 					"minimumCMakeVersion" : 
 					{
 						"string" : "3.22"
@@ -22,8 +21,8 @@
 					"source" : ".",
 					"targetIndexes" : 
 					[
-						3,
-						6,
+						4,
+						7,
 						8,
 						9,
 						10,
@@ -35,7 +34,7 @@
 				},
 				{
 					"build" : "include/Dialect/lf/IR",
-					"jsonFile" : "directory-include.Dialect.lf.IR-Debug-9f60e3eb4e4f320468c0.json",
+					"jsonFile" : "directory-include.Dialect.lf.IR-9f60e3eb4e4f320468c0.json",
 					"minimumCMakeVersion" : 
 					{
 						"string" : "3.22"
@@ -46,13 +45,14 @@
 					"targetIndexes" : 
 					[
 						0,
-						1
+						1,
+						2
 					]
 				},
 				{
 					"build" : "lib/Dialect/lf/IR",
 					"hasInstallRule" : true,
-					"jsonFile" : "directory-lib.Dialect.lf.IR-Debug-1ae6beeea7e8b7c0494d.json",
+					"jsonFile" : "directory-lib.Dialect.lf.IR-14b13fb31e3c4db4d8a6.json",
 					"minimumCMakeVersion" : 
 					{
 						"string" : "3.22"
@@ -62,57 +62,22 @@
 					"source" : "lib/Dialect/lf/IR",
 					"targetIndexes" : 
 					[
-						2,
-						4,
+						3,
 						5,
+						6,
 						12
-					]
-				},
-				{
-					"build" : "tools",
-					"childIndexes" : 
-					[
-						4
-					],
-					"jsonFile" : "directory-tools-Debug-f9645b0170a45a75eff2.json",
-					"minimumCMakeVersion" : 
-					{
-						"string" : "3.22"
-					},
-					"parentIndex" : 0,
-					"projectIndex" : 0,
-					"source" : "tools"
-				},
-				{
-					"build" : "tools/lf-opt",
-					"jsonFile" : "directory-tools.lf-opt-Debug-401bcf9258af1f0ff277.json",
-					"minimumCMakeVersion" : 
-					{
-						"string" : "3.22"
-					},
-					"parentIndex" : 3,
-					"projectIndex" : 1,
-					"source" : "tools/lf-opt",
-					"targetIndexes" : 
-					[
-						7
 					]
 				}
 			],
-			"name" : "Debug",
+			"name" : "",
 			"projects" : 
 			[
 				{
-					"childIndexes" : 
-					[
-						1
-					],
 					"directoryIndexes" : 
 					[
 						0,
 						1,
-						2,
-						3
+						2
 					],
 					"name" : "lf-mlir",
 					"targetIndexes" : 
@@ -124,6 +89,7 @@
 						4,
 						5,
 						6,
+						7,
 						8,
 						9,
 						10,
@@ -133,18 +99,6 @@
 						14,
 						15
 					]
-				},
-				{
-					"directoryIndexes" : 
-					[
-						4
-					],
-					"name" : "lf-opt",
-					"parentIndex" : 0,
-					"targetIndexes" : 
-					[
-						7
-					]
 				}
 			],
 			"targets" : 
@@ -152,112 +106,112 @@
 				{
 					"directoryIndex" : 1,
 					"id" : "LFDialectIncGen::@f27e1866971fd70eb769",
-					"jsonFile" : "target-LFDialectIncGen-Debug-466f745242b3b9f7cb8e.json",
+					"jsonFile" : "target-LFDialectIncGen-466f745242b3b9f7cb8e.json",
 					"name" : "LFDialectIncGen",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 1,
 					"id" : "LFOpsIncGen::@f27e1866971fd70eb769",
-					"jsonFile" : "target-LFOpsIncGen-Debug-326bd08bafb1e4aa45db.json",
+					"jsonFile" : "target-LFOpsIncGen-326bd08bafb1e4aa45db.json",
 					"name" : "LFOpsIncGen",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 1,
+					"id" : "LFTypesIncGen::@f27e1866971fd70eb769",
+					"jsonFile" : "target-LFTypesIncGen-c9709e7417e49546f201.json",
+					"name" : "LFTypesIncGen",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 2,
 					"id" : "MLIRLFDialect::@eadfa084206fe790367b",
-					"jsonFile" : "target-MLIRLFDialect-Debug-11aca3e12fcb28439e37.json",
+					"jsonFile" : "target-MLIRLFDialect-405a2a1e0fbed2d7eb98.json",
 					"name" : "MLIRLFDialect",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "acc_gen::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-acc_gen-Debug-86ad3925ee4570fb7672.json",
+					"jsonFile" : "target-acc_gen-86ad3925ee4570fb7672.json",
 					"name" : "acc_gen",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 2,
 					"id" : "install-MLIRLFDialect::@eadfa084206fe790367b",
-					"jsonFile" : "target-install-MLIRLFDialect-Debug-43146b4837b094dfecf2.json",
+					"jsonFile" : "target-install-MLIRLFDialect-43146b4837b094dfecf2.json",
 					"name" : "install-MLIRLFDialect",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 2,
 					"id" : "install-MLIRLFDialect-stripped::@eadfa084206fe790367b",
-					"jsonFile" : "target-install-MLIRLFDialect-stripped-Debug-ad70262642b152268d12.json",
+					"jsonFile" : "target-install-MLIRLFDialect-stripped-ad70262642b152268d12.json",
 					"name" : "install-MLIRLFDialect-stripped",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "intrinsics_gen::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-intrinsics_gen-Debug-f3885d215ece20781746.json",
+					"jsonFile" : "target-intrinsics_gen-f3885d215ece20781746.json",
 					"name" : "intrinsics_gen",
 					"projectIndex" : 0
 				},
 				{
-					"directoryIndex" : 4,
-					"id" : "lf-opt::@dbcd427595333eca5150",
-					"jsonFile" : "target-lf-opt-Debug-99003e05a814054e6fa3.json",
-					"name" : "lf-opt",
-					"projectIndex" : 1
-				},
-				{
 					"directoryIndex" : 0,
 					"id" : "mlir-doc::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-mlir-doc-Debug-cd8a5cc2a67213e92d96.json",
+					"jsonFile" : "target-mlir-doc-cd8a5cc2a67213e92d96.json",
 					"name" : "mlir-doc",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "mlir-generic-headers::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-mlir-generic-headers-Debug-c221de5e849b39a5a95b.json",
+					"jsonFile" : "target-mlir-generic-headers-c221de5e849b39a5a95b.json",
 					"name" : "mlir-generic-headers",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "mlir-headers::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-mlir-headers-Debug-3765c76f58ae5443c95a.json",
+					"jsonFile" : "target-mlir-headers-3765c76f58ae5443c95a.json",
 					"name" : "mlir-headers",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "mlir-tablegen-targets::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-mlir-tablegen-targets-Debug-418b6cbd838a254eb7a1.json",
+					"jsonFile" : "target-mlir-tablegen-targets-418b6cbd838a254eb7a1.json",
 					"name" : "mlir-tablegen-targets",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 2,
 					"id" : "obj.MLIRLFDialect::@eadfa084206fe790367b",
-					"jsonFile" : "target-obj.MLIRLFDialect-Debug-e1cf9e2b30edc5529754.json",
+					"jsonFile" : "target-obj.MLIRLFDialect-b6edab0e422817cce6f3.json",
 					"name" : "obj.MLIRLFDialect",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "omp_gen::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-omp_gen-Debug-e281cb532448528fd3c7.json",
+					"jsonFile" : "target-omp_gen-e281cb532448528fd3c7.json",
 					"name" : "omp_gen",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "target_parser_gen::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-target_parser_gen-Debug-94368dc4538ebf77c2f1.json",
+					"jsonFile" : "target-target_parser_gen-94368dc4538ebf77c2f1.json",
 					"name" : "target_parser_gen",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 0,
 					"id" : "vt_gen::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-vt_gen-Debug-0c5206f7644e730dae22.json",
+					"jsonFile" : "target-vt_gen-0c5206f7644e730dae22.json",
 					"name" : "vt_gen",
 					"projectIndex" : 0
 				}

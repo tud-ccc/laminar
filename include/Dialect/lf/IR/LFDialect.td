@@ -19,6 +19,7 @@ def LF_Dialect : Dialect {
   
   let extraClassDeclaration = [{
         void registerOps();
+        void registerTypes();
     }];
 
   let useDefaultAttributePrinterParser = 1;

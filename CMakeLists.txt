@@ -71,4 +71,4 @@ add_compile_options(
 # TableGen generation
 add_subdirectory(include/Dialect/lf/IR)
 add_subdirectory(lib/Dialect/lf/IR)
-add_subdirectory(tools)
+#add_subdirectory(tools)

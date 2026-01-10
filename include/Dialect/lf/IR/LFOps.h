@@ -2,6 +2,8 @@
 #define LF_OPS_H
 
 #include "Dialect/lf/IR/LFDialect.h"
+#include "Dialect/lf/IR/LFTypes.h"
+
 #include "mlir/Bytecode/BytecodeOpInterface.h"
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/BuiltinTypes.h"

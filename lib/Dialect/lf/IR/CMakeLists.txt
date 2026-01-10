@@ -8,6 +8,7 @@ add_mlir_dialect_library(MLIRLFDialect
     DEPENDS
     LFDialectIncGen
     LFOpsIncGen
+    LFTypesIncGen
 
     LINK_LIBS PUBLIC
     MLIRIR

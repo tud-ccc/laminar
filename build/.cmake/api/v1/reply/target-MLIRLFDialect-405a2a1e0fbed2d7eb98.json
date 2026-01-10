@@ -19,8 +19,8 @@
 			"add_mlir_library_install",
 			"add_dependencies",
 			"add_compile_options",
-			"add_compile_definitions",
 			"include",
+			"add_compile_definitions",
 			"include_directories"
 		],
 		"files" : 
@@ -28,8 +28,8 @@
 			"/home/bo2td/llvm-project/build/lib/cmake/llvm/AddLLVM.cmake",
 			"/home/bo2td/llvm-project/build/lib/cmake/mlir/AddMLIR.cmake",
 			"lib/Dialect/lf/IR/CMakeLists.txt",
-			"CMakeLists.txt",
-			"/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake"
+			"/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake",
+			"CMakeLists.txt"
 		],
 		"nodes" : 
 		[
@@ -79,81 +79,87 @@
 				"parent" : 3
 			},
 			{
-				"file" : 3
+				"file" : 4
+			},
+			{
+				"command" : 8,
+				"file" : 4,
+				"line" : 51,
+				"parent" : 8
+			},
+			{
+				"file" : 3,
+				"parent" : 9
 			},
 			{
 				"command" : 7,
 				"file" : 3,
+				"line" : 121,
+				"parent" : 10
+			},
+			{
+				"command" : 7,
+				"file" : 4,
 				"line" : 63,
 				"parent" : 8
 			},
 			{
 				"command" : 9,
 				"file" : 3,
-				"line" : 51,
-				"parent" : 8
-			},
-			{
-				"file" : 4,
+				"line" : 116,
 				"parent" : 10
 			},
 			{
-				"command" : 8,
-				"file" : 4,
-				"line" : 116,
-				"parent" : 11
-			},
-			{
-				"command" : 8,
-				"file" : 4,
+				"command" : 9,
+				"file" : 3,
 				"line" : 137,
-				"parent" : 11
+				"parent" : 10
 			},
 			{
-				"command" : 8,
-				"file" : 4,
+				"command" : 9,
+				"file" : 3,
 				"line" : 192,
-				"parent" : 11
+				"parent" : 10
 			},
 			{
-				"command" : 8,
-				"file" : 4,
+				"command" : 9,
+				"file" : 3,
 				"line" : 1124,
-				"parent" : 11
+				"parent" : 10
 			},
 			{
-				"command" : 8,
-				"file" : 4,
+				"command" : 9,
+				"file" : 3,
 				"line" : 1125,
-				"parent" : 11
+				"parent" : 10
 			},
 			{
-				"command" : 8,
-				"file" : 4,
+				"command" : 9,
+				"file" : 3,
 				"line" : 1126,
-				"parent" : 11
+				"parent" : 10
 			},
 			{
 				"command" : 10,
-				"file" : 3,
+				"file" : 4,
 				"line" : 60,
 				"parent" : 8
 			},
 			{
 				"command" : 10,
-				"file" : 3,
+				"file" : 4,
 				"line" : 61,
 				"parent" : 8
 			},
 			{
 				"command" : 10,
-				"file" : 3,
+				"file" : 4,
 				"line" : 54,
 				"parent" : 8
 			},
 			{
 				"command" : 10,
-				"file" : 3,
+				"file" : 4,
 				"line" : 55,
 				"parent" : 8
 			}
@@ -176,6 +182,10 @@
 		{
 			"backtrace" : 7,
 			"id" : "LFOpsIncGen::@f27e1866971fd70eb769"
+		},
+		{
+			"backtrace" : 7,
+			"id" : "LFTypesIncGen::@f27e1866971fd70eb769"
 		},
 		{
 			"id" : "obj.MLIRLFDialect::@eadfa084206fe790367b"
