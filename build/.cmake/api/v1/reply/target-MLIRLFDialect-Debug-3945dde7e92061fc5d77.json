@@ -19,8 +19,8 @@
 			"add_mlir_library_install",
 			"add_dependencies",
 			"add_compile_options",
-			"include",
 			"add_compile_definitions",
+			"include",
 			"include_directories"
 		],
 		"files" : 
@@ -28,8 +28,8 @@
 			"/home/bo2td/llvm-project/build/lib/cmake/llvm/AddLLVM.cmake",
 			"/home/bo2td/llvm-project/build/lib/cmake/mlir/AddMLIR.cmake",
 			"lib/Dialect/lf/IR/CMakeLists.txt",
-			"/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake",
-			"CMakeLists.txt"
+			"CMakeLists.txt",
+			"/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake"
 		],
 		"nodes" : 
 		[
@@ -79,87 +79,81 @@
 				"parent" : 3
 			},
 			{
-				"file" : 4
-			},
-			{
-				"command" : 8,
-				"file" : 4,
-				"line" : 51,
-				"parent" : 8
-			},
-			{
-				"file" : 3,
-				"parent" : 9
+				"file" : 3
 			},
 			{
 				"command" : 7,
 				"file" : 3,
-				"line" : 121,
-				"parent" : 10
-			},
-			{
-				"command" : 7,
-				"file" : 4,
 				"line" : 63,
 				"parent" : 8
 			},
 			{
 				"command" : 9,
 				"file" : 3,
+				"line" : 51,
+				"parent" : 8
+			},
+			{
+				"file" : 4,
+				"parent" : 10
+			},
+			{
+				"command" : 8,
+				"file" : 4,
 				"line" : 116,
-				"parent" : 10
+				"parent" : 11
 			},
 			{
-				"command" : 9,
-				"file" : 3,
+				"command" : 8,
+				"file" : 4,
 				"line" : 137,
-				"parent" : 10
+				"parent" : 11
 			},
 			{
-				"command" : 9,
-				"file" : 3,
+				"command" : 8,
+				"file" : 4,
 				"line" : 192,
-				"parent" : 10
+				"parent" : 11
 			},
 			{
-				"command" : 9,
-				"file" : 3,
+				"command" : 8,
+				"file" : 4,
 				"line" : 1124,
-				"parent" : 10
+				"parent" : 11
 			},
 			{
-				"command" : 9,
-				"file" : 3,
+				"command" : 8,
+				"file" : 4,
 				"line" : 1125,
-				"parent" : 10
+				"parent" : 11
 			},
 			{
-				"command" : 9,
-				"file" : 3,
+				"command" : 8,
+				"file" : 4,
 				"line" : 1126,
-				"parent" : 10
+				"parent" : 11
 			},
 			{
 				"command" : 10,
-				"file" : 4,
+				"file" : 3,
 				"line" : 60,
 				"parent" : 8
 			},
 			{
 				"command" : 10,
-				"file" : 4,
+				"file" : 3,
 				"line" : 61,
 				"parent" : 8
 			},
 			{
 				"command" : 10,
-				"file" : 4,
+				"file" : 3,
 				"line" : 54,
 				"parent" : 8
 			},
 			{
 				"command" : 10,
-				"file" : 4,
+				"file" : 3,
 				"line" : 55,
 				"parent" : 8
 			}
@@ -186,6 +180,10 @@
 		{
 			"backtrace" : 7,
 			"id" : "LFTypesIncGen::@f27e1866971fd70eb769"
+		},
+		{
+			"backtrace" : 7,
+			"id" : "LFAttributesIncGen::@f27e1866971fd70eb769"
 		},
 		{
 			"id" : "obj.MLIRLFDialect::@eadfa084206fe790367b"
@@ -224,7 +222,9 @@
 			"sourceIndexes" : 
 			[
 				0,
-				1
+				1,
+				2,
+				3
 			]
 		}
 	],
@@ -240,6 +240,18 @@
 			"backtrace" : 4,
 			"isGenerated" : true,
 			"path" : "build/lib/Dialect/lf/IR/CMakeFiles/obj.MLIRLFDialect.dir/LFOps.cpp.o",
+			"sourceGroupIndex" : 0
+		},
+		{
+			"backtrace" : 4,
+			"isGenerated" : true,
+			"path" : "build/lib/Dialect/lf/IR/CMakeFiles/obj.MLIRLFDialect.dir/LFTypes.cpp.o",
+			"sourceGroupIndex" : 0
+		},
+		{
+			"backtrace" : 4,
+			"isGenerated" : true,
+			"path" : "build/lib/Dialect/lf/IR/CMakeFiles/obj.MLIRLFDialect.dir/LFAttributes.cpp.o",
 			"sourceGroupIndex" : 0
 		}
 	],

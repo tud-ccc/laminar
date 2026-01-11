@@ -6,6 +6,12 @@
 		},
 		{
 			"path" : "lib/Dialect/lf/IR/CMakeFiles/obj.MLIRLFDialect.dir/./LFOps.cpp.o"
+		},
+		{
+			"path" : "lib/Dialect/lf/IR/CMakeFiles/obj.MLIRLFDialect.dir/./LFTypes.cpp.o"
+		},
+		{
+			"path" : "lib/Dialect/lf/IR/CMakeFiles/obj.MLIRLFDialect.dir/./LFAttributes.cpp.o"
 		}
 	],
 	"backtrace" : 4,
@@ -19,11 +25,11 @@
 			"add_mlir_dialect_library",
 			"add_dependencies",
 			"add_compile_options",
-			"include",
 			"target_compile_options",
 			"llvm_update_compile_flags",
 			"target_compile_definitions",
 			"add_compile_definitions",
+			"include",
 			"include_directories"
 		],
 		"files" : 
@@ -31,8 +37,8 @@
 			"/home/bo2td/llvm-project/build/lib/cmake/llvm/AddLLVM.cmake",
 			"/home/bo2td/llvm-project/build/lib/cmake/mlir/AddMLIR.cmake",
 			"lib/Dialect/lf/IR/CMakeLists.txt",
-			"/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake",
-			"CMakeLists.txt"
+			"CMakeLists.txt",
+			"/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake"
 		],
 		"nodes" : 
 		[
@@ -70,105 +76,99 @@
 				"parent" : 3
 			},
 			{
-				"file" : 4
-			},
-			{
-				"command" : 6,
-				"file" : 4,
-				"line" : 51,
-				"parent" : 6
-			},
-			{
-				"file" : 3,
-				"parent" : 7
+				"file" : 3
 			},
 			{
 				"command" : 5,
 				"file" : 3,
-				"line" : 121,
-				"parent" : 8
-			},
-			{
-				"command" : 5,
-				"file" : 4,
 				"line" : 63,
 				"parent" : 6
 			},
 			{
-				"command" : 8,
+				"command" : 7,
 				"file" : 0,
 				"line" : 537,
 				"parent" : 3
 			},
 			{
-				"command" : 7,
+				"command" : 6,
 				"file" : 0,
 				"line" : 63,
+				"parent" : 8
+			},
+			{
+				"command" : 8,
+				"file" : 0,
+				"line" : 64,
+				"parent" : 8
+			},
+			{
+				"command" : 10,
+				"file" : 3,
+				"line" : 51,
+				"parent" : 6
+			},
+			{
+				"file" : 4,
 				"parent" : 11
 			},
 			{
 				"command" : 9,
-				"file" : 0,
-				"line" : 64,
-				"parent" : 11
-			},
-			{
-				"command" : 10,
-				"file" : 3,
+				"file" : 4,
 				"line" : 116,
-				"parent" : 8
+				"parent" : 12
 			},
 			{
-				"command" : 10,
-				"file" : 3,
+				"command" : 9,
+				"file" : 4,
 				"line" : 137,
-				"parent" : 8
+				"parent" : 12
 			},
 			{
-				"command" : 10,
-				"file" : 3,
+				"command" : 9,
+				"file" : 4,
 				"line" : 192,
-				"parent" : 8
+				"parent" : 12
 			},
 			{
-				"command" : 10,
-				"file" : 3,
+				"command" : 9,
+				"file" : 4,
 				"line" : 1124,
-				"parent" : 8
+				"parent" : 12
 			},
 			{
-				"command" : 10,
-				"file" : 3,
+				"command" : 9,
+				"file" : 4,
 				"line" : 1125,
-				"parent" : 8
+				"parent" : 12
 			},
 			{
-				"command" : 10,
-				"file" : 3,
+				"command" : 9,
+				"file" : 4,
 				"line" : 1126,
-				"parent" : 8
+				"parent" : 12
 			},
 			{
 				"command" : 11,
-				"file" : 4,
+				"file" : 3,
 				"line" : 60,
 				"parent" : 6
 			},
 			{
 				"command" : 11,
-				"file" : 4,
+				"file" : 3,
 				"line" : 61,
 				"parent" : 6
 			},
 			{
 				"command" : 11,
-				"file" : 4,
+				"file" : 3,
 				"line" : 54,
 				"parent" : 6
 			},
 			{
 				"command" : 11,
-				"file" : 4,
+				"file" : 3,
 				"line" : 55,
 				"parent" : 6
 			}
@@ -180,95 +180,95 @@
 			"compileCommandFragments" : 
 			[
 				{
-					"fragment" : " -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wno-missing-field-initializers -Wimplicit-fallthrough -Wno-nonnull -Wno-class-memaccess -Wno-dangling-reference -Wno-redundant-move -Wno-pessimizing-move -Wno-array-bounds -Wno-stringop-overread -Wno-noexcept-type -Wdelete-non-virtual-dtor -Wsuggest-override -Wno-comment -Wno-misleading-indentation -Wctad-maybe-unsupported -fdiagnostics-color -ffunction-sections -fdata-sections   -D_DEBUG -D_GLIBCXX_ASSERTIONS -D_GLIBCXX_USE_CXX11_ABI=1 -D__STDC_CONSTANT_MACROS -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS"
+					"fragment" : " -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor -Wsuggest-override -Wstring-conversion -Wno-pass-failed -Wmisleading-indentation -Wctad-maybe-unsupported -fdiagnostics-color -g   -D_DEBUG -D_GLIBCXX_ASSERTIONS -D_GLIBCXX_USE_CXX11_ABI=1 -D__STDC_CONSTANT_MACROS -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS"
 				},
 				{
-					"backtrace" : 9,
-					"fragment" : "-UNDEBUG"
-				},
-				{
-					"backtrace" : 10,
+					"backtrace" : 7,
 					"fragment" : "-Wall"
 				},
 				{
-					"backtrace" : 10,
+					"backtrace" : 7,
 					"fragment" : "-Wextra"
 				},
 				{
-					"backtrace" : 10,
+					"backtrace" : 7,
 					"fragment" : "-Wno-ambiguous-reversed-operator"
 				},
 				{
-					"backtrace" : 12,
+					"backtrace" : 7,
+					"fragment" : "-fdebug-default-version=4"
+				},
+				{
+					"backtrace" : 9,
 					"fragment" : "-fno-exceptions"
 				},
 				{
-					"backtrace" : 12,
+					"backtrace" : 9,
 					"fragment" : "-funwind-tables"
 				},
 				{
-					"backtrace" : 12,
+					"backtrace" : 9,
 					"fragment" : "-fno-rtti"
 				}
 			],
 			"defines" : 
 			[
 				{
-					"backtrace" : 13,
+					"backtrace" : 10,
 					"define" : "GTEST_HAS_RTTI=0"
 				},
 				{
-					"backtrace" : 14,
+					"backtrace" : 13,
 					"define" : "_DEBUG"
 				},
 				{
-					"backtrace" : 15,
+					"backtrace" : 14,
 					"define" : "_GLIBCXX_ASSERTIONS"
 				},
 				{
-					"backtrace" : 16,
+					"backtrace" : 15,
 					"define" : "_GLIBCXX_USE_CXX11_ABI=1"
 				},
 				{
-					"backtrace" : 17,
+					"backtrace" : 16,
 					"define" : "__STDC_CONSTANT_MACROS"
 				},
 				{
-					"backtrace" : 18,
+					"backtrace" : 17,
 					"define" : "__STDC_FORMAT_MACROS"
 				},
 				{
-					"backtrace" : 19,
+					"backtrace" : 18,
 					"define" : "__STDC_LIMIT_MACROS"
 				}
 			],
 			"includes" : 
 			[
 				{
-					"backtrace" : 20,
+					"backtrace" : 19,
 					"path" : "/home/bo2td/lf-mlir/build/include"
 				},
 				{
-					"backtrace" : 21,
+					"backtrace" : 20,
 					"path" : "/home/bo2td/lf-mlir/include"
 				},
 				{
-					"backtrace" : 22,
+					"backtrace" : 21,
 					"isSystem" : true,
 					"path" : "/home/bo2td/llvm-project/llvm/include"
 				},
 				{
-					"backtrace" : 22,
+					"backtrace" : 21,
 					"isSystem" : true,
 					"path" : "/home/bo2td/llvm-project/build/include"
 				},
 				{
-					"backtrace" : 23,
+					"backtrace" : 22,
 					"isSystem" : true,
 					"path" : "/home/bo2td/llvm-project/mlir/include"
 				},
 				{
-					"backtrace" : 23,
+					"backtrace" : 22,
 					"isSystem" : true,
 					"path" : "/home/bo2td/llvm-project/build/tools/mlir/include"
 				}
@@ -285,7 +285,9 @@
 			"sourceIndexes" : 
 			[
 				0,
-				1
+				1,
+				2,
+				3
 			]
 		}
 	],
@@ -310,6 +312,10 @@
 		{
 			"backtrace" : 5,
 			"id" : "LFTypesIncGen::@f27e1866971fd70eb769"
+		},
+		{
+			"backtrace" : 5,
+			"id" : "LFAttributesIncGen::@f27e1866971fd70eb769"
 		}
 	],
 	"folder" : 
@@ -330,17 +336,19 @@
 			"sourceIndexes" : 
 			[
 				0,
-				1
+				1,
+				2,
+				3
 			]
 		},
 		{
 			"name" : "Header Files",
 			"sourceIndexes" : 
 			[
-				2,
-				3,
 				4,
-				5
+				5,
+				6,
+				7
 			]
 		}
 	],
@@ -360,7 +368,19 @@
 		},
 		{
 			"backtrace" : 4,
-			"path" : "lib/Dialect/lf/IR/LFTypes.h",
+			"compileGroupIndex" : 0,
+			"path" : "lib/Dialect/lf/IR/LFTypes.cpp",
+			"sourceGroupIndex" : 0
+		},
+		{
+			"backtrace" : 4,
+			"compileGroupIndex" : 0,
+			"path" : "lib/Dialect/lf/IR/LFAttributes.cpp",
+			"sourceGroupIndex" : 0
+		},
+		{
+			"backtrace" : 4,
+			"path" : "include/Dialect/lf/IR/LFAttributes.h",
 			"sourceGroupIndex" : 1
 		},
 		{

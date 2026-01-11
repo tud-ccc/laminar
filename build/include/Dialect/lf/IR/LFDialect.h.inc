@@ -40,6 +40,7 @@ public:
 
         void registerOps();
         void registerTypes();
+        void registerAttributes();
     };
 
 } // namespace mlir::lf

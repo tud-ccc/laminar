@@ -18,8 +18,8 @@ using namespace mlir::lf;
 #include "Dialect/lf/IR/LFTypes.cpp.inc"
 
 void LFDialect::registerTypes() {
-  addTypes
+  addTypes<
 #define GET_TYPEDEF_LIST
 #include "Dialect/lf/IR/LFTypes.cpp.inc"
-      > ();
+      >();
 }

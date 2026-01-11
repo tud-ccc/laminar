@@ -415,3 +415,654 @@ events:
       
       
 ...
+
+---
+events:
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/CheckCXXSourceCompiles.cmake:52 (cmake_check_source_compiles)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/CheckCompilerVersion.cmake:77 (check_cxx_source_compiles)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:9 (include)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test LLVM_LIBSTDCXX_MIN"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-Qhcr2A"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-Qhcr2A"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_CXX_FLAGS: ""
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: ""
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "LLVM_LIBSTDCXX_MIN"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-Qhcr2A'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_dd463
+        [1/2] /usr/bin/clang++ -DLLVM_LIBSTDCXX_MIN  -std=c++0x -MD -MT CMakeFiles/cmTC_dd463.dir/src.cxx.o -MF CMakeFiles/cmTC_dd463.dir/src.cxx.o.d -o CMakeFiles/cmTC_dd463.dir/src.cxx.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-Qhcr2A/src.cxx
+        [2/2] : && /usr/bin/clang++ -std=c++0x  CMakeFiles/cmTC_dd463.dir/src.cxx.o -o cmTC_dd463   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/CheckCXXSourceCompiles.cmake:52 (cmake_check_source_compiles)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/CheckCompilerVersion.cmake:90 (check_cxx_source_compiles)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:9 (include)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test LLVM_LIBSTDCXX_SOFT_ERROR"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-5WOdKM"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-5WOdKM"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_CXX_FLAGS: ""
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: ""
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "LLVM_LIBSTDCXX_SOFT_ERROR"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-5WOdKM'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_5d024
+        [1/2] /usr/bin/clang++ -DLLVM_LIBSTDCXX_SOFT_ERROR  -std=c++0x -MD -MT CMakeFiles/cmTC_5d024.dir/src.cxx.o -MF CMakeFiles/cmTC_5d024.dir/src.cxx.o.d -o CMakeFiles/cmTC_5d024.dir/src.cxx.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-5WOdKM/src.cxx
+        [2/2] : && /usr/bin/clang++ -std=c++0x  CMakeFiles/cmTC_5d024.dir/src.cxx.o -o cmTC_5d024   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/CheckCXXSourceCompiles.cmake:52 (cmake_check_source_compiles)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:172 (CHECK_CXX_SOURCE_COMPILES)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test LLVM_USES_LIBSTDCXX"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-yxmxaX"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-yxmxaX"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_CXX_FLAGS: ""
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: ""
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "LLVM_USES_LIBSTDCXX"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-yxmxaX'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_e58c0
+        [1/2] /usr/bin/clang++ -DLLVM_USES_LIBSTDCXX   -MD -MT CMakeFiles/cmTC_e58c0.dir/src.cxx.o -MF CMakeFiles/cmTC_e58c0.dir/src.cxx.o.d -o CMakeFiles/cmTC_e58c0.dir/src.cxx.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-yxmxaX/src.cxx
+        [2/2] : && /usr/bin/clang++   CMakeFiles/cmTC_e58c0.dir/src.cxx.o -o cmTC_e58c0   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/CheckCXXSourceCompiles.cmake:52 (cmake_check_source_compiles)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:180 (CHECK_CXX_SOURCE_COMPILES)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test LLVM_DEFAULT_TO_GLIBCXX_USE_CXX11_ABI"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-LNPJbo"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-LNPJbo"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_CXX_FLAGS: ""
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: ""
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "LLVM_DEFAULT_TO_GLIBCXX_USE_CXX11_ABI"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-LNPJbo'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_698b5
+        [1/2] /usr/bin/clang++ -DLLVM_DEFAULT_TO_GLIBCXX_USE_CXX11_ABI   -MD -MT CMakeFiles/cmTC_698b5.dir/src.cxx.o -MF CMakeFiles/cmTC_698b5.dir/src.cxx.o.d -o CMakeFiles/cmTC_698b5.dir/src.cxx.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-LNPJbo/src.cxx
+        [2/2] : && /usr/bin/clang++   CMakeFiles/cmTC_698b5.dir/src.cxx.o -o cmTC_698b5   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/CheckCXXSourceCompiles.cmake:52 (cmake_check_source_compiles)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:424 (check_cxx_source_compiles)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test CXX_SUPPORTS_CUSTOM_LINKER"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-Q5YeWi"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-Q5YeWi"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_CXX_FLAGS: ""
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "CXX_SUPPORTS_CUSTOM_LINKER"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-Q5YeWi'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_c764d
+        [1/2] /usr/bin/clang++ -DCXX_SUPPORTS_CUSTOM_LINKER   -MD -MT CMakeFiles/cmTC_c764d.dir/src.cxx.o -MF CMakeFiles/cmTC_c764d.dir/src.cxx.o.d -o CMakeFiles/cmTC_c764d.dir/src.cxx.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-Q5YeWi/src.cxx
+        [2/2] : && /usr/bin/clang++  -fuse-ld=lld CMakeFiles/cmTC_c764d.dir/src.cxx.o -o cmTC_c764d   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckCompilerFlag.cmake:18 (cmake_check_source_compiles)"
+      - "/usr/share/cmake-3.28/Modules/CheckCCompilerFlag.cmake:51 (cmake_check_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:373 (check_c_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:441 (add_flag_or_print_warning)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test C_SUPPORTS_FPIC"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-9OL4W4"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-9OL4W4"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_C_FLAGS: ""
+      CMAKE_C_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "C_SUPPORTS_FPIC"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-9OL4W4'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_352f5
+        [1/2] /usr/bin/clang -DC_SUPPORTS_FPIC  -Werror -fPIC -MD -MT CMakeFiles/cmTC_352f5.dir/src.c.o -MF CMakeFiles/cmTC_352f5.dir/src.c.o.d -o CMakeFiles/cmTC_352f5.dir/src.c.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-9OL4W4/src.c
+        [2/2] : && /usr/bin/clang  -fuse-ld=lld CMakeFiles/cmTC_352f5.dir/src.c.o -o cmTC_352f5   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckCompilerFlag.cmake:18 (cmake_check_source_compiles)"
+      - "/usr/share/cmake-3.28/Modules/CheckCXXCompilerFlag.cmake:34 (cmake_check_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:374 (check_cxx_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:441 (add_flag_or_print_warning)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test CXX_SUPPORTS_FPIC"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-tALot8"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-tALot8"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_CXX_FLAGS: ""
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "CXX_SUPPORTS_FPIC"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-tALot8'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_569a4
+        [1/2] /usr/bin/clang++ -DCXX_SUPPORTS_FPIC  -Werror -fPIC -MD -MT CMakeFiles/cmTC_569a4.dir/src.cxx.o -MF CMakeFiles/cmTC_569a4.dir/src.cxx.o.d -o CMakeFiles/cmTC_569a4.dir/src.cxx.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-tALot8/src.cxx
+        [2/2] : && /usr/bin/clang++  -fuse-ld=lld CMakeFiles/cmTC_569a4.dir/src.cxx.o -o cmTC_569a4   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckCompilerFlag.cmake:18 (cmake_check_source_compiles)"
+      - "/usr/share/cmake-3.28/Modules/CheckCCompilerFlag.cmake:51 (cmake_check_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:366 (check_c_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:455 (add_flag_if_supported)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test C_SUPPORTS_FNO_SEMANTIC_INTERPOSITION"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-R7oXwf"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-R7oXwf"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_C_FLAGS: " -fPIC"
+      CMAKE_C_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "C_SUPPORTS_FNO_SEMANTIC_INTERPOSITION"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-R7oXwf'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_31309
+        [1/2] /usr/bin/clang -DC_SUPPORTS_FNO_SEMANTIC_INTERPOSITION  -fPIC    -Werror -fno-semantic-interposition -MD -MT CMakeFiles/cmTC_31309.dir/src.c.o -MF CMakeFiles/cmTC_31309.dir/src.c.o.d -o CMakeFiles/cmTC_31309.dir/src.c.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-R7oXwf/src.c
+        [2/2] : && /usr/bin/clang -fPIC -fuse-ld=lld CMakeFiles/cmTC_31309.dir/src.c.o -o cmTC_31309   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckCompilerFlag.cmake:18 (cmake_check_source_compiles)"
+      - "/usr/share/cmake-3.28/Modules/CheckCXXCompilerFlag.cmake:34 (cmake_check_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:368 (check_cxx_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:455 (add_flag_if_supported)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test CXX_SUPPORTS_FNO_SEMANTIC_INTERPOSITION"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-XRY3Pk"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-XRY3Pk"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_CXX_FLAGS: " -fPIC"
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "CXX_SUPPORTS_FNO_SEMANTIC_INTERPOSITION"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-XRY3Pk'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_8bffb
+        [1/2] /usr/bin/clang++ -DCXX_SUPPORTS_FNO_SEMANTIC_INTERPOSITION  -fPIC    -Werror -fno-semantic-interposition -MD -MT CMakeFiles/cmTC_8bffb.dir/src.cxx.o -MF CMakeFiles/cmTC_8bffb.dir/src.cxx.o.d -o CMakeFiles/cmTC_8bffb.dir/src.cxx.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-XRY3Pk/src.cxx
+        [2/2] : && /usr/bin/clang++ -fPIC -fuse-ld=lld CMakeFiles/cmTC_8bffb.dir/src.cxx.o -o cmTC_8bffb   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckCompilerFlag.cmake:18 (cmake_check_source_compiles)"
+      - "/usr/share/cmake-3.28/Modules/CheckCXXCompilerFlag.cmake:34 (cmake_check_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:480 (check_cxx_compiler_flag)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test SUPPORTS_FVISIBILITY_INLINES_HIDDEN_FLAG"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-4MzyBU"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-4MzyBU"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_CXX_FLAGS: " -fPIC -fno-semantic-interposition"
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "SUPPORTS_FVISIBILITY_INLINES_HIDDEN_FLAG"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-4MzyBU'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_514f7
+        [1/2] /usr/bin/clang++ -DSUPPORTS_FVISIBILITY_INLINES_HIDDEN_FLAG  -fPIC -fno-semantic-interposition    -fvisibility-inlines-hidden -MD -MT CMakeFiles/cmTC_514f7.dir/src.cxx.o -MF CMakeFiles/cmTC_514f7.dir/src.cxx.o.d -o CMakeFiles/cmTC_514f7.dir/src.cxx.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-4MzyBU/src.cxx
+        [2/2] : && /usr/bin/clang++ -fPIC -fno-semantic-interposition -fuse-ld=lld CMakeFiles/cmTC_514f7.dir/src.cxx.o -o cmTC_514f7   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckCompilerFlag.cmake:18 (cmake_check_source_compiles)"
+      - "/usr/share/cmake-3.28/Modules/CheckCXXCompilerFlag.cmake:34 (cmake_check_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:910 (check_cxx_compiler_flag)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test CXX_SUPPORTS_SUGGEST_OVERRIDE_FLAG"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-on9agX"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-on9agX"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_CXX_FLAGS: " -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor"
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "CXX_SUPPORTS_SUGGEST_OVERRIDE_FLAG"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-on9agX'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_af7e7
+        [1/2] /usr/bin/clang++ -DCXX_SUPPORTS_SUGGEST_OVERRIDE_FLAG  -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor    -Wsuggest-override -MD -MT CMakeFiles/cmTC_af7e7.dir/src.cxx.o -MF CMakeFiles/cmTC_af7e7.dir/src.cxx.o.d -o CMakeFiles/cmTC_af7e7.dir/src.cxx.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-on9agX/src.cxx
+        [2/2] : && /usr/bin/clang++ -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor -fuse-ld=lld CMakeFiles/cmTC_af7e7.dir/src.cxx.o -o cmTC_af7e7   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/CheckCXXSourceCompiles.cmake:52 (cmake_check_source_compiles)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:914 (CHECK_CXX_SOURCE_COMPILES)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test CXX_WSUGGEST_OVERRIDE_ALLOWS_ONLY_FINAL"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-u041zp"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-u041zp"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_CXX_FLAGS: " -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor"
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "CXX_WSUGGEST_OVERRIDE_ALLOWS_ONLY_FINAL"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-u041zp'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_8ae73
+        [1/2] /usr/bin/clang++ -DCXX_WSUGGEST_OVERRIDE_ALLOWS_ONLY_FINAL  -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor  -Werror=suggest-override -MD -MT CMakeFiles/cmTC_8ae73.dir/src.cxx.o -MF CMakeFiles/cmTC_8ae73.dir/src.cxx.o.d -o CMakeFiles/cmTC_8ae73.dir/src.cxx.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-u041zp/src.cxx
+        /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-u041zp/src.cxx:1:7: warning: 'base' has virtual functions but non-virtual destructor [-Wnon-virtual-dtor]
+            1 | class base {public: virtual void anchor();};
+              |       ^
+        /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-u041zp/src.cxx:2:38: warning: 'derived' has virtual functions but non-virtual destructor [-Wnon-virtual-dtor]
+            2 |                                class derived : base {public: void anchor() final;};
+              |                                      ^
+        2 warnings generated.
+        [2/2] : && /usr/bin/clang++ -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor  -Werror=suggest-override -fuse-ld=lld CMakeFiles/cmTC_8ae73.dir/src.cxx.o -o cmTC_8ae73   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/CheckCSourceCompiles.cmake:52 (cmake_check_source_compiles)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:926 (CHECK_C_SOURCE_COMPILES)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test C_WCOMMENT_ALLOWS_LINE_WRAP"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-P9KEqC"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-P9KEqC"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_C_FLAGS: " -fPIC -fno-semantic-interposition -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default"
+      CMAKE_C_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "C_WCOMMENT_ALLOWS_LINE_WRAP"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-P9KEqC'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_7309b
+        [1/2] /usr/bin/clang -DC_WCOMMENT_ALLOWS_LINE_WRAP  -fPIC -fno-semantic-interposition -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default  -Werror -Wcomment -MD -MT CMakeFiles/cmTC_7309b.dir/src.c.o -MF CMakeFiles/cmTC_7309b.dir/src.c.o.d -o CMakeFiles/cmTC_7309b.dir/src.c.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-P9KEqC/src.c
+        [2/2] : && /usr/bin/clang -fPIC -fno-semantic-interposition -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default  -Werror -Wcomment -fuse-ld=lld CMakeFiles/cmTC_7309b.dir/src.c.o -o cmTC_7309b   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckCompilerFlag.cmake:18 (cmake_check_source_compiles)"
+      - "/usr/share/cmake-3.28/Modules/CheckCCompilerFlag.cmake:51 (cmake_check_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:366 (check_c_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:954 (add_flag_if_supported)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test C_SUPPORTS_MISLEADING_INDENTATION_FLAG"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-oxrdoA"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-oxrdoA"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_C_FLAGS: " -fPIC -fno-semantic-interposition -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wstring-conversion"
+      CMAKE_C_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "C_SUPPORTS_MISLEADING_INDENTATION_FLAG"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-oxrdoA'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_3cbf8
+        [1/2] /usr/bin/clang -DC_SUPPORTS_MISLEADING_INDENTATION_FLAG  -fPIC -fno-semantic-interposition -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wstring-conversion    -Werror -Wmisleading-indentation -MD -MT CMakeFiles/cmTC_3cbf8.dir/src.c.o -MF CMakeFiles/cmTC_3cbf8.dir/src.c.o.d -o CMakeFiles/cmTC_3cbf8.dir/src.c.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-oxrdoA/src.c
+        [2/2] : && /usr/bin/clang -fPIC -fno-semantic-interposition -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wstring-conversion -fuse-ld=lld CMakeFiles/cmTC_3cbf8.dir/src.c.o -o cmTC_3cbf8   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckCompilerFlag.cmake:18 (cmake_check_source_compiles)"
+      - "/usr/share/cmake-3.28/Modules/CheckCXXCompilerFlag.cmake:34 (cmake_check_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:368 (check_cxx_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:954 (add_flag_if_supported)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test CXX_SUPPORTS_MISLEADING_INDENTATION_FLAG"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-zyHFYY"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-zyHFYY"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_CXX_FLAGS: " -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor -Wsuggest-override -Wstring-conversion -Wno-pass-failed"
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "CXX_SUPPORTS_MISLEADING_INDENTATION_FLAG"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-zyHFYY'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_bfca0
+        [1/2] /usr/bin/clang++ -DCXX_SUPPORTS_MISLEADING_INDENTATION_FLAG  -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor -Wsuggest-override -Wstring-conversion -Wno-pass-failed    -Werror -Wmisleading-indentation -MD -MT CMakeFiles/cmTC_bfca0.dir/src.cxx.o -MF CMakeFiles/cmTC_bfca0.dir/src.cxx.o.d -o CMakeFiles/cmTC_bfca0.dir/src.cxx.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-zyHFYY/src.cxx
+        [2/2] : && /usr/bin/clang++ -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor -Wsuggest-override -Wstring-conversion -Wno-pass-failed -fuse-ld=lld CMakeFiles/cmTC_bfca0.dir/src.cxx.o -o cmTC_bfca0   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckCompilerFlag.cmake:18 (cmake_check_source_compiles)"
+      - "/usr/share/cmake-3.28/Modules/CheckCCompilerFlag.cmake:51 (cmake_check_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:366 (check_c_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:958 (add_flag_if_supported)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test C_SUPPORTS_CTAD_MAYBE_UNSPPORTED_FLAG"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-vJI2V8"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-vJI2V8"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_C_FLAGS: " -fPIC -fno-semantic-interposition -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wstring-conversion -Wmisleading-indentation"
+      CMAKE_C_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "C_SUPPORTS_CTAD_MAYBE_UNSPPORTED_FLAG"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-vJI2V8'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_cc34e
+        [1/2] /usr/bin/clang -DC_SUPPORTS_CTAD_MAYBE_UNSPPORTED_FLAG  -fPIC -fno-semantic-interposition -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wstring-conversion -Wmisleading-indentation    -Werror -Wctad-maybe-unsupported -MD -MT CMakeFiles/cmTC_cc34e.dir/src.c.o -MF CMakeFiles/cmTC_cc34e.dir/src.c.o.d -o CMakeFiles/cmTC_cc34e.dir/src.c.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-vJI2V8/src.c
+        [2/2] : && /usr/bin/clang -fPIC -fno-semantic-interposition -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wstring-conversion -Wmisleading-indentation -fuse-ld=lld CMakeFiles/cmTC_cc34e.dir/src.c.o -o cmTC_cc34e   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckCompilerFlag.cmake:18 (cmake_check_source_compiles)"
+      - "/usr/share/cmake-3.28/Modules/CheckCXXCompilerFlag.cmake:34 (cmake_check_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:368 (check_cxx_compiler_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:958 (add_flag_if_supported)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test CXX_SUPPORTS_CTAD_MAYBE_UNSPPORTED_FLAG"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-oj5F17"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-oj5F17"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_CXX_FLAGS: " -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor -Wsuggest-override -Wstring-conversion -Wno-pass-failed -Wmisleading-indentation"
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "CXX_SUPPORTS_CTAD_MAYBE_UNSPPORTED_FLAG"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-oj5F17'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_ab32e
+        [1/2] /usr/bin/clang++ -DCXX_SUPPORTS_CTAD_MAYBE_UNSPPORTED_FLAG  -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor -Wsuggest-override -Wstring-conversion -Wno-pass-failed -Wmisleading-indentation    -Werror -Wctad-maybe-unsupported -MD -MT CMakeFiles/cmTC_ab32e.dir/src.cxx.o -MF CMakeFiles/cmTC_ab32e.dir/src.cxx.o.d -o CMakeFiles/cmTC_ab32e.dir/src.cxx.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-oj5F17/src.cxx
+        [2/2] : && /usr/bin/clang++ -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor -Wsuggest-override -Wstring-conversion -Wno-pass-failed -Wmisleading-indentation -fuse-ld=lld CMakeFiles/cmTC_ab32e.dir/src.cxx.o -o cmTC_ab32e   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckLinkerFlag.cmake:37 (cmake_check_source_compiles)"
+      - "/usr/share/cmake-3.28/Modules/CheckLinkerFlag.cmake:44 (cmake_check_linker_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:1140 (check_linker_flag)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Performing Test LINKER_SUPPORTS_COLOR_DIAGNOSTICS"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-tPn2u5"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-tPn2u5"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_CXX_FLAGS: " -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor -Wsuggest-override -Wstring-conversion -Wno-pass-failed -Wmisleading-indentation -Wctad-maybe-unsupported -fdiagnostics-color"
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "LINKER_SUPPORTS_COLOR_DIAGNOSTICS"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-tPn2u5'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_79822
+        [1/2] /usr/bin/clang++ -DLINKER_SUPPORTS_COLOR_DIAGNOSTICS  -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor -Wsuggest-override -Wstring-conversion -Wno-pass-failed -Wmisleading-indentation -Wctad-maybe-unsupported -fdiagnostics-color -MD -MT CMakeFiles/cmTC_79822.dir/src.cxx.o -MF CMakeFiles/cmTC_79822.dir/src.cxx.o.d -o CMakeFiles/cmTC_79822.dir/src.cxx.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-tPn2u5/src.cxx
+        [2/2] : && /usr/bin/clang++ -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor -Wsuggest-override -Wstring-conversion -Wno-pass-failed -Wmisleading-indentation -Wctad-maybe-unsupported -fdiagnostics-color -fuse-ld=lld    -Wl,--color-diagnostics CMakeFiles/cmTC_79822.dir/src.cxx.o -o cmTC_79822   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/CheckSymbolExists.cmake:140 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/CheckSymbolExists.cmake:66 (__CHECK_SYMBOL_EXISTS_IMPL)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:1423 (check_symbol_exists)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Looking for os_signpost_interval_begin"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-bOkOun"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-bOkOun"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_C_FLAGS: " -fPIC -fno-semantic-interposition  -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wstring-conversion -Wmisleading-indentation -Wctad-maybe-unsupported -fdiagnostics-color"
+      CMAKE_C_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld -Wl,--color-diagnostics"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "macos_signposts_available"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-bOkOun'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_55c6c
+        [1/2] /usr/bin/clang   -fPIC -fno-semantic-interposition  -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wstring-conversion -Wmisleading-indentation -Wctad-maybe-unsupported -fdiagnostics-color -MD -MT CMakeFiles/cmTC_55c6c.dir/CheckSymbolExists.c.o -MF CMakeFiles/cmTC_55c6c.dir/CheckSymbolExists.c.o.d -o CMakeFiles/cmTC_55c6c.dir/CheckSymbolExists.c.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-bOkOun/CheckSymbolExists.c
+        FAILED: CMakeFiles/cmTC_55c6c.dir/CheckSymbolExists.c.o 
+        /usr/bin/clang   -fPIC -fno-semantic-interposition  -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wstring-conversion -Wmisleading-indentation -Wctad-maybe-unsupported -fdiagnostics-color -MD -MT CMakeFiles/cmTC_55c6c.dir/CheckSymbolExists.c.o -MF CMakeFiles/cmTC_55c6c.dir/CheckSymbolExists.c.o.d -o CMakeFiles/cmTC_55c6c.dir/CheckSymbolExists.c.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-bOkOun/CheckSymbolExists.c
+        /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-bOkOun/CheckSymbolExists.c:2:10: fatal error: 'os/signpost.h' file not found
+            2 | #include <os/signpost.h>
+              |          ^~~~~~~~~~~~~~~
+        1 error generated.
+        ninja: build stopped: subcommand failed.
+        
+      exitCode: 1
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/CheckSymbolExists.cmake:140 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/CheckSymbolExists.cmake:66 (__CHECK_SYMBOL_EXISTS_IMPL)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/HandleLLVMOptions.cmake:1501 (check_symbol_exists)"
+      - "CMakeLists.txt:51 (include)"
+    checks:
+      - "Looking for flock"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-kLEvK1"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-kLEvK1"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_C_FLAGS: " -fPIC -fno-semantic-interposition  -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wstring-conversion -Wmisleading-indentation -Wctad-maybe-unsupported -fdiagnostics-color"
+      CMAKE_C_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld -Wl,--color-diagnostics"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "HAVE_FLOCK"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-kLEvK1'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_f8479
+        [1/2] /usr/bin/clang   -fPIC -fno-semantic-interposition  -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wstring-conversion -Wmisleading-indentation -Wctad-maybe-unsupported -fdiagnostics-color -MD -MT CMakeFiles/cmTC_f8479.dir/CheckSymbolExists.c.o -MF CMakeFiles/cmTC_f8479.dir/CheckSymbolExists.c.o.d -o CMakeFiles/cmTC_f8479.dir/CheckSymbolExists.c.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-kLEvK1/CheckSymbolExists.c
+        [2/2] : && /usr/bin/clang -fPIC -fno-semantic-interposition  -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wstring-conversion -Wmisleading-indentation -Wctad-maybe-unsupported -fdiagnostics-color -fuse-ld=lld -Wl,--color-diagnostics CMakeFiles/cmTC_f8479.dir/CheckSymbolExists.c.o -o cmTC_f8479   && :
+        
+      exitCode: 0
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckSourceCompiles.cmake:101 (try_compile)"
+      - "/usr/share/cmake-3.28/Modules/Internal/CheckLinkerFlag.cmake:37 (cmake_check_source_compiles)"
+      - "/usr/share/cmake-3.28/Modules/CheckLinkerFlag.cmake:44 (cmake_check_linker_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/AddLLVM.cmake:322 (check_linker_flag)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/llvm/AddLLVM.cmake:665 (add_link_opts)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/mlir/AddMLIR.cmake:399 (llvm_add_library)"
+      - "/home/bo2td/llvm-project/build/lib/cmake/mlir/AddMLIR.cmake:686 (add_mlir_library)"
+      - "lib/Dialect/lf/IR/CMakeLists.txt:1 (add_mlir_dialect_library)"
+    checks:
+      - "Performing Test LLVM_LINKER_SUPPORTS_B_SYMBOLIC_FUNCTIONS"
+    directories:
+      source: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-ZNAHsk"
+      binary: "/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-ZNAHsk"
+    cmakeVariables:
+      CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS: "CMAKE_CXX_COMPILER_CLANG_SCAN_DEPS-NOTFOUND"
+      CMAKE_CXX_FLAGS: " -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor -Wsuggest-override -Wstring-conversion -Wno-pass-failed -Wmisleading-indentation -Wctad-maybe-unsupported -fdiagnostics-color"
+      CMAKE_CXX_FLAGS_DEBUG: "-g"
+      CMAKE_EXE_LINKER_FLAGS: " -fuse-ld=lld -Wl,--color-diagnostics"
+      CMAKE_MODULE_PATH: "/home/bo2td/lf-mlir/cmake;/home/bo2td/llvm-project/build/lib/cmake/llvm;/home/bo2td/llvm-project/build/lib/cmake/mlir;/home/bo2td/llvm-project/llvm/cmake/modules"
+    buildResult:
+      variable: "LLVM_LINKER_SUPPORTS_B_SYMBOLIC_FUNCTIONS"
+      cached: true
+      stdout: |
+        Change Dir: '/home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-ZNAHsk'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_fe124
+        [1/2] /usr/bin/clang++ -DLLVM_LINKER_SUPPORTS_B_SYMBOLIC_FUNCTIONS  -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor -Wsuggest-override -Wstring-conversion -Wno-pass-failed -Wmisleading-indentation -Wctad-maybe-unsupported -fdiagnostics-color -MD -MT CMakeFiles/cmTC_fe124.dir/src.cxx.o -MF CMakeFiles/cmTC_fe124.dir/src.cxx.o.d -o CMakeFiles/cmTC_fe124.dir/src.cxx.o -c /home/bo2td/lf-mlir/build/CMakeFiles/CMakeScratch/TryCompile-ZNAHsk/src.cxx
+        [2/2] : && /usr/bin/clang++ -fPIC -fno-semantic-interposition -fvisibility-inlines-hidden -Werror=date-time -Werror=unguarded-availability-new -Wall -Wextra -Wno-unused-parameter -Wwrite-strings -Wcast-qual -Wmissing-field-initializers -Wimplicit-fallthrough -Wcovered-switch-default -Wno-noexcept-type -Wnon-virtual-dtor -Wdelete-non-virtual-dtor -Wsuggest-override -Wstring-conversion -Wno-pass-failed -Wmisleading-indentation -Wctad-maybe-unsupported -fdiagnostics-color -fuse-ld=lld -Wl,--color-diagnostics    -Wl,-Bsymbolic-functions CMakeFiles/cmTC_fe124.dir/src.cxx.o -o cmTC_fe124   && :
+        
+      exitCode: 0
+...
