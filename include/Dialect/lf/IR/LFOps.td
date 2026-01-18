@@ -21,6 +21,7 @@ class LF_Op<string mnemonic, list<Trait> traits = []> :
 def LF_ReactorOp : LF_Op<"reactor", [
     IsolatedFromAbove,
     Symbol,
+    SymbolTable,
     SingleBlock,
     NoTerminator
 ]> {
@@ -70,6 +71,8 @@ def LF_InstanceOp : LF_Op<"instance", [Symbol]> {
     let assemblyFormat = [{
         $sym_name `of` $reactor_type attr-dict
     }];
+
+    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
@@ -159,6 +162,8 @@ def LF_ConnectionOp : LF_Op<"connection", []> {
     let assemblyFormat = [{
         $source `->` $destination attr-dict
     }];
+
+    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
@@ -225,6 +230,8 @@ def LF_ReactionOp : LF_Op<"reaction", [IsolatedFromAbove]> {
     let assemblyFormat = [{
         `triggers` `=` $triggers (`effects` `=` $effects^)? attr-dict-with-keyword $body
     }];
+
+    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//

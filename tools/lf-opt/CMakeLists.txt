@@ -10,6 +10,7 @@ target_link_libraries(lf-opt
     ${dialect_libs}
     ${conversion_libs}
     MLIRLFDialect
+    MLIRLFTransforms
     MLIROptLib
     MLIRParser
     MLIRPass

@@ -4,7 +4,6 @@
 using namespace mlir;
 using namespace mlir::lf;
 
-#include "Dialect/lf/IR/LFEnums.cpp.inc"
 
 #define GET_ATTRDEF_CLASSES
 #include "Dialect/lf/IR/LFAttributes.cpp.inc"

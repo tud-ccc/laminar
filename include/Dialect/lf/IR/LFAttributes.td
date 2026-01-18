@@ -15,21 +15,6 @@ class LF_Attr<string name, string attrMnemonic, list<Trait> traits = []>
 }
 
 //===----------------------------------------------------------------------===//
-// TimeUnit Enum
-//===----------------------------------------------------------------------===//
-
-def LF_TimeUnit : I32EnumAttr<"TimeUnit", "Time unit", [
-    I32EnumAttrCase<"nsec", 0, "nsec">,
-    I32EnumAttrCase<"usec", 1, "usec">,
-    I32EnumAttrCase<"msec", 2, "msec">,
-    I32EnumAttrCase<"sec",  3, "sec">,
-    I32EnumAttrCase<"min",  4, "min">
-]> {
-    let cppNamespace = "::mlir::lf";
-    let genSpecializedAttr = 0;
-}
-
-//===----------------------------------------------------------------------===//
 // TimeAttr
 //===----------------------------------------------------------------------===//
 

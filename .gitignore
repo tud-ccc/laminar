@@ -1,0 +1,11 @@
+# build outputs
+build/
+*/build/
+
+# VS Code
+.vscode/
+
+# cache
+.cache/
+**/.cache/
+git rm -r --cached build .vscode .cache
