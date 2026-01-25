@@ -9,6 +9,9 @@
 #include "mlir/IR/Dialect.h"
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/InitAllDialects.h"
+#include "mlir/Dialect/Arith/IR/Arith.h"
+#include "mlir/Dialect/Func/IR/FuncOps.h" 
+
 #include "mlir/InitAllPasses.h"
 #include "mlir/Pass/Pass.h"
 #include "mlir/Pass/PassManager.h"
@@ -29,6 +32,9 @@ int main(int argc, char **argv) {
   DialectRegistry registry;
 
   registry.insert<mlir::lf::LFDialect>();
+
+  registry.insert<arith::ArithDialect>();
+  registry.insert<func::FuncDialect>();
 
   return mlir::asMainReturnCode(
       mlir::MlirOptMain(argc, argv, "LF optimizer driver\n", registry));
