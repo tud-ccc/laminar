@@ -1,6 +1,6 @@
 //test_new_ops_2.mlir
 
-    lf.reactor @TestLFOps {
+    lf.reactor @TestLFOps() -> () {
         lf.input @in : i32
         lf.timer @t period = 1000000000
         

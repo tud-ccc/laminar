@@ -3,7 +3,7 @@
 
 include "mlir/IR/OpBase.td"
 include "mlir/IR/SymbolInterfaces.td"
-include "mlir/Interfaces/SideEffectInterfaces.td"  
+include "mlir/Interfaces/SideEffectInterfaces.td"
 include "LFDialect.td"
 
 //===----------------------------------------------------------------------===//
@@ -13,14 +13,12 @@ include "LFDialect.td"
 class LF_Op<string mnemonic, list<Trait> traits = []> :
     Op<LF_Dialect, mnemonic, traits>;
 
-
-
 //===----------------------------------------------------------------------===//
-// ReactorOp
+// ReactorOp - with input/output as function signature
+// NOTE: No IsolatedFromAbove - reactions can capture reactor's block arguments
 //===----------------------------------------------------------------------===//
 
 def LF_ReactorOp : LF_Op<"reactor", [
-    IsolatedFromAbove,
     Symbol,
     SymbolTable,
     SingleBlock,
@@ -29,21 +27,87 @@ def LF_ReactorOp : LF_Op<"reactor", [
     let summary = "Define a Lingua Franca reactor";
     
     let description = [{
-        Defines a reactor which is the basic unit of computation in Lingua Franca.
+        Defines a reactor with inputs as arguments and outputs after '->'.
+        Input block arguments can be used directly in reactions.
+        Output block arguments are written using lf.set.
         
         Example:
 ```mlir
-        lf.reactor @MyReactor {
+        lf.reactor @Sender() -> (%out: i32) {
+            lf.timer @t offset = 0 period = 1000000000
+            lf.reaction triggers = [@t] effects = [@out] {
+                %c = arith.constant 42 : i32
+                lf.set %out = %c : i32
+                lf.return
+            }
+        }
+        
+        lf.reactor @Receiver(%in: i32) -> () {
+            lf.reaction triggers = [@in] {
+                lf.print %in : i32
+                lf.return
+            }
         }
 ```
     }];
 
-    let arguments = (ins SymbolNameAttr:$sym_name);
+    let arguments = (ins 
+        SymbolNameAttr:$sym_name,
+        TypeAttrOf<FunctionType>:$function_type,
+        StrArrayAttr:$input_names,
+        StrArrayAttr:$output_names
+    );
+    
     let regions = (region SizedRegion<1>:$body);
 
-    let assemblyFormat = [{
-        $sym_name attr-dict-with-keyword $body
+    let extraClassDeclaration = [{
+        // Get input types (function arguments)
+        ArrayRef<Type> getInputTypes() { return getFunctionType().getInputs(); }
+        
+        // Get output types (function results)
+        ArrayRef<Type> getOutputTypes() { return getFunctionType().getResults(); }
+        
+        // Get the number of inputs
+        unsigned getNumInputs() { return getFunctionType().getNumInputs(); }
+        
+        // Get the number of outputs  
+        unsigned getNumOutputs() { return getFunctionType().getNumResults(); }
+        
+        // Get block arguments (inputs + outputs)
+        Block::BlockArgListType getArguments() { return getBody().getArguments(); }
+        
+        // Get input arguments
+        Block::BlockArgListType getInputs() { 
+            return getBody().getArguments().take_front(getNumInputs()); 
+        }
+        
+        // Get output arguments
+        Block::BlockArgListType getOutputs() { 
+            return getBody().getArguments().drop_front(getNumInputs()); 
+        }
+        
+        // Check if a name is an input port, returns index or -1
+        int getInputIndex(StringRef name) {
+            auto names = getInputNames();
+            for (size_t i = 0; i < names.size(); ++i) {
+                if (mlir::cast<StringAttr>(names[i]).getValue() == name)
+                    return i;
+            }
+            return -1;
+        }
+        
+        // Check if a name is an output port, returns index or -1
+        int getOutputIndex(StringRef name) {
+            auto names = getOutputNames();
+            for (size_t i = 0; i < names.size(); ++i) {
+                if (mlir::cast<StringAttr>(names[i]).getValue() == name)
+                    return i;
+            }
+            return -1;
+        }
     }];
+
+    let hasCustomAssemblyFormat = 1;
 }
 
 //===----------------------------------------------------------------------===//
@@ -58,7 +122,7 @@ def LF_InstanceOp : LF_Op<"instance", [Symbol]> {
         
         Example:
 ```mlir
-        lf.reactor @Main {
+        lf.reactor @Main() -> () {
             lf.instance @s of @Sender
         }
 ```
@@ -77,22 +141,15 @@ def LF_InstanceOp : LF_Op<"instance", [Symbol]> {
 }
 
 //===----------------------------------------------------------------------===//
-// InputOp
+// InputOp (kept for connection verification)
 //===----------------------------------------------------------------------===//
 
 def LF_InputOp : LF_Op<"input", [Symbol]> {
-    let summary = "Declare an input port";
+    let summary = "Declare an input port (for connection verification)";
     
     let description = [{
-        Declares an input port for a reactor. Input ports receive data
-        from connections.
-        
-        Example:
-```mlir
-        lf.reactor @Receiver {
-            lf.input @in : i32
-        }
-```
+        Declares an input port. Used for connection verification.
+        The actual input values come from reactor block arguments.
     }];
 
     let arguments = (ins 
@@ -106,22 +163,15 @@ def LF_InputOp : LF_Op<"input", [Symbol]> {
 }
 
 //===----------------------------------------------------------------------===//
-// OutputOp
+// OutputOp (kept for connection verification)
 //===----------------------------------------------------------------------===//
 
 def LF_OutputOp : LF_Op<"output", [Symbol]> {
-    let summary = "Declare an output port";
+    let summary = "Declare an output port (for connection verification)";
     
     let description = [{
-        Declares an output port for a reactor. Output ports send data
-        through connections.
-        
-        Example:
-```mlir
-        lf.reactor @Sender {
-            lf.output @out : i32
-        }
-```
+        Declares an output port. Used for connection verification.
+        The actual output values are set via reactor block arguments.
     }];
 
     let arguments = (ins 
@@ -143,11 +193,10 @@ def LF_ConnectionOp : LF_Op<"connection", []> {
     
     let description = [{
         Creates a connection from an output port to an input port.
-        Uses nested symbol references to identify ports.
         
         Example:
 ```mlir
-        lf.reactor @Main {
+        lf.reactor @Main() -> () {
             lf.instance @s of @Sender
             lf.instance @r of @Receiver
             lf.connection @s::@out -> @r::@in
@@ -171,69 +220,87 @@ def LF_ConnectionOp : LF_Op<"connection", []> {
 // TimerOp
 //===----------------------------------------------------------------------===//
 
-def LF_TimerOp : LF_Op<"timer", [Symbol]> {
-    let summary = "Declare a timer";
+def LF_TimerOp : LF_Op<"timer", [
+    Symbol,
+    HasParent<"ReactorOp">
+]> {
+    let summary = "A timer that triggers reactions periodically";
     
     let description = [{
-        Declares a timer that can trigger reactions periodically.
-        Time values are in nanoseconds.
+        Defines a timer within a reactor. A timer has an offset (initial delay)
+        and a period (interval between firings). Both are specified with time
+        units.
         
-        Example:
+        Syntax:
 ```mlir
-        lf.reactor @Sender {
-            lf.timer @t offset = 0 period = 1000000000
-        }
+        // Timer with offset and period
+        lf.timer @t(0, 1 sec)
+        
+        // Timer with milliseconds
+        lf.timer @heartbeat(0, 100 msec)
+        
+        // One-shot timer (no period)
+        lf.timer @init(100 msec, 0)
 ```
+        
+        Supported time units: nsec, usec, msec, sec, min, hour, day, week
     }];
 
     let arguments = (ins 
         SymbolNameAttr:$sym_name,
-        OptionalAttr<I64Attr>:$offset,
-        OptionalAttr<I64Attr>:$period
+        I64Attr:$offset,
+        I64Attr:$period,
+        StrAttr:$offset_unit,
+        StrAttr:$period_unit
     );
 
-    let assemblyFormat = [{
-        $sym_name (`offset` `=` $offset^)? (`period` `=` $period^)? attr-dict
-    }];
+    let hasCustomAssemblyFormat = 1;
 }
 
 //===----------------------------------------------------------------------===//
 // ReactionOp
 //===----------------------------------------------------------------------===//
-
-def LF_ReactionOp : LF_Op<"reaction", [SingleBlock]> {
-    let summary = "Define a reaction";
+def LF_ReactionOp : LF_Op<"reaction", [
+    HasParent<"ReactorOp">,
+    SingleBlock,
+    NoTerminator
+]> {
+    let summary = "A reaction that executes when triggers fire";
     
     let description = [{
-        Defines a reaction that executes when triggered. Triggers can be
-        timers, input ports, or actions. Effects are output ports that
-        the reaction may write to.
+        Defines a reaction within a reactor. A reaction has triggers that
+        cause it to execute, optional sources it can read, and optional
+        effects (outputs/actions) it can write.
         
-        Example:
+        Syntax:
 ```mlir
-        lf.reactor @Sender {
-            lf.output @out : i32
-            lf.timer @t
-            lf.reaction triggers = [@t] effects = [@out] {
-                %c = arith.constant 42 : i32
-                lf.set @out = %c : i32
-                lf.return
-            }
+        // Simple: one trigger
+        lf.reaction(@timer) {
+            lf.return
+        }
+        
+        // With effects
+        lf.reaction(@timer) -> (@out) {
+            lf.set %out, %value : i32
+            lf.return
+        }
+        
+        // Multiple triggers and effects
+        lf.reaction(@t, @in) -> (@out1, @out2) {
+            ...
         }
 ```
     }];
 
-    let arguments = (ins
+    let arguments = (ins 
         SymbolRefArrayAttr:$triggers,
+        OptionalAttr<SymbolRefArrayAttr>:$sources,
         OptionalAttr<SymbolRefArrayAttr>:$effects
     );
 
     let regions = (region SizedRegion<1>:$body);
 
-    let assemblyFormat = [{
-        `triggers` `=` $triggers (`effects` `=` $effects^)? attr-dict-with-keyword $body
-    }];
-
+    let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
 }
 
@@ -241,18 +308,23 @@ def LF_ReactionOp : LF_Op<"reaction", [SingleBlock]> {
 // StateOp
 //===----------------------------------------------------------------------===//
 
-def LF_StateOp : LF_Op<"state", [Symbol]> {
-    let summary = "Declare a state variable";
+def LF_StateOp : LF_Op<"state", [
+    Symbol,
+    HasParent<"ReactorOp">
+]> {
+    let summary = "A state variable within a reactor";
     
     let description = [{
-        Declares a state variable within a reactor. State variables
-        persist across reactions and can be read/written by reactions.
+        Defines a state variable within a reactor. State persists across
+        reactions and can be read/written using lf.load and lf.store.
         
-        Example:
+        Syntax:
 ```mlir
-        lf.reactor @Counter {
-            lf.state @count : i32 = 0
-        }
+        // State with initial value
+        lf.state @counter : i32 = 0
+        
+        // State without initial value
+        lf.state @data : i32
 ```
     }];
 
@@ -262,45 +334,44 @@ def LF_StateOp : LF_Op<"state", [Symbol]> {
         OptionalAttr<AnyAttr>:$init
     );
 
-    let assemblyFormat = [{
-        $sym_name `:` $type (`=` $init^)? attr-dict
-    }];
+    let hasCustomAssemblyFormat = 1;
 }
 
 //===----------------------------------------------------------------------===//
 // ActionOp
 //===----------------------------------------------------------------------===//
 
-def LF_ActionOp : LF_Op<"action", [Symbol]> {
-    let summary = "Declare a logical or physical action";
+def LF_ActionOp : LF_Op<"action", [
+    Symbol,
+    HasParent<"ReactorOp">
+]> {
+    let summary = "An action that can be scheduled";
     
     let description = [{
-        Declares an action that can be scheduled to trigger reactions
-        at a future logical or physical time.
+        Defines an action within a reactor. Actions can be either logical
+        or physical, and can optionally carry a value.
         
-        - Logical actions: scheduled relative to logical time
-        - Physical actions: scheduled relative to physical time
-        
-        Example:
+        Syntax:
 ```mlir
-        lf.reactor @Example {
-            lf.action @a : i32 {kind = "logical"}
-            lf.action @b : i32 {kind = "physical", min_delay = 1000000}
-        }
+        // Logical action with payload
+        lf.action @a logical : i32
+        
+        // Physical action without payload
+        lf.action @b physical
+        
+        // Logical action with minimum delay
+        lf.action @c logical min_delay = 1000000000 : i32
 ```
     }];
 
     let arguments = (ins 
         SymbolNameAttr:$sym_name,
         OptionalAttr<TypeAttr>:$type,
-        DefaultValuedAttr<StrAttr, "\"logical\"">:$kind,
+        StrAttr:$kind,
         OptionalAttr<I64Attr>:$min_delay
     );
 
-    let assemblyFormat = [{
-        $sym_name (`:` $type^)? attr-dict
-    }];
-
+    let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
 }
 
@@ -311,20 +382,6 @@ def LF_ActionOp : LF_Op<"action", [Symbol]> {
 def LF_StartupOp : LF_Op<"startup", [Symbol]> {
     let summary = "Declare a startup trigger";
     
-    let description = [{
-        Declares a startup trigger that fires once when the reactor starts.
-        Can be used as a trigger in reactions.
-        
-        Example:
-```mlir
-        lf.reactor @Example {
-            lf.startup @startup_trigger
-            lf.reaction triggers = [@startup_trigger] {
-            }
-        }
-```
-    }];
-
     let arguments = (ins 
         SymbolNameAttr:$sym_name
     );
@@ -341,20 +398,6 @@ def LF_StartupOp : LF_Op<"startup", [Symbol]> {
 def LF_ShutdownOp : LF_Op<"shutdown", [Symbol]> {
     let summary = "Declare a shutdown trigger";
     
-    let description = [{
-        Declares a shutdown trigger that fires once when the reactor shuts down.
-        Can be used as a trigger in reactions.
-        
-        Example:
-```mlir
-        lf.reactor @Example {
-            lf.shutdown @shutdown_trigger
-            lf.reaction triggers = [@shutdown_trigger] {
-            }
-        }
-```
-    }];
-
     let arguments = (ins 
         SymbolNameAttr:$sym_name
     );
@@ -365,62 +408,102 @@ def LF_ShutdownOp : LF_Op<"shutdown", [Symbol]> {
 }
 
 //===----------------------------------------------------------------------===//
-// GetOp
+// SetOp - Write to output port (Value-based)
+// For output ports that are block arguments
 //===----------------------------------------------------------------------===//
 
-def LF_GetOp : LF_Op<"get", []> {
-    let summary = "Get the value of an input port";
+def LF_SetOp : LF_Op<"set", [AllTypesMatch<["port", "value"]>]> {
+    let summary = "Set the value of an output port";
     
     let description = [{
-        Reads the current value from an input port. Used inside reactions.
+        Writes a value to an output port. The port is specified as a
+        block argument from the reactor signature.
         
         Example:
 ```mlir
-        lf.reaction triggers = [@in] {
-            %val = lf.get @in : i32
+        lf.reactor @Sender() -> (%out: i32) {
+            lf.reaction triggers = [@t] effects = [@out] {
+                %c = arith.constant 42 : i32
+                lf.set %out, %c : i32
+                lf.return
+            }
         }
 ```
     }];
 
     let arguments = (ins 
-        FlatSymbolRefAttr:$port
+        AnyType:$port,    
+        AnyType:$value    
+    );
+
+    let assemblyFormat = [{
+        $port `,` $value `:` type($value) attr-dict
+    }];
+}
+
+//===----------------------------------------------------------------------===//
+// LoadOp - Read from state or action (symbol reference)
+//===----------------------------------------------------------------------===//
+
+def LF_LoadOp : LF_Op<"load", []> {
+    let summary = "Load the value of a state variable or action";
+    
+    let description = [{
+        Reads the current value from a state variable or action.
+        For input ports, use the reactor's block arguments directly.
+        
+        Example:
+```mlir
+        lf.reaction triggers = [@a] {
+            %val = lf.load @count : i32   // read state
+            %act = lf.load @a : i32       // read action value
+            lf.return
+        }
+```
+    }];
+
+    let arguments = (ins 
+        FlatSymbolRefAttr:$ref
     );
     
     let results = (outs AnyType:$result);
 
     let assemblyFormat = [{
-        $port `:` type($result) attr-dict
+        $ref `:` type($result) attr-dict
     }];
 
     let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
-// SetOp
+// StoreOp - Write to state variable (symbol reference)
 //===----------------------------------------------------------------------===//
 
-def LF_SetOp : LF_Op<"set", []> {
-    let summary = "Set the value of an output port";
+def LF_StoreOp : LF_Op<"store", []> {
+    let summary = "Store a value to a state variable";
     
     let description = [{
-        Writes a value to an output port. Used inside reactions.
+        Writes a value to a state variable. Uses symbol reference.
         
         Example:
 ```mlir
-        lf.reaction triggers = [@t] effects = [@out] {
-            %c = arith.constant 42 : i32
-            lf.set @out = %c : i32
+        lf.reaction triggers = [@t] {
+            %c = lf.load @count : i32
+            %one = arith.constant 1 : i32
+            %new = arith.addi %c, %one : i32
+            lf.store @count = %new : i32
+            lf.return
         }
 ```
     }];
 
     let arguments = (ins 
-        FlatSymbolRefAttr:$port,
+        FlatSymbolRefAttr:$ref,
         AnyType:$value
     );
 
     let assemblyFormat = [{
-        $port `=` $value `:` type($value) attr-dict
+        $ref `=` $value `:` type($value) attr-dict
     }];
 
     let hasVerifier = 1;
@@ -431,21 +514,8 @@ def LF_SetOp : LF_Op<"set", []> {
 //===----------------------------------------------------------------------===//
 
 def LF_ScheduleOp : LF_Op<"schedule", []> {
-    let summary = "Schedule an action to trigger at a future time";
+    let summary = "Schedule an action";
     
-    let description = [{
-        Schedules an action to trigger after a specified delay.
-        The delay is in nanoseconds.
-        
-        Example:
-```mlir
-        lf.reaction triggers = [@in] effects = [@a] {
-            %val = lf.get @in : i32
-            lf.schedule @a(%val : i32) delay = 100000000
-        }
-```
-    }];
-
     let arguments = (ins 
         FlatSymbolRefAttr:$action,
         Optional<AnyType>:$value,
@@ -466,20 +536,6 @@ def LF_ScheduleOp : LF_Op<"schedule", []> {
 def LF_ReturnOp : LF_Op<"return", [Terminator]> {
     let summary = "Terminate a reaction body";
     
-    let description = [{
-        Terminates a reaction body. This is required as the last operation
-        in every reaction.
-        
-        Example:
-```mlir
-        lf.reaction triggers = [@t] effects = [@out] {
-            %c = arith.constant 42 : i32
-            lf.set @out = %c : i32
-            lf.return
-        }
-```
-    }];
-
     let arguments = (ins);
 
     let assemblyFormat = [{
@@ -494,18 +550,6 @@ def LF_ReturnOp : LF_Op<"return", [Terminator]> {
 def LF_ParameterOp : LF_Op<"parameter", [Symbol]> {
     let summary = "Declare a reactor parameter";
     
-    let description = [{
-        Declares a parameter for a reactor that can be set when instantiating.
-        Parameters are immutable during execution.
-        
-        Example:
-```mlir
-        lf.reactor @Delay {
-            lf.parameter @delay_time : i64 = 1000000000
-        }
-```
-    }];
-
     let arguments = (ins 
         SymbolNameAttr:$sym_name,
         TypeAttr:$type,
@@ -524,20 +568,6 @@ def LF_ParameterOp : LF_Op<"parameter", [Symbol]> {
 def LF_DelayOp : LF_Op<"delay", []> {
     let summary = "Create a delayed connection";
     
-    let description = [{
-        Creates a connection with a specified delay. The delay is in nanoseconds.
-        This is equivalent to `s.out -> r.in after <delay>` in LF syntax.
-        
-        Example:
-```mlir
-        lf.reactor @Main {
-            lf.instance @s of @Sender
-            lf.instance @r of @Receiver
-            lf.delay @s::@out -> @r::@in after = 1000000000
-        }
-```
-    }];
-
     let arguments = (ins 
         SymbolRefAttr:$source,
         SymbolRefAttr:$destination,
@@ -558,19 +588,6 @@ def LF_DelayOp : LF_Op<"delay", []> {
 def LF_GetTimeOp : LF_Op<"get_time", []> {
     let summary = "Get the current logical or physical time";
     
-    let description = [{
-        Returns the current logical or physical time in nanoseconds.
-        
-        Example:
-```mlir
-        lf.reaction triggers = [@t] {
-            %logical = lf.get_time logical : i64
-            %physical = lf.get_time physical : i64
-            lf.return
-        }
-```
-    }];
-
     let arguments = (ins 
         DefaultValuedAttr<StrAttr, "\"logical\"">:$time_kind
     );
@@ -588,22 +605,6 @@ def LF_GetTimeOp : LF_Op<"get_time", []> {
 
 def LF_PrintOp : LF_Op<"print", []> {
     let summary = "Print a value for debugging";
-    
-    let description = [{
-        Prints a value to the console for debugging purposes.
-        Optionally includes a format string.
-        
-        Example:
-```mlir
-        lf.reaction triggers = [@t] {
-            %val = lf.get @in : i32
-            lf.print %val : i32
-            lf.print "Value is: " %val : i32
-            lf.print "Hello"
-            lf.return
-        }
-```
-    }];
 
     let arguments = (ins 
         Variadic<AnyType>:$values,
@@ -622,22 +623,6 @@ def LF_PrintOp : LF_Op<"print", []> {
 def LF_AssertOp : LF_Op<"assert", []> {
     let summary = "Assert a condition is true";
     
-    let description = [{
-        Asserts that a condition is true. If the condition is false,
-        the program terminates with an error message.
-        
-        Example:
-```mlir
-        lf.reaction triggers = [@in] {
-            %val = lf.get @in : i32
-            %zero = arith.constant 0 : i32
-            %cond = arith.cmpi sgt, %val, %zero : i32
-            lf.assert %cond, "Value must be positive"
-            lf.return
-        }
-```
-    }];
-
     let arguments = (ins 
         I1:$condition,
         OptionalAttr<StrAttr>:$message
@@ -655,21 +640,6 @@ def LF_AssertOp : LF_Op<"assert", []> {
 def LF_LogOp : LF_Op<"log", []> {
     let summary = "Log a message with a severity level";
     
-    let description = [{
-        Logs a message with a specified severity level.
-        Levels: "debug", "info", "warn", "error"
-        
-        Example:
-```mlir
-        lf.reaction triggers = [@t] {
-            %val = lf.get @in : i32
-            lf.log "info" "Received value" %val : i32
-            lf.log "error" "Something went wrong"
-            lf.return
-        }
-```
-    }];
-
     let arguments = (ins 
         StrAttr:$level,
         StrAttr:$message,
@@ -684,35 +654,53 @@ def LF_LogOp : LF_Op<"log", []> {
 }
 
 //===----------------------------------------------------------------------===//
-// PresentOp
+// PresentOp - Check if an input port has a value (Value-based)
 //===----------------------------------------------------------------------===//
 
 def LF_PresentOp : LF_Op<"present", []> {
-    let summary = "Check if a port or action has a value";
+    let summary = "Check if an input port has a value";
     
     let description = [{
-        Returns true if the specified port or action has a value
-        at the current logical time. This is essential for checking
-        whether an input was triggered.
+        Checks if an input port has a value present.
+        The port is a block argument from the reactor signature.
         
         Example:
 ```mlir
-        lf.reaction triggers = [@in1, @in2] {
-            %has_in1 = lf.present @in1 : i1
-            %has_in2 = lf.present @in2 : i1
-            lf.return
+        lf.reactor @Example(%in: i32) -> () {
+            lf.reaction triggers = [@in] {
+                %has_in = lf.present %in : i32 -> i1
+                lf.return
+            }
         }
 ```
     }];
 
     let arguments = (ins 
-        FlatSymbolRefAttr:$port
+        AnyType:$port
     );
     
     let results = (outs I1:$result);
 
     let assemblyFormat = [{
-        $port `:` type($result) attr-dict
+        $port `:` type($port) `->` type($result) attr-dict
+    }];
+}
+
+//===----------------------------------------------------------------------===//
+// PresentActionOp - Check if an action has a value (symbol-based)
+//===----------------------------------------------------------------------===//
+
+def LF_PresentActionOp : LF_Op<"present_action", []> {
+    let summary = "Check if an action has a value (symbol reference)";
+    
+    let arguments = (ins 
+        FlatSymbolRefAttr:$action
+    );
+    
+    let results = (outs I1:$result);
+
+    let assemblyFormat = [{
+        $action `:` type($result) attr-dict
     }];
 
     let hasVerifier = 1;
@@ -725,21 +713,6 @@ def LF_PresentOp : LF_Op<"present", []> {
 def LF_CastOp : LF_Op<"cast", [Pure]> {
     let summary = "Cast a value to a different type";
     
-    let description = [{
-        Casts a value from one type to another. Supports integer
-        and floating-point conversions.
-        
-        Example:
-```mlir
-        lf.reaction triggers = [@t] {
-            %i32_val = lf.get @in : i32
-            %i64_val = lf.cast %i32_val : i32 to i64
-            %f32_val = lf.cast %i32_val : i32 to f32
-            lf.return
-        }
-```
-    }];
-
     let arguments = (ins 
         AnyType:$input
     );
@@ -758,25 +731,6 @@ def LF_CastOp : LF_Op<"cast", [Pure]> {
 def LF_RequestStopOp : LF_Op<"request_stop", []> {
     let summary = "Request the runtime to stop execution";
     
-    let description = [{
-        Requests the Lingua Franca runtime to stop execution.
-        The runtime will complete the current logical time step
-        before shutting down.
-        
-        Example:
-```mlir
-        lf.reaction triggers = [@in] {
-            %val = lf.get @in : i32
-            %limit = arith.constant 100 : i32
-            %done = arith.cmpi sge, %val, %limit : i32
-            scf.if %done {
-                lf.request_stop
-            }
-            lf.return
-        }
-```
-    }];
-
     let arguments = (ins);
 
     let assemblyFormat = [{
@@ -791,22 +745,6 @@ def LF_RequestStopOp : LF_Op<"request_stop", []> {
 def LF_TagOp : LF_Op<"tag", []> {
     let summary = "Get the current tag (time and microstep)";
     
-    let description = [{
-        Returns the current tag, which consists of logical time
-        and microstep. The tag uniquely identifies a point in
-        the logical timeline.
-        
-        Example:
-```mlir
-        lf.reaction triggers = [@t] {
-            %time, %microstep = lf.tag : i64, i32
-            lf.print "Time: " %time : i64
-            lf.print "Microstep: " %microstep : i32
-            lf.return
-        }
-```
-    }];
-
     let arguments = (ins);
     
     let results = (outs 
@@ -826,20 +764,6 @@ def LF_TagOp : LF_Op<"tag", []> {
 def LF_ElapsedLogicalOp : LF_Op<"elapsed_logical", []> {
     let summary = "Get the elapsed logical time since startup";
     
-    let description = [{
-        Returns the elapsed logical time in nanoseconds since
-        the start of execution.
-        
-        Example:
-```mlir
-        lf.reaction triggers = [@t] {
-            %elapsed = lf.elapsed_logical : i64
-            lf.print "Elapsed logical time: " %elapsed : i64
-            lf.return
-        }
-```
-    }];
-
     let arguments = (ins);
     
     let results = (outs I64:$elapsed);
@@ -856,20 +780,6 @@ def LF_ElapsedLogicalOp : LF_Op<"elapsed_logical", []> {
 def LF_ElapsedPhysicalOp : LF_Op<"elapsed_physical", []> {
     let summary = "Get the elapsed physical time since startup";
     
-    let description = [{
-        Returns the elapsed physical (wall-clock) time in
-        nanoseconds since the start of execution.
-        
-        Example:
-```mlir
-        lf.reaction triggers = [@t] {
-            %elapsed = lf.elapsed_physical : i64
-            lf.print "Elapsed physical time: " %elapsed : i64
-            lf.return
-        }
-```
-    }];
-
     let arguments = (ins);
     
     let results = (outs I64:$elapsed);
@@ -879,4 +789,4 @@ def LF_ElapsedPhysicalOp : LF_Op<"elapsed_physical", []> {
     }];
 }
 
-#endif 
+#endif
