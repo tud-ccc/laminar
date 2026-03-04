@@ -2,9 +2,11 @@
 #define LF_OPS_TD
 
 include "mlir/IR/OpBase.td"
+include "mlir/IR/OpAsmInterface.td"
 include "mlir/IR/SymbolInterfaces.td"
 include "mlir/Interfaces/SideEffectInterfaces.td"
 include "LFDialect.td"
+include "LFEnums.td"
 
 //===----------------------------------------------------------------------===//
 // Base class for all LF operations
@@ -21,122 +23,83 @@ class LF_Op<string mnemonic, list<Trait> traits = []> :
 def LF_ReactorOp : LF_Op<"reactor", [
     Symbol,
     SymbolTable,
-    SingleBlock,
-    NoTerminator
+    IsolatedFromAbove,
+    NoTerminator,
+    DeclareOpInterfaceMethods<OpAsmOpInterface, ["getAsmBlockArgumentNames"]>
 ]> {
-    let summary = "Define a Lingua Franca reactor";
+    let summary = "A reactor definition";
     
     let description = [{
-        Defines a reactor with inputs as arguments and outputs after '->'.
-        Input block arguments can be used directly in reactions.
-        Output block arguments are written using lf.set.
-        
-        Example:
-```mlir
-        lf.reactor @Sender() -> (%out: i32) {
-            lf.timer @t offset = 0 period = 1000000000
-            lf.reaction triggers = [@t] effects = [@out] {
-                %c = arith.constant 42 : i32
-                lf.set %out = %c : i32
-                lf.return
-            }
-        }
-        
-        lf.reactor @Receiver(%in: i32) -> () {
-            lf.reaction triggers = [@in] {
-                lf.print %in : i32
-                lf.return
-            }
-        }
-```
+        Defines a reactor with inputs, outputs, and a body containing
+        timers, actions, state variables, reactions, and instances.
     }];
 
     let arguments = (ins 
         SymbolNameAttr:$sym_name,
-        TypeAttrOf<FunctionType>:$function_type,
-        StrArrayAttr:$input_names,
-        StrArrayAttr:$output_names
+        TypeAttr:$function_type,
+        ArrayAttr:$input_names,
+        ArrayAttr:$output_names
     );
     
-    let regions = (region SizedRegion<1>:$body);
-
-    let extraClassDeclaration = [{
-        // Get input types (function arguments)
-        ArrayRef<Type> getInputTypes() { return getFunctionType().getInputs(); }
-        
-        // Get output types (function results)
-        ArrayRef<Type> getOutputTypes() { return getFunctionType().getResults(); }
-        
-        // Get the number of inputs
-        unsigned getNumInputs() { return getFunctionType().getNumInputs(); }
-        
-        // Get the number of outputs  
-        unsigned getNumOutputs() { return getFunctionType().getNumResults(); }
-        
-        // Get block arguments (inputs + outputs)
-        Block::BlockArgListType getArguments() { return getBody().getArguments(); }
-        
-        // Get input arguments
-        Block::BlockArgListType getInputs() { 
-            return getBody().getArguments().take_front(getNumInputs()); 
-        }
-        
-        // Get output arguments
-        Block::BlockArgListType getOutputs() { 
-            return getBody().getArguments().drop_front(getNumInputs()); 
-        }
-        
-        // Check if a name is an input port, returns index or -1
-        int getInputIndex(StringRef name) {
-            auto names = getInputNames();
-            for (size_t i = 0; i < names.size(); ++i) {
-                if (mlir::cast<StringAttr>(names[i]).getValue() == name)
-                    return i;
-            }
-            return -1;
-        }
-        
-        // Check if a name is an output port, returns index or -1
-        int getOutputIndex(StringRef name) {
-            auto names = getOutputNames();
-            for (size_t i = 0; i < names.size(); ++i) {
-                if (mlir::cast<StringAttr>(names[i]).getValue() == name)
-                    return i;
-            }
-            return -1;
-        }
-    }];
+    let regions = (region AnyRegion:$body);
 
     let hasCustomAssemblyFormat = 1;
+    let hasVerifier = 1;
+    
+    let extraClassDeclaration = [{
+        /// Get the index of an input port by name, returns -1 if not found
+        int getInputIndex(llvm::StringRef name);
+        
+        /// Get the index of an output port by name, returns -1 if not found
+        int getOutputIndex(llvm::StringRef name);
+        
+        /// Get input types from function type
+        mlir::ArrayRef<mlir::Type> getInputTypes() {
+            return mlir::cast<mlir::FunctionType>(getFunctionType()).getInputs();
+        }
+        
+        /// Get output types from function type
+        mlir::ArrayRef<mlir::Type> getOutputTypes() {
+            return mlir::cast<mlir::FunctionType>(getFunctionType()).getResults();
+        }
+    }];
 }
 
 //===----------------------------------------------------------------------===//
 // InstanceOp
 //===----------------------------------------------------------------------===//
 
-def LF_InstanceOp : LF_Op<"instance", [Symbol]> {
-    let summary = "Instantiate a reactor";
+def LF_InstanceOp : LF_Op<"instance", [
+    HasParent<"ReactorOp">
+]> {
+    let summary = "An instance of a reactor";
     
     let description = [{
-        Creates an instance of a reactor within another reactor.
+        Creates an instance of a reactor. The instance can take input values
+        and produce output values, similar to a function call.
         
-        Example:
+        Syntax:
 ```mlir
-        lf.reactor @Main() -> () {
-            lf.instance @s of @Sender
-        }
+        // Instance with no inputs and one output
+        %out = lf.instance @Sender as @s() : () -> i32
+        
+        // Instance with inputs and no outputs  
+        lf.instance @Receiver as @r(%in) : (i32) -> ()
+        
+        // Instance with multiple inputs and outputs
+        %a, %b = lf.instance @Processor as @proc(%x, %y) : (i32, i32) -> (i32, i32)
 ```
     }];
 
     let arguments = (ins 
         SymbolNameAttr:$sym_name,
-        FlatSymbolRefAttr:$reactor_type
+        FlatSymbolRefAttr:$reactor_type,
+        Variadic<AnyType>:$inputs
     );
+    
+    let results = (outs Variadic<AnyType>:$outputs);
 
-    let assemblyFormat = [{
-        $sym_name `of` $reactor_type attr-dict
-    }];
-
+    let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
 }
 
@@ -197,8 +160,8 @@ def LF_ConnectionOp : LF_Op<"connection", []> {
         Example:
 ```mlir
         lf.reactor @Main() -> () {
-            lf.instance @s of @Sender
-            lf.instance @r of @Receiver
+            lf.instance @Sender as @s() : () -> i32
+            lf.instance @Receiver as @r(%out) : (i32) -> ()
             lf.connection @s::@out -> @r::@in
         }
 ```
@@ -250,55 +213,54 @@ def LF_TimerOp : LF_Op<"timer", [
         SymbolNameAttr:$sym_name,
         I64Attr:$offset,
         I64Attr:$period,
-        StrAttr:$offset_unit,
-        StrAttr:$period_unit
+        LF_TimeUnitAttr:$offset_unit,
+        LF_TimeUnitAttr:$period_unit
     );
 
     let hasCustomAssemblyFormat = 1;
+    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
 // ReactionOp
 //===----------------------------------------------------------------------===//
 def LF_ReactionOp : LF_Op<"reaction", [
-    HasParent<"ReactorOp">,
-    SingleBlock,
-    NoTerminator
+    Symbol,
+    IsolatedFromAbove,
+    HasParent<"ReactorOp">
 ]> {
-    let summary = "A reaction that executes when triggers fire";
+    let summary = "A reaction within a reactor (function-like)";
     
     let description = [{
-        Defines a reaction within a reactor. A reaction has triggers that
-        cause it to execute, optional sources it can read, and optional
-        effects (outputs/actions) it can write.
+        Defines a reaction within a reactor using function-like syntax.
+        Reactions are triggered by timers, actions, or input ports and
+        can produce outputs.
         
         Syntax:
 ```mlir
-        // Simple: one trigger
-        lf.reaction(@timer) {
-            lf.return
-        }
+        // Reaction triggered by timer, producing output
+        lf.reaction @send() -> i32 {
+            %c = arith.constant 42 : i32
+            lf.return %c : i32
+        } {triggers = [@t]}
         
-        // With effects
-        lf.reaction(@timer) -> (@out) {
-            lf.set %out, %value : i32
+        // Reaction with input parameter
+        lf.reaction @handle(%in: i32) {
+            lf.print %in : i32
             lf.return
-        }
-        
-        // Multiple triggers and effects
-        lf.reaction(@t, @in) -> (@out1, @out2) {
-            ...
-        }
+        } {triggers = [@input]}
 ```
     }];
 
     let arguments = (ins 
-        SymbolRefArrayAttr:$triggers,
-        OptionalAttr<SymbolRefArrayAttr>:$sources,
-        OptionalAttr<SymbolRefArrayAttr>:$effects
+        SymbolNameAttr:$sym_name,
+        TypeAttr:$function_type,
+        ArrayAttr:$triggers,
+        OptionalAttr<ArrayAttr>:$sources,
+        OptionalAttr<ArrayAttr>:$effects
     );
-
-    let regions = (region SizedRegion<1>:$body);
+    
+    let regions = (region AnyRegion:$body);
 
     let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
@@ -379,7 +341,7 @@ def LF_ActionOp : LF_Op<"action", [
 // StartupOp
 //===----------------------------------------------------------------------===//
 
-def LF_StartupOp : LF_Op<"startup", [Symbol]> {
+def LF_StartupOp : LF_Op<"startup", [Symbol, HasParent<"ReactorOp">]> {
     let summary = "Declare a startup trigger";
     
     let arguments = (ins 
@@ -389,13 +351,15 @@ def LF_StartupOp : LF_Op<"startup", [Symbol]> {
     let assemblyFormat = [{
         $sym_name attr-dict
     }];
+
+    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
 // ShutdownOp
 //===----------------------------------------------------------------------===//
 
-def LF_ShutdownOp : LF_Op<"shutdown", [Symbol]> {
+def LF_ShutdownOp : LF_Op<"shutdown", [Symbol, HasParent<"ReactorOp">]> {
     let summary = "Declare a shutdown trigger";
     
     let arguments = (ins 
@@ -405,6 +369,8 @@ def LF_ShutdownOp : LF_Op<"shutdown", [Symbol]> {
     let assemblyFormat = [{
         $sym_name attr-dict
     }];
+
+    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
@@ -439,6 +405,8 @@ def LF_SetOp : LF_Op<"set", [AllTypesMatch<["port", "value"]>]> {
     let assemblyFormat = [{
         $port `,` $value `:` type($value) attr-dict
     }];
+
+    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
@@ -536,11 +504,13 @@ def LF_ScheduleOp : LF_Op<"schedule", []> {
 def LF_ReturnOp : LF_Op<"return", [Terminator]> {
     let summary = "Terminate a reaction body";
     
-    let arguments = (ins);
+    let arguments = (ins Variadic<AnyType>:$operands);
 
     let assemblyFormat = [{
-        attr-dict
+        attr-dict ($operands^ `:` type($operands))?
     }];
+
+    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//

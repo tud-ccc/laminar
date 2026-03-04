@@ -8,22 +8,27 @@
 #define LF_ENUMS_TD
 
 include "mlir/IR/EnumAttr.td"
+include "LFDialect.td"
 
 //===----------------------------------------------------------------------===//
 // TimeUnit Enum
 //===----------------------------------------------------------------------===//
 
-def LF_TimeUnitAttr : I64EnumAttr<"TimeUnit", "Time unit for Lingua Franca", [
-    I64EnumAttrCase<"nsec", 0, "nsec">,
-    I64EnumAttrCase<"usec", 1, "usec">,
-    I64EnumAttrCase<"msec", 2, "msec">,
-    I64EnumAttrCase<"sec",  3, "sec">,
-    I64EnumAttrCase<"min",  4, "min">
+def LF_TimeUnit : I32EnumAttr<"TimeUnit", "Time unit for Lingua Franca", [
+    I32EnumAttrCase<"nsec", 0, "nsec">,
+    I32EnumAttrCase<"usec", 1, "usec">,
+    I32EnumAttrCase<"msec", 2, "msec">,
+    I32EnumAttrCase<"sec",  3, "sec">,
+    I32EnumAttrCase<"min",  4, "min">,
+    I32EnumAttrCase<"hour", 5, "hour">,
+    I32EnumAttrCase<"day",  6, "day">,
+    I32EnumAttrCase<"week", 7, "week">
 ]> {
     let cppNamespace = "::mlir::lf";
+    let genSpecializedAttr = 1;
 }
 
-def LF_TimeUnitDefaultAttr
-    : DefaultValuedAttr<LF_TimeUnitAttr, "TimeUnit::nsec">;
+
+def LF_TimeUnitAttr : EnumAttr<LF_Dialect, LF_TimeUnit, "time_unit">;
 
 #endif // LF_ENUMS_TD

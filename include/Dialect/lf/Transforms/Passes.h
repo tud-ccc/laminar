@@ -11,6 +11,10 @@ namespace lf {
 //===----------------------------------------------------------------------===//
 
 std::unique_ptr<Pass> createDumpReactorsPass();
+std::unique_ptr<Pass> createReactorGraphPass();
+std::unique_ptr<Pass> createConnectionTypeCheckPass();
+std::unique_ptr<Pass> createCyclicDependencyCheckPass();
+std::unique_ptr<Pass> createDeadCodeEliminationPass();
 
 //===----------------------------------------------------------------------===//
 // Pass registration

@@ -1,6 +1,7 @@
 #include "Dialect/lf/IR/LFOps.h"
 
 #include "Dialect/lf/IR/LFDialect.h"
+#include "Dialect/lf/IR/LFEnums.h"
 #include "Dialect/lf/IR/LFTypes.h"
 
 #include "mlir/IR/Builders.h"
@@ -38,57 +39,93 @@ ParseResult ReactorOp::parse(OpAsmParser &parser, OperationState &result) {
                              result.attributes))
     return failure();
 
-  // Parse inputs: (%arg0: type, %arg1: type, ...)
+  // Parse inputs: (type, ...) or (%name: type, ...)
   if (parser.parseLParen())
     return failure();
 
   if (failed(parser.parseOptionalRParen())) {
+    unsigned argIndex = 0;
     do {
+      // Try to parse as named argument: %name: type
       OpAsmParser::Argument arg;
       Type argType;
-      if (parser.parseArgument(arg) || parser.parseColonType(argType))
-        return failure();
-      arg.type = argType;
-      inputs.push_back(arg);
-      inputTypes.push_back(argType);
-      // Extract name from %name
-      std::string name = arg.ssaName.name.str();
-      if (!name.empty() && name[0] == '%')
-        name = name.substr(1);
-      inputNames.push_back(name);
-      // llvm::errs() << "DEBUG: Parsed input name: '" << arg.ssaName.name
-      //              << "'\n";
+
+      OptionalParseResult argResult = parser.parseOptionalArgument(arg);
+      if (argResult.has_value()) {
+        if (failed(*argResult))
+          return failure();
+        // Named argument: %name: type
+        if (parser.parseColonType(argType))
+          return failure();
+        arg.type = argType;
+        inputs.push_back(arg);
+        inputTypes.push_back(argType);
+        // Extract name from %name
+        std::string name = arg.ssaName.name.str();
+        if (!name.empty() && name[0] == '%')
+          name = name.substr(1);
+        inputNames.push_back(name);
+      } else {
+        // Anonymous argument: just type
+        if (parser.parseType(argType))
+          return failure();
+        inputTypes.push_back(argType);
+        inputNames.push_back("arg" + std::to_string(argIndex));
+        // Create anonymous argument for block
+        OpAsmParser::Argument anonArg;
+        anonArg.type = argType;
+        inputs.push_back(anonArg);
+      }
+      argIndex++;
     } while (succeeded(parser.parseOptionalComma()));
 
     if (parser.parseRParen())
       return failure();
   }
 
-  // Parse outputs: -> (%out0: type, %out1: type, ...)
-  if (parser.parseArrow() || parser.parseLParen())
-    return failure();
+  // Parse optional outputs: -> type or -> (type, ...) or -> (%name: type, ...)
+  if (succeeded(parser.parseOptionalArrow())) {
+    if (succeeded(parser.parseOptionalLParen())) {
+      // Multiple outputs or named outputs
+      if (failed(parser.parseOptionalRParen())) {
+        unsigned outIndex = 0;
+        do {
+          OpAsmParser::Argument arg;
+          Type outType;
 
-  SmallVector<OpAsmParser::Argument> outputArgs;
-  if (failed(parser.parseOptionalRParen())) {
-    do {
-      OpAsmParser::Argument arg;
-      Type argType;
-      if (parser.parseArgument(arg) || parser.parseColonType(argType))
+          OptionalParseResult argResult = parser.parseOptionalArgument(arg);
+          if (argResult.has_value()) {
+            if (failed(*argResult))
+              return failure();
+            // Named output: %name: type
+            if (parser.parseColonType(outType))
+              return failure();
+            outputTypes.push_back(outType);
+            std::string name = arg.ssaName.name.str();
+            if (!name.empty() && name[0] == '%')
+              name = name.substr(1);
+            outputNames.push_back(name);
+          } else {
+            // Anonymous output: just type
+            if (parser.parseType(outType))
+              return failure();
+            outputTypes.push_back(outType);
+            outputNames.push_back("out" + std::to_string(outIndex));
+          }
+          outIndex++;
+        } while (succeeded(parser.parseOptionalComma()));
+
+        if (parser.parseRParen())
+          return failure();
+      }
+    } else {
+      // Single output type
+      Type outType;
+      if (parser.parseType(outType))
         return failure();
-      arg.type = argType;
-      outputArgs.push_back(arg);
-      outputTypes.push_back(argType);
-      // Extract name from %name
-      std::string name = arg.ssaName.name.str();
-      if (!name.empty() && name[0] == '%')
-        name = name.substr(1);
-      outputNames.push_back(name);
-      // llvm::errs() << "DEBUG: Parsed output name: '" << arg.ssaName.name
-      //              << "'\n";
-    } while (succeeded(parser.parseOptionalComma()));
-
-    if (parser.parseRParen())
-      return failure();
+      outputTypes.push_back(outType);
+      outputNames.push_back("out0");
+    }
   }
 
   // Build function type
@@ -115,12 +152,7 @@ ParseResult ReactorOp::parse(OpAsmParser &parser, OperationState &result) {
   // Parse body region
   auto *body = result.addRegion();
 
-  // Combine inputs and outputs as block arguments
-  SmallVector<OpAsmParser::Argument> allArgs;
-  allArgs.append(inputs.begin(), inputs.end());
-  allArgs.append(outputArgs.begin(), outputArgs.end());
-
-  if (parser.parseRegion(*body, allArgs))
+  if (parser.parseRegion(*body, inputs))
     return failure();
 
   // Ensure the body has at least one block
@@ -131,28 +163,146 @@ ParseResult ReactorOp::parse(OpAsmParser &parser, OperationState &result) {
 }
 
 //===----------------------------------------------------------------------===//
+// InstanceOp - Custom Parser/Printer
+//===----------------------------------------------------------------------===//
+
+ParseResult InstanceOp::parse(OpAsmParser &parser, OperationState &result) {
+  FlatSymbolRefAttr reactorTypeAttr;
+  StringAttr nameAttr;
+  SmallVector<OpAsmParser::UnresolvedOperand> inputs;
+  SmallVector<Type> inputTypes;
+  SmallVector<Type> outputTypes;
+
+  // Parse reactor type: @Sender
+  if (parser.parseAttribute(reactorTypeAttr, "reactor_type", result.attributes))
+    return failure();
+
+  // Parse "as @name"
+  if (parser.parseKeyword("as"))
+    return failure();
+
+  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(),
+                             result.attributes))
+    return failure();
+
+  // Parse inputs: (%arg0, %arg1, ...)
+  if (parser.parseLParen())
+    return failure();
+
+  if (failed(parser.parseOptionalRParen())) {
+    do {
+      OpAsmParser::UnresolvedOperand operand;
+      if (parser.parseOperand(operand))
+        return failure();
+      inputs.push_back(operand);
+    } while (succeeded(parser.parseOptionalComma()));
+
+    if (parser.parseRParen())
+      return failure();
+  }
+
+  // Parse type signature: : (i32, i32) -> (i32)
+  if (parser.parseColon())
+    return failure();
+
+  // Parse input types
+  if (parser.parseLParen())
+    return failure();
+
+  if (failed(parser.parseOptionalRParen())) {
+    do {
+      Type type;
+      if (parser.parseType(type))
+        return failure();
+      inputTypes.push_back(type);
+    } while (succeeded(parser.parseOptionalComma()));
+
+    if (parser.parseRParen())
+      return failure();
+  }
+
+  // Parse arrow and output types
+  if (parser.parseArrow())
+    return failure();
+
+  // Parse output types - can be single type or tuple
+  if (succeeded(parser.parseOptionalLParen())) {
+    // Multiple outputs: (i32, i32)
+    if (failed(parser.parseOptionalRParen())) {
+      do {
+        Type type;
+        if (parser.parseType(type))
+          return failure();
+        outputTypes.push_back(type);
+      } while (succeeded(parser.parseOptionalComma()));
+
+      if (parser.parseRParen())
+        return failure();
+    }
+  } else {
+    // Single output type
+    Type type;
+    if (parser.parseType(type))
+      return failure();
+    outputTypes.push_back(type);
+  }
+
+  // Resolve input operands
+  if (parser.resolveOperands(inputs, inputTypes, parser.getCurrentLocation(),
+                             result.operands))
+    return failure();
+
+  // Set result types
+  result.addTypes(outputTypes);
+
+  // Parse optional attributes
+  if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
+    return failure();
+
+  return success();
+}
+
+void InstanceOp::print(OpAsmPrinter &p) {
+  // Print reactor type
+  p << " @" << getReactorType();
+
+  // Print "as @name"
+  p << " as @" << getSymName();
+
+  // Print inputs
+  p << "(";
+  llvm::interleaveComma(getInputs(), p, [&](Value v) { p.printOperand(v); });
+  p << ")";
+
+  // Print type signature
+  p << " : (";
+  llvm::interleaveComma(getInputs().getTypes(), p);
+  p << ") -> ";
+
+  auto outputTypes = getOutputs().getTypes();
+  if (outputTypes.empty()) {
+    p << "()";
+  } else if (outputTypes.size() == 1) {
+    p << outputTypes[0];
+  } else {
+    p << "(";
+    llvm::interleaveComma(outputTypes, p);
+    p << ")";
+  }
+
+  // Print optional attributes
+  SmallVector<StringRef> elidedAttrs = {"sym_name", "reactor_type"};
+  p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
+}
+
+//===----------------------------------------------------------------------===//
 // InstanceOp
 //===----------------------------------------------------------------------===//
 
 LogicalResult InstanceOp::verify() {
-  auto reactorRef = getReactorTypeAttr();
-
-  auto moduleOp = getOperation()->getParentOfType<mlir::ModuleOp>();
-  if (!moduleOp) {
-    return emitOpError("must be inside a module");
-  }
-
-  auto *reactorOp =
-      mlir::SymbolTable::lookupNearestSymbolFrom(moduleOp, reactorRef);
-
-  if (!reactorOp) {
-    return emitOpError("references undefined reactor '")
-           << reactorRef.getValue() << "'";
-  }
-
-  if (!isa<ReactorOp>(reactorOp)) {
-    return emitOpError("'") << reactorRef.getValue() << "' is not a reactor";
-  }
+  // Basic verification - reactor type must be a valid symbol reference
+  if (getReactorType().empty())
+    return emitOpError("requires a reactor type");
 
   return success();
 }
@@ -160,7 +310,9 @@ LogicalResult InstanceOp::verify() {
 //===----------------------------------------------------------------------===//
 // ReactionOp
 //===----------------------------------------------------------------------===//
+
 LogicalResult ReactionOp::verify() {
+  // Check triggers is not empty
   if (getTriggers().empty()) {
     return emitOpError("must have at least one trigger");
   }
@@ -176,8 +328,16 @@ LogicalResult ReactionOp::verify() {
     return emitOpError("must be inside a reactor");
   }
 
-  // Helper to check if a symbol exists (in symbol table OR in reactor
-  // signature)
+  // Get function type
+  auto funcType = mlir::cast<FunctionType>(getFunctionType());
+
+  // Check block arguments match function type inputs
+  auto &entryBlock = getBody().front();
+  if (entryBlock.getNumArguments() != funcType.getNumInputs()) {
+    return emitOpError("block argument count mismatch");
+  }
+
+  // Helper to check if a symbol exists
   auto checkSymbol = [&](SymbolRefAttr ref, StringRef kind) -> LogicalResult {
     auto name = ref.getRootReference().getValue();
 
@@ -223,6 +383,42 @@ LogicalResult ReactionOp::verify() {
   }
 
   return success();
+}
+
+//===----------------------------------------------------------------------===//
+// ReactorOp - Helper Methods
+//===----------------------------------------------------------------------===//
+
+void ReactorOp::getAsmBlockArgumentNames(Region &region,
+                                         OpAsmSetValueNameFn setNameFn) {
+  if (&region != &getBody())
+    return;
+  auto inputNames = getInputNames();
+  auto &entryBlock = region.front();
+  for (unsigned i = 0;
+       i < inputNames.size() && i < entryBlock.getNumArguments(); ++i) {
+    auto name = mlir::cast<StringAttr>(inputNames[i]).getValue();
+    if (!name.empty())
+      setNameFn(entryBlock.getArgument(i), name);
+  }
+}
+
+int ReactorOp::getInputIndex(llvm::StringRef name) {
+  auto names = getInputNames();
+  for (size_t i = 0; i < names.size(); ++i) {
+    if (mlir::cast<StringAttr>(names[i]).getValue() == name)
+      return static_cast<int>(i);
+  }
+  return -1;
+}
+
+int ReactorOp::getOutputIndex(llvm::StringRef name) {
+  auto names = getOutputNames();
+  for (size_t i = 0; i < names.size(); ++i) {
+    if (mlir::cast<StringAttr>(names[i]).getValue() == name)
+      return static_cast<int>(i);
+  }
+  return -1;
 }
 
 //===----------------------------------------------------------------------===//
@@ -330,31 +526,53 @@ void ReactorOp::print(OpAsmPrinter &p) {
   // Print reactor name
   p << " @" << getSymName();
 
-  auto funcType = getFunctionType();
+  auto funcType = mlir::cast<FunctionType>(getFunctionType());
   auto inputTypes = funcType.getInputs();
   auto outputTypes = funcType.getResults();
-  auto inputNamesAttr = getInputNames();
   auto outputNamesAttr = getOutputNames();
 
-  // Print inputs: (%in0: type, ...)
+  // Print inputs with block argument names: (%in: i32) or ()
   p << "(";
+  auto &entryBlock = getBody().front();
   for (unsigned i = 0; i < inputTypes.size(); ++i) {
     if (i > 0)
       p << ", ";
-    p << "%" << mlir::cast<StringAttr>(inputNamesAttr[i]).getValue();
+    p.printOperand(entryBlock.getArgument(i));
     p << ": " << inputTypes[i];
   }
   p << ")";
 
-  // Print outputs: -> (%out0: type, ...)
-  p << " -> (";
-  for (unsigned i = 0; i < outputTypes.size(); ++i) {
-    if (i > 0)
-      p << ", ";
-    p << "%" << mlir::cast<StringAttr>(outputNamesAttr[i]).getValue();
-    p << ": " << outputTypes[i];
+  // Print outputs - use named format to preserve port names
+  if (!outputTypes.empty()) {
+    p << " -> ";
+
+    bool hasCustomOutputNames = false;
+    for (unsigned i = 0; i < outputNamesAttr.size(); ++i) {
+      auto name = mlir::cast<StringAttr>(outputNamesAttr[i]).getValue();
+      std::string defaultName = "out" + std::to_string(i);
+      if (name != defaultName) {
+        hasCustomOutputNames = true;
+        break;
+      }
+    }
+
+    if (hasCustomOutputNames) {
+      p << "(";
+      for (unsigned i = 0; i < outputTypes.size(); ++i) {
+        if (i > 0)
+          p << ", ";
+        auto name = mlir::cast<StringAttr>(outputNamesAttr[i]).getValue();
+        p << "%" << name << ": " << outputTypes[i];
+      }
+      p << ")";
+    } else if (outputTypes.size() == 1) {
+      p << outputTypes[0];
+    } else {
+      p << "(";
+      llvm::interleaveComma(outputTypes, p);
+      p << ")";
+    }
   }
-  p << ")";
 
   // Print attributes (excluding known ones)
   SmallVector<StringRef> elidedAttrs = {"sym_name", "function_type",
@@ -367,218 +585,266 @@ void ReactorOp::print(OpAsmPrinter &p) {
 }
 
 //===----------------------------------------------------------------------===//
-// ReactionOp - Custom Parser/Printer
+// ReactorOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult ReactorOp::verify() {
+  auto funcType = mlir::cast<FunctionType>(getFunctionType());
+  auto inputTypes = funcType.getInputs();
+  auto outputTypes = funcType.getResults();
+
+  // Verify input_names count matches input types count
+  if (getInputNames().size() != inputTypes.size()) {
+    return emitOpError("input_names count (")
+           << getInputNames().size() << ") must match input types count ("
+           << inputTypes.size() << ")";
+  }
+
+  // Verify output_names count matches output types count
+  if (getOutputNames().size() != outputTypes.size()) {
+    return emitOpError("output_names count (")
+           << getOutputNames().size() << ") must match output types count ("
+           << outputTypes.size() << ")";
+  }
+
+  return success();
+}
+
+//===----------------------------------------------------------------------===//
+// ReactionOp - Custom Parser/Printer (function-like)
 //===----------------------------------------------------------------------===//
 
 ParseResult ReactionOp::parse(OpAsmParser &parser, OperationState &result) {
-  SmallVector<Attribute> triggers;
-  SmallVector<Attribute> sources;
-  SmallVector<Attribute> effects;
+  StringAttr nameAttr;
+  SmallVector<OpAsmParser::Argument> args;
+  SmallVector<Type> argTypes;
+  SmallVector<Type> resultTypes;
 
-  // Parse triggers: (@t1, @t2, ...)
+  // Parse reaction name: @name
+  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(),
+                             result.attributes))
+    return failure();
+
+  // Parse arguments: (%arg0: type, %arg1: type, ...)
   if (parser.parseLParen())
     return failure();
 
   if (failed(parser.parseOptionalRParen())) {
     do {
-      SymbolRefAttr trigger;
-      if (parser.parseAttribute(trigger))
+      OpAsmParser::Argument arg;
+      Type argType;
+      if (parser.parseArgument(arg) || parser.parseColonType(argType))
         return failure();
-      triggers.push_back(trigger);
+      arg.type = argType;
+      args.push_back(arg);
+      argTypes.push_back(argType);
     } while (succeeded(parser.parseOptionalComma()));
 
     if (parser.parseRParen())
       return failure();
   }
 
-  result.addAttribute("triggers",
-                      ArrayAttr::get(parser.getContext(), triggers));
-
-  // Parse optional sources: uses (@s1, @s2, ...)
-  if (succeeded(parser.parseOptionalKeyword("uses"))) {
-    if (parser.parseLParen())
-      return failure();
-
-    if (failed(parser.parseOptionalRParen())) {
-      do {
-        SymbolRefAttr source;
-        if (parser.parseAttribute(source))
-          return failure();
-        sources.push_back(source);
-      } while (succeeded(parser.parseOptionalComma()));
-
-      if (parser.parseRParen())
-        return failure();
-    }
-
-    result.addAttribute("sources",
-                        ArrayAttr::get(parser.getContext(), sources));
-  }
-
-  // Parse optional effects: -> (@e1, @e2, ...) or -> @e
+  // Parse optional results: -> type or -> (type, type, ...)
   if (succeeded(parser.parseOptionalArrow())) {
-    // Try parsing with parentheses first
     if (succeeded(parser.parseOptionalLParen())) {
+      // Multiple results: (type, type, ...)
       if (failed(parser.parseOptionalRParen())) {
         do {
-          SymbolRefAttr effect;
-          if (parser.parseAttribute(effect))
+          Type type;
+          if (parser.parseType(type))
             return failure();
-          effects.push_back(effect);
+          resultTypes.push_back(type);
         } while (succeeded(parser.parseOptionalComma()));
 
         if (parser.parseRParen())
           return failure();
       }
     } else {
-      // Single effect without parentheses: -> @out
-      SymbolRefAttr effect;
-      if (parser.parseAttribute(effect))
+      // Single result: type
+      Type type;
+      if (parser.parseType(type))
         return failure();
-      effects.push_back(effect);
+      resultTypes.push_back(type);
     }
-
-    result.addAttribute("effects",
-                        ArrayAttr::get(parser.getContext(), effects));
   }
 
-  // Parse optional attributes
-  if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
-    return failure();
+  // Build function type
+  auto funcType = FunctionType::get(parser.getContext(), argTypes, resultTypes);
+  result.addAttribute("function_type", TypeAttr::get(funcType));
 
   // Parse body region
   auto *body = result.addRegion();
-  if (parser.parseRegion(*body, /*arguments=*/{}))
+  if (parser.parseRegion(*body, args))
     return failure();
 
-  // Ensure body has at least one block
+  // Ensure the body has at least one block
   if (body->empty())
     body->emplaceBlock();
 
+  // Parse trailing attributes: {triggers = [@t], effects = [@out]}
+  if (parser.parseOptionalAttrDict(result.attributes))
+    return failure();
+
+  // Verify triggers attribute exists
+  if (!result.attributes.get("triggers")) {
+    return parser.emitError(parser.getCurrentLocation(),
+                            "expected 'triggers' attribute");
+  }
+
   return success();
 }
-// Custom printer for ReactionOp to match the custom syntax
+
 void ReactionOp::print(OpAsmPrinter &p) {
-  // Print triggers: (@t1, @t2, ...)
+  // Print name
+  p << " @" << getSymName();
+
+  // Get function type
+  auto funcType = mlir::cast<FunctionType>(getFunctionType());
+  auto argTypes = funcType.getInputs();
+  auto resultTypes = funcType.getResults();
+
+  // Print arguments: (%arg0: type, ...)
   p << "(";
-  auto triggers = getTriggers();
-  for (unsigned i = 0; i < triggers.size(); ++i) {
+  auto &entryBlock = getBody().front();
+  for (unsigned i = 0; i < argTypes.size(); ++i) {
     if (i > 0)
       p << ", ";
-    p.printAttribute(triggers[i]);
+    p.printOperand(entryBlock.getArgument(i));
+    p << ": " << argTypes[i];
   }
   p << ")";
 
-  // Print sources if present: uses (@s1, @s2, ...)
-  if (auto sources = getSources()) {
-    p << " uses (";
-    for (unsigned i = 0; i < sources->size(); ++i) {
-      if (i > 0)
-        p << ", ";
-      p.printAttribute((*sources)[i]);
-    }
-    p << ")";
-  }
-
-  // Print effects if present: -> (@e1, @e2, ...) or -> @e
-  if (auto effects = getEffects()) {
+  // Print results: -> type or -> (type, type, ...)
+  if (!resultTypes.empty()) {
     p << " -> ";
-    if (effects->size() == 1) {
-      p.printAttribute((*effects)[0]);
+    if (resultTypes.size() == 1) {
+      p << resultTypes[0];
     } else {
       p << "(";
-      for (unsigned i = 0; i < effects->size(); ++i) {
-        if (i > 0)
-          p << ", ";
-        p.printAttribute((*effects)[i]);
-      }
+      llvm::interleaveComma(resultTypes, p);
       p << ")";
     }
   }
 
-  // Print optional attributes
-  SmallVector<StringRef> elidedAttrs = {"triggers", "sources", "effects"};
-  p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
-
   // Print body
   p << " ";
   p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
+
+  // Print attributes (triggers, sources, effects)
+  SmallVector<StringRef> elidedAttrs = {"sym_name", "function_type"};
+  p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
+}
+
+//===----------------------------------------------------------------------===//
+// ReturnOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult ReturnOp::verify() {
+  // ReturnOp must be inside a ReactionOp
+  auto reaction = getOperation()->getParentOfType<ReactionOp>();
+  if (!reaction) {
+    return emitOpError("must be inside a reaction");
+  }
+
+  // Get the expected return types from parent ReactionOp's function_type
+  auto funcType = mlir::cast<FunctionType>(reaction.getFunctionType());
+  auto expectedTypes = funcType.getResults();
+  auto operands = getOperands();
+
+  // Check operand count matches
+  if (operands.size() != expectedTypes.size()) {
+    return emitOpError("returns ")
+           << operands.size() << " values but reaction '@"
+           << reaction.getSymName() << "' expects " << expectedTypes.size()
+           << " return values";
+  }
+
+  // Check each operand type matches
+  for (unsigned i = 0; i < operands.size(); ++i) {
+    if (operands[i].getType() != expectedTypes[i]) {
+      return emitOpError("return value #")
+             << i << " type mismatch: got " << operands[i].getType()
+             << " but reaction '@" << reaction.getSymName() << "' expects "
+             << expectedTypes[i];
+    }
+  }
+
+  return success();
 }
 
 //===----------------------------------------------------------------------===//
 // TimerOp - Custom Parser/Printer
 //===----------------------------------------------------------------------===//
 
-// Helper to normalize time unit to canonical form
-static std::string normalizeTimeUnit(StringRef unit) {
+// Helper to convert string to TimeUnit enum
+static std::optional<TimeUnit> parseTimeUnit(StringRef unit) {
   // Nanoseconds
   if (unit == "ns" || unit == "nsec" || unit == "nsecs")
-    return "nsec";
+    return TimeUnit::nsec;
   // Microseconds
   if (unit == "us" || unit == "usec" || unit == "usecs")
-    return "usec";
+    return TimeUnit::usec;
   // Milliseconds
   if (unit == "ms" || unit == "msec" || unit == "msecs")
-    return "msec";
+    return TimeUnit::msec;
   // Seconds
   if (unit == "s" || unit == "sec" || unit == "secs" || unit == "second" ||
       unit == "seconds")
-    return "sec";
+    return TimeUnit::sec;
   // Minutes
   if (unit == "min" || unit == "minute" || unit == "mins" || unit == "minutes")
-    return "min";
+    return TimeUnit::min;
   // Hours
   if (unit == "h" || unit == "hour" || unit == "hours")
-    return "hour";
+    return TimeUnit::hour;
   // Days
   if (unit == "d" || unit == "day" || unit == "days")
-    return "day";
+    return TimeUnit::day;
   // Weeks
   if (unit == "week" || unit == "weeks")
-    return "week";
+    return TimeUnit::week;
 
-  return ""; // Invalid unit
+  return std::nullopt; // Invalid unit
 }
 
 // Helper to parse time value with unit: "100 msec" or "0"
 static ParseResult parseTimeValue(OpAsmParser &parser, int64_t &value,
-                                  std::string &unit) {
+                                  TimeUnit &unit) {
   if (parser.parseInteger(value))
     return failure();
 
   // Try to parse optional unit
   StringRef unitStr;
   if (succeeded(parser.parseOptionalKeyword(&unitStr))) {
-    // Normalize and validate unit
-    std::string normalized = normalizeTimeUnit(unitStr);
-    if (normalized.empty()) {
+    auto parsedUnit = parseTimeUnit(unitStr);
+    if (!parsedUnit) {
       return parser.emitError(parser.getCurrentLocation(),
                               "invalid time unit '")
              << unitStr
              << "', expected one of: ns, nsec, us, usec, ms, msec, s, sec, "
                 "min, minute, h, hour, d, day, week";
     }
-    unit = normalized;
+    unit = *parsedUnit;
   } else {
     // Default unit is nanoseconds
-    unit = "nsec";
+    unit = TimeUnit::nsec;
   }
 
   return success();
 }
 
 // Helper to print time value with unit
-static void printTimeValue(OpAsmPrinter &p, int64_t value, StringRef unit) {
+static void printTimeValue(OpAsmPrinter &p, int64_t value, TimeUnit unit) {
   p << value;
-  if (unit != "nsec") {
-    p << " " << unit;
+  if (unit != TimeUnit::nsec) {
+    p << " " << stringifyTimeUnit(unit);
   }
 }
 
 ParseResult TimerOp::parse(OpAsmParser &parser, OperationState &result) {
   StringAttr nameAttr;
   int64_t offsetValue, periodValue;
-  std::string offsetUnit, periodUnit;
+  TimeUnit offsetUnit, periodUnit;
 
   // Parse timer name: @name
   if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(),
@@ -607,9 +873,9 @@ ParseResult TimerOp::parse(OpAsmParser &parser, OperationState &result) {
   result.addAttribute("period",
                       parser.getBuilder().getI64IntegerAttr(periodValue));
   result.addAttribute("offset_unit",
-                      parser.getBuilder().getStringAttr(offsetUnit));
+                      TimeUnitAttr::get(parser.getContext(), offsetUnit));
   result.addAttribute("period_unit",
-                      parser.getBuilder().getStringAttr(periodUnit));
+                      TimeUnitAttr::get(parser.getContext(), periodUnit));
 
   // Parse optional attributes
   if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
@@ -633,11 +899,109 @@ void TimerOp::print(OpAsmPrinter &p) {
 }
 
 //===----------------------------------------------------------------------===//
+// TimerOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult TimerOp::verify() {
+  int64_t offset = static_cast<int64_t>(getOffset());
+  int64_t period = static_cast<int64_t>(getPeriod());
+
+  if (offset < 0) {
+    return emitOpError("timer offset cannot be negative, got ") << offset;
+  }
+
+  if (period < 0) {
+    return emitOpError("timer period cannot be negative, got ") << period;
+  }
+
+  return success();
+}
+
+//===----------------------------------------------------------------------===//
 // DelayOp
 //===----------------------------------------------------------------------===//
 
 LogicalResult DelayOp::verify() {
-  // Similar to ConnectionOp - verify source and destination exist
+  // Verify 'after' delay is non-negative
+  int64_t after = static_cast<int64_t>(getAfter());
+  if (after < 0) {
+    return emitOpError("delay 'after' value cannot be negative, got ") << after;
+  }
+
+  // Must be inside a reactor
+  auto parentReactor = getOperation()->getParentOfType<ReactorOp>();
+  if (!parentReactor) {
+    return emitOpError("must be inside a reactor");
+  }
+
+  auto moduleOp = getOperation()->getParentOfType<mlir::ModuleOp>();
+  if (!moduleOp) {
+    return emitOpError("must be inside a module");
+  }
+
+  // Reuse the same port resolution logic as ConnectionOp
+  auto resolvePortRef = [&](SymbolRefAttr ref, bool isSource) -> LogicalResult {
+    auto nestedRefs = ref.getNestedReferences();
+
+    if (nestedRefs.empty()) {
+      auto portName = ref.getRootReference().getValue();
+      if (isSource) {
+        if (parentReactor.getOutputIndex(portName) < 0)
+          return emitOpError("source '")
+                 << ref << "' is not an output of this reactor";
+      } else {
+        if (parentReactor.getInputIndex(portName) < 0)
+          return emitOpError("destination '")
+                 << ref << "' is not an input of this reactor";
+      }
+    } else {
+      auto instanceName = ref.getRootReference();
+      auto portName = nestedRefs[0].getAttr().getValue();
+
+      auto *instanceOp =
+          mlir::SymbolTable::lookupSymbolIn(parentReactor, instanceName);
+      if (!instanceOp)
+        return emitOpError("instance '@")
+               << instanceName.getValue() << "' not found";
+
+      auto instance = dyn_cast<InstanceOp>(instanceOp);
+      if (!instance)
+        return emitOpError("'@")
+               << instanceName.getValue() << "' is not an instance";
+
+      auto reactorTypeName = instance.getReactorTypeAttr();
+      auto *reactorOp =
+          mlir::SymbolTable::lookupSymbolIn(moduleOp, reactorTypeName);
+      if (!reactorOp)
+        return emitOpError("reactor '@")
+               << reactorTypeName.getValue() << "' not found";
+
+      auto reactor = dyn_cast<ReactorOp>(reactorOp);
+      if (!reactor)
+        return emitOpError("'@")
+               << reactorTypeName.getValue() << "' is not a reactor";
+
+      if (isSource) {
+        if (reactor.getOutputIndex(portName) < 0)
+          return emitOpError("source port '@")
+                 << portName << "' is not an output of reactor '@"
+                 << reactorTypeName.getValue() << "'";
+      } else {
+        if (reactor.getInputIndex(portName) < 0)
+          return emitOpError("destination port '@")
+                 << portName << "' is not an input of reactor '@"
+                 << reactorTypeName.getValue() << "'";
+      }
+    }
+
+    return success();
+  };
+
+  if (failed(resolvePortRef(getSourceAttr(), /*isSource=*/true)))
+    return failure();
+  if (failed(resolvePortRef(getDestinationAttr(), /*isSource=*/false)))
+    return failure();
+
   return success();
 }
 
@@ -882,6 +1246,66 @@ LogicalResult PresentActionOp::verify() {
 
   if (!isa<ActionOp>(actionOp)) {
     return emitOpError("'") << actionRef.getValue() << "' must be an action";
+  }
+
+  return success();
+}
+
+//===----------------------------------------------------------------------===//
+// SetOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult SetOp::verify() {
+  // SetOp must be inside a ReactionOp (you can only set ports inside reactions)
+  auto reaction = getOperation()->getParentOfType<ReactionOp>();
+  if (!reaction) {
+    return emitOpError("'lf.set' can only be used inside a reaction body");
+  }
+
+  return success();
+}
+
+//===----------------------------------------------------------------------===//
+// StartupOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult StartupOp::verify() {
+  // At most one startup trigger per reactor
+  auto reactor = getOperation()->getParentOfType<ReactorOp>();
+  if (!reactor) {
+    return emitOpError("must be inside a reactor");
+  }
+
+  int count = 0;
+  reactor.getBody().walk([&](StartupOp) { ++count; });
+
+  if (count > 1) {
+    return emitOpError("reactor '@")
+           << reactor.getSymName()
+           << "' has multiple startup triggers (at most one allowed)";
+  }
+
+  return success();
+}
+
+//===----------------------------------------------------------------------===//
+// ShutdownOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult ShutdownOp::verify() {
+  // At most one shutdown trigger per reactor
+  auto reactor = getOperation()->getParentOfType<ReactorOp>();
+  if (!reactor) {
+    return emitOpError("must be inside a reactor");
+  }
+
+  int count = 0;
+  reactor.getBody().walk([&](ShutdownOp) { ++count; });
+
+  if (count > 1) {
+    return emitOpError("reactor '@")
+           << reactor.getSymName()
+           << "' has multiple shutdown triggers (at most one allowed)";
   }
 
   return success();
