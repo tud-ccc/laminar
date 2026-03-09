@@ -1,17 +1,17 @@
 // Test: cyclic dependency detection
 
-lf.reactor @A(%in: i32) -> (%out: i32) {
-  lf.input @in : i32
-  lf.output @out : i32
-  lf.reaction @forward(%v: i32) -> i32 {
-    lf.return %v : i32
+rflow.reactor @A(%in: i32) -> (%out: i32) {
+  rflow.input @in : i32
+  rflow.output @out : i32
+  rflow.reaction @forward(%v: i32) -> i32 {
+    rflow.return %v : i32
   } {triggers = [@in]}
 }
 
 // Cycle: a -> b -> a (via symbolic connections only)
-lf.reactor @CyclicMain() -> () {
-  %a_out = lf.instance @A as @a() : () -> i32
-  %b_out = lf.instance @A as @b() : () -> i32
-  lf.connection @a::@out -> @b::@in
-  lf.connection @b::@out -> @a::@in
+rflow.reactor @CyclicMain() -> () {
+  %a_out = rflow.instance @A as @a() : () -> i32
+  %b_out = rflow.instance @A as @b() : () -> i32
+  rflow.connection @a::@out -> @b::@in
+  rflow.connection @b::@out -> @a::@in
 }

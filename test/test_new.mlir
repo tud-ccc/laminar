@@ -1,20 +1,20 @@
-lf.reactor @Sender() -> i32 {
-    lf.timer @t(0, 1 sec)
+rflow.reactor @Sender() -> i32 {
+    rflow.timer @t(0, 1 sec)
     
-    lf.reaction @send() -> i32 {
+    rflow.reaction @send() -> i32 {
         %c = arith.constant 42 : i32
-        lf.return %c : i32
+        rflow.return %c : i32
     } {triggers = [@t]}
 }
 
-lf.reactor @Receiver(%in: i32) {
-    lf.reaction @handle(%val: i32) {
-        lf.print %val : i32
-        lf.return
+rflow.reactor @Receiver(%in: i32) {
+    rflow.reaction @handle(%val: i32) {
+        rflow.print %val : i32
+        rflow.return
     } {triggers = [@in]}
 }
 
-lf.reactor @Main() {
-    %out = lf.instance @Sender as @s() : () -> i32
-    lf.instance @Receiver as @r(%out) : (i32) -> ()
+rflow.reactor @Main() {
+    %out = rflow.instance @Sender as @s() : () -> i32
+    rflow.instance @Receiver as @r(%out) : (i32) -> ()
 }

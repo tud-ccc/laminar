@@ -1,11 +1,11 @@
-lf.reactor @Sender() {
-    lf.timer @t(0, 1 sec) // enums
-    lf.action @notify logical
-    lf.action @data logical : i32
+rflow.reactor @Sender() {
+    rflow.timer @t(0, 1 sec) // enums
+    rflow.action @notify logical
+    rflow.action @data logical : i32
 
-    lf.reaction @s() -> i32 {
+    rflow.reaction @s() -> i32 {
         %c = arith.constant 42 : i32
-        lf.return %c : i32
+        rflow.return %c : i32
     } {timer = @t}
 }
 
@@ -14,9 +14,9 @@ func.func @Sender-s() -> i32 {
     func.return %c : i32
 }
 
-lf.reactor @Main() {
-    %test0 = lf.instance @s() of @Sender : () -> i32
-    lf.isntance @r(%test0) of Receiver : (i32) -> ()
+rflow.reactor @Main() {
+    %test0 = rflow.instance @s() of @Sender : () -> i32
+    rflow.isntance @r(%test0) of Receiver : (i32) -> ()
 }
 
 func.func private @logical_action(...) -> i32
