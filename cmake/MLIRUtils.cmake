@@ -8,7 +8,7 @@ enforcing a common naming scheme.
 #]========================================================================]
 
 function(mlir_gen_enums prefix)
-    set(full_prefix LFMLIR${prefix})
+    set(full_prefix MLIR${prefix})
     set(LLVM_TARGET_DEFINITIONS Enums.td)
 
     mlir_tablegen(Enums.h.inc -gen-enum-decls)
@@ -19,7 +19,7 @@ function(mlir_gen_enums prefix)
 endfunction()
 
 function(mlir_gen_iface prefix iface kind)
-    set(full_prefix LFMLIR${prefix})
+    set(full_prefix MLIR${prefix})
     set(LLVM_TARGET_DEFINITIONS ${iface}.td)
 
     mlir_tablegen(${iface}.h.inc -gen-${kind}-interface-decls)
@@ -30,7 +30,7 @@ function(mlir_gen_iface prefix iface kind)
 endfunction()
 
 function(mlir_gen_ir prefix)
-    set(full_prefix LFMLIR${prefix})
+    set(full_prefix MLIR${prefix})
     string(TOLOWER ${prefix} filter)
 
     set(LLVM_TARGET_DEFINITIONS Ops.td)
@@ -39,8 +39,8 @@ function(mlir_gen_ir prefix)
     mlir_tablegen(Dialect.cpp.inc -gen-dialect-defs -dialect=${filter})
     mlir_tablegen(Types.h.inc -gen-typedef-decls -typedefs-dialect=${filter})
     mlir_tablegen(Types.cpp.inc -gen-typedef-defs -typedefs-dialect=${filter})
-    # mlir_tablegen(Attributes.h.inc -gen-attrdef-decls -attrdefs-dialect=${filter})
-    # mlir_tablegen(Attributes.cpp.inc -gen-attrdef-defs -attrdefs-dialect=${filter})
+    mlir_tablegen(Attributes.h.inc -gen-attrdef-decls -attrdefs-dialect=${filter})
+    mlir_tablegen(Attributes.cpp.inc -gen-attrdef-defs -attrdefs-dialect=${filter})
     mlir_tablegen(Ops.h.inc -gen-op-decls -dialect=${filter})
     mlir_tablegen(Ops.cpp.inc -gen-op-defs -dialect=${filter})
 
@@ -51,7 +51,7 @@ function(mlir_gen_ir prefix)
 endfunction()
 
 function(mlir_gen_passes prefix)
-    set(full_prefix LFMLIR${prefix})
+    set(full_prefix MLIR${prefix})
     set(LLVM_TARGET_DEFINITIONS Passes.td)
 
     mlir_tablegen(Passes.h.inc -gen-pass-decls -name ${full_prefix})
@@ -63,7 +63,7 @@ function(mlir_gen_passes prefix)
 endfunction()
 
 function(mlir_gen_transforms prefix)
-    set(full_prefix LFMLIR${prefix})
+    set(full_prefix MLIR${prefix})
     set(LLVM_TARGET_DEFINITIONS Passes.td)
 
     mlir_tablegen(Passes.h.inc -gen-pass-decls -name ${full_prefix})

@@ -1,2 +1,3 @@
-add_subdirectory(lf-opt)
+add_subdirectory(rflow-lsp-server)
+add_subdirectory(rflow-opt)
 
