@@ -1,7 +1,7 @@
-// RUN: rflow-opt --rflow-connection-type-check %s
+// RUN: rflow-opt %s
 //
-// Test for ConnectionTypeCheckPass - all connections have matching types
-// This should pass without errors.
+// Test that ConnectionOp::verify() accepts connections where source and
+// destination port types match. Parsing should succeed with no errors.
 
 rflow.reactor @Sender() -> (%out: i32) {
   rflow.output @out : i32
@@ -42,4 +42,3 @@ rflow.reactor @Pipeline() -> () {
   rflow.connection @src::@out -> @f::@in
   rflow.connection @f::@out -> @sink::@in
 }
-

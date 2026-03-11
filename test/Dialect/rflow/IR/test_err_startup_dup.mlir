@@ -1,7 +1,9 @@
+// RUN: rflow-opt --verify-diagnostics %s
 // TEST: StartupOp — Duplicate startup
-// expect error: has multiple startup triggers (at most one allowed)
+
 
 rflow.reactor @Test() {
+     // expected-error @below {{reactor '@Test' has multiple startup triggers (at most one allowed)}}
     rflow.startup @init1
     rflow.startup @init2
 }

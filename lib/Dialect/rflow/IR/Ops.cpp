@@ -11,6 +11,8 @@
 #include "reactorflow-mlir/Dialect/rflow/IR/Dialect.h"
 #include "reactorflow-mlir/Dialect/rflow/IR/Types.h"
 
+#include "llvm/ADT/StringMap.h"
+#include <functional>
 #include <llvm/Support/LogicalResult.h>
 #include <mlir/IR/BuiltinTypeInterfaces.h>
 #include <mlir/IR/Diagnostics.h>
@@ -321,7 +323,7 @@ LogicalResult ReactionOp::verify()
     if (entryBlock.getNumArguments() != funcType.getNumInputs())
         return emitOpError("block argument count mismatch");
 
-    // Helper to check if a symbol exists
+    // Helper to check if a symbol exists in the parent reactor's scope
     auto checkSymbol = [&](SymbolRefAttr ref, StringRef kind) -> LogicalResult {
         auto name = ref.getRootReference().getValue();
 
@@ -398,6 +400,117 @@ int ReactorOp::getOutputIndex(llvm::StringRef name)
 }
 
 //===----------------------------------------------------------------------===//
+// ReactorOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult ReactorOp::verify()
+{
+    auto funcType = mlir::cast<FunctionType>(getFunctionType());
+    auto inputTypes = funcType.getInputs();
+    auto outputTypes = funcType.getResults();
+
+    // Verify input_names count matches input types count
+    if (getInputNames().size() != inputTypes.size()) {
+        return emitOpError("input_names count (")
+               << getInputNames().size() << ") must match input types count ("
+               << inputTypes.size() << ")";
+    }
+
+    // Verify output_names count matches output types count
+    if (getOutputNames().size() != outputTypes.size()) {
+        return emitOpError("output_names count (")
+               << getOutputNames().size() << ") must match output types count ("
+               << outputTypes.size() << ")";
+    }
+
+    // --- Cyclic dependency check (instance-to-instance via connections) ---
+    //
+    // Build a directed graph where nodes are instance names and edges come from
+    // rflow.connection ops. Then run DFS to detect any cycle, which would
+    // indicate a causality loop that could deadlock at runtime.
+
+    // Collect all instance names in this reactor
+    llvm::SmallVector<std::string> instanceNames;
+    for (auto &op : getBody().front())
+        if (auto inst = dyn_cast<InstanceOp>(&op))
+            instanceNames.push_back(inst.getSymName().str());
+
+    // Build adjacency list: src instance -> list of dst instance names.
+    // Only instance-to-instance edges (both refs are nested @inst::@port).
+    llvm::StringMap<llvm::SmallVector<std::string>> adj;
+    for (auto &op : getBody().front()) {
+        auto conn = dyn_cast<ConnectionOp>(&op);
+        if (!conn) continue;
+
+        auto srcRef = conn.getSourceAttr();
+        auto dstRef = conn.getDestinationAttr();
+
+        // Skip connections that touch this reactor's own ports (self-edges)
+        if (srcRef.getNestedReferences().empty()
+            || dstRef.getNestedReferences().empty())
+            continue;
+
+        std::string srcInst = srcRef.getRootReference().getValue().str();
+        std::string dstInst = dstRef.getRootReference().getValue().str();
+
+        // Self-loops on a single instance are also excluded
+        if (srcInst == dstInst) continue;
+
+        auto &dsts = adj[srcInst];
+        if (llvm::find(dsts, dstInst) == dsts.end())
+            dsts.push_back(dstInst);
+    }
+
+    // DFS cycle detection.  State: 0 = unvisited, 1 = on stack, 2 = done.
+    llvm::StringMap<int> state;
+    for (auto &name : instanceNames)
+        state[name] = 0;
+
+    llvm::SmallVector<std::string> path;
+    bool cycleFound = false;
+
+    std::function<void(llvm::StringRef)> dfs = [&](llvm::StringRef node) {
+        if (cycleFound) return;
+        state[node] = 1;
+        path.push_back(node.str());
+
+        auto it = adj.find(node);
+        if (it != adj.end()) {
+            for (auto &next : it->second) {
+                if (cycleFound) break;
+                if (state[next] == 1) {
+                    // Build a human-readable cycle string from the DFS path
+                    std::string cycle;
+                    bool inCycle = false;
+                    for (auto &p : path) {
+                        if (p == next) inCycle = true;
+                        if (inCycle) {
+                            if (!cycle.empty()) cycle += " -> ";
+                            cycle += "@" + p;
+                        }
+                    }
+                    cycle += " -> @" + next;
+                    emitOpError("cyclic dependency detected: ") << cycle;
+                    cycleFound = true;
+                } else if (state[next] == 0) {
+                    dfs(next);
+                }
+            }
+        }
+
+        state[node] = 2;
+        path.pop_back();
+    };
+
+    for (auto &name : instanceNames)
+        if (state[name] == 0) dfs(name);
+
+    if (cycleFound) return failure();
+
+    return success();
+}
+
+//===----------------------------------------------------------------------===//
 // ConnectionOp
 //===----------------------------------------------------------------------===//
 
@@ -412,79 +525,123 @@ LogicalResult ConnectionOp::verify()
     auto parentReactor = getOperation()->getParentOfType<ReactorOp>();
     if (!parentReactor) return emitOpError("must be inside a reactor");
 
-    // Helper to resolve port reference
-    auto resolvePortRef = [&](SymbolRefAttr ref,
-                              bool isSource) -> LogicalResult {
+    // Resolve the MLIR type of a port referenced by a SymbolRefAttr and verify
+    // the port exists.  Returns nullptr and emits an error on failure.
+    //
+    // Convention for simple refs (@port, no nested):
+    //   isSource=true  : forwarding this reactor's own *input* into a child
+    //   isSource=false : collecting a child's output into this reactor's *output*
+    //
+    // Convention for nested refs (@inst::@port):
+    //   isSource=true  : reading an *output* port of instance @inst
+    //   isSource=false : writing to an *input* port of instance @inst
+    auto resolvePortType =
+        [&](SymbolRefAttr ref, bool isSource) -> mlir::Type {
         auto nestedRefs = ref.getNestedReferences();
 
         if (nestedRefs.empty()) {
-            // Simple reference like @out - must be in parent reactor's
-            // signature
+            // Simple ref @port - must be in this reactor's own signature
             auto portName = ref.getRootReference().getValue();
+            auto ft =
+                mlir::cast<mlir::FunctionType>(parentReactor.getFunctionType());
 
             if (isSource) {
-                if (parentReactor.getOutputIndex(portName) < 0) {
-                    return emitOpError("source '")
-                           << ref << "' is not an output of this reactor";
+                // Source self-port: this reactor's input forwarded to a child
+                int idx = parentReactor.getInputIndex(portName);
+                if (idx < 0) {
+                    emitOpError("source '")
+                        << ref
+                        << "' is not an input port of this reactor";
+                    return nullptr;
                 }
-            } else if (parentReactor.getInputIndex(portName) < 0) {
-                return emitOpError("destination '")
-                       << ref << "' is not an input of this reactor";
-            }
-        } else {
-            // Nested reference like @s::@out
-            auto instanceName = ref.getRootReference();
-            auto portName = nestedRefs[0].getAttr().getValue();
-
-            // Find instance
-            auto* instanceOp =
-                mlir::SymbolTable::lookupSymbolIn(parentReactor, instanceName);
-            if (!instanceOp) {
-                return emitOpError("instance '@")
-                       << instanceName.getValue() << "' not found";
-            }
-
-            auto instance = dyn_cast<InstanceOp>(instanceOp);
-            if (!instance) {
-                return emitOpError("'@")
-                       << instanceName.getValue() << "' is not an instance";
-            }
-
-            // Find reactor type
-            auto reactorTypeName = instance.getReactorTypeAttr();
-            auto* reactorOp =
-                mlir::SymbolTable::lookupSymbolIn(moduleOp, reactorTypeName);
-            if (!reactorOp) {
-                return emitOpError("reactor '@")
-                       << reactorTypeName.getValue() << "' not found";
-            }
-
-            auto reactor = dyn_cast<ReactorOp>(reactorOp);
-            if (!reactor) {
-                return emitOpError("'@")
-                       << reactorTypeName.getValue() << "' is not a reactor";
-            }
-
-            // Check port exists in reactor's signature
-            if (isSource) {
-                if (reactor.getOutputIndex(portName) < 0) {
-                    return emitOpError("source port '@")
-                           << portName << "' is not an output of reactor '@"
-                           << reactorTypeName.getValue() << "'";
+                return ft.getInput(idx);
+            } else {
+                // Dest self-port: child output collected into this reactor's
+                // output
+                int idx = parentReactor.getOutputIndex(portName);
+                if (idx < 0) {
+                    emitOpError("destination '")
+                        << ref
+                        << "' is not an output port of this reactor";
+                    return nullptr;
                 }
-            } else if (reactor.getInputIndex(portName) < 0) {
-                return emitOpError("destination port '@")
-                       << portName << "' is not an input of reactor '@"
-                       << reactorTypeName.getValue() << "'";
+                return ft.getResult(idx);
             }
         }
 
-        return success();
+        // Nested ref @inst::@port
+        auto instanceName = ref.getRootReference();
+        auto portName = nestedRefs[0].getAttr().getValue();
+
+        // Locate the InstanceOp inside the current reactor
+        auto* instanceOp =
+            mlir::SymbolTable::lookupSymbolIn(parentReactor, instanceName);
+        if (!instanceOp) {
+            emitOpError("instance '@")
+                << instanceName.getValue() << "' not found";
+            return nullptr;
+        }
+
+        auto instance = dyn_cast<InstanceOp>(instanceOp);
+        if (!instance) {
+            emitOpError("'@") << instanceName.getValue()
+                               << "' is not an instance";
+            return nullptr;
+        }
+
+        // Look up the reactor definition that the instance refers to
+        auto* reactorOp = mlir::SymbolTable::lookupSymbolIn(
+            moduleOp,
+            instance.getReactorTypeAttr());
+        if (!reactorOp) {
+            emitOpError("reactor '@")
+                << instance.getReactorType() << "' not found";
+            return nullptr;
+        }
+
+        auto reactor = dyn_cast<ReactorOp>(reactorOp);
+        if (!reactor) {
+            emitOpError("'@") << instance.getReactorType()
+                               << "' is not a reactor";
+            return nullptr;
+        }
+
+        auto ft = mlir::cast<mlir::FunctionType>(reactor.getFunctionType());
+
+        if (isSource) {
+            // Source instance port: an *output* of reactor @inst
+            int idx = reactor.getOutputIndex(portName);
+            if (idx < 0) {
+                emitOpError("source port '@")
+                    << portName << "' is not an output of reactor '@"
+                    << instance.getReactorType() << "'";
+                return nullptr;
+            }
+            return ft.getResult(idx);
+        } else {
+            // Dest instance port: an *input* of reactor @inst
+            int idx = reactor.getInputIndex(portName);
+            if (idx < 0) {
+                emitOpError("destination port '@")
+                    << portName << "' is not an input of reactor '@"
+                    << instance.getReactorType() << "'";
+                return nullptr;
+            }
+            return ft.getInput(idx);
+        }
     };
 
-    if (failed(resolvePortRef(sourceRef, /*isSource=*/true))) return failure();
+    // Resolve both sides - any missing port already emits an error above
+    auto srcType = resolvePortType(sourceRef, /*isSource=*/true);
+    if (!srcType) return failure();
 
-    if (failed(resolvePortRef(destRef, /*isSource=*/false))) return failure();
+    auto dstType = resolvePortType(destRef, /*isSource=*/false);
+    if (!dstType) return failure();
+
+    // Type safety: source and destination ports must have the same type
+    if (srcType != dstType)
+        return emitOpError("connection type mismatch: source port has type ")
+               << srcType << " but destination port has type " << dstType;
 
     return success();
 }
@@ -552,33 +709,6 @@ void ReactorOp::print(OpAsmPrinter &p)
     // Print body
     p << " ";
     p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
-}
-
-//===----------------------------------------------------------------------===//
-// ReactorOp
-//===----------------------------------------------------------------------===//
-
-LogicalResult ReactorOp::verify()
-{
-    auto funcType = mlir::cast<FunctionType>(getFunctionType());
-    auto inputTypes = funcType.getInputs();
-    auto outputTypes = funcType.getResults();
-
-    // Verify input_names count matches input types count
-    if (getInputNames().size() != inputTypes.size()) {
-        return emitOpError("input_names count (")
-               << getInputNames().size() << ") must match input types count ("
-               << inputTypes.size() << ")";
-    }
-
-    // Verify output_names count matches output types count
-    if (getOutputNames().size() != outputTypes.size()) {
-        return emitOpError("output_names count (")
-               << getOutputNames().size() << ") must match output types count ("
-               << outputTypes.size() << ")";
-    }
-
-    return success();
 }
 
 //===----------------------------------------------------------------------===//
@@ -914,13 +1044,13 @@ LogicalResult DelayOp::verify()
         if (nestedRefs.empty()) {
             auto portName = ref.getRootReference().getValue();
             if (isSource) {
-                if (parentReactor.getOutputIndex(portName) < 0)
-                    return emitOpError("source '")
-                           << ref << "' is not an output of this reactor";
-            } else {
                 if (parentReactor.getInputIndex(portName) < 0)
-                    return emitOpError("destination '")
+                    return emitOpError("source '")
                            << ref << "' is not an input of this reactor";
+            } else {
+                if (parentReactor.getOutputIndex(portName) < 0)
+                    return emitOpError("destination '")
+                           << ref << "' is not an output of this reactor";
             }
         } else {
             auto instanceName = ref.getRootReference();

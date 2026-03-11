@@ -3,6 +3,16 @@
 #include "mlir/InitAllPasses.h"
 #include "mlir/Tools/mlir-opt/MlirOptMain.h"
 #include "reactorflow-mlir/Dialect/rflow/IR/Dialect.h"
+#include "reactorflow-mlir/Dialect/rflow/Transforms/Passes.h"
+
+// Expand the generated per-pass registration functions inside the rflow
+// namespace so that registerMLIRRflowPasses() is callable as rflow::...
+namespace mlir {
+namespace rflow {
+#define GEN_PASS_REGISTRATION
+#include "reactorflow-mlir/Dialect/rflow/Transforms/Passes.h.inc"
+} // namespace rflow
+} // namespace mlir
 
 using namespace mlir;
 
@@ -12,6 +22,10 @@ int main(int argc, char* argv[])
 
     registerAllDialects(registry);
     registerAllPasses();
+
+    // Register rflow-specific passes so they are available on the command line,
+    // e.g. --rflow-dump-reactors, --rflow-reactor-graph, --rflow-dce.
+    rflow::registerMLIRRflowPasses();
 
     registry.insert<rflow::RflowDialect>();
 

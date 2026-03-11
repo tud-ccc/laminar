@@ -1,6 +1,7 @@
+// RUN: rflow-opt --verify-diagnostics %s
 // TEST: TimerOp — Negative offset
-// expect error: timer offset cannot be negative, got -1
 
 rflow.reactor @Test() {
+    // expected-error @below {{timer offset cannot be negative, got -1}}
     rflow.timer @t(-1 sec, 1 sec)
 }

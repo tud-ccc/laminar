@@ -16,7 +16,7 @@ from lit.llvm.subst import FindTool
 # Configuration file for the 'lit' test runner.
 
 # name: The name of this test suite.
-config.name = 'dfg-mlir'
+config.name = 'rflow-mlir'
 
 config.test_format = lit.formats.ShTest(not llvm_config.use_lit_shell)
 
@@ -26,7 +26,7 @@ config.suffixes = ['.mlir']
 # test_source_root: The root path where tests are located.
 config.test_source_root = os.path.dirname(__file__)
 # test_exec_root: The root path where tests should be run.
-config.test_exec_root = os.path.join(config.dfg_obj_root, 'test')
+config.test_exec_root = os.path.join(config.rflow_obj_root, 'test')
 
 # excludes: A list of directories to exclude from the testsuite. The 'Inputs'
 # subdirectories contain auxiliary inputs for various tests in their parent
@@ -41,11 +41,11 @@ llvm_config.with_system_environment(['HOME', 'INCLUDE', 'LIB', 'TMP', 'TEMP'])
 llvm_config.use_default_substitutions()
 
 # Tweak the PATH to include the tools dir.
-config.dfg_tools_dir = os.path.join(config.dfg_obj_root, 'bin')
+config.rflow_tools_dir = os.path.join(config.rflow_obj_root, 'bin')
 llvm_config.with_environment('PATH', config.llvm_tools_dir, append_path=True)
-llvm_config.with_environment('PATH', config.dfg_tools_dir, append_path=True)
+llvm_config.with_environment('PATH', config.rflow_tools_dir, append_path=True)
 
-tool_dirs = [config.dfg_tools_dir, config.llvm_tools_dir]
-tools = ['dfg-opt']
+tool_dirs = [config.rflow_tools_dir, config.llvm_tools_dir]
+tools = ['rflow-opt']
 
 llvm_config.add_tool_substitutions(tools, tool_dirs)

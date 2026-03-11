@@ -47,54 +47,6 @@ def RflowReactorGraphPass : Pass<"rflow-reactor-graph"> {
 }
 
 //===----------------------------------------------------------------------===//
-// RflowConnectionTypeCheckPass
-//===----------------------------------------------------------------------===//
-
-def RflowConnectionTypeCheckPass : Pass<"rflow-connection-type-check"> {
-    let summary = "Check that connection source and destination port types match";
-    
-    let description = [{
-        This pass verifies type safety of all rflow.connection operations.
-        For each connection, it resolves the actual MLIR type of the source
-        port and the destination port, and reports an error if they differ.
-        
-        This catches type mismatches that cross reactor boundaries, e.g.:
-        
-        ```
-        rflow.reactor @Producer() -> (%out: i32) { ... }
-        rflow.reactor @Consumer(%in: f64) -> () { ... }
-        rflow.reactor @Main() {
-          ...
-          rflow.connection @p::@out -> @c::@in   // ERROR: i32 vs f64
-        }
-        ```
-    }];
-    
-    let constructor = "mlir::rflow::createConnectionTypeCheckPass()";
-}
-
-//===----------------------------------------------------------------------===//
-// RflowCyclicDependencyCheckPass
-//===----------------------------------------------------------------------===//
-
-def RflowCyclicDependencyCheckPass : Pass<"rflow-cyclic-dependency-check"> {
-    let summary = "Detect cyclic dependencies between reactor instances";
-    
-    let description = [{
-        This pass builds a directed graph of reactor instance connections
-        and checks for cycles using DFS. A cycle indicates a causality
-        loop that could cause deadlock at runtime.
-        
-        Example error:
-```
-        error: cyclic dependency detected: @a -> @b -> @a
-```
-    }];
-    
-    let constructor = "mlir::rflow::createCyclicDependencyCheckPass()";
-}
-
-//===----------------------------------------------------------------------===//
 // RflowDeadCodeEliminationPass
 //===----------------------------------------------------------------------===//
 

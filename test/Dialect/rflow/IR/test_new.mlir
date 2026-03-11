@@ -1,3 +1,4 @@
+// RUN: rflow-opt %s
 rflow.reactor @Sender() -> i32 {
     rflow.timer @t(0, 1 sec)
     
