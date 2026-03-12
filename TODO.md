@@ -7,6 +7,8 @@
 - [ ] Most importantly, write comments all the time!
 - [ ] Follow the naming and programming convention as `dfg-mlir`.
 - [x] Some of your transformations should go to verifier in `Ops.cpp`. (I'll check later)
+- [ ] Some operations can be implemented more compact
+  - [ ] For instance, `elapsed_logical` and `elapsed_physical` can be implemented as `elapsed` with an attribute and similar
 
 ## Tests
 
@@ -25,4 +27,34 @@
 - [ ] `DCE` can be implemented as canonicalization, check how MLIR does it
 - [ ] `DumpReactors` should be implemented as `Translation`
 
-## Next remote meeting?
+## Expected IR
+
+I don't think `input` and `output` operations are needed, the trigger of input can be simply encoded in the input list?
+
+```
+rflow.reactor @Sender() -> (%out: i32)
+{
+  rflow.timer @t(0, 1 sec)
+  %value = rflow.reaction @send() -> i32
+  {
+    %cst0 = arith.constant 0 : i32
+    rflow.yield %c : i32
+  } {triggers = [@t]}
+  rflow.output %value to %out : i32
+}
+rflow.reactor @Receiver(%in: i32)
+{
+  rflow.timer @t(0, 1 sec)
+  rflow.reaction @receive(%in)
+  {
+    rflow.print %in : i32
+  }
+}
+// Think about how to make sure there is only one main reactor as top graph
+rflow.reactor @Main()
+{
+  // I found @ReactorName as @ReactionName very confusing
+  %data = rflow.instance @send of @Sender() : () -> i32
+  rflow.instance @receive of @Receiver : (%data) -> ()
+}
+```
