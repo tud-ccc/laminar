@@ -10,6 +10,7 @@
 - [x] Some of your transformations should go to verifier in `Ops.cpp`. (I'll check later)
 - [ ] Some operations can be implemented more compact
   - [ ] For instance, `elapsed_logical` and `elapsed_physical` can be implemented as `elapsed` with an attribute and similar
+  - [ ] New trigger operation, put startup/timer/shutdown into one operation with enums attributes.
 
 ## Tests
 
@@ -35,12 +36,15 @@ I don't think `input` and `output` operations are needed, the trigger of input c
 ``` SSA (Single Static Assignment)
 rflow.reactor @Sender() -> (%out: !rflow.output<i32>)
 {
-  rflow.timer @t(0, 1 sec)
+  rflow.trigger @Init startup
+  rflow.trigger @Timer timer (0, 1 sec)
+  rflow.trigger @End shutdown
+  // rflow.timer @t(0, 1 sec)
   %value = rflow.reaction @send() -> i32
   {
     %cst0 = arith.constant 0 : i32
     rflow.yield %c : i32 // check scf.yield
-  } {triggers = [@t]}
+  } {triggers = [@Timer]}
   rflow.output %value to %out : i32 // check dfg
 }
 rflow.reactor @Receiver(%in: !rflow.input<i32>)
