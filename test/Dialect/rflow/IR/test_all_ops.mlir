@@ -25,11 +25,11 @@
 //
 // ===================================================================
 
-// -------------------------------------------------------------------
+// ===================================================================
 // Reactor 1: Claim testing – Syntax variations for various claim operations
 // Cover: reactor[1], timer[7], startup[12], shutdown[13],
 //        state[10], action[11], parameter[29], input[3], output[4]
-// -------------------------------------------------------------------
+// ===================================================================
 
 rflow.reactor @Declarations(%in1: i32, %in2: f64) -> (%out1: i32, %out2: f64) {
 
@@ -73,10 +73,10 @@ rflow.reactor @Declarations(%in1: i32, %in2: f64) -> (%out1: i32, %out2: f64) {
     } {triggers = [@init]}
 }
 
-// -------------------------------------------------------------------
+// ===================================================================
 // Reactor 2: Sender — Output value and return mechanism
 // Cover: reactor[1], timer[7], reaction[8], return[9] (with value)
-// -------------------------------------------------------------------
+// ===================================================================
 
 rflow.reactor @Sender() -> (%out: i32) {
     rflow.timer @t(0, 1 sec)
@@ -89,14 +89,14 @@ rflow.reactor @Sender() -> (%out: i32) {
     } {triggers = [@t]}
 }
 
-// -------------------------------------------------------------------
+// ===================================================================
 // Reactor 3: Receiver — Status Operations, Time Queries, Print/Assert/Log
 // Cover: reactor[1], state[10], timer[7], reaction[8],
 //        load[15], store[16], print[24], log[26], assert[25],
 //        cast[27], get_time[20], tag[21], elapsed_logical[22],
 //        elapsed_physical[23], present[18], request_stop[28],
 //        return[9] (without value)
-// -------------------------------------------------------------------
+// ===================================================================
 
 rflow.reactor @Receiver(%in: i32) {
     rflow.state @count : i32 = 0
@@ -170,11 +170,11 @@ rflow.reactor @Receiver(%in: i32) {
     } {triggers = [@in]}
 }
 
-// -------------------------------------------------------------------
+// ===================================================================
 // Reactor 4: Action testing — Scheduling and responding to actions
 // Cover: reactor[1], action[11], timer[7], reaction[8],
 //        schedule[17], present_action[19], load[15] (read action)
-// -------------------------------------------------------------------
+// ===================================================================
 
 rflow.reactor @ActionUser() {
     rflow.action @a logical : i32
@@ -204,10 +204,10 @@ rflow.reactor @ActionUser() {
     } {triggers = [@a]}
 }
 
-// -------------------------------------------------------------------
+// ===================================================================
 // Reactor 5: SetOp testing — Setting output values through reaction effects
 // Cover: set[14]
-// -------------------------------------------------------------------
+// ===================================================================
 
 rflow.reactor @SetUser() -> (%out: i32) {
     rflow.timer @t(0, 1 sec)
@@ -222,10 +222,10 @@ rflow.reactor @SetUser() -> (%out: i32) {
     } {triggers = [@t], effects = [@out]}
 }
 
-// -------------------------------------------------------------------
+// ===================================================================
 // Reactor 6: Multi-return value reaction
 // Cover: reaction[8] Multi-return, return[9] Multi-return
-// -------------------------------------------------------------------
+// ===================================================================
 
 rflow.reactor @MultiOutput() -> (%a: i32, %b: f64) {
     rflow.timer @t(0, 1 sec)
@@ -239,10 +239,10 @@ rflow.reactor @MultiOutput() -> (%a: i32, %b: f64) {
     } {triggers = [@t]}
 }
 
-// -------------------------------------------------------------------
+// ===================================================================
 // Reactor 7: Main reactor — Connection and Instantiation
 // Cover: reactor[1], instance[2], connection[5], delay[6]
-// -------------------------------------------------------------------
+// ===================================================================
 
 rflow.reactor @Main() {
     // [2] InstanceOp — different reactors with different ports

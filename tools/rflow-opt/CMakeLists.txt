@@ -20,6 +20,4 @@ target_link_libraries(${PROJECT_NAME}
 
     MLIROptLib
     MLIRTransforms
-    MLIRRegisterAllDialects
-    MLIRRegisterAllPasses
 )
