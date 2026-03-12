@@ -4,6 +4,7 @@
 
 ## Dialect design
 
+- [ ] Rebase to LLVM-21.1.8 (`git checkout llvmorg-21.1.8`)
 - [ ] Most importantly, write comments all the time!
 - [ ] Follow the naming and programming convention as `dfg-mlir`.
 - [x] Some of your transformations should go to verifier in `Ops.cpp`. (I'll check later)
@@ -13,7 +14,7 @@
 ## Tests
 
 - [ ] Double check the test files, make sure it follows the latest syntax
-- [ ] Check how LIT test work in llvm repository
+- [ ] Check how LIT test work in llvm repository (Ask ChatGPT)
   - [ ] merge error tests into one with LIT check
   - [ ] change the name of test files to highlight the meaning of the test, e.g. remove the `test_` prefix
 - [ ] And maybe, update the tests following that rules
@@ -24,30 +25,31 @@
 - [x] As above, think about rewriting the current transformations into verifier, transformation should `TRANSFORM` code!
 - [x] Passes should always has its own file (folder for conversions), the current structure is really against the practical manner.
 - [ ] `Passes.cpp` no need to exist
-- [ ] `DCE` can be implemented as canonicalization, check how MLIR does it
-- [ ] `DumpReactors` should be implemented as `Translation`
+- [ ] `DCE` can be implemented as canonicalization, check how MLIR does it (`getCanonicalizationPatterns()`)
+- [ ] `DumpReactors` should be implemented as `Translation` (check `lib/Target`)
 
 ## Expected IR
 
 I don't think `input` and `output` operations are needed, the trigger of input can be simply encoded in the input list?
 
-```
-rflow.reactor @Sender() -> (%out: i32)
+``` SSA (Single Static Assignment)
+rflow.reactor @Sender() -> (%out: !rflow.output<i32>)
 {
   rflow.timer @t(0, 1 sec)
   %value = rflow.reaction @send() -> i32
   {
     %cst0 = arith.constant 0 : i32
-    rflow.yield %c : i32
+    rflow.yield %c : i32 // check scf.yield
   } {triggers = [@t]}
-  rflow.output %value to %out : i32
+  rflow.output %value to %out : i32 // check dfg
 }
-rflow.reactor @Receiver(%in: i32)
+rflow.reactor @Receiver(%in: !rflow.input<i32>)
 {
   rflow.timer @t(0, 1 sec)
   rflow.reaction @receive(%in)
   {
-    rflow.print %in : i32
+    %read = rflow.input/read %in : i32
+    rflow.print %read : i32
   }
 }
 // Think about how to make sure there is only one main reactor as top graph
