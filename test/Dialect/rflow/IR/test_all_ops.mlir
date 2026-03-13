@@ -23,28 +23,28 @@
 //  [14] rflow.set              [29] rflow.parameter
 //  [15] rflow.load
 //
-// ===================================================================
+// 
 
-// ===================================================================
+// 
 // Reactor 1: Claim testing – Syntax variations for various claim operations
 // Cover: reactor[1], timer[7], startup[12], shutdown[13],
 //        state[10], action[11], parameter[29], input[3], output[4]
-// ===================================================================
+// 
 
 rflow.reactor @Declarations(%in1: i32, %in2: f64) -> (%out1: i32, %out2: f64) {
 
     // [7] TimerOp — Different time units
-    rflow.timer @t_sec(0, 1 sec)
-    rflow.timer @t_msec(100 msec, 500 msec)
-    rflow.timer @t_usec(0, 1000 usec)
-    rflow.timer @t_nsec(0, 1000000 nsec)
-    rflow.timer @t_oneshot(5 sec, 0)
+    rflow.trigger @t_sec timer(0, 1 sec)
+    rflow.trigger @t_msec timer(100 msec, 500 msec)
+    rflow.trigger @t_usec timer(0, 1000 usec)
+    rflow.trigger @t_nsec timer(0, 1000000 nsec)
+    rflow.trigger @t_oneshot timer(5 sec, 0)
 
     // [12] StartupOp
-    rflow.startup @init
+    rflow.trigger @init startup
 
     // [13] ShutdownOp
-    rflow.shutdown @cleanup
+    rflow.trigger @cleanup shutdown
 
     // [10] StateOp — With/without initial values
     rflow.state @counter : i32 = 0
@@ -79,7 +79,7 @@ rflow.reactor @Declarations(%in1: i32, %in2: f64) -> (%out1: i32, %out2: f64) {
 // ===================================================================
 
 rflow.reactor @Sender() -> (%out: i32) {
-    rflow.timer @t(0, 1 sec)
+    rflow.trigger @t timer(0, 1 sec)
     rflow.output @out : i32
 
     // [8] ReactionOp + [9] ReturnOp — with return value
@@ -100,7 +100,7 @@ rflow.reactor @Sender() -> (%out: i32) {
 
 rflow.reactor @Receiver(%in: i32) {
     rflow.state @count : i32 = 0
-    rflow.timer @t(0, 1 sec)
+    rflow.trigger @t timer(0, 1 sec)
     rflow.input @in : i32
 
     // Reaction 1: State read/write + printing + logging + type conversion
@@ -148,10 +148,10 @@ rflow.reactor @Receiver(%in: i32) {
         %time, %micro = rflow.tag : i64, i32
 
         // [22] ElapsedLogicalOp
-        %el = rflow.elapsed_logical : i64
+        %el = rflow.elapsed logical : i64
 
         // [23] ElapsedPhysicalOp
-        %ep = rflow.elapsed_physical : i64
+        %ep = rflow.elapsed physical : i64
 
         rflow.print %lt, %pt : i64, i64
 
@@ -179,7 +179,7 @@ rflow.reactor @Receiver(%in: i32) {
 rflow.reactor @ActionUser() {
     rflow.action @a logical : i32
     rflow.action @b physical
-    rflow.timer @t(0, 1 sec)
+    rflow.trigger @t timer(0, 1 sec)
 
     // Reaction: schedule action with payload
     rflow.reaction @trigger_action() {
@@ -196,7 +196,7 @@ rflow.reactor @ActionUser() {
     // Reaction: Respond to action
     rflow.reaction @handle_action() {
         // [19] PresentActionOp — Check if the action is triggered
-        %has = rflow.present_action @a : i1
+        %has = rflow.present @a : i1
         // [15] LoadOp — read action value
         %val = rflow.load @a : i32
         rflow.print %val : i32
@@ -210,7 +210,7 @@ rflow.reactor @ActionUser() {
 // ===================================================================
 
 rflow.reactor @SetUser() -> (%out: i32) {
-    rflow.timer @t(0, 1 sec)
+    rflow.trigger @t timer (0, 1 sec)
     rflow.output @out : i32
 
     // SetOp through reaction block argument receives the output port as an effect
@@ -228,7 +228,7 @@ rflow.reactor @SetUser() -> (%out: i32) {
 // ===================================================================
 
 rflow.reactor @MultiOutput() -> (%a: i32, %b: f64) {
-    rflow.timer @t(0, 1 sec)
+    rflow.trigger @t timer (0, 1 sec)
     rflow.output @a : i32
     rflow.output @b : f64
 
@@ -260,5 +260,5 @@ rflow.reactor @Main() {
     rflow.connection @sender::@out -> @receiver::@in
 
     // [6] DelayOp — Delayed connection
-    rflow.delay @set_user::@out -> @receiver::@in after = 1000000000
+    rflow.connection @set_user::@out -> @receiver::@in after = 1000000000
 }

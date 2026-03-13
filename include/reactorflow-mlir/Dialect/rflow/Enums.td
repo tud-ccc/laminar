@@ -15,14 +15,36 @@ include "reactorflow-mlir/Dialect/rflow/IR/Dialect.td"
 //===----------------------------------------------------------------------===//
 
 def Rflow_TimeUnitAttr : I64EnumAttr<"TimeUnit", "Time unit for Lingua Franca", [
-    I64EnumAttrCase<"nsec", 0, "nsec">,
-    I64EnumAttrCase<"usec", 1, "usec">,
-    I64EnumAttrCase<"msec", 2, "msec">,
-    I64EnumAttrCase<"sec",  3, "sec">,
-    I64EnumAttrCase<"min",  4, "min">,
-    I64EnumAttrCase<"hour", 5, "hour">,
-    I64EnumAttrCase<"day",  6, "day">,
-    I64EnumAttrCase<"week", 7, "week">
+    I64EnumAttrCase<"Nanosecond",  0, "nsec">,
+    I64EnumAttrCase<"Microsecond", 1, "usec">,
+    I64EnumAttrCase<"Millisecond", 2, "msec">,
+    I64EnumAttrCase<"Second",      3, "sec">,
+    I64EnumAttrCase<"Minute",      4, "min">,
+    I64EnumAttrCase<"Hour",        5, "hour">,
+    I64EnumAttrCase<"Day",         6, "day">,
+    I64EnumAttrCase<"Week",        7, "week">
+]> {
+    let cppNamespace = "::mlir::rflow";
+}
+
+//===----------------------------------------------------------------------===//
+// TimeKind Enum
+//===----------------------------------------------------------------------===//
+
+def Rflow_TimeKindAttr : I64EnumAttr<"TimeKind", "Logical or physical time", [
+    I64EnumAttrCase<"logical",  0, "logical">,
+    I64EnumAttrCase<"physical", 1, "physical">
+]> {
+    let cppNamespace = "::mlir::rflow";
+}
+//===----------------------------------------------------------------------===//
+// TriggerKind Enum
+//===----------------------------------------------------------------------===//
+
+def Rflow_TriggerKindAttr : I64EnumAttr<"TriggerKind", "Kind of reactor trigger", [
+    I64EnumAttrCase<"startup",  0, "startup">,
+    I64EnumAttrCase<"timer",    1, "timer">,
+    I64EnumAttrCase<"shutdown", 2, "shutdown">
 ]> {
     let cppNamespace = "::mlir::rflow";
 }

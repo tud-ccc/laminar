@@ -13,7 +13,7 @@
 // Expected error: returns 0 values but reaction '@send' expects 1 return values
 //
 // rflow.reactor @TestReturn1() {
-//     rflow.timer @t(0, 1 sec)
+//     rflow.trigger @t timer (0, 1 sec)
 //     rflow.reaction @send() -> i32 {
 //         rflow.return
 //     } {triggers = [@t]}
@@ -23,7 +23,7 @@
 // Expected error: return value #0 type mismatch: got f32 but reaction '@send' expects i32
 //
 // rflow.reactor @TestReturn2() {
-//     rflow.timer @t(0, 1 sec)
+//     rflow.trigger @t timer (0, 1 sec)
 //     rflow.reaction @send() -> i32 {
 //         %c = arith.constant 3.14 : f32
 //         rflow.return %c : f32
@@ -34,7 +34,7 @@
 // Expected error: returns 1 values but reaction '@handle' expects 0 return values
 //
 // rflow.reactor @TestReturn3() {
-//     rflow.timer @t(0, 1 sec)
+//     rflow.trigger @t timer (0, 1 sec)
 //     rflow.reaction @handle() {
 //         %c = arith.constant 42 : i32
 //         rflow.return %c : i32
@@ -45,14 +45,14 @@
 // Expected error: timer offset cannot be negative, got -1
 //
 // rflow.reactor @TestTimer1() {
-//     rflow.timer @t(-1 sec, 1 sec)
+//     rflow.trigger @t timer (-1 sec, 1 sec)
 // }
 
 // ==== TEST 5: TimerOp — negative period ====
 // Expected error: timer period cannot be negative, got -5
 //
 // rflow.reactor @TestTimer2() {
-//     rflow.timer @t(0, -5 sec)
+//     rflow.trigger @t timer (0, -5 sec)
 // }
 
 // ==== TEST 6: SetOp — used outside a reaction ====
@@ -64,16 +64,16 @@
 // Expected error: has multiple startup triggers (at most one allowed)
 //
 // rflow.reactor @TestStartup() {
-//     rflow.startup @init1
-//     rflow.startup @init2
+//     rflow.trigger @init1 startup
+//     rflow.trigger @init2 startup
 // }
 
 // ==== TEST 8: ShutdownOp — duplicate shutdown ====
 // Expected error: has multiple shutdown triggers (at most one allowed)
 //
 // rflow.reactor @TestShutdown() {
-//     rflow.shutdown @cleanup1
-//     rflow.shutdown @cleanup2
+//     rflow.trigger @cleanup1 shutdown
+//     rflow.trigger @cleanup2 shutdown
 // }
 
 // ==== TEST 9: DelayOp — negative delay ====
@@ -95,8 +95,8 @@
 // ===================================================================
 
 rflow.reactor @Sender() -> (%out: i32) {
-    rflow.timer @t(0, 1 sec)
-    rflow.startup @init
+    rflow.trigger @t timer (0, 1 sec)
+    rflow.trigger @init startup
     
     rflow.reaction @send() -> i32 {
         %c = arith.constant 42 : i32
@@ -105,9 +105,9 @@ rflow.reactor @Sender() -> (%out: i32) {
 }
 
 rflow.reactor @Receiver(%in: i32) {
-    rflow.timer @t(0, 1 sec)
+    rflow.trigger @t timer (0, 1 sec)
     rflow.state @count : i32 = 0
-    rflow.shutdown @cleanup
+    rflow.trigger @cleanup shutdown
     
     rflow.reaction @handle(%val: i32) {
         rflow.return

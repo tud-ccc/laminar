@@ -4,6 +4,6 @@
 
 rflow.reactor @Test() {
      // expected-error @below {{reactor '@Test' has multiple startup triggers (at most one allowed)}}
-    rflow.startup @init1
-    rflow.startup @init2
+    rflow.trigger @init1 startup
+    rflow.trigger @init2 startup
 }

@@ -104,16 +104,20 @@ private:
                 llvm::outs() << " = " << init;
             llvm::outs() << "\n";
 
-        } else if (auto timer = dyn_cast<TimerOp>(&op)) {
-            // Print timer with human-readable time units where non-default.
-            llvm::outs() << "  Timer: @" << timer.getSymName() << "(";
-            llvm::outs() << timer.getOffset();
-            if (timer.getOffsetUnit() != TimeUnit::nsec)
-                llvm::outs() << " " << timer.getOffsetUnit();
-            llvm::outs() << ", " << timer.getPeriod();
-            if (timer.getPeriodUnit() != TimeUnit::nsec)
-                llvm::outs() << " " << timer.getPeriodUnit();
-            llvm::outs() << ")\n";
+        } else if (auto trigger = dyn_cast<TriggerOp>(&op)) {
+            llvm::outs() << "  Trigger: @" << trigger.getSymName()
+                        << " " << trigger.getKind();
+            if (trigger.getKind() == TriggerKind::timer) {
+                llvm::outs() << "(";
+                llvm::outs() << trigger.getOffset().value_or(0);
+                if (trigger.getOffsetUnit().value_or(TimeUnit::Nanosecond) != TimeUnit::Nanosecond)
+                    llvm::outs() << " " << trigger.getOffsetUnit();
+                llvm::outs() << ", " << trigger.getPeriod().value_or(0);
+                if (trigger.getPeriodUnit().value_or(TimeUnit::Nanosecond) != TimeUnit::Nanosecond)
+                    llvm::outs() << " " << trigger.getPeriodUnit();
+                llvm::outs() << ")";
+            }
+            llvm::outs() << "\n";
 
         } else if (auto action = dyn_cast<ActionOp>(&op)) {
             llvm::outs() << "  Action: @" << action.getSymName()
@@ -177,5 +181,14 @@ std::unique_ptr<Pass> createDumpReactorsPass()
     return std::make_unique<DumpReactorsPass>();
 }
 
+} // namespace rflow
+} // namespace mlir
+
+// Pass registration for all rflow transforms.
+// Placed here after Passes.cpp was removed; must be at namespace scope.
+namespace mlir {
+namespace rflow {
+#define GEN_PASS_REGISTRATION
+#include "reactorflow-mlir/Dialect/rflow/Transforms/Passes.h.inc"
 } // namespace rflow
 } // namespace mlir

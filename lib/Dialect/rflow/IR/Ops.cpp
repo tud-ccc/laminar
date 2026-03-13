@@ -516,6 +516,14 @@ LogicalResult ReactorOp::verify()
 
 LogicalResult ConnectionOp::verify()
 {
+    // Verify optional 'after' delay is non-negative
+    if (getAfter()) {
+        int64_t after = static_cast<int64_t>(*getAfter());
+        if (after < 0)
+            return emitOpError("delay 'after' value cannot be negative, got ")
+                   << after;
+    }
+
     auto sourceRef = getSourceAttr();
     auto destRef = getDestinationAttr();
 
@@ -870,7 +878,7 @@ LogicalResult ReturnOp::verify()
 }
 
 //===----------------------------------------------------------------------===//
-// TimerOp - Custom Parser/Printer
+// TimerOp - Time parsing helpers
 //===----------------------------------------------------------------------===//
 
 // Helper to convert string to TimeUnit enum
@@ -878,27 +886,27 @@ static std::optional<TimeUnit> parseTimeUnit(StringRef unit)
 {
     // Nanoseconds
     if (unit == "ns" || unit == "nsec" || unit == "nsecs")
-        return TimeUnit::nsec;
+        return TimeUnit::Nanosecond;
     // Microseconds
     if (unit == "us" || unit == "usec" || unit == "usecs")
-        return TimeUnit::usec;
+        return TimeUnit::Microsecond;
     // Milliseconds
     if (unit == "ms" || unit == "msec" || unit == "msecs")
-        return TimeUnit::msec;
+        return TimeUnit::Millisecond;
     // Seconds
     if (unit == "s" || unit == "sec" || unit == "secs" || unit == "second"
         || unit == "seconds")
-        return TimeUnit::sec;
+        return TimeUnit::Second;
     // Minutes
     if (unit == "min" || unit == "minute" || unit == "mins"
         || unit == "minutes")
-        return TimeUnit::min;
+        return TimeUnit::Minute;
     // Hours
-    if (unit == "h" || unit == "hour" || unit == "hours") return TimeUnit::hour;
+    if (unit == "h" || unit == "hour" || unit == "hours") return TimeUnit::Hour;
     // Days
-    if (unit == "d" || unit == "day" || unit == "days") return TimeUnit::day;
+    if (unit == "d" || unit == "day" || unit == "days") return TimeUnit::Day;
     // Weeks
-    if (unit == "week" || unit == "weeks") return TimeUnit::week;
+    if (unit == "week" || unit == "weeks") return TimeUnit::Week;
 
     return std::nullopt; // Invalid unit
 }
@@ -925,7 +933,7 @@ parseTimeValue(OpAsmParser &parser, int64_t &value, TimeUnit &unit)
         unit = *parsedUnit;
     } else {
         // Default unit is nanoseconds
-        unit = TimeUnit::nsec;
+        unit = TimeUnit::Nanosecond;
     }
 
     return success();
@@ -935,173 +943,133 @@ parseTimeValue(OpAsmParser &parser, int64_t &value, TimeUnit &unit)
 static void printTimeValue(OpAsmPrinter &p, int64_t value, TimeUnit unit)
 {
     p << value;
-    if (unit != TimeUnit::nsec) p << " " << stringifyTimeUnit(unit);
+    if (unit != TimeUnit::Nanosecond) p << " " << stringifyTimeUnit(unit);
 }
 
-ParseResult TimerOp::parse(OpAsmParser &parser, OperationState &result)
+
+//===----------------------------------------------------------------------===//
+// TriggerOp - Custom Parser/Printer
+//===----------------------------------------------------------------------===//
+
+ParseResult TriggerOp::parse(OpAsmParser &parser, OperationState &result)
 {
     StringAttr nameAttr;
-    int64_t offsetValue, periodValue;
-    TimeUnit offsetUnit, periodUnit;
 
-    // Parse timer name: @name
+    // Parse trigger name: @name
     if (parser.parseSymbolName(
             nameAttr,
             mlir::SymbolTable::getSymbolAttrName(),
             result.attributes))
         return failure();
 
-    // Parse (offset, period)
-    if (parser.parseLParen()) return failure();
+    // Parse kind: startup | timer | shutdown
+    StringRef kindStr;
+    if (parser.parseKeyword(&kindStr)) return failure();
 
-    if (parseTimeValue(parser, offsetValue, offsetUnit)) return failure();
+    std::optional<TriggerKind> kind;
+    if (kindStr == "startup")       kind = TriggerKind::startup;
+    else if (kindStr == "timer")    kind = TriggerKind::timer;
+    else if (kindStr == "shutdown") kind = TriggerKind::shutdown;
+    else
+        return parser.emitError(parser.getCurrentLocation(),
+            "expected 'startup', 'timer', or 'shutdown'");
 
-    if (parser.parseComma()) return failure();
+    result.addAttribute("kind", TriggerKindAttr::get(parser.getContext(), *kind));
 
-    if (parseTimeValue(parser, periodValue, periodUnit)) return failure();
+    // Timer kind: parse optional (offset, period)
+    if (*kind == TriggerKind::timer) {
+        if (parser.parseLParen()) return failure();
 
-    if (parser.parseRParen()) return failure();
+        int64_t offsetValue, periodValue;
+        TimeUnit offsetUnit, periodUnit;
 
-    // Add attributes
-    result.addAttribute(
-        "offset",
-        parser.getBuilder().getI64IntegerAttr(offsetValue));
-    result.addAttribute(
-        "period",
-        parser.getBuilder().getI64IntegerAttr(periodValue));
-    result.addAttribute(
-        "offset_unit",
-        TimeUnitAttr::get(parser.getContext(), offsetUnit));
-    result.addAttribute(
-        "period_unit",
-        TimeUnitAttr::get(parser.getContext(), periodUnit));
+        if (parseTimeValue(parser, offsetValue, offsetUnit)) return failure();
+        if (parser.parseComma()) return failure();
+        if (parseTimeValue(parser, periodValue, periodUnit)) return failure();
 
-    // Parse optional attributes
+        if (parser.parseRParen()) return failure();
+
+        result.addAttribute("offset",
+            parser.getBuilder().getI64IntegerAttr(offsetValue));
+        result.addAttribute("period",
+            parser.getBuilder().getI64IntegerAttr(periodValue));
+        result.addAttribute("offset_unit",
+            TimeUnitAttr::get(parser.getContext(), offsetUnit));
+        result.addAttribute("period_unit",
+            TimeUnitAttr::get(parser.getContext(), periodUnit));
+    }
+
     if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
         return failure();
 
     return success();
 }
 
-void TimerOp::print(OpAsmPrinter &p)
+void TriggerOp::print(OpAsmPrinter &p)
 {
-    p << " @" << getSymName();
-    p << "(";
-    printTimeValue(p, getOffset(), getOffsetUnit());
-    p << ", ";
-    printTimeValue(p, getPeriod(), getPeriodUnit());
-    p << ")";
+    p << " @" << getSymName() << " " << getKind();
 
-    // Print optional attributes (excluding known ones)
+    if (getKind() == TriggerKind::timer) {
+        p << "(";
+        printTimeValue(p, getOffset().value_or(0), getOffsetUnit().value_or(TimeUnit::Nanosecond));
+        p << ", ";
+        printTimeValue(p, getPeriod().value_or(0), getPeriodUnit().value_or(TimeUnit::Nanosecond));
+        p << ")";
+    }
+
     SmallVector<StringRef> elidedAttrs =
-        {"sym_name", "offset", "period", "offset_unit", "period_unit"};
+        {"sym_name", "kind", "offset", "period", "offset_unit", "period_unit"};
     p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
 }
 
 //===----------------------------------------------------------------------===//
-// TimerOp
+// TriggerOp
 //===----------------------------------------------------------------------===//
 
-LogicalResult TimerOp::verify()
+LogicalResult TriggerOp::verify()
 {
-    int64_t offset = static_cast<int64_t>(getOffset());
-    int64_t period = static_cast<int64_t>(getPeriod());
+    auto reactor = getOperation()->getParentOfType<ReactorOp>();
+    if (!reactor) return emitOpError("must be inside a reactor");
 
-    if (offset < 0)
-        return emitOpError("timer offset cannot be negative, got ") << offset;
-
-    if (period < 0)
-        return emitOpError("timer period cannot be negative, got ") << period;
-
-    return success();
-}
-
-//===----------------------------------------------------------------------===//
-// DelayOp
-//===----------------------------------------------------------------------===//
-
-LogicalResult DelayOp::verify()
-{
-    // Verify 'after' delay is non-negative
-    int64_t after = static_cast<int64_t>(getAfter());
-    if (after < 0) {
-        return emitOpError("delay 'after' value cannot be negative, got ")
-               << after;
+    // Timer: offset and period must be non-negative
+    if (getKind() == TriggerKind::timer) {
+        int64_t offset = static_cast<int64_t>(*getOffset());
+        int64_t period = static_cast<int64_t>(*getPeriod());
+        if (!getOffset() || !getPeriod())
+            return emitOpError("timer trigger requires offset and period");
+        if (offset < 0)
+            return emitOpError("timer offset cannot be negative, got ") << offset;
+        if (period < 0)
+            return emitOpError("timer period cannot be negative, got ") << period;
     }
 
-    // Must be inside a reactor
-    auto parentReactor = getOperation()->getParentOfType<ReactorOp>();
-    if (!parentReactor) return emitOpError("must be inside a reactor");
+    // Startup: at most one per reactor
+    if (getKind() == TriggerKind::startup) {
+        int count = 0;
+        reactor.getBody().walk([&](TriggerOp t) {
+            if (t.getKind() == TriggerKind::startup) ++count;
+        });
+        if (count > 1)
+            return emitOpError("reactor '@")
+                   << reactor.getSymName()
+                   << "' has multiple startup triggers (at most one allowed)";
+    }
 
-    auto moduleOp = getOperation()->getParentOfType<mlir::ModuleOp>();
-    if (!moduleOp) return emitOpError("must be inside a module");
-
-    // Reuse the same port resolution logic as ConnectionOp
-    auto resolvePortRef = [&](SymbolRefAttr ref,
-                              bool isSource) -> LogicalResult {
-        auto nestedRefs = ref.getNestedReferences();
-
-        if (nestedRefs.empty()) {
-            auto portName = ref.getRootReference().getValue();
-            if (isSource) {
-                if (parentReactor.getInputIndex(portName) < 0)
-                    return emitOpError("source '")
-                           << ref << "' is not an input of this reactor";
-            } else {
-                if (parentReactor.getOutputIndex(portName) < 0)
-                    return emitOpError("destination '")
-                           << ref << "' is not an output of this reactor";
-            }
-        } else {
-            auto instanceName = ref.getRootReference();
-            auto portName = nestedRefs[0].getAttr().getValue();
-
-            auto* instanceOp =
-                mlir::SymbolTable::lookupSymbolIn(parentReactor, instanceName);
-            if (!instanceOp)
-                return emitOpError("instance '@")
-                       << instanceName.getValue() << "' not found";
-
-            auto instance = dyn_cast<InstanceOp>(instanceOp);
-            if (!instance)
-                return emitOpError("'@")
-                       << instanceName.getValue() << "' is not an instance";
-
-            auto reactorTypeName = instance.getReactorTypeAttr();
-            auto* reactorOp =
-                mlir::SymbolTable::lookupSymbolIn(moduleOp, reactorTypeName);
-            if (!reactorOp)
-                return emitOpError("reactor '@")
-                       << reactorTypeName.getValue() << "' not found";
-
-            auto reactor = dyn_cast<ReactorOp>(reactorOp);
-            if (!reactor)
-                return emitOpError("'@")
-                       << reactorTypeName.getValue() << "' is not a reactor";
-
-            if (isSource) {
-                if (reactor.getOutputIndex(portName) < 0)
-                    return emitOpError("source port '@")
-                           << portName << "' is not an output of reactor '@"
-                           << reactorTypeName.getValue() << "'";
-            } else {
-                if (reactor.getInputIndex(portName) < 0)
-                    return emitOpError("destination port '@")
-                           << portName << "' is not an input of reactor '@"
-                           << reactorTypeName.getValue() << "'";
-            }
-        }
-
-        return success();
-    };
-
-    if (failed(resolvePortRef(getSourceAttr(), /*isSource=*/true)))
-        return failure();
-    if (failed(resolvePortRef(getDestinationAttr(), /*isSource=*/false)))
-        return failure();
+    // Shutdown: at most one per reactor
+    if (getKind() == TriggerKind::shutdown) {
+        int count = 0;
+        reactor.getBody().walk([&](TriggerOp t) {
+            if (t.getKind() == TriggerKind::shutdown) ++count;
+        });
+        if (count > 1)
+            return emitOpError("reactor '@")
+                   << reactor.getSymName()
+                   << "' has multiple shutdown triggers (at most one allowed)";
+    }
 
     return success();
 }
+
 
 //===----------------------------------------------------------------------===//
 // ActionOp - Custom Parser/Printer
@@ -1328,25 +1296,82 @@ LogicalResult LogOp::verify()
 }
 
 //===----------------------------------------------------------------------===//
-// PresentActionOp
+// PresentOp - Custom Parser/Printer
 //===----------------------------------------------------------------------===//
 
-LogicalResult PresentActionOp::verify()
+ParseResult PresentOp::parse(OpAsmParser &parser, OperationState &result)
 {
-    auto actionRef = getActionAttr();
-
-    auto reactor = getOperation()->getParentOfType<ReactorOp>();
-    if (!reactor) return emitOpError("must be inside a reactor");
-
-    auto* actionOp = mlir::SymbolTable::lookupSymbolIn(reactor, actionRef);
-    if (!actionOp) {
-        return emitOpError("references undefined action '")
-               << actionRef.getValue() << "'";
+    // Try symbol-based: rflow.present @action : i1
+    FlatSymbolRefAttr actionAttr;
+    OptionalParseResult attrResult = parser.parseOptionalAttribute(actionAttr);
+    if (attrResult.has_value() && succeeded(*attrResult)) {
+        result.addAttribute("action", actionAttr);
+        if (parser.parseColon()) return failure();
+        Type resultType;
+        if (parser.parseType(resultType)) return failure();
+        result.addTypes(resultType);
+        return parser.parseOptionalAttrDict(result.attributes);
     }
 
-    if (!isa<ActionOp>(actionOp)) {
-        return emitOpError("'")
-               << actionRef.getValue() << "' must be an action";
+    // Value-based: rflow.present %port : type -> i1
+    OpAsmParser::UnresolvedOperand portOperand;
+    if (parser.parseOperand(portOperand)) return failure();
+    if (parser.parseColon()) return failure();
+    Type portType;
+    if (parser.parseType(portType)) return failure();
+    if (parser.parseArrow()) return failure();
+    Type resultType;
+    if (parser.parseType(resultType)) return failure();
+
+    if (parser.resolveOperand(portOperand, portType,
+                              result.operands))
+        return failure();
+    result.addTypes(resultType);
+    return parser.parseOptionalAttrDict(result.attributes);
+}
+
+void PresentOp::print(OpAsmPrinter &p)
+{
+    if (auto action = getAction()) {
+        // Symbol-based
+        p << " @" << *action << " : " << getResult().getType();
+    } else {
+        // Value-based
+        p << " " << getPort() << " : " << getPort().getType()
+          << " -> " << getResult().getType();
+    }
+    p.printOptionalAttrDict((*this)->getAttrs(), {"action"});
+}
+
+//===----------------------------------------------------------------------===//
+// PresentOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult PresentOp::verify()
+{
+    bool hasPort   = static_cast<bool>(getPort());
+    bool hasAction = getAction().has_value();
+
+    // Exactly one of port or action must be specified
+    if (hasPort == hasAction)
+        return emitOpError(
+            "must specify exactly one of: port value or action symbol");
+
+    // Symbol-based: verify the action exists
+    if (hasAction) {
+        auto reactor = getOperation()->getParentOfType<ReactorOp>();
+        if (!reactor) return emitOpError("must be inside a reactor");
+
+        auto* actionOp = mlir::SymbolTable::lookupSymbolIn(
+            reactor, FlatSymbolRefAttr::get(
+                getContext(),
+                *getAction()));
+        if (!actionOp)
+            return emitOpError("references undefined action '")
+                   << *getAction() << "'";
+        if (!isa<ActionOp>(actionOp))
+            return emitOpError("'")
+                   << *getAction() << "' must be an action";
     }
 
     return success();
@@ -1368,49 +1393,6 @@ LogicalResult SetOp::verify()
     return success();
 }
 
-//===----------------------------------------------------------------------===//
-// StartupOp
-//===----------------------------------------------------------------------===//
-
-LogicalResult StartupOp::verify()
-{
-    // At most one startup trigger per reactor
-    auto reactor = getOperation()->getParentOfType<ReactorOp>();
-    if (!reactor) return emitOpError("must be inside a reactor");
-
-    int count = 0;
-    reactor.getBody().walk([&](StartupOp) { ++count; });
-
-    if (count > 1) {
-        return emitOpError("reactor '@")
-               << reactor.getSymName()
-               << "' has multiple startup triggers (at most one allowed)";
-    }
-
-    return success();
-}
-
-//===----------------------------------------------------------------------===//
-// ShutdownOp
-//===----------------------------------------------------------------------===//
-
-LogicalResult ShutdownOp::verify()
-{
-    // At most one shutdown trigger per reactor
-    auto reactor = getOperation()->getParentOfType<ReactorOp>();
-    if (!reactor) return emitOpError("must be inside a reactor");
-
-    int count = 0;
-    reactor.getBody().walk([&](ShutdownOp) { ++count; });
-
-    if (count > 1) {
-        return emitOpError("reactor '@")
-               << reactor.getSymName()
-               << "' has multiple shutdown triggers (at most one allowed)";
-    }
-
-    return success();
-}
 
 //===----------------------------------------------------------------------===//
 // TableGen generated code

@@ -3,5 +3,5 @@
 
 rflow.reactor @Test() {
     // expected-error @below {{timer offset cannot be negative, got -1}}
-    rflow.timer @t(-1 sec, 1 sec)
+    rflow.trigger @t timer (-1 sec, 1 sec)
 }

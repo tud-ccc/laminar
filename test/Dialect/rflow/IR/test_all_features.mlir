@@ -28,7 +28,7 @@
 //   @Logger   -- receives the value, prints it, and forwards it unchanged.
 //   @Main     -- top-level composite that wires @Counter -> @Logger.
 
-//===----------------------------------------------------------------------===//
+//
 // Counter reactor
 //
 // Ports  : () -> (%out: i32)
@@ -37,7 +37,7 @@
 // Action : @done   - logical action, signals that counting is finished
 // Startup: @boot   - initialises @count to 0 on first logical tick
 // Shutdown: @bye   - prints final count on shutdown
-//===----------------------------------------------------------------------===//
+//
 
 rflow.reactor @Counter() -> (%out: i32) {
   rflow.output @out : i32
@@ -49,13 +49,13 @@ rflow.reactor @Counter() -> (%out: i32) {
   rflow.state @count : i32 = 0
 
   // Periodic timer: fires every 1 second, no initial offset
-  rflow.timer @tick(0, 1 sec)
+  rflow.trigger @tick timer (0, 1 sec)
 
   // Startup trigger: fires exactly once at the very first logical time
-  rflow.startup @boot
+  rflow.trigger @boot startup
 
   // Shutdown trigger: fires once when the program is about to stop
-  rflow.shutdown @bye
+  rflow.trigger @bye shutdown
 
   // Logical action: carries no payload, used to signal completion
   rflow.action @done logical
@@ -96,14 +96,14 @@ rflow.reactor @Counter() -> (%out: i32) {
   } {triggers = [@bye]}
 }
 
-//===----------------------------------------------------------------------===//
+//
 // Logger reactor
 //
 // Ports    : (%in: i32) -> (%out: i32)
 // State    : @msg_count - number of messages received
 // Reaction : @log - prints received value, increments message counter,
 //                   forwards value unchanged
-//===----------------------------------------------------------------------===//
+//
 
 rflow.reactor @Logger(%in: i32) -> (%out: i32) {
   rflow.input  @in  : i32
@@ -128,12 +128,12 @@ rflow.reactor @Logger(%in: i32) -> (%out: i32) {
   } {triggers = [@in]}
 }
 
-//===----------------------------------------------------------------------===//
+//
 // Passthrough reactor
 //
 // A minimal reactor that forwards its input to its output.
 // Used to verify that simple input->output connections type-check correctly.
-//===----------------------------------------------------------------------===//
+//
 
 rflow.reactor @Passthrough(%in: i32) -> (%out: i32) {
   rflow.input  @in  : i32
@@ -144,7 +144,7 @@ rflow.reactor @Passthrough(%in: i32) -> (%out: i32) {
   } {triggers = [@in]}
 }
 
-//===----------------------------------------------------------------------===//
+//
 // Main reactor (top-level, no ports)
 //
 // Topology:
@@ -152,7 +152,7 @@ rflow.reactor @Passthrough(%in: i32) -> (%out: i32) {
 //
 // All connections are i32 -> i32, so type checking passes.
 // No cycles exist, so cycle detection passes.
-//===----------------------------------------------------------------------===//
+//
 
 rflow.reactor @Main() -> () {
   // Instantiate Counter: produces i32 output

@@ -1,6 +1,6 @@
 // RUN: rflow-opt %s
 rflow.reactor @Sender() -> i32 {
-    rflow.timer @t(0, 1 sec)
+    rflow.trigger @t timer (0, 1 sec)
     
     rflow.reaction @send() -> i32 {
         %c = arith.constant 42 : i32

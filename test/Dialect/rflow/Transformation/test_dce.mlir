@@ -14,7 +14,7 @@ rflow.reactor @Unused(%in: i32) -> (%out: i32) {
 // This reactor IS instantiated -> should be KEPT
 rflow.reactor @Sender() -> (%out: i32) {
   rflow.output @out : i32
-  rflow.timer @t(0, 1 sec)
+  rflow.trigger @t timer (0, 1 sec)
   rflow.state @counter : i32 = 0
   rflow.state @unused_state : i32 = 99
   rflow.action @unused_action logical

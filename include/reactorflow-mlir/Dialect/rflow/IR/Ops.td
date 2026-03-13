@@ -165,52 +165,47 @@ def Rflow_ConnectionOp : Rflow_Op<"connection", []> {
 
     let arguments = (ins 
         SymbolRefAttr:$source,
-        SymbolRefAttr:$destination
+        SymbolRefAttr:$destination,
+        OptionalAttr<I64Attr>:$after
     );
 
     let assemblyFormat = [{
-        $source `->` $destination attr-dict
+        $source `->` $destination (`after` `=` $after^)? attr-dict
     }];
 
     let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
-// TimerOp
+// TriggerOp
 //===----------------------------------------------------------------------===//
 
-def Rflow_TimerOp : Rflow_Op<"timer", [
+def Rflow_TriggerOp : Rflow_Op<"trigger", [
     Symbol,
     HasParent<"ReactorOp">
 ]> {
-    let summary = "A timer that triggers reactions periodically";
-    
+    let summary = "A reactor trigger: startup, timer, or shutdown";
+
     let description = [{
-        Defines a timer within a reactor. A timer has an offset (initial delay)
-        and a period (interval between firings). Both are specified with time
-        units.
-        
+        Defines a trigger within a reactor. The kind attribute determines
+        whether this is a startup, timer, or shutdown trigger. Timer triggers
+        additionally carry offset and period time values.
+
         Syntax:
 ```mlir
-        // Timer with offset and period
-        rflow.timer @t(0, 1 sec)
-        
-        // Timer with milliseconds
-        rflow.timer @heartbeat(0, 100 msec)
-        
-        // One-shot timer (no period)
-        rflow.timer @init(100 msec, 0)
+        rflow.trigger @init startup
+        rflow.trigger @t timer (0, 1 sec)
+        rflow.trigger @bye shutdown
 ```
-        
-        Supported time units: nsec, usec, msec, sec, min, hour, day, week
     }];
 
-    let arguments = (ins 
+    let arguments = (ins
         SymbolNameAttr:$sym_name,
-        I64Attr:$offset,
-        I64Attr:$period,
-        Rflow_TimeUnitAttr:$offset_unit,
-        Rflow_TimeUnitAttr:$period_unit
+        Rflow_TriggerKindAttr:$kind,
+        OptionalAttr<I64Attr>:$offset,
+        OptionalAttr<I64Attr>:$period,
+        OptionalAttr<Rflow_TimeUnitAttr>:$offset_unit,
+        OptionalAttr<Rflow_TimeUnitAttr>:$period_unit
     );
 
     let hasCustomAssemblyFormat = 1;
@@ -333,41 +328,7 @@ def Rflow_ActionOp : Rflow_Op<"action", [
     let hasVerifier = 1;
 }
 
-//===----------------------------------------------------------------------===//
-// StartupOp
-//===----------------------------------------------------------------------===//
 
-def Rflow_StartupOp : Rflow_Op<"startup", [Symbol, HasParent<"ReactorOp">]> {
-    let summary = "Declare a startup trigger";
-    
-    let arguments = (ins 
-        SymbolNameAttr:$sym_name
-    );
-
-    let assemblyFormat = [{
-        $sym_name attr-dict
-    }];
-
-    let hasVerifier = 1;
-}
-
-//===----------------------------------------------------------------------===//
-// ShutdownOp
-//===----------------------------------------------------------------------===//
-
-def Rflow_ShutdownOp : Rflow_Op<"shutdown", [Symbol, HasParent<"ReactorOp">]> {
-    let summary = "Declare a shutdown trigger";
-    
-    let arguments = (ins 
-        SymbolNameAttr:$sym_name
-    );
-
-    let assemblyFormat = [{
-        $sym_name attr-dict
-    }];
-
-    let hasVerifier = 1;
-}
 
 //===----------------------------------------------------------------------===//
 // SetOp - Write to output port (Value-based)
@@ -528,26 +489,6 @@ def Rflow_ParameterOp : Rflow_Op<"parameter", [Symbol]> {
 }
 
 //===----------------------------------------------------------------------===//
-// DelayOp
-//===----------------------------------------------------------------------===//
-
-def Rflow_DelayOp : Rflow_Op<"delay", []> {
-    let summary = "Create a delayed connection";
-    
-    let arguments = (ins 
-        SymbolRefAttr:$source,
-        SymbolRefAttr:$destination,
-        I64Attr:$after
-    );
-
-    let assemblyFormat = [{
-        $source `->` $destination `after` `=` $after attr-dict
-    }];
-
-    let hasVerifier = 1;
-}
-
-//===----------------------------------------------------------------------===//
 // GetTimeOp
 //===----------------------------------------------------------------------===//
 
@@ -620,55 +561,34 @@ def Rflow_LogOp : Rflow_Op<"log", []> {
 }
 
 //===----------------------------------------------------------------------===//
-// PresentOp - Check if an input port has a value (Value-based)
+// PresentOp - Check if a port or action has a value
 //===----------------------------------------------------------------------===//
 
 def Rflow_PresentOp : Rflow_Op<"present", []> {
-    let summary = "Check if an input port has a value";
-    
+    let summary = "Check if a port or action has a value";
+
     let description = [{
-        Checks if an input port has a value present.
-        The port is a block argument from the reactor signature.
-        
-        Example:
+        Checks if an input port (value-based) or action (symbol-based) has
+        a value present at the current logical time.
+
+        Syntax:
 ```mlir
-        rflow.reactor @Example(%in: i32) -> () {
-            rflow.reaction triggers = [@in] {
-                %has_in = rflow.present %in : i32 -> i1
-                rflow.return
-            }
-        }
+        // Check input port (value-based)
+        %has = rflow.present %port : i32 -> i1
+
+        // Check action (symbol-based)
+        %has = rflow.present @a : i1
 ```
     }];
 
-    let arguments = (ins 
-        AnyType:$port
+    let arguments = (ins
+        Optional<AnyType>:$port,
+        OptionalAttr<FlatSymbolRefAttr>:$action
     );
-    
+
     let results = (outs I1:$result);
 
-    let assemblyFormat = [{
-        $port `:` type($port) `->` type($result) attr-dict
-    }];
-}
-
-//===----------------------------------------------------------------------===//
-// PresentActionOp - Check if an action has a value (symbol-based)
-//===----------------------------------------------------------------------===//
-
-def Rflow_PresentActionOp : Rflow_Op<"present_action", []> {
-    let summary = "Check if an action has a value (symbol reference)";
-    
-    let arguments = (ins 
-        FlatSymbolRefAttr:$action
-    );
-    
-    let results = (outs I1:$result);
-
-    let assemblyFormat = [{
-        $action `:` type($result) attr-dict
-    }];
-
+    let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
 }
 
@@ -724,34 +644,20 @@ def Rflow_TagOp : Rflow_Op<"tag", []> {
 }
 
 //===----------------------------------------------------------------------===//
-// ElapsedLogicalOp
+// ElapsedOp
 //===----------------------------------------------------------------------===//
 
-def Rflow_ElapsedLogicalOp : Rflow_Op<"elapsed_logical", []> {
-    let summary = "Get the elapsed logical time since startup";
-    
-    let arguments = (ins);
-    
+def Rflow_ElapsedOp : Rflow_Op<"elapsed", []> {
+    let summary = "Get the elapsed logical or physical time since startup";
+
+    let arguments = (ins
+        Rflow_TimeKindAttr:$kind
+    );
+
     let results = (outs I64:$elapsed);
 
     let assemblyFormat = [{
-        `:` type($elapsed) attr-dict
-    }];
-}
-
-//===----------------------------------------------------------------------===//
-// ElapsedPhysicalOp
-//===----------------------------------------------------------------------===//
-
-def Rflow_ElapsedPhysicalOp : Rflow_Op<"elapsed_physical", []> {
-    let summary = "Get the elapsed physical time since startup";
-    
-    let arguments = (ins);
-    
-    let results = (outs I64:$elapsed);
-
-    let assemblyFormat = [{
-        `:` type($elapsed) attr-dict
+        $kind `:` type($elapsed) attr-dict
     }];
 }
 

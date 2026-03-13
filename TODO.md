@@ -4,7 +4,7 @@
 
 ## Dialect design
 
-- [ ] Rebase to LLVM-21.1.8 (`git checkout llvmorg-21.1.8`)
+- [x] Rebase to LLVM-21.1.8 (`git checkout llvmorg-21.1.8`)
 - [ ] Most importantly, write comments all the time!
 - [ ] Follow the naming and programming convention as `dfg-mlir`.
 - [x] Some of your transformations should go to verifier in `Ops.cpp`. (I'll check later)
@@ -25,7 +25,7 @@
 
 - [x] As above, think about rewriting the current transformations into verifier, transformation should `TRANSFORM` code!
 - [x] Passes should always has its own file (folder for conversions), the current structure is really against the practical manner.
-- [ ] `Passes.cpp` no need to exist
+- [x] `Passes.cpp` no need to exist
 - [ ] `DCE` can be implemented as canonicalization, check how MLIR does it (`getCanonicalizationPatterns()`)
 - [ ] `DumpReactors` should be implemented as `Translation` (check `lib/Target`)
 
