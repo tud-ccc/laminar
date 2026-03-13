@@ -1280,6 +1280,63 @@ LogicalResult StoreOp::verify()
 }
 
 //===----------------------------------------------------------------------===//
+// TimeOp - Custom Parser/Printer
+//===----------------------------------------------------------------------===//
+
+ParseResult TimeOp::parse(OpAsmParser &parser, OperationState &result)
+{
+    std::string kind;
+
+    // Try "elapsed logical" or "elapsed physical"
+    if (succeeded(parser.parseOptionalKeyword("elapsed"))) {
+        StringRef subKind;
+        if (parser.parseKeyword(&subKind)) return failure();
+        if (subKind != "logical" && subKind != "physical")
+            return parser.emitError(parser.getCurrentLocation(),
+                "expected 'logical' or 'physical' after 'elapsed'");
+        kind = "elapsed " + subKind.str();
+
+    // Try "logical", "physical", or "tag"
+    } else {
+        StringRef kindRef;
+        if (parser.parseKeyword(&kindRef)) return failure();
+        if (kindRef != "logical" && kindRef != "physical" && kindRef != "tag")
+            return parser.emitError(parser.getCurrentLocation(),
+                "expected 'logical', 'physical', 'elapsed', or 'tag'");
+        kind = kindRef.str();
+    }
+
+    result.addAttribute("kind",
+        parser.getBuilder().getStringAttr(kind));
+
+    if (parser.parseColon()) return failure();
+
+    // Parse result types
+    Type timeType;
+    if (parser.parseType(timeType)) return failure();
+    result.addTypes(timeType);
+
+    // tag returns an additional i32 microstep
+    if (kind == "tag") {
+        if (parser.parseComma()) return failure();
+        Type microstepType;
+        if (parser.parseType(microstepType)) return failure();
+        result.addTypes(microstepType);
+    }
+
+    return parser.parseOptionalAttrDict(result.attributes);
+}
+
+void TimeOp::print(OpAsmPrinter &p)
+{
+    p << " " << getKind() << " : " << getTime().getType();
+    if (getMicrostep())
+        p << ", " << getMicrostep().getType();
+    SmallVector<StringRef> elidedAttrs = {"kind"};
+    p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
+}
+
+//===----------------------------------------------------------------------===//
 // LogOp
 //===----------------------------------------------------------------------===//
 

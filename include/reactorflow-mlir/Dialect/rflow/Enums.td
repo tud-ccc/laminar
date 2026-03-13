@@ -49,4 +49,18 @@ def Rflow_TriggerKindAttr : I64EnumAttr<"TriggerKind", "Kind of reactor trigger"
     let cppNamespace = "::mlir::rflow";
 }
 
+//===----------------------------------------------------------------------===//
+// TimeQueryKind Enum
+//===----------------------------------------------------------------------===//
+
+def Rflow_TimeQueryKindAttr : I64EnumAttr<"TimeQueryKind", "Kind of time query", [
+    I64EnumAttrCase<"Logical",          0, "logical">,
+    I64EnumAttrCase<"Physical",         1, "physical">,
+    I64EnumAttrCase<"ElapsedLogical",   2, "elapsed logical">,
+    I64EnumAttrCase<"ElapsedPhysical",  3, "elapsed physical">,
+    I64EnumAttrCase<"Tag",              4, "tag">
+]> {
+    let cppNamespace = "::mlir::rflow";
+}
+
 #endif // RFLOW_ENUMS_TD

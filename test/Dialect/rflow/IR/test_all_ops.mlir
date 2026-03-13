@@ -12,7 +12,7 @@
 //  [3]  rflow.input            [18] rflow.present
 //  [4]  rflow.output           [19] rflow.present_action
 //  [5]  rflow.connection       [20] rflow.get_time
-//  [6]  rflow.delay            [21] rflow.tag
+//  [6]  rflow.delay            [21] rflow.time tag
 //  [7]  rflow.timer            [22] rflow.elapsed_logical
 //  [8]  rflow.reaction         [23] rflow.elapsed_physical
 //  [9]  rflow.return           [24] rflow.print
@@ -139,19 +139,19 @@ rflow.reactor @Receiver(%in: i32) {
     // Reaction 2: Time query operation
     rflow.reaction @check_time() {
         // [20] GetTimeOp — Logical time
-        %lt = rflow.get_time "logical" : i64
+        %lt = rflow.time logical : i64
 
         // [20] GetTimeOp — Physical time
-        %pt = rflow.get_time "physical" : i64
+        %pt = rflow.time physical : i64
 
         // [21] TagOp — get the tag
-        %time, %micro = rflow.tag : i64, i32
+        %time, %micro = rflow.time tag : i64, i32
 
         // [22] ElapsedLogicalOp
-        %el = rflow.elapsed logical : i64
+        %el = rflow.time elapsed logical : i64
 
         // [23] ElapsedPhysicalOp
-        %ep = rflow.elapsed physical : i64
+        %ep = rflow.time elapsed physical : i64
 
         rflow.print %lt, %pt : i64, i64
 

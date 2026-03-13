@@ -489,21 +489,35 @@ def Rflow_ParameterOp : Rflow_Op<"parameter", [Symbol]> {
 }
 
 //===----------------------------------------------------------------------===//
-// GetTimeOp
+// TimeOp - Unified time query operation
 //===----------------------------------------------------------------------===//
 
-def Rflow_GetTimeOp : Rflow_Op<"get_time", []> {
-    let summary = "Get the current logical or physical time";
-    
-    let arguments = (ins 
-        DefaultValuedAttr<StrAttr, "\"logical\"">:$time_kind
-    );
-    
-    let results = (outs I64:$time);
+def Rflow_TimeOp : Rflow_Op<"time", []> {
+    let summary = "Query logical time, physical time, elapsed time, or tag";
 
-    let assemblyFormat = [{
-        $time_kind `:` type($time) attr-dict
+    let description = [{
+        Unified time query operation. The kind is determined by keywords:
+
+        Syntax:
+```mlir
+        %t      = rflow.time logical : i64
+        %t      = rflow.time physical : i64
+        %t      = rflow.time elapsed logical : i64
+        %t      = rflow.time elapsed physical : i64
+        %t, %m  = rflow.time tag : i64, i32
+```
     }];
+
+    let arguments = (ins
+        StrAttr:$kind
+    );
+
+    let results = (outs
+        I64:$time,
+        Optional<I32>:$microstep
+    );
+
+    let hasCustomAssemblyFormat = 1;
 }
 
 //===----------------------------------------------------------------------===//
@@ -621,43 +635,6 @@ def Rflow_RequestStopOp : Rflow_Op<"request_stop", []> {
 
     let assemblyFormat = [{
         attr-dict
-    }];
-}
-
-//===----------------------------------------------------------------------===//
-// TagOp
-//===----------------------------------------------------------------------===//
-
-def Rflow_TagOp : Rflow_Op<"tag", []> {
-    let summary = "Get the current tag (time and microstep)";
-    
-    let arguments = (ins);
-    
-    let results = (outs 
-        I64:$time,
-        I32:$microstep
-    );
-
-    let assemblyFormat = [{
-        `:` type($time) `,` type($microstep) attr-dict
-    }];
-}
-
-//===----------------------------------------------------------------------===//
-// ElapsedOp
-//===----------------------------------------------------------------------===//
-
-def Rflow_ElapsedOp : Rflow_Op<"elapsed", []> {
-    let summary = "Get the elapsed logical or physical time since startup";
-
-    let arguments = (ins
-        Rflow_TimeKindAttr:$kind
-    );
-
-    let results = (outs I64:$elapsed);
-
-    let assemblyFormat = [{
-        $kind `:` type($elapsed) attr-dict
     }];
 }
 
