@@ -34,6 +34,7 @@ ParseResult ReactorOp::parse(OpAsmParser &parser, OperationState &result)
     SmallVector<std::string> inputNames;
     SmallVector<Type> outputTypes;
     SmallVector<std::string> outputNames;
+    SmallVector<OpAsmParser::Argument> outputs; 
 
     // Parse reactor name: @Name
     if (parser.parseSymbolName(
@@ -93,10 +94,12 @@ ParseResult ReactorOp::parse(OpAsmParser &parser, OperationState &result)
 
                     OptionalParseResult argResult =
                         parser.parseOptionalArgument(arg);
-                    if (argResult.has_value()) {
+                   if (argResult.has_value()) {
                         if (failed(*argResult)) return failure();
                         // Named output: %name: type
                         if (parser.parseColonType(outType)) return failure();
+                        arg.type = outType;              
+                        outputs.push_back(arg);         
                         outputTypes.push_back(outType);
                         std::string name = arg.ssaName.name.str();
                         if (!name.empty() && name[0] == '%')
@@ -107,6 +110,9 @@ ParseResult ReactorOp::parse(OpAsmParser &parser, OperationState &result)
                         if (parser.parseType(outType)) return failure();
                         outputTypes.push_back(outType);
                         outputNames.push_back("out" + std::to_string(outIndex));
+                        OpAsmParser::Argument anonArg;  
+                        anonArg.type = outType;         
+                        outputs.push_back(anonArg);     
                     }
                     outIndex++;
                 } while (succeeded(parser.parseOptionalComma()));
@@ -148,7 +154,10 @@ ParseResult ReactorOp::parse(OpAsmParser &parser, OperationState &result)
     // Parse body region
     auto* body = result.addRegion();
 
-    if (parser.parseRegion(*body, inputs)) return failure();
+    SmallVector<OpAsmParser::Argument> allArgs;
+    allArgs.append(inputs);
+    allArgs.append(outputs);
+    if (parser.parseRegion(*body, allArgs)) return failure();
 
     // Ensure the body has at least one block
     if (body->empty()) body->emplaceBlock();
@@ -168,19 +177,16 @@ ParseResult InstanceOp::parse(OpAsmParser &parser, OperationState &result)
     SmallVector<Type> inputTypes;
     SmallVector<Type> outputTypes;
 
+    // Parse instance name: @s
+    if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(),
+                            result.attributes))
+        return failure();
+    // Parse "of"
+    if (parser.parseKeyword("of")) return failure();
     // Parse reactor type: @Sender
-    if (parser
-            .parseAttribute(reactorTypeAttr, "reactor_type", result.attributes))
+    if (parser.parseAttribute(reactorTypeAttr, "reactor_type", result.attributes))
         return failure();
 
-    // Parse "as @name"
-    if (parser.parseKeyword("as")) return failure();
-
-    if (parser.parseSymbolName(
-            nameAttr,
-            mlir::SymbolTable::getSymbolAttrName(),
-            result.attributes))
-        return failure();
 
     // Parse inputs: (%arg0, %arg1, ...)
     if (parser.parseLParen()) return failure();
@@ -253,11 +259,11 @@ ParseResult InstanceOp::parse(OpAsmParser &parser, OperationState &result)
 
 void InstanceOp::print(OpAsmPrinter &p)
 {
-    // Print reactor type
-    p << " @" << getReactorType();
-
     // Print "as @name"
-    p << " as @" << getSymName();
+    p << " @" << getSymName();
+
+    // Print reactor type
+    p << " of @" << getReactorType();
 
     // Print inputs
     p << "(";
@@ -646,10 +652,20 @@ LogicalResult ConnectionOp::verify()
     auto dstType = resolvePortType(destRef, /*isSource=*/false);
     if (!dstType) return failure();
 
-    // Type safety: source and destination ports must have the same type
-    if (srcType != dstType)
+    
+    // Extract the element type (if it's an input/output wrapper type)
+    auto getElementType = [](mlir::Type t) -> mlir::Type {
+        if (auto outT = dyn_cast<OutputType>(t)) return outT.getElementType();
+        if (auto inT  = dyn_cast<InputType>(t))  return inT.getElementType();
+        return t;
+    };
+
+    auto srcElem = getElementType(srcType);
+    auto dstElem = getElementType(dstType);
+
+    if (srcElem != dstElem)
         return emitOpError("connection type mismatch: source port has type ")
-               << srcType << " but destination port has type " << dstType;
+            << srcType << " but destination port has type " << dstType;
 
     return success();
 }
@@ -779,6 +795,7 @@ ParseResult ReactionOp::parse(OpAsmParser &parser, OperationState &result)
     auto funcType =
         FunctionType::get(parser.getContext(), argTypes, resultTypes);
     result.addAttribute("function_type", TypeAttr::get(funcType));
+    result.addTypes(resultTypes);
 
     // Parse body region
     auto* body = result.addRegion();
@@ -842,12 +859,12 @@ void ReactionOp::print(OpAsmPrinter &p)
 }
 
 //===----------------------------------------------------------------------===//
-// ReturnOp
+// YieldOp
 //===----------------------------------------------------------------------===//
 
-LogicalResult ReturnOp::verify()
+LogicalResult YieldOp::verify()
 {
-    // ReturnOp must be inside a ReactionOp
+    // YieldOp must be inside a ReactionOp
     auto reaction = getOperation()->getParentOfType<ReactionOp>();
     if (!reaction) return emitOpError("must be inside a reaction");
 
@@ -1450,6 +1467,185 @@ LogicalResult SetOp::verify()
     return success();
 }
 
+//===----------------------------------------------------------------------===//
+// Canonicalization: Dead State Elimination
+//===----------------------------------------------------------------------===//
+
+struct RemoveDeadState : public OpRewritePattern<StateOp> {
+    using OpRewritePattern::OpRewritePattern;
+
+    LogicalResult matchAndRewrite(StateOp op,
+                                  PatternRewriter &rewriter) const override
+    {
+        auto reactor = op->getParentOfType<ReactorOp>();
+        if (!reactor) return failure();
+
+        StringRef symName = op.getSymName();
+
+        // Check if referenced in any reaction
+        for (auto &bodyOp : reactor.getBody().front()) {
+            auto reaction = dyn_cast<ReactionOp>(&bodyOp);
+            if (!reaction) continue;
+
+            auto checkList = [&](mlir::ArrayAttr list) -> bool {
+                for (auto attr : list)
+                    if (mlir::cast<mlir::FlatSymbolRefAttr>(attr).getValue()
+                        == symName) return true;
+                return false;
+            };
+
+            if (checkList(reaction.getTriggers())) return failure();
+            if (auto src = reaction.getSources())
+                if (checkList(*src)) return failure();
+            if (auto eff = reaction.getEffects())
+                if (checkList(*eff)) return failure();
+
+            bool found = false;
+            reaction.getBody().walk([&](mlir::Operation *bodyOp) {
+                if (auto load = dyn_cast<LoadOp>(bodyOp))
+                    if (load.getRef() == symName) found = true;
+                if (auto store = dyn_cast<StoreOp>(bodyOp))
+                    if (store.getRef() == symName) found = true;
+            });
+            if (found) return failure();
+        }
+
+        rewriter.eraseOp(op);
+        return success();
+    }
+};
+
+void StateOp::getCanonicalizationPatterns(RewritePatternSet &results,
+                                          MLIRContext *context)
+{
+    results.add<RemoveDeadState>(context);
+}
+
+//===----------------------------------------------------------------------===//
+// Canonicalization: Dead Action Elimination
+//===----------------------------------------------------------------------===//
+
+struct RemoveDeadAction : public OpRewritePattern<ActionOp> {
+    using OpRewritePattern::OpRewritePattern;
+
+    LogicalResult matchAndRewrite(ActionOp op,
+                                  PatternRewriter &rewriter) const override
+    {
+        auto reactor = op->getParentOfType<ReactorOp>();
+        if (!reactor) return failure();
+
+        StringRef symName = op.getSymName();
+
+        for (auto &bodyOp : reactor.getBody().front()) {
+            auto reaction = dyn_cast<ReactionOp>(&bodyOp);
+            if (!reaction) continue;
+
+            auto checkList = [&](mlir::ArrayAttr list) -> bool {
+                for (auto attr : list)
+                    if (mlir::cast<mlir::FlatSymbolRefAttr>(attr).getValue()
+                        == symName) return true;
+                return false;
+            };
+
+            if (checkList(reaction.getTriggers())) return failure();
+            if (auto src = reaction.getSources())
+                if (checkList(*src)) return failure();
+            if (auto eff = reaction.getEffects())
+                if (checkList(*eff)) return failure();
+
+            bool found = false;
+            reaction.getBody().walk([&](mlir::Operation *bodyOp) {
+                if (auto sched = dyn_cast<ScheduleOp>(bodyOp))
+                    if (sched.getAction() == symName) found = true;
+                if (auto pres = dyn_cast<PresentOp>(bodyOp))
+                    if (auto action = pres.getAction())
+                        if (*action == symName) found = true;
+            });
+            if (found) return failure();
+        }
+
+        rewriter.eraseOp(op);
+        return success();
+    }
+};
+
+void ActionOp::getCanonicalizationPatterns(RewritePatternSet &results,
+                                           MLIRContext *context)
+{
+    results.add<RemoveDeadAction>(context);
+}
+
+//===----------------------------------------------------------------------===//
+// Canonicalization: Dead Reactor Elimination
+//===----------------------------------------------------------------------===//
+
+struct RemoveDeadReactor : public OpRewritePattern<ReactorOp> {
+    using OpRewritePattern::OpRewritePattern;
+
+    LogicalResult matchAndRewrite(ReactorOp op,
+                                  PatternRewriter &rewriter) const override
+    {
+        // Keep top-level reactor (no ports)
+        auto ft = mlir::cast<mlir::FunctionType>(op.getFunctionType());
+        if (ft.getNumInputs() == 0 && ft.getNumResults() == 0)
+            return failure();
+
+        auto moduleOp = op->getParentOfType<mlir::ModuleOp>();
+        if (!moduleOp) return failure();
+
+        // Check if instantiated anywhere
+        bool instantiated = false;
+        moduleOp->walk([&](InstanceOp inst) {
+            if (inst.getReactorType() == op.getSymName())
+                instantiated = true;
+        });
+
+        if (instantiated) return failure();
+
+        rewriter.eraseOp(op);
+        return success();
+    }
+};
+
+void ReactorOp::getCanonicalizationPatterns(RewritePatternSet &results,
+                                            MLIRContext *context)
+{
+    results.add<RemoveDeadReactor>(context);
+}
+
+//===----------------------------------------------------------------------===//
+// InputOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult InputOp::verify()
+{
+    auto portType = dyn_cast<InputType>(getPort().getType());
+    if (!portType)
+        return emitOpError("operand must be of !rflow.input<T> type");
+    if (portType.getElementType() != getValue().getType())
+        return emitOpError("result type ")
+               << getValue().getType()
+               << " does not match port element type "
+               << portType.getElementType();
+    return success();
+}
+
+//===----------------------------------------------------------------------===//
+// OutputOp
+//===----------------------------------------------------------------------===//
+
+LogicalResult OutputOp::verify()
+{
+    auto portType = dyn_cast<OutputType>(getPort().getType());
+    if (!portType)
+        return emitOpError("port must be of !rflow.output<T> type");
+    if (getValue().getType() != portType.getElementType())
+        return emitOpError("value type ")
+               << getValue().getType()
+               << " does not match port element type "
+               << portType.getElementType();
+    return success();
+}
 
 //===----------------------------------------------------------------------===//
 // TableGen generated code

@@ -250,3 +250,12 @@ std::unique_ptr<Pass> createReactorGraphPass()
 
 } // namespace rflow
 } // namespace mlir
+
+// Pass registration for all rflow transforms.
+// Placed here after Passes.cpp was removed; must be at namespace scope.
+namespace mlir {
+namespace rflow {
+#define GEN_PASS_REGISTRATION
+#include "reactorflow-mlir/Dialect/rflow/Transforms/Passes.h.inc"
+} // namespace rflow
+} // namespace mlir

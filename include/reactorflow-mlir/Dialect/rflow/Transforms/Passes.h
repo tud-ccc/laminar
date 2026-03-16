@@ -12,7 +12,6 @@ namespace rflow {
 
 std::unique_ptr<Pass> createDumpReactorsPass();
 std::unique_ptr<Pass> createReactorGraphPass();
-std::unique_ptr<Pass> createDeadCodeEliminationPass();
 
 } // namespace rflow
 } // namespace mlir

@@ -41,6 +41,7 @@ def Rflow_ReactorOp : Rflow_Op<"reactor", [
 
     let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
+    let hasCanonicalizer = 1;
     
     let extraClassDeclaration = [{
         /// Get the index of an input port by name, returns -1 if not found
@@ -76,14 +77,9 @@ def Rflow_InstanceOp : Rflow_Op<"instance", [
         
         Syntax:
 ```mlir
-        // Instance with no inputs and one output
-        %out = rflow.instance @Sender as @s() : () -> i32
-        
-        // Instance with inputs and no outputs  
-        rflow.instance @Receiver as @r(%in) : (i32) -> ()
-        
-        // Instance with multiple inputs and outputs
-        %a, %b = rflow.instance @Processor as @proc(%x, %y) : (i32, i32) -> (i32, i32)
+        %out = rflow.instance @s of @Sender() : () -> i32
+        rflow.instance @r of @Receiver(%in) : (i32) -> ()
+        %a, %b = rflow.instance @proc of @Processor(%x, %y) : (i32, i32) -> (i32, i32)
 ```
     }];
 
@@ -103,44 +99,57 @@ def Rflow_InstanceOp : Rflow_Op<"instance", [
 // InputOp (kept for connection verification)
 //===----------------------------------------------------------------------===//
 
-def Rflow_InputOp : Rflow_Op<"input", [Symbol]> {
-    let summary = "Declare an input port (for connection verification)";
-    
+def Rflow_InputOp : Rflow_Op<"input", []> {
+    let summary = "Read a value from an input port";
+
     let description = [{
-        Declares an input port. Used for connection verification.
-        The actual input values come from reactor block arguments.
+        Reads the value carried by an input port block argument.
+
+        Syntax:
+```mlir
+        %val = rflow.input %in : !rflow.input<i32> -> i32
+```
     }];
 
-    let arguments = (ins 
-        SymbolNameAttr:$sym_name,
-        TypeAttr:$type
+    let arguments = (ins
+        AnyType:$port
     );
 
+    let results = (outs AnyType:$value);
+
     let assemblyFormat = [{
-        $sym_name `:` $type attr-dict
+        $port `:` type($port) `->` type($value) attr-dict
     }];
+
+    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
 // OutputOp (kept for connection verification)
 //===----------------------------------------------------------------------===//
 
-def Rflow_OutputOp : Rflow_Op<"output", [Symbol]> {
-    let summary = "Declare an output port (for connection verification)";
-    
+def Rflow_OutputOp : Rflow_Op<"output", []> {
+    let summary = "Write a value to an output port";
+
     let description = [{
-        Declares an output port. Used for connection verification.
-        The actual output values are set via reactor block arguments.
+        Writes an SSA value to an output port block argument.
+
+        Syntax:
+```mlir
+        rflow.output %value to %out : i32
+```
     }];
 
-    let arguments = (ins 
-        SymbolNameAttr:$sym_name,
-        TypeAttr:$type
+    let arguments = (ins
+        AnyType:$value,
+        AnyType:$port
     );
 
     let assemblyFormat = [{
-        $sym_name `:` $type attr-dict
+        $value `to` $port `:` type($value) `->` type($port) attr-dict
     }];
+
+    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
@@ -250,6 +259,8 @@ def Rflow_ReactionOp : Rflow_Op<"reaction", [
         OptionalAttr<ArrayAttr>:$sources,
         OptionalAttr<ArrayAttr>:$effects
     );
+
+    let results = (outs Variadic<AnyType>:$outputs);
     
     let regions = (region AnyRegion:$body);
 
@@ -288,6 +299,7 @@ def Rflow_StateOp : Rflow_Op<"state", [
     );
 
     let hasCustomAssemblyFormat = 1;
+    let hasCanonicalizer = 1;
 }
 
 //===----------------------------------------------------------------------===//
@@ -326,6 +338,7 @@ def Rflow_ActionOp : Rflow_Op<"action", [
 
     let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
+    let hasCanonicalizer = 1;
 }
 
 
@@ -455,11 +468,11 @@ def Rflow_ScheduleOp : Rflow_Op<"schedule", []> {
 }
 
 //===----------------------------------------------------------------------===//
-// ReturnOp
+// YieldOp
 //===----------------------------------------------------------------------===//
 
-def Rflow_ReturnOp : Rflow_Op<"return", [Terminator]> {
-    let summary = "Terminate a reaction body";
+def Rflow_YieldOp : Rflow_Op<"yield", [Terminator]> {
+    let summary = "Yield values from a reaction body";
     
     let arguments = (ins Variadic<AnyType>:$operands);
 

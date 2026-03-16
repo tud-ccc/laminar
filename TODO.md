@@ -1,4 +1,4 @@
-# TODO List
+cat ~/workplace/rflow-mlir/TODO.md# TODO List
 
 ## !!! Check the new structure of this repository !!!
 
@@ -9,15 +9,15 @@
 - [ ] Follow the naming and programming convention as `dfg-mlir`.
 - [x] Some of your transformations should go to verifier in `Ops.cpp`. (I'll check later)
 - [ ] Some operations can be implemented more compact
-  - [ ] For instance, `elapsed_logical` and `elapsed_physical` can be implemented as `elapsed` with an attribute and similar
-  - [ ] New trigger operation, put startup/timer/shutdown into one operation with enums attributes.
+  - [x] For instance, `elapsed_logical` and `elapsed_physical` can be implemented as `elapsed` with an attribute and similar
+  - [x] New trigger operation, put startup/timer/shutdown into one operation with enums attributes.
 
 ## Tests
 
 - [ ] Double check the test files, make sure it follows the latest syntax
-- [ ] Check how LIT test work in llvm repository (Ask ChatGPT)
-  - [ ] merge error tests into one with LIT check
-  - [ ] change the name of test files to highlight the meaning of the test, e.g. remove the `test_` prefix
+- [x] Check how LIT test work in llvm repository (Ask ChatGPT)
+  - [x] merge error tests into one with LIT check
+  - [x] change the name of test files to highlight the meaning of the test, e.g. remove the `test_` prefix
 - [ ] And maybe, update the tests following that rules
 - [ ] Think of a graph that will use all your features and see if there is any syntax errors.
 
@@ -26,8 +26,8 @@
 - [x] As above, think about rewriting the current transformations into verifier, transformation should `TRANSFORM` code!
 - [x] Passes should always has its own file (folder for conversions), the current structure is really against the practical manner.
 - [x] `Passes.cpp` no need to exist
-- [ ] `DCE` can be implemented as canonicalization, check how MLIR does it (`getCanonicalizationPatterns()`)
-- [ ] `DumpReactors` should be implemented as `Translation` (check `lib/Target`)
+- [x] `DCE` can be implemented as canonicalization, check how MLIR does it (`getCanonicalizationPatterns()`)
+- [x] `DumpReactors` should be implemented as `Translation` (check `lib/Target`)
 
 ## Expected IR
 
@@ -64,3 +64,9 @@ rflow.reactor @Main()
   rflow.instance @receive of @Receiver : (%data) -> ()
 }
 ```
+- [x]Add !rflow.input<T> and !rflow.output<T>
+- [x]Generate SSA value：%value = rflow.reaction @send() -> i32 { ... }
+- [x]rflow.return → rflow.yield
+- [ ]Add rflow.output %value to %out op
+- [ ]Remove the rflow.input / rflow.output declaration op.
+- [x]Instance syntax change
