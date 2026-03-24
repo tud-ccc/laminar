@@ -1,3 +1,8 @@
+/// Entry point for the rflow-translate driver.
+///
+/// @file
+/// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
+
 #include "reactorflow-mlir/InitAllTranslations.h"
 #include "mlir/InitAllTranslations.h"
 #include "mlir/Tools/mlir-translate/MlirTranslateMain.h"

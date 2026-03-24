@@ -1,3 +1,8 @@
+/// Implements the rflow dialect operations.
+///
+/// @file
+/// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
+
 #include "reactorflow-mlir/Dialect/rflow/IR/Ops.h"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
@@ -24,7 +29,19 @@ using namespace mlir::rflow;
 
 //===----------------------------------------------------------------------===//
 // ReactorOp - Custom Parser/Printer
+//
+// Parses/prints the reactor definition including named input/output port
+// block arguments and the reactor body region.
+//
+/// @brief Parses a reactor definition including named input/output port block
+///        arguments and the reactor body region.
+/// @param parser The currently used parser.
+/// @param result The operation state to populate with attributes and regions.
+/// @return Success if the reactor was parsed correctly, failure otherwise.
+//
 //===----------------------------------------------------------------------===//
+
+
 
 ParseResult ReactorOp::parse(OpAsmParser &parser, OperationState &result)
 {
@@ -167,6 +184,15 @@ ParseResult ReactorOp::parse(OpAsmParser &parser, OperationState &result)
 
 //===----------------------------------------------------------------------===//
 // InstanceOp - Custom Parser/Printer
+//
+// Parses/prints reactor instantiation with the `@name of @Type` syntax.
+//
+/// @brief Parses a reactor instantiation with the `@name of @Type(args)`
+///        syntax, including input operands and output type signature.
+/// @param parser The currently used parser.
+/// @param result The operation state to populate.
+/// @return Success if the instance was parsed correctly, failure otherwise.
+//
 //===----------------------------------------------------------------------===//
 
 ParseResult InstanceOp::parse(OpAsmParser &parser, OperationState &result)
@@ -292,7 +318,13 @@ void InstanceOp::print(OpAsmPrinter &p)
 }
 
 //===----------------------------------------------------------------------===//
-// InstanceOp
+// InstanceOp - Verifier
+//
+// Checks that the reactor type symbol is non-empty.
+//
+/// @brief Verifies that the reactor type symbol reference is non-empty.
+/// @return Success if the reactor type is valid, failure otherwise.
+//
 //===----------------------------------------------------------------------===//
 
 LogicalResult InstanceOp::verify()
@@ -304,7 +336,14 @@ LogicalResult InstanceOp::verify()
 }
 
 //===----------------------------------------------------------------------===//
-// ReactionOp
+// ReactionOp - Verifier
+//
+// Checks trigger list is non-empty and that the reaction is inside a reactor.
+//
+/// @brief Verifies that the reaction has at least one trigger and is
+///        contained within a reactor.
+/// @return Success if all checks pass, failure with a diagnostic otherwise.
+//
 //===----------------------------------------------------------------------===//
 
 LogicalResult ReactionOp::verify()
@@ -369,8 +408,15 @@ LogicalResult ReactionOp::verify()
 }
 
 //===----------------------------------------------------------------------===//
-// ReactorOp - Helper Methods
+// ReactorOp - Block Argument Names
+//
+// Provides SSA names for input/output port block arguments, used by the
+// printer to emit `%portName` instead of `%arg0`.
 //===----------------------------------------------------------------------===//
+
+/// @brief Provides human-readable SSA names for reactor block arguments.
+///        Input ports are named after input_names, output ports after
+///        output_names, so the printer emits `%portName` instead of `%arg0`.
 
 void ReactorOp::getAsmBlockArgumentNames(
     Region &region,
@@ -387,6 +433,10 @@ void ReactorOp::getAsmBlockArgumentNames(
     }
 }
 
+/// @brief Returns the index of an input port by name, or -1 if not found.
+/// @param name The port name to look up.
+/// @return The zero-based index, or -1 if the name is not found.
+
 int ReactorOp::getInputIndex(llvm::StringRef name)
 {
     auto names = getInputNames();
@@ -395,6 +445,10 @@ int ReactorOp::getInputIndex(llvm::StringRef name)
             return static_cast<int>(i);
     return -1;
 }
+
+/// @brief Returns the index of an output port by name, or -1 if not found.
+/// @param name The port name to look up.
+/// @return The zero-based index, or -1 if the name is not found.
 
 int ReactorOp::getOutputIndex(llvm::StringRef name)
 {
@@ -406,7 +460,17 @@ int ReactorOp::getOutputIndex(llvm::StringRef name)
 }
 
 //===----------------------------------------------------------------------===//
-// ReactorOp
+// ReactorOp - Verifier
+//
+// Checks port name/type consistency, cyclic dependencies between instances,
+// and duplicate startup/shutdown triggers.
+//
+/// @brief Verifies the reactor operation.
+///        Checks that input/output port name arrays match the function type
+///        arity, detects cyclic dependencies between instances, and ensures
+///        at most one startup and one shutdown trigger exist per reactor.
+/// @return Success if all checks pass, failure with a diagnostic otherwise.
+//
 //===----------------------------------------------------------------------===//
 
 LogicalResult ReactorOp::verify()
@@ -517,7 +581,17 @@ LogicalResult ReactorOp::verify()
 }
 
 //===----------------------------------------------------------------------===//
-// ConnectionOp
+// ConnectionOp - Verifier
+//
+// Resolves source and destination port symbols, checks both exist, and
+// verifies that their element types match.
+//
+/// @brief Verifies a symbolic port connection.
+///        Resolves source and destination port symbols within the enclosing
+///        reactor and module, and checks that their element types match.
+/// @return Success if both ports exist and types are compatible, failure
+///         with a diagnostic otherwise.
+//
 //===----------------------------------------------------------------------===//
 
 LogicalResult ConnectionOp::verify()
@@ -736,7 +810,18 @@ void ReactorOp::print(OpAsmPrinter &p)
 }
 
 //===----------------------------------------------------------------------===//
-// ReactionOp - Custom Parser/Printer (function-like)
+// ReactionOp - Custom Parser/Printer
+//
+// Parses/prints function-like syntax with optional result types and a
+// trailing attribute dict for triggers/sources/effects.
+//
+/// @brief Parses a reaction definition using function-like syntax with
+///        optional result types and a trailing attribute dict for triggers,
+///        sources, and effects.
+/// @param parser The currently used parser.
+/// @param result The operation state to populate.
+/// @return Success if the reaction was parsed correctly, failure otherwise.
+//
 //===----------------------------------------------------------------------===//
 
 ParseResult ReactionOp::parse(OpAsmParser &parser, OperationState &result)
@@ -859,7 +944,10 @@ void ReactionOp::print(OpAsmPrinter &p)
 }
 
 //===----------------------------------------------------------------------===//
-// YieldOp
+// YieldOp - Verifier
+//
+// Checks that the yielded value count and types match the enclosing
+// ReactionOp's declared result types.
 //===----------------------------------------------------------------------===//
 
 LogicalResult YieldOp::verify()
@@ -895,10 +983,19 @@ LogicalResult YieldOp::verify()
 }
 
 //===----------------------------------------------------------------------===//
-// TimerOp - Time parsing helpers
+// TriggerOp - Time Parsing Helpers
+//
+// Helper functions for parsing time literals (e.g. `1 sec`, `500 msec`)
+// into nanosecond integers with a TimeUnit attribute.
 //===----------------------------------------------------------------------===//
 
 // Helper to convert string to TimeUnit enum
+//
+/// @brief Converts a time-unit keyword string to the corresponding TimeUnit
+///        enum value.
+/// @param unit The keyword string (e.g. "nsec", "sec", "msec").
+/// @return The matching TimeUnit, or std::nullopt if unrecognised.
+
 static std::optional<TimeUnit> parseTimeUnit(StringRef unit)
 {
     // Nanoseconds
@@ -928,7 +1025,17 @@ static std::optional<TimeUnit> parseTimeUnit(StringRef unit)
     return std::nullopt; // Invalid unit
 }
 
+
+
 // Helper to parse time value with unit: "100 msec" or "0"
+//
+/// @brief Parses a time literal of the form `<integer> [<unit>]` where the
+///        unit keyword is optional (defaults to nanoseconds).
+/// @param parser The currently used parser.
+/// @param value  Output: the parsed integer value.
+/// @param unit   Output: the parsed or default TimeUnit.
+/// @return Success if a valid time literal was parsed, failure otherwise.
+
 static ParseResult
 parseTimeValue(OpAsmParser &parser, int64_t &value, TimeUnit &unit)
 {
@@ -957,15 +1064,31 @@ parseTimeValue(OpAsmParser &parser, int64_t &value, TimeUnit &unit)
 }
 
 // Helper to print time value with unit
+//
+/// @brief Prints a time value with its unit suffix (e.g. `1 sec`, `500 msec`).
+///        Omits the unit suffix when the value is zero.
+/// @param p     The op printer to write to.
+/// @param value The time value in the unit's base.
+/// @param unit  The TimeUnit to append as a suffix.
+
 static void printTimeValue(OpAsmPrinter &p, int64_t value, TimeUnit unit)
 {
     p << value;
     if (unit != TimeUnit::Nanosecond) p << " " << stringifyTimeUnit(unit);
 }
 
-
 //===----------------------------------------------------------------------===//
 // TriggerOp - Custom Parser/Printer
+//
+// Parses/prints startup, timer, and shutdown trigger declarations.
+//
+/// @brief Parses a trigger declaration of kind startup, timer, or shutdown.
+///        Timer triggers additionally parse offset and period time values
+///        with optional time-unit suffixes.
+/// @param parser The currently used parser.
+/// @param result The operation state to populate.
+/// @return Success if the trigger was parsed correctly, failure otherwise.
+//
 //===----------------------------------------------------------------------===//
 
 ParseResult TriggerOp::parse(OpAsmParser &parser, OperationState &result)
@@ -1040,7 +1163,10 @@ void TriggerOp::print(OpAsmPrinter &p)
 }
 
 //===----------------------------------------------------------------------===//
-// TriggerOp
+// TriggerOp - Verifier
+//
+// Checks that timer triggers have non-negative offset and period, and that
+// startup/shutdown triggers are not duplicated within the same reactor.
 //===----------------------------------------------------------------------===//
 
 LogicalResult TriggerOp::verify()
@@ -1088,8 +1214,12 @@ LogicalResult TriggerOp::verify()
 }
 
 
+
 //===----------------------------------------------------------------------===//
 // ActionOp - Custom Parser/Printer
+//
+// Parses/prints logical/physical action declarations with optional type
+// and min_delay attributes.
 //===----------------------------------------------------------------------===//
 
 ParseResult ActionOp::parse(OpAsmParser &parser, OperationState &result)
@@ -1159,7 +1289,9 @@ void ActionOp::print(OpAsmPrinter &p)
 }
 
 //===----------------------------------------------------------------------===//
-// ActionOp
+// ActionOp - Verifier
+//
+// Checks that the action kind is either "logical" or "physical".
 //===----------------------------------------------------------------------===//
 
 LogicalResult ActionOp::verify()
@@ -1174,6 +1306,8 @@ LogicalResult ActionOp::verify()
 
 //===----------------------------------------------------------------------===//
 // StateOp - Custom Parser/Printer
+//
+// Parses/prints state variable declarations with optional initial values.
 //===----------------------------------------------------------------------===//
 
 ParseResult StateOp::parse(OpAsmParser &parser, OperationState &result)
@@ -1223,7 +1357,10 @@ void StateOp::print(OpAsmPrinter &p)
 }
 
 //===----------------------------------------------------------------------===//
-// ScheduleOp
+// ScheduleOp - Verifier
+//
+// Checks that the referenced action exists in the enclosing reactor and
+// that the optional payload type matches the action's declared type.
 //===----------------------------------------------------------------------===//
 
 LogicalResult ScheduleOp::verify()
@@ -1246,7 +1383,10 @@ LogicalResult ScheduleOp::verify()
 }
 
 //===----------------------------------------------------------------------===//
-// LoadOp - reads state or action (symbol reference)
+// LoadOp - Verifier
+//
+// Checks that the referenced symbol is a state variable or action in the
+// enclosing reactor, and that the result type matches.
 //===----------------------------------------------------------------------===//
 
 LogicalResult LoadOp::verify()
@@ -1272,7 +1412,10 @@ LogicalResult LoadOp::verify()
 }
 
 //===----------------------------------------------------------------------===//
-// StoreOp - writes to state (symbol reference)
+// StoreOp - Verifier
+//
+// Checks that the referenced symbol is a state variable in the enclosing
+// reactor, and that the value type matches the state type.
 //===----------------------------------------------------------------------===//
 
 LogicalResult StoreOp::verify()
@@ -1298,6 +1441,9 @@ LogicalResult StoreOp::verify()
 
 //===----------------------------------------------------------------------===//
 // TimeOp - Custom Parser/Printer
+//
+// Parses/prints the unified time query with keyword-based mode selection:
+// logical, physical, elapsed logical, elapsed physical, or tag.
 //===----------------------------------------------------------------------===//
 
 ParseResult TimeOp::parse(OpAsmParser &parser, OperationState &result)
@@ -1354,7 +1500,9 @@ void TimeOp::print(OpAsmPrinter &p)
 }
 
 //===----------------------------------------------------------------------===//
-// LogOp
+// LogOp - Verifier
+//
+// Checks that the log level is one of: "debug", "info", "warn", "error".
 //===----------------------------------------------------------------------===//
 
 LogicalResult LogOp::verify()
@@ -1371,6 +1519,9 @@ LogicalResult LogOp::verify()
 
 //===----------------------------------------------------------------------===//
 // PresentOp - Custom Parser/Printer
+//
+// Parses/prints the two forms: value-based (port operand) and
+// symbol-based (action reference).
 //===----------------------------------------------------------------------===//
 
 ParseResult PresentOp::parse(OpAsmParser &parser, OperationState &result)
@@ -1418,7 +1569,10 @@ void PresentOp::print(OpAsmPrinter &p)
 }
 
 //===----------------------------------------------------------------------===//
-// PresentOp
+// PresentOp - Verifier
+//
+// Checks that exactly one of port or action is specified, and that
+// symbol-based form references a valid action in the enclosing reactor.
 //===----------------------------------------------------------------------===//
 
 LogicalResult PresentOp::verify()
@@ -1452,7 +1606,10 @@ LogicalResult PresentOp::verify()
 }
 
 //===----------------------------------------------------------------------===//
-// SetOp
+// SetOp - Verifier
+//
+// Checks that the port and value types match, and that the op is used
+// inside a reaction body.
 //===----------------------------------------------------------------------===//
 
 LogicalResult SetOp::verify()
@@ -1468,8 +1625,58 @@ LogicalResult SetOp::verify()
 }
 
 //===----------------------------------------------------------------------===//
-// Canonicalization: Dead State Elimination
+// InputOp - Verifier
+//
+// Checks that the port operand is of !rflow.input<T> type and that the
+// result type matches the element type T.
 //===----------------------------------------------------------------------===//
+
+LogicalResult InputOp::verify()
+{
+    auto portType = dyn_cast<InputType>(getPort().getType());
+    if (!portType)
+        return emitOpError("operand must be of !rflow.input<T> type");
+    if (portType.getElementType() != getValue().getType())
+        return emitOpError("result type ")
+               << getValue().getType()
+               << " does not match port element type "
+               << portType.getElementType();
+    return success();
+}
+
+//===----------------------------------------------------------------------===//
+// OutputOp - Verifier
+//
+// Checks that the port operand is of !rflow.output<T> type and that the
+// value type matches the element type T.
+//===----------------------------------------------------------------------===//
+
+LogicalResult OutputOp::verify()
+{
+    auto portType = dyn_cast<OutputType>(getPort().getType());
+    if (!portType)
+        return emitOpError("port must be of !rflow.output<T> type");
+    if (getValue().getType() != portType.getElementType())
+        return emitOpError("value type ")
+               << getValue().getType()
+               << " does not match port element type "
+               << portType.getElementType();
+    return success();
+}
+
+//===----------------------------------------------------------------------===//
+// Canonicalization Patterns
+//
+// Dead-code elimination patterns registered via getCanonicalizationPatterns().
+// These run automatically when the standard --canonicalize pass is invoked:
+//   - RemoveDeadState   : erases StateOp not referenced by any reaction.
+//   - RemoveDeadAction  : erases ActionOp not referenced by any reaction.
+//   - RemoveDeadReactor : erases ReactorOp never instantiated (non-top-level).
+//===----------------------------------------------------------------------===//
+
+/// @brief Canonicalization pattern that erases a StateOp when it is not
+///        referenced by any reaction in the enclosing reactor (no load,
+///        store, trigger, source, or effect reference).
 
 struct RemoveDeadState : public OpRewritePattern<StateOp> {
     using OpRewritePattern::OpRewritePattern;
@@ -1521,9 +1728,9 @@ void StateOp::getCanonicalizationPatterns(RewritePatternSet &results,
     results.add<RemoveDeadState>(context);
 }
 
-//===----------------------------------------------------------------------===//
-// Canonicalization: Dead Action Elimination
-//===----------------------------------------------------------------------===//
+/// @brief Canonicalization pattern that erases an ActionOp when it is not
+///        referenced by any reaction in the enclosing reactor (no trigger,
+///        effect, schedule, or present reference).
 
 struct RemoveDeadAction : public OpRewritePattern<ActionOp> {
     using OpRewritePattern::OpRewritePattern;
@@ -1575,9 +1782,9 @@ void ActionOp::getCanonicalizationPatterns(RewritePatternSet &results,
     results.add<RemoveDeadAction>(context);
 }
 
-//===----------------------------------------------------------------------===//
-// Canonicalization: Dead Reactor Elimination
-//===----------------------------------------------------------------------===//
+/// @brief Canonicalization pattern that erases a ReactorOp when it is never
+///        instantiated by any other reactor and is not the top-level reactor
+///        (identified as having no input and no output ports).
 
 struct RemoveDeadReactor : public OpRewritePattern<ReactorOp> {
     using OpRewritePattern::OpRewritePattern;
@@ -1611,40 +1818,6 @@ void ReactorOp::getCanonicalizationPatterns(RewritePatternSet &results,
                                             MLIRContext *context)
 {
     results.add<RemoveDeadReactor>(context);
-}
-
-//===----------------------------------------------------------------------===//
-// InputOp
-//===----------------------------------------------------------------------===//
-
-LogicalResult InputOp::verify()
-{
-    auto portType = dyn_cast<InputType>(getPort().getType());
-    if (!portType)
-        return emitOpError("operand must be of !rflow.input<T> type");
-    if (portType.getElementType() != getValue().getType())
-        return emitOpError("result type ")
-               << getValue().getType()
-               << " does not match port element type "
-               << portType.getElementType();
-    return success();
-}
-
-//===----------------------------------------------------------------------===//
-// OutputOp
-//===----------------------------------------------------------------------===//
-
-LogicalResult OutputOp::verify()
-{
-    auto portType = dyn_cast<OutputType>(getPort().getType());
-    if (!portType)
-        return emitOpError("port must be of !rflow.output<T> type");
-    if (getValue().getType() != portType.getElementType())
-        return emitOpError("value type ")
-               << getValue().getType()
-               << " does not match port element type "
-               << portType.getElementType();
-    return success();
 }
 
 //===----------------------------------------------------------------------===//

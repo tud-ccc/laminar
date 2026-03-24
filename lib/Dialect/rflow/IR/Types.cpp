@@ -1,3 +1,8 @@
+/// Implements the rflow dialect type definitions.
+///
+/// @file
+/// @author     Qunchao Huang (qunchao.huang@mailbox.tu-dresden.de)
+
 #include "reactorflow-mlir/Dialect/rflow/IR/Types.h"
 
 #include "mlir/IR/Builders.h"

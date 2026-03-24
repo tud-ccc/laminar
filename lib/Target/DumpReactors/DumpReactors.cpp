@@ -1,4 +1,7 @@
-//===- DumpReactors.cpp - Translation: dump reactor information -----------===//
+/// Implements the translation for dumping reactor information.
+///
+/// @file
+/// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
 #include "reactorflow-mlir/Target/DumpReactors/DumpReactors.h"
 #include "reactorflow-mlir/Dialect/rflow/Enums.h"
 #include "reactorflow-mlir/Dialect/rflow/IR/Ops.h"

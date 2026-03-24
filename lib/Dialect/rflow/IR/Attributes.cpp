@@ -1,3 +1,8 @@
+/// Implements the rflow dialect attribute definitions.
+///
+/// @file
+/// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
+
 #include "reactorflow-mlir/Dialect/rflow/IR/Attributes.h"
 
 #include "reactorflow-mlir/Dialect/rflow/IR/Dialect.h"

@@ -1,3 +1,9 @@
+//===- Dialect.td - rflow dialect definition ----------------------*- tablegen -*-===//
+//
+// This is the definitions file for the rflow dialect.
+//
+//===----------------------------------------------------------------------===//
+
 #ifndef RFLOW_BASE
 #define RFLOW_BASE
 

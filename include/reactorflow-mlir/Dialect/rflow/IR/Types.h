@@ -1,3 +1,8 @@
+/// Declaration of the rflow dialect types.
+///
+/// @file
+/// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
+
 #ifndef RFLOW_TYPES_H
 #define RFLOW_TYPES_H
 

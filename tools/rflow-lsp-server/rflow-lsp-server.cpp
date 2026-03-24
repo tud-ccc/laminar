@@ -1,4 +1,7 @@
-/// Main entry point for the rflow-mlir MLIR language server.
+/// Entry point for the rflow LSP language server.
+///
+/// @file
+/// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
 
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/InitAllDialects.h"

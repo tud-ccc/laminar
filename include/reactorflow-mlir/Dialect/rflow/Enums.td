@@ -1,6 +1,8 @@
-//===- Enums.td ------------------------------------------*- tablegen -*-===//
+//===- Enums.td - rflow dialect enumeration definitions ---*- tablegen -*-===//
 //
-// This is the definitions file for the LF dialect enumerations.
+// Defines all enumeration attributes used by the rflow dialect.
+// Each enum is exposed as an I64EnumAttr so that it is stored compactly
+// and printed/parsed using its mnemonic string form.
 //
 //===----------------------------------------------------------------------===//
 
@@ -11,10 +13,15 @@ include "mlir/IR/EnumAttr.td"
 include "reactorflow-mlir/Dialect/rflow/IR/Dialect.td"
 
 //===----------------------------------------------------------------------===//
-// TimeUnit Enum
+// TimeUnit
+//
+// Enumerates the time units accepted by timer trigger declarations.
+// Values are stored as nanosecond-scale integers at a lower level; the unit
+// is kept as an attribute to preserve the source-level time expression.
 //===----------------------------------------------------------------------===//
 
-def Rflow_TimeUnitAttr : I64EnumAttr<"TimeUnit", "Time unit for Lingua Franca", [
+def Rflow_TimeUnitAttr : I64EnumAttr<"TimeUnit",
+        "Time unit for a Lingua Franca time literal", [
     I64EnumAttrCase<"Nanosecond",  0, "nsec">,
     I64EnumAttrCase<"Microsecond", 1, "usec">,
     I64EnumAttrCase<"Millisecond", 2, "msec">,
@@ -28,20 +35,31 @@ def Rflow_TimeUnitAttr : I64EnumAttr<"TimeUnit", "Time unit for Lingua Franca", 
 }
 
 //===----------------------------------------------------------------------===//
-// TimeKind Enum
+// TimeKind
+//
+// Distinguishes logical time  from physical time (the wall-clock time). 
+// Used by time-query operations.
 //===----------------------------------------------------------------------===//
 
-def Rflow_TimeKindAttr : I64EnumAttr<"TimeKind", "Logical or physical time", [
+def Rflow_TimeKindAttr : I64EnumAttr<"TimeKind",
+        "Selects logical or physical time for a time query", [
     I64EnumAttrCase<"logical",  0, "logical">,
     I64EnumAttrCase<"physical", 1, "physical">
 ]> {
     let cppNamespace = "::mlir::rflow";
 }
+
 //===----------------------------------------------------------------------===//
-// TriggerKind Enum
+// TriggerKind
+//
+// Selects the kind of a TriggerOp:
+//   startup  - fires once at the first logical time step.
+//   timer    - fires periodically according to offset and period attributes.
+//   shutdown - fires once when the runtime initiates an orderly shutdown.
 //===----------------------------------------------------------------------===//
 
-def Rflow_TriggerKindAttr : I64EnumAttr<"TriggerKind", "Kind of reactor trigger", [
+def Rflow_TriggerKindAttr : I64EnumAttr<"TriggerKind",
+        "Kind of a reactor trigger", [
     I64EnumAttrCase<"startup",  0, "startup">,
     I64EnumAttrCase<"timer",    1, "timer">,
     I64EnumAttrCase<"shutdown", 2, "shutdown">
@@ -50,15 +68,21 @@ def Rflow_TriggerKindAttr : I64EnumAttr<"TriggerKind", "Kind of reactor trigger"
 }
 
 //===----------------------------------------------------------------------===//
-// TimeQueryKind Enum
+// TimeQueryKind
+//
+// Selects the variant of a TimeOp. This enum is used internally by the
+// custom parser/printer of TimeOp; the IR stores the kind as a StrAttr
+// because the "elapsed logical" / "elapsed physical" cases contain a space
+// and cannot be represented as a single I64EnumAttrCase mnemonic.
 //===----------------------------------------------------------------------===//
 
-def Rflow_TimeQueryKindAttr : I64EnumAttr<"TimeQueryKind", "Kind of time query", [
-    I64EnumAttrCase<"Logical",          0, "logical">,
-    I64EnumAttrCase<"Physical",         1, "physical">,
-    I64EnumAttrCase<"ElapsedLogical",   2, "elapsed logical">,
-    I64EnumAttrCase<"ElapsedPhysical",  3, "elapsed physical">,
-    I64EnumAttrCase<"Tag",              4, "tag">
+def Rflow_TimeQueryKindAttr : I64EnumAttr<"TimeQueryKind",
+        "Kind of a unified time query", [
+    I64EnumAttrCase<"Logical",         0, "logical">,
+    I64EnumAttrCase<"Physical",        1, "physical">,
+    I64EnumAttrCase<"ElapsedLogical",  2, "elapsed_logical">,
+    I64EnumAttrCase<"ElapsedPhysical", 3, "elapsed_physical">,
+    I64EnumAttrCase<"Tag",             4, "tag">
 ]> {
     let cppNamespace = "::mlir::rflow";
 }

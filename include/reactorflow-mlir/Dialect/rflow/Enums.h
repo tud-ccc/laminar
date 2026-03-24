@@ -1,8 +1,7 @@
-//===- Enums.h - LF Dialect Enums -----------------------------*- C++ -*-===//
-//
-// This file declares the LF dialect enums.
-//
-//===----------------------------------------------------------------------===//
+/// Declaration of the rflow dialect enumeration attributes.
+///
+/// @file
+/// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
 
 #ifndef RFLOW_ENUMS_H
 #define RFLOW_ENUMS_H

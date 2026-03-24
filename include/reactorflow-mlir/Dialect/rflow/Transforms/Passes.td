@@ -1,3 +1,9 @@
+//===- Passes.td - rflow dialect pass definitions ---------*- tablegen -*-===//
+//
+// This is the definitions file for the rflow dialect transformation passes.
+//
+//===----------------------------------------------------------------------===//
+
 #ifndef RFLOW_PASSES_TD
 #define RFLOW_PASSES_TD
 

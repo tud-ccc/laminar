@@ -14,12 +14,12 @@ cat ~/workplace/rflow-mlir/TODO.md# TODO List
 
 ## Tests
 
-- [ ] Double check the test files, make sure it follows the latest syntax
+- [x] Double check the test files, make sure it follows the latest syntax
 - [x] Check how LIT test work in llvm repository (Ask ChatGPT)
   - [x] merge error tests into one with LIT check
   - [x] change the name of test files to highlight the meaning of the test, e.g. remove the `test_` prefix
-- [ ] And maybe, update the tests following that rules
-- [ ] Think of a graph that will use all your features and see if there is any syntax errors.
+- [x] And maybe, update the tests following that rules
+- [x] Think of a graph that will use all your features and see if there is any syntax errors.
 
 ## Passes
 
@@ -67,6 +67,6 @@ rflow.reactor @Main()
 - [x]Add !rflow.input<T> and !rflow.output<T>
 - [x]Generate SSA value：%value = rflow.reaction @send() -> i32 { ... }
 - [x]rflow.return → rflow.yield
-- [ ]Add rflow.output %value to %out op
-- [ ]Remove the rflow.input / rflow.output declaration op.
+- [x]Add rflow.output %value to %out op
+- [x]Remove the rflow.input / rflow.output declaration op.
 - [x]Instance syntax change

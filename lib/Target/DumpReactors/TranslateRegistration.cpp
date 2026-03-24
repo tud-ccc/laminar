@@ -1,3 +1,7 @@
+/// Registers the dump-reactors translation with the mlir-translate tool.
+///
+/// @file
+/// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
 #include "reactorflow-mlir/Dialect/rflow/IR/Ops.h"
 #include "reactorflow-mlir/Dialect/rflow/IR/Dialect.h"
 #include "reactorflow-mlir/Target/DumpReactors/DumpReactors.h"

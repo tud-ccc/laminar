@@ -1,3 +1,8 @@
+/// Declaration of the rflow dialect transformation passes.
+///
+/// @file
+/// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
+
 #ifndef RFLOW_TRANSFORMS_PASSES_H
 #define RFLOW_TRANSFORMS_PASSES_H
 

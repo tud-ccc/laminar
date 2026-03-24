@@ -1,3 +1,8 @@
+/// Declaration of the rflow dialect operations.
+///
+/// @file
+/// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
+
 #ifndef RFLOW_OPS
 #define RFLOW_OPS
 

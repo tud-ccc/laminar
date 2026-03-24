@@ -1,8 +1,7 @@
-//===- Enums.cpp - LF Dialect Enums ---------------------------*- C++ -*-===//
-//
-// Implements the LF dialect enums.
-//
-//===----------------------------------------------------------------------===//
+/// Implements the rflow dialect enumeration attribute registration.
+///
+/// @file
+/// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
 
 #include "reactorflow-mlir/Dialect/rflow/Enums.h"
 

@@ -1,21 +1,7 @@
-//===- ReactorGraph.cpp - Print reactor instance topology graph -----------===//
-//
-// This file implements the RflowReactorGraphPass, which analyzes the reactor
-// hierarchy and prints a topology graph showing how reactor instances are
-// connected via ports.
-//
-// For each composite reactor (i.e., one that contains instances or
-// connections) the pass prints:
-//   1. A section header with the reactor name
-//   2. The reactor's own ports (self ports)
-//   3. All instances with their port signatures
-//   4. All symbolic connections
-//   5. An ASCII topology diagram showing data-flow direction
-//
-// Leaf reactors (no instances, no connections) are skipped.
-// This pass does not modify the IR.
-//
-//===----------------------------------------------------------------------===//
+/// Implements the reactor graph topology pass.
+///
+/// @file
+/// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
 
 #include "reactorflow-mlir/Dialect/rflow/Transforms/Passes.h"
 
