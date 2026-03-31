@@ -2,8 +2,7 @@
 //
 // Test for ReactorGraphPass - prints reactor instance topology
 
-// Leaf reactor: Sender produces output
-rflow.reactor @Sender() -> (%out: !rflow.output<i32>){
+rflow.reactor @Sender() -> (%out: !rflow.output<i32>) {
   rflow.trigger @t timer (0, 1 sec)
   rflow.reaction @send() -> i32 {
     %c = arith.constant 42 : i32
@@ -11,29 +10,27 @@ rflow.reactor @Sender() -> (%out: !rflow.output<i32>){
   } {triggers = [@t]}
 }
 
-// Leaf reactor: Receiver consumes input
-rflow.reactor @Receiver(%in: !rflow.input<i32>) -> (){
+rflow.reactor @Receiver(%in: !rflow.input<i32>) -> () {
   rflow.reaction @handle(%v: i32) {
     rflow.print %v : i32
     rflow.yield
   } {triggers = [@in]}
 }
 
-// Composite reactor: Main connects Sender to Receiver
-rflow.reactor @Main() -> () {
-  %s_out = rflow.instance @s of @Sender() : () -> i32
-  rflow.instance @r of @Receiver(%s_out) : (i32) -> ()
-  rflow.connection @s::@out -> @r::@in
-}
-
-// More complex topology: Pipeline with fan-out
 rflow.reactor @Filter(%in: !rflow.input<i32>) -> (%out: !rflow.output<i32>) {
   rflow.reaction @process(%v: i32) -> i32 {
     rflow.yield %v : i32
   } {triggers = [@in]}
 }
 
-rflow.reactor @Pipeline() -> () {
+// Top-level: simple connection and fan-out pipeline
+rflow.reactor @Main() -> () {
+  // Simple: Sender -> Receiver
+  %s_out = rflow.instance @s of @Sender() : () -> i32
+  rflow.instance @r of @Receiver(%s_out) : (i32) -> ()
+  rflow.connection @s::@out -> @r::@in
+
+  // Fan-out: Sender -> Filter x2 -> Receiver x2
   %src_out = rflow.instance @src of @Sender() : () -> i32
   %f1_out = rflow.instance @f1 of @Filter(%src_out) : (i32) -> i32
   %f2_out = rflow.instance @f2 of @Filter(%src_out) : (i32) -> i32

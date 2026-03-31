@@ -475,6 +475,32 @@ int ReactorOp::getOutputIndex(llvm::StringRef name)
 
 LogicalResult ReactorOp::verify()
 {
+    // Ensure at most one top-level reactor exists in the module.
+    auto moduleOp = getOperation()->getParentOfType<mlir::ModuleOp>();
+    if (moduleOp) {
+        auto ft = mlir::cast<mlir::FunctionType>(getFunctionType());
+        if (ft.getNumInputs() == 0 && ft.getNumResults() == 0) {
+            std::set<std::string> instantiated;
+            moduleOp->walk([&](InstanceOp inst) {
+                instantiated.insert(inst.getReactorType().str());
+            });
+            if (instantiated.count(getSymName().str()) == 0) {
+                int count = 0;
+                moduleOp->walk([&](ReactorOp reactor) {
+                    auto rft = mlir::cast<mlir::FunctionType>(
+                        reactor.getFunctionType());
+                    if (rft.getNumInputs() == 0 && rft.getNumResults() == 0
+                        && instantiated.count(reactor.getSymName().str()) == 0)
+                        ++count;
+                });
+                if (count > 1)
+                    return emitOpError(
+                        "only one top-level reactor (with no ports) is "
+                        "allowed per module, but multiple were found");
+            }
+        }
+    }
+
     auto funcType = mlir::cast<FunctionType>(getFunctionType());
     auto inputTypes = funcType.getInputs();
     auto outputTypes = funcType.getResults();
