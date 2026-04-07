@@ -2,6 +2,29 @@ cat ~/workplace/rflow-mlir/TODO.md# TODO List
 
 ## !!! Check the new structure of this repository !!!
 
+## Build
+
+- [] Rebuild LLVM with following extra configurations
+```bash
+-DPython_EXECUTABLE="$VENV_DIR/bin/python" \
+-DPython3_EXECUTABLE="$VENV_DIR/bin/python3" \
+-DMLIR_ENABLE_BINDINGS_PYTHON=ON \
+-DMLIR_ENABLE_EXECUTION_ENGINE=ON \
+-DLLVM_BUILD_TOOLS=ON \
+-DMLIR_BUILD_MLIR_C_DYLIB=ON \
+-DLLVM_OPTIMIZED_TABLEGEN=ON
+```
+- [] Check the [requirements](python/requirements.txt)
+- [] Rebuild the project with following extra configurations (!!! Use C++ standard 20!!!)
+```bash
+DPython_EXECUTABLE="$VENV_DIR/bin/python" \
+-DPython3_EXECUTABLE="$VENV_DIR/bin/python3" \
+-DMLIR_ENABLE_BINDINGS_PYTHON=ON \
+-DMLIR_PYTHON_PACKAGE_PREFIX=mlir_rflow \
+-DMLIR_BINDINGS_PYTHON_INSTALL_PREFIX=mlir_rflow \
+-DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+```
+
 ## Dialect design
 
 - [x] Rebase to LLVM-21.1.8 (`git checkout llvmorg-21.1.8`)
