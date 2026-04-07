@@ -2,10 +2,12 @@
 ///
 /// @file
 /// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
-#include "reactorflow-mlir/Target/DumpReactors/DumpReactors.h"
-#include "reactorflow-mlir/Dialect/rflow/Enums.h"
-#include "reactorflow-mlir/Dialect/rflow/IR/Ops.h"
+#include "rflow-mlir/Target/DumpReactors/DumpReactors.h"
+
 #include "mlir/IR/BuiltinOps.h"
+#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
+#include "rflow-mlir/Dialect/RFlow/RFlowEnums.h"
+
 #include "llvm/Support/raw_ostream.h"
 
 namespace mlir {
@@ -43,8 +45,8 @@ static void printReaction(ReactionOp reaction, llvm::raw_ostream &output)
 
 static void printReactor(ReactorOp reactor, llvm::raw_ostream &output)
 {
-    auto funcType    = mlir::cast<mlir::FunctionType>(reactor.getFunctionType());
-    auto inputTypes  = funcType.getInputs();
+    auto funcType = mlir::cast<mlir::FunctionType>(reactor.getFunctionType());
+    auto inputTypes = funcType.getInputs();
     auto outputTypes = funcType.getResults();
 
     output << "Reactor: @" << reactor.getSymName() << "(";
@@ -59,7 +61,7 @@ static void printReactor(ReactorOp reactor, llvm::raw_ostream &output)
     }
     output << ")\n";
 
-    auto args      = reactor.getBody().getArguments();
+    auto args = reactor.getBody().getArguments();
     unsigned numIn = funcType.getNumInputs();
     if (!args.empty()) {
         output << "  Block arguments:\n";
@@ -72,45 +74,42 @@ static void printReactor(ReactorOp reactor, llvm::raw_ostream &output)
 
     for (auto &op : reactor.getBody().front()) {
         if (auto state = dyn_cast<StateOp>(&op)) {
-            output << "  State:  @" << state.getSymName()
-                << " : " << state.getType();
+            output << "  State:  @" << state.getSymName() << " : "
+                   << state.getType();
             if (auto init = state.getInit()) output << " = " << init;
             output << "\n";
         } else if (auto trigger = dyn_cast<TriggerOp>(&op)) {
-            output << "  Trigger: @" << trigger.getSymName()
-                << " " << trigger.getKind();
+            output << "  Trigger: @" << trigger.getSymName() << " "
+                   << trigger.getKind();
             if (trigger.getKind() == TriggerKind::timer) {
                 output << "(" << trigger.getOffset().value_or(0);
                 output << ", " << trigger.getPeriod().value_or(0) << ")";
             }
             output << "\n";
         } else if (auto action = dyn_cast<ActionOp>(&op)) {
-            output << "  Action: @" << action.getSymName()
-                << " " << action.getKind();
+            output << "  Action: @" << action.getSymName() << " "
+                   << action.getKind();
             if (auto type = action.getType()) output << " : " << *type;
             output << "\n";
         } else if (auto inst = dyn_cast<InstanceOp>(&op))
-            output << "  Instance: @" << inst.getSymName()
-                << " of @" << inst.getReactorType() << "\n";
+            output << "  Instance: @" << inst.getSymName() << " of @"
+                   << inst.getReactorType() << "\n";
         else if (auto reaction = dyn_cast<ReactionOp>(&op))
             printReaction(reaction, output);
         else if (auto conn = dyn_cast<ConnectionOp>(&op))
-            output << "  Connection: " << conn.getSource()
-                << " -> " << conn.getDestination() << "\n";
+            output << "  Connection: " << conn.getSource() << " -> "
+                   << conn.getDestination() << "\n";
     }
     output << "\n";
 }
 
-mlir::LogicalResult dumpReactors(mlir::Operation *op,
-                                 llvm::raw_ostream &output)
+mlir::LogicalResult dumpReactors(mlir::Operation* op, llvm::raw_ostream &output)
 {
     auto moduleOp = dyn_cast<mlir::ModuleOp>(op);
     if (!moduleOp) return mlir::failure();
 
     output << "=== LF Reactor Dump ===\n\n";
-    moduleOp->walk([&](ReactorOp reactor) {
-        printReactor(reactor, output);
-    });
+    moduleOp->walk([&](ReactorOp reactor) { printReactor(reactor, output); });
     output << "=== End of Dump ===\n";
     return mlir::success();
 }

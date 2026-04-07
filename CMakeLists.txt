@@ -1,5 +1,5 @@
 ################################################################################
-# Rflow
+# RFlow
 #
 # MLIR dialect implementing a reactor dataflow graph.
 ################################################################################
@@ -9,7 +9,7 @@ cmake_minimum_required(VERSION 3.22)
 # Add custom modules to the search path.
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake)
 
-project(dfg-mlir
+project(rflow-mlir
     VERSION     0.0.1
     LANGUAGES   C CXX
 )
@@ -74,8 +74,17 @@ add_compile_options(
     $<$<CXX_COMPILER_ID:Clang>:-fdebug-default-version=4>
 )
 
-# add_subdirectory(docs)
+add_subdirectory(docs)
 add_subdirectory(include)
 add_subdirectory(lib)
+add_subdirectory(lib/CAPI)
 add_subdirectory(test)
 add_subdirectory(tools)
+
+if (MLIR_ENABLE_BINDINGS_PYTHON)
+  include(MLIRDetectPythonEnv)
+  # Note that both upstream and downstreams often call this macro. It gates
+  # internally on the MLIR_CONFIGURE_PYTHON_DEV_PACKAGES option.
+  mlir_configure_python_dev_packages()
+  add_subdirectory(python)
+endif()

@@ -1,1 +1,1 @@
-add_subdirectory(reactorflow-mlir)
+add_subdirectory(rflow-mlir)

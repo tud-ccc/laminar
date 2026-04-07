@@ -1,15 +1,16 @@
-add_mlir_dialect_library(MLIRRflowDialect
-        Attributes.cpp
-        Dialect.cpp
-        Ops.cpp
-        Types.cpp
+add_mlir_dialect_library(RFlowIR
+        RFlowAttributes.cpp
+        RFlowBase.cpp
+        RFlowOps.cpp
+        RFlowTypes.cpp
 
     DEPENDS
-        MLIRRflowIncGen
+        RFlowIncGen
 
     LINK_LIBS PUBLIC
         MLIRIR
         MLIRParser
         MLIRSideEffectInterfaces
-        MLIRRflowEnums
+        RFlowEnums
+        RFlowTransforms
 )

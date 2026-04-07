@@ -3,16 +3,15 @@
 /// @file
 /// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
 
-#include "reactorflow-mlir/InitAllTranslations.h"
 #include "mlir/InitAllTranslations.h"
 #include "mlir/Tools/mlir-translate/MlirTranslateMain.h"
+#include "rflow-mlir/InitAllTranslations.h"
 
 using namespace mlir;
 
-int main(int argc, char *argv[])
+int main(int argc, char* argv[])
 {
     registerAllTranslations();
-    registerAllRflowTranslations();
-    return failed(
-        mlirTranslateMain(argc, argv, "Rflow Translation Tool"));
+    registerAllRFlowTranslations();
+    return failed(mlirTranslateMain(argc, argv, "RFlow Translation Tool"));
 }
