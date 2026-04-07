@@ -12,6 +12,6 @@ using namespace mlir;
 int main(int argc, char* argv[])
 {
     registerAllTranslations();
-    registerAllRflowTranslations();
-    return failed(mlirTranslateMain(argc, argv, "Rflow Translation Tool"));
+    registerAllRFlowTranslations();
+    return failed(mlirTranslateMain(argc, argv, "RFlow Translation Tool"));
 }

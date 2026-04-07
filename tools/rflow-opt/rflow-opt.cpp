@@ -11,7 +11,7 @@
 #include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h"
 
 // Expand the generated per-pass registration functions inside the rflow
-// namespace so that registerMLIRRflowPasses() is callable as rflow::...
+// namespace so that registerMLIRRFlowPasses() is callable as rflow::...
 namespace mlir {
 namespace rflow {
 #define GEN_PASS_REGISTRATION

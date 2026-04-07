@@ -10,10 +10,10 @@
 include "mlir/Pass/PassBase.td"
 
 //===----------------------------------------------------------------------===//
-// RflowReactorGraphPass
+// RFlowReactorGraphPass
 //===----------------------------------------------------------------------===//
 
-def RflowReactorGraphPass : Pass<"rflow-reactor-graph"> {
+def RFlowReactorGraphPass : Pass<"rflow-reactor-graph"> {
     let summary = "Print reactor instance topology graph";
     
     let description = [{

@@ -1,5 +1,5 @@
 ################################################################################
-# Rflow
+# RFlow
 #
 # MLIR dialect implementing a reactor dataflow graph.
 ################################################################################
@@ -9,7 +9,7 @@ cmake_minimum_required(VERSION 3.22)
 # Add custom modules to the search path.
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake)
 
-project(dfg-mlir
+project(rflow-mlir
     VERSION     0.0.1
     LANGUAGES   C CXX
 )

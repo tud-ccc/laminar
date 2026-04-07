@@ -16,7 +16,7 @@ include "mlir/IR/EnumAttr.td"
 // TimeAttr
 //===----------------------------------------------------------------------===//
 
-def Rflow_TimeAttr : RFlow_Attr<"Time", []> {
+def RFlow_TimeAttr : RFlow_Attr<"Time", []> {
     let mnemonic = "time";
     let summary = "A time value with unit";
     

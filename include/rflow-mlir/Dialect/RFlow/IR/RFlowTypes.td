@@ -23,7 +23,7 @@ include "mlir/IR/AttrTypeBase.td"
 // an SSA value without further arithmetic at the dialect level.
 //===----------------------------------------------------------------------===//
 
-def Rflow_TimeType : RFlow_Type<"Time", []> {
+def RFlow_TimeType : RFlow_Type<"Time", []> {
     let mnemonic = "time";
     let summary = "Lingua Franca time value type";
 
@@ -48,7 +48,7 @@ def Rflow_TimeType : RFlow_Type<"Time", []> {
 // Use `rflow.input` to unwrap the value inside a reaction.
 //===----------------------------------------------------------------------===//
 
-def Rflow_InputType : RFlow_Type<"Input", []> {
+def RFlow_InputType : RFlow_Type<"Input", []> {
     let mnemonic = "input";
     let summary = "Input port type wrapping element type T";
 
@@ -81,7 +81,7 @@ def Rflow_InputType : RFlow_Type<"Input", []> {
 // to route a reaction result to the port.
 //===----------------------------------------------------------------------===//
 
-def Rflow_OutputType : RFlow_Type<"Output", []> {
+def RFlow_OutputType : RFlow_Type<"Output", []> {
     let mnemonic = "output";
     let summary = "Output port type wrapping element type T";
 

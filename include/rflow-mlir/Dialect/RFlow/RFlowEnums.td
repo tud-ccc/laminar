@@ -19,7 +19,7 @@ include "mlir/IR/EnumAttr.td"
 // is kept as an attribute to preserve the source-level time expression.
 //===----------------------------------------------------------------------===//
 
-def Rflow_TimeUnitAttr : I32EnumAttr<"TimeUnit",
+def RFlow_TimeUnitAttr : I32EnumAttr<"TimeUnit",
         "Time unit for a Lingua Franca time literal", [
     I32EnumAttrCase<"Nanosecond",  0, "nsec">,
     I32EnumAttrCase<"Microsecond", 1, "usec">,
@@ -40,7 +40,7 @@ def Rflow_TimeUnitAttr : I32EnumAttr<"TimeUnit",
 // Used by time-query operations.
 //===----------------------------------------------------------------------===//
 
-def Rflow_TimeKindAttr : I32EnumAttr<"TimeKind",
+def RFlow_TimeKindAttr : I32EnumAttr<"TimeKind",
         "Selects logical or physical time for a time query", [
     I32EnumAttrCase<"logical",  0, "logical">,
     I32EnumAttrCase<"physical", 1, "physical">
@@ -57,7 +57,7 @@ def Rflow_TimeKindAttr : I32EnumAttr<"TimeKind",
 //   shutdown - fires once when the runtime initiates an orderly shutdown.
 //===----------------------------------------------------------------------===//
 
-def Rflow_TriggerKindAttr : I32EnumAttr<"TriggerKind",
+def RFlow_TriggerKindAttr : I32EnumAttr<"TriggerKind",
         "Kind of a reactor trigger", [
     I32EnumAttrCase<"startup",  0, "startup">,
     I32EnumAttrCase<"timer",    1, "timer">,
@@ -75,7 +75,7 @@ def Rflow_TriggerKindAttr : I32EnumAttr<"TriggerKind",
 // and cannot be represented as a single I32EnumAttrCase mnemonic.
 //===----------------------------------------------------------------------===//
 
-def Rflow_TimeQueryKindAttr : I32EnumAttr<"TimeQueryKind",
+def RFlow_TimeQueryKindAttr : I32EnumAttr<"TimeQueryKind",
         "Kind of a unified time query", [
     I32EnumAttrCase<"Logical",         0, "logical">,
     I32EnumAttrCase<"Physical",        1, "physical">,

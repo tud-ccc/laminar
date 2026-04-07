@@ -24,7 +24,7 @@ include "mlir/Interfaces/SideEffectInterfaces.td"
 // directly via SSA values.
 //===----------------------------------------------------------------------===//
 
-def Rflow_ReactorOp : RFlow_Op<"reactor", [
+def RFlow_ReactorOp : RFlow_Op<"reactor", [
     Symbol,
     SymbolTable,
     IsolatedFromAbove,
@@ -92,7 +92,7 @@ def Rflow_ReactorOp : RFlow_Op<"reactor", [
 // reactor via SSA values (inputs) and results (outputs).
 //===----------------------------------------------------------------------===//
 
-def Rflow_InstanceOp : RFlow_Op<"instance", [
+def RFlow_InstanceOp : RFlow_Op<"instance", [
     HasParent<"ReactorOp">
 ]> {
     let summary = "An instance of a reactor";
@@ -129,7 +129,7 @@ def Rflow_InstanceOp : RFlow_Op<"instance", [
 // This op is used inside reaction bodies to consume incoming port values.
 //===----------------------------------------------------------------------===//
 
-def Rflow_InputOp : RFlow_Op<"input", []> {
+def RFlow_InputOp : RFlow_Op<"input", []> {
     let summary = "Read a value from an input port";
 
     let description = [{
@@ -160,7 +160,7 @@ def Rflow_InputOp : RFlow_Op<"input", []> {
 // to route a reaction's result to an output port.
 //===----------------------------------------------------------------------===//
 
-def Rflow_OutputOp : RFlow_Op<"output", []> {
+def RFlow_OutputOp : RFlow_Op<"output", []> {
     let summary = "Write a value to an output port";
 
     let description = [{
@@ -190,7 +190,7 @@ def Rflow_OutputOp : RFlow_Op<"output", []> {
 // An optional `after` attribute specifies a logical delay in nanoseconds.
 //===----------------------------------------------------------------------===//
 
-def Rflow_ConnectionOp : RFlow_Op<"connection", []> {
+def RFlow_ConnectionOp : RFlow_Op<"connection", []> {
     let summary = "Connect an output port to an input port";
 
     let description = [{
@@ -234,7 +234,7 @@ def Rflow_ConnectionOp : RFlow_Op<"connection", []> {
 // At most one startup and one shutdown trigger may exist per reactor.
 //===----------------------------------------------------------------------===//
 
-def Rflow_TriggerOp : RFlow_Op<"trigger", [
+def RFlow_TriggerOp : RFlow_Op<"trigger", [
     Symbol,
     HasParent<"ReactorOp">
 ]> {
@@ -255,11 +255,11 @@ def Rflow_TriggerOp : RFlow_Op<"trigger", [
 
     let arguments = (ins
         SymbolNameAttr:$sym_name,
-        Rflow_TriggerKindAttr:$kind,
+        RFlow_TriggerKindAttr:$kind,
         OptionalAttr<I64Attr>:$offset,
         OptionalAttr<I64Attr>:$period,
-        OptionalAttr<Rflow_TimeUnitAttr>:$offset_unit,
-        OptionalAttr<Rflow_TimeUnitAttr>:$period_unit
+        OptionalAttr<RFlow_TimeUnitAttr>:$offset_unit,
+        OptionalAttr<RFlow_TimeUnitAttr>:$period_unit
     );
 
     let hasCustomAssemblyFormat = 1;
@@ -278,7 +278,7 @@ def Rflow_TriggerOp : RFlow_Op<"trigger", [
 // are SSA values that can be used at reactor scope (e.g., to feed OutputOp).
 //===----------------------------------------------------------------------===//
 
-def Rflow_ReactionOp : RFlow_Op<"reaction", [
+def RFlow_ReactionOp : RFlow_Op<"reaction", [
     Symbol,
     IsolatedFromAbove,
     HasParent<"ReactorOp">
@@ -330,7 +330,7 @@ def Rflow_ReactionOp : RFlow_Op<"reaction", [
 // and written with `rflow.store`. An optional initial value can be provided.
 //===----------------------------------------------------------------------===//
 
-def Rflow_StateOp : RFlow_Op<"state", [
+def RFlow_StateOp : RFlow_Op<"state", [
     Symbol,
     HasParent<"ReactorOp">
 ]> {
@@ -365,7 +365,7 @@ def Rflow_StateOp : RFlow_Op<"state", [
 // events). An action may carry a typed payload and an optional minimum delay.
 //===----------------------------------------------------------------------===//
 
-def Rflow_ActionOp : RFlow_Op<"action", [
+def RFlow_ActionOp : RFlow_Op<"action", [
     Symbol,
     HasParent<"ReactorOp">
 ]> {
@@ -404,7 +404,7 @@ def Rflow_ActionOp : RFlow_Op<"action", [
 // which operates at reactor scope, `rflow.set` operates inside a reaction.
 //===----------------------------------------------------------------------===//
 
-def Rflow_SetOp : RFlow_Op<"set", [AllTypesMatch<["port", "value"]>]> {
+def RFlow_SetOp : RFlow_Op<"set", [AllTypesMatch<["port", "value"]>]> {
     let summary = "Set the value of an output port inside a reaction";
 
     let description = [{
@@ -437,7 +437,7 @@ def Rflow_SetOp : RFlow_Op<"set", [AllTypesMatch<["port", "value"]>]> {
 // For input ports, use `rflow.input` on the block argument instead.
 //===----------------------------------------------------------------------===//
 
-def Rflow_LoadOp : RFlow_Op<"load", []> {
+def RFlow_LoadOp : RFlow_Op<"load", []> {
     let summary = "Load the value of a state variable or action";
 
     let description = [{
@@ -467,7 +467,7 @@ def Rflow_LoadOp : RFlow_Op<"load", []> {
 // written; actions are written implicitly when scheduled.
 //===----------------------------------------------------------------------===//
 
-def Rflow_StoreOp : RFlow_Op<"store", []> {
+def RFlow_StoreOp : RFlow_Op<"store", []> {
     let summary = "Store a value to a state variable";
 
     let description = [{
@@ -496,7 +496,7 @@ def Rflow_StoreOp : RFlow_Op<"store", []> {
 // be specified.
 //===----------------------------------------------------------------------===//
 
-def Rflow_ScheduleOp : RFlow_Op<"schedule", []> {
+def RFlow_ScheduleOp : RFlow_Op<"schedule", []> {
     let summary = "Schedule an action for a future logical time";
 
     let description = [{
@@ -531,7 +531,7 @@ def Rflow_ScheduleOp : RFlow_Op<"schedule", []> {
 // enclosing ReactorOp as the reaction's results.
 //===----------------------------------------------------------------------===//
 
-def Rflow_YieldOp : RFlow_Op<"yield", [Terminator]> {
+def RFlow_YieldOp : RFlow_Op<"yield", [Terminator]> {
     let summary = "Yield values from a reaction body";
 
     let description = [{
@@ -564,7 +564,7 @@ def Rflow_YieldOp : RFlow_Op<"yield", [Terminator]> {
 // overridden at instantiation time in future lowering passes.
 //===----------------------------------------------------------------------===//
 
-def Rflow_ParameterOp : RFlow_Op<"parameter", [Symbol]> {
+def RFlow_ParameterOp : RFlow_Op<"parameter", [Symbol]> {
     let summary = "Declare a reactor parameter";
 
     let description = [{
@@ -596,7 +596,7 @@ def Rflow_ParameterOp : RFlow_Op<"parameter", [Symbol]> {
 // and TagOp with a single op whose behaviour is selected by a keyword.
 //===----------------------------------------------------------------------===//
 
-def Rflow_TimeOp : RFlow_Op<"time", []> {
+def RFlow_TimeOp : RFlow_Op<"time", []> {
     let summary = "Query logical time, physical time, elapsed time, or tag";
 
     let description = [{
@@ -631,7 +631,7 @@ def Rflow_TimeOp : RFlow_Op<"time", []> {
 // format string may be supplied.
 //===----------------------------------------------------------------------===//
 
-def Rflow_PrintOp : RFlow_Op<"print", []> {
+def RFlow_PrintOp : RFlow_Op<"print", []> {
     let summary = "Print one or more values for debugging";
 
     let description = [{
@@ -662,7 +662,7 @@ def Rflow_PrintOp : RFlow_Op<"print", []> {
 // string is reported if the assertion fails.
 //===----------------------------------------------------------------------===//
 
-def Rflow_AssertOp : RFlow_Op<"assert", []> {
+def RFlow_AssertOp : RFlow_Op<"assert", []> {
     let summary = "Assert a condition is true at runtime";
 
     let description = [{
@@ -690,7 +690,7 @@ def Rflow_AssertOp : RFlow_Op<"assert", []> {
 // string, and optional SSA values to be formatted into the message.
 //===----------------------------------------------------------------------===//
 
-def Rflow_LogOp : RFlow_Op<"log", []> {
+def RFlow_LogOp : RFlow_Op<"log", []> {
     let summary = "Log a message with a severity level";
 
     let description = [{
@@ -725,7 +725,7 @@ def Rflow_LogOp : RFlow_Op<"log", []> {
 //   - Symbol-based: the operand is a flat symbol reference to an action.
 //===----------------------------------------------------------------------===//
 
-def Rflow_PresentOp : RFlow_Op<"present", []> {
+def RFlow_PresentOp : RFlow_Op<"present", []> {
     let summary = "Check if a port or action has a value";
 
     let description = [{
@@ -758,7 +758,7 @@ def Rflow_PresentOp : RFlow_Op<"present", []> {
 // conversion instructions.
 //===----------------------------------------------------------------------===//
 
-def Rflow_CastOp : RFlow_Op<"cast", [Pure]> {
+def RFlow_CastOp : RFlow_Op<"cast", [Pure]> {
     let summary = "Cast a value to a different type";
 
     let description = [{
@@ -786,7 +786,7 @@ def Rflow_CastOp : RFlow_Op<"cast", [Pure]> {
 // the current tag has been fully processed.
 //===----------------------------------------------------------------------===//
 
-def Rflow_RequestStopOp : RFlow_Op<"request_stop", []> {
+def RFlow_RequestStopOp : RFlow_Op<"request_stop", []> {
     let summary = "Request the runtime to stop execution";
 
     let description = [{

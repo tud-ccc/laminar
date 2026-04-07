@@ -43,7 +43,7 @@ static std::string getNodeName(SymbolRefAttr ref)
 }
 
 class ReactorGraphPass
-        : public impl::RflowReactorGraphPassBase<ReactorGraphPass> {
+        : public impl::RFlowReactorGraphPassBase<ReactorGraphPass> {
 public:
     void runOnOperation() override
     {

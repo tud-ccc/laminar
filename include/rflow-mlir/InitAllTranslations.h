@@ -7,7 +7,7 @@
 #include "rflow-mlir/Target/DumpReactors/DumpReactors.h"
 
 namespace mlir {
-inline void registerAllRflowTranslations()
+inline void registerAllRFlowTranslations()
 {
     static bool initOnce = []() {
         rflow::registerDumpReactorsTranslation();
