@@ -1,7 +1,7 @@
 add_subdirectory(IR)
 add_subdirectory(Transforms)
 
-add_library(MLIRRflowEnums OBJECT
-    Enums.cpp
+add_library(RFlowEnums OBJECT
+    RFlowEnums.cpp
 )
-add_dependencies(MLIRRflowEnums MLIRRflowEnumsIncGen)
+add_dependencies(RFlowEnums RFlowEnumsIncGen)

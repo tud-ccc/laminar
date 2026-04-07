@@ -1,8 +1,8 @@
-add_mlir_conversion_library(MLIRRflowTransforms
+add_mlir_conversion_library(RFlowTransforms
     ReactorGraph.cpp
 
     DEPENDS
-    MLIRRflowTransformsIncGen
+    RFlowTransformsIncGen
 
     LINK_COMPONENTS
     Core

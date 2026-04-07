@@ -3,11 +3,10 @@
 /// @file
 /// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
 
-#include "reactorflow-mlir/Dialect/rflow/Transforms/Passes.h"
-
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/Pass/Pass.h"
-#include "reactorflow-mlir/Dialect/rflow/IR/Ops.h"
+#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
+#include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h"
 
 #include "llvm/Support/raw_ostream.h"
 
@@ -15,7 +14,7 @@ namespace mlir {
 namespace rflow {
 
 #define GEN_PASS_DEF_RFLOWREACTORGRAPHPASS
-#include "reactorflow-mlir/Dialect/rflow/Transforms/Passes.h.inc"
+#include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h.inc"
 
 namespace {
 
@@ -60,7 +59,7 @@ private:
     void printReactorGraph(ReactorOp reactor, ModuleOp moduleOp)
     {
         // Collect instances and connections from the reactor body.
-        llvm::SmallVector<InstanceOp>   instances;
+        llvm::SmallVector<InstanceOp> instances;
         llvm::SmallVector<ConnectionOp> connections;
         for (auto &op : reactor.getBody().front()) {
             if (auto inst = dyn_cast<InstanceOp>(&op))
@@ -75,7 +74,8 @@ private:
         // Print a bordered section header.
         std::string header = "Reactor Graph: @" + reactor.getSymName().str();
         std::string border(header.size() + 6, '=');
-        llvm::outs() << "\n" << border << "\n"
+        llvm::outs() << "\n"
+                     << border << "\n"
                      << "== " << header << " ==\n"
                      << border << "\n\n";
 
@@ -92,10 +92,11 @@ private:
     /// Print the reactor's own (self) input and output ports.
     void printSelfPorts(ReactorOp reactor)
     {
-        auto funcType    = mlir::cast<mlir::FunctionType>(reactor.getFunctionType());
-        auto inputTypes  = funcType.getInputs();
+        auto funcType =
+            mlir::cast<mlir::FunctionType>(reactor.getFunctionType());
+        auto inputTypes = funcType.getInputs();
         auto outputTypes = funcType.getResults();
-        auto inputNames  = reactor.getInputNames();
+        auto inputNames = reactor.getInputNames();
         auto outputNames = reactor.getOutputNames();
 
         if (inputTypes.empty() && outputTypes.empty()) return;
@@ -107,7 +108,8 @@ private:
         }
         for (unsigned i = 0; i < outputTypes.size(); ++i) {
             auto name = mlir::cast<mlir::StringAttr>(outputNames[i]).getValue();
-            llvm::outs() << "  OUT @" << name << " : " << outputTypes[i] << "\n";
+            llvm::outs()
+                << "  OUT @" << name << " : " << outputTypes[i] << "\n";
         }
         llvm::outs() << "\n";
     }
@@ -123,26 +125,30 @@ private:
 
         llvm::outs() << "Instances:\n";
         for (auto inst : instances) {
-            llvm::outs() << "  @" << inst.getSymName()
-                         << " : @" << inst.getReactorType();
+            llvm::outs() << "  @" << inst.getSymName() << " : @"
+                         << inst.getReactorType();
 
             // Look up the reactor type to display port names and types.
             auto* reactorTypeOp = mlir::SymbolTable::lookupSymbolIn(
-                moduleOp, inst.getReactorTypeAttr());
+                moduleOp,
+                inst.getReactorTypeAttr());
             if (auto reactorType = dyn_cast_or_null<ReactorOp>(reactorTypeOp)) {
-                auto ft       = mlir::cast<mlir::FunctionType>(reactorType.getFunctionType());
-                auto inNames  = reactorType.getInputNames();
+                auto ft = mlir::cast<mlir::FunctionType>(
+                    reactorType.getFunctionType());
+                auto inNames = reactorType.getInputNames();
                 auto outNames = reactorType.getOutputNames();
 
                 for (unsigned i = 0; i < ft.getNumInputs(); ++i) {
-                    auto pName = mlir::cast<mlir::StringAttr>(inNames[i]).getValue();
-                    llvm::outs() << "\n      IN  @" << pName
-                                 << " : " << ft.getInput(i);
+                    auto pName =
+                        mlir::cast<mlir::StringAttr>(inNames[i]).getValue();
+                    llvm::outs()
+                        << "\n      IN  @" << pName << " : " << ft.getInput(i);
                 }
                 for (unsigned i = 0; i < ft.getNumResults(); ++i) {
-                    auto pName = mlir::cast<mlir::StringAttr>(outNames[i]).getValue();
-                    llvm::outs() << "\n      OUT @" << pName
-                                 << " : " << ft.getResult(i);
+                    auto pName =
+                        mlir::cast<mlir::StringAttr>(outNames[i]).getValue();
+                    llvm::outs()
+                        << "\n      OUT @" << pName << " : " << ft.getResult(i);
                 }
             }
             llvm::outs() << "\n";
@@ -155,9 +161,9 @@ private:
     {
         llvm::outs() << "Connections:\n";
         for (auto conn : connections)
-            llvm::outs() << "  " << formatPortRef(conn.getSourceAttr())
-                         << " --> "
-                         << formatPortRef(conn.getDestinationAttr()) << "\n";
+            llvm::outs()
+                << "  " << formatPortRef(conn.getSourceAttr()) << " --> "
+                << formatPortRef(conn.getDestinationAttr()) << "\n";
         llvm::outs() << "\n";
     }
 
@@ -212,7 +218,8 @@ private:
                         llvm::outs() << "\n      |---> ";
                     }
                     if (dst == "self")
-                        llvm::outs() << "[@ " << reactor.getSymName() << " (self)]";
+                        llvm::outs()
+                            << "[@ " << reactor.getSymName() << " (self)]";
                     else
                         llvm::outs() << "[@" << dst << "]";
                 }
@@ -242,6 +249,6 @@ std::unique_ptr<Pass> createReactorGraphPass()
 namespace mlir {
 namespace rflow {
 #define GEN_PASS_REGISTRATION
-#include "reactorflow-mlir/Dialect/rflow/Transforms/Passes.h.inc"
+#include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h.inc"
 } // namespace rflow
 } // namespace mlir

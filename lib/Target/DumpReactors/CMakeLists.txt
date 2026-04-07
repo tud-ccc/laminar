@@ -1,9 +1,13 @@
-add_mlir_translation_library(MLIRRflowTargetDumpReactors
-    DumpReactors.cpp
-    TranslateRegistration.cpp
+add_mlir_translation_library(RFlowTargetDumpReactors
+        DumpReactors.cpp
+        TranslateRegistration.cpp
+
+    DEPENDS
+        RFlowIR
+    
     LINK_LIBS PUBLIC
-    MLIRRflowDialect
-    MLIRIR
-    MLIRSupport
-    MLIRTranslateLib
+        RFlowIR
+        MLIRIR
+        MLIRSupport
+        MLIRTranslateLib
 )
