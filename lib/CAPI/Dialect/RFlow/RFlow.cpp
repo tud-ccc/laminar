@@ -25,7 +25,8 @@ bool mlirTypeIsAInputType(MlirType type)
 
 MlirType mlirInputTypeGet(MlirType elementType)
 {
-    return wrap(InputType::get(unwrap(elementType).getContext(), unwrap(elementType)));
+    return wrap(
+        InputType::get(unwrap(elementType).getContext(), unwrap(elementType)));
 }
 
 MlirType mlirInputTypeGetElementType(MlirType type)
@@ -44,7 +45,8 @@ bool mlirTypeIsAOutputType(MlirType type)
 
 MlirType mlirOutputTypeGet(MlirType elementType)
 {
-    return wrap(OutputType::get(unwrap(elementType).getContext(), unwrap(elementType)));
+    return wrap(
+        OutputType::get(unwrap(elementType).getContext(), unwrap(elementType)));
 }
 
 MlirType mlirOutputTypeGetElementType(MlirType type)
