@@ -20,6 +20,7 @@ jobs:
         run: |
           pip install --break-system-packages \
             'nanobind>=2.9,<3.0' \
+            'pybind11>=2.10' \
             'PyYAML>=5.4.0,<=6.0.1' \
             'typing_extensions>=4.12.2' \
             'numpy>=2.1.0,<=2.1.2' \
@@ -33,6 +34,8 @@ jobs:
       - name: Configure LLVM
         working-directory: /opt/llvm-21/src
         run: |
+          PYBIND11_DIR=$(python3 -m pybind11 --cmakedir)
+          NANOBIND_DIR=$(python3 -c "import nanobind; print(nanobind.cmake_dir())")
           cmake -S llvm -B /opt/llvm-21/build -G Ninja \
             -DCMAKE_C_COMPILER=clang \
             -DCMAKE_CXX_COMPILER=clang++ \
@@ -51,6 +54,8 @@ jobs:
             -DMLIR_BUILD_MLIR_C_DYLIB=ON \
             -DLLVM_OPTIMIZED_TABLEGEN=ON \
             -DLLVM_PARALLEL_LINK_JOBS=2 \
+            -Dpybind11_DIR="$PYBIND11_DIR" \
+            -Dnanobind_DIR="$NANOBIND_DIR" \
             -DPython3_EXECUTABLE=$(which python3) \
             -DPython_EXECUTABLE=$(which python3)
 
