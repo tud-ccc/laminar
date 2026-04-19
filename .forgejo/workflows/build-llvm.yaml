@@ -1,0 +1,79 @@
+name: Build LLVM
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-llvm:
+    runs-on: python-3.14
+    timeout-minutes: 240
+    steps:
+      - name: Install build deps
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            cmake ninja-build clang lld mold git \
+            ca-certificates xz-utils zstd curl
+
+      - name: Install MLIR build-time Python deps
+        run: |
+          pip install --upgrade pip
+          pip install \
+            'nanobind>=2.9,<3.0' \
+            'PyYAML>=5.4.0,<=6.0.1' \
+            'typing_extensions>=4.12.2' \
+            'numpy>=2.1.0,<=2.1.2' \
+            'ml_dtypes>=0.5.0,<=0.6.0'
+
+      - name: Clone LLVM 21.1.8
+        run: |
+          git clone --depth 1 --branch llvmorg-21.1.8 \
+            https://github.com/llvm/llvm-project.git /opt/llvm-21/src
+
+      - name: Configure LLVM
+        working-directory: /opt/llvm-21/src
+        run: |
+          cmake -S llvm -B /opt/llvm-21/build -G Ninja \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_STANDARD=17 \
+            -DLLVM_TARGETS_TO_BUILD="X86;AArch64" \
+            -DLLVM_ENABLE_PROJECTS="mlir;llvm" \
+            -DLLVM_USE_LINKER=mold \
+            -DBUILD_SHARED_LIBS=1 \
+            -DLLVM_INSTALL_UTILS=ON \
+            -DLLVM_ENABLE_ASSERTIONS=ON \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DMLIR_ENABLE_BINDINGS_PYTHON=ON \
+            -DMLIR_ENABLE_EXECUTION_ENGINE=ON \
+            -DLLVM_BUILD_TOOLS=ON \
+            -DMLIR_BUILD_MLIR_C_DYLIB=ON \
+            -DLLVM_OPTIMIZED_TABLEGEN=ON \
+            -DLLVM_PARALLEL_LINK_JOBS=2 \
+            -DPython3_EXECUTABLE=$(which python3) \
+            -DPython_EXECUTABLE=$(which python3)
+
+      - name: Build LLVM
+        run: cmake --build /opt/llvm-21/build
+
+      - name: Trim build tree
+        run: |
+          rm -rf /opt/llvm-21/src
+          find /opt/llvm-21/build -name '*.o' -delete
+          find /opt/llvm-21/build -name 'CMakeFiles' -type d -exec rm -rf {} + 2>/dev/null || true
+          du -sh /opt/llvm-21/build
+
+      - name: Package build tree
+        run: |
+          cd /opt
+          tar --use-compress-program='zstd -T0 -15' \
+              -cf /tmp/llvm-21.tar.zst llvm-21
+          ls -lh /tmp/llvm-21.tar.zst
+
+      - name: Upload to Forgejo Package Registry
+        run: |
+          curl --fail-with-body \
+            --user "${{ forgejo.actor }}:${{ secrets.GITHUB_TOKEN }}" \
+            --upload-file /tmp/llvm-21.tar.zst \
+            "${{ forgejo.server_url }}/api/packages/${{ forgejo.repository_owner }}/generic/llvm-mlir/21.1.8-py314-reldebinfo-shared/llvm-21.tar.zst"
