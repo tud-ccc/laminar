@@ -17,8 +17,8 @@ jobs:
 
       - name: Install MLIR build-time Python deps
         run: |
-          pip install --upgrade pip
-          pip install \
+          pip install --upgrade pip --break-system-packages
+          pip install --break-system-packages \
             'nanobind>=2.9,<3.0' \
             'PyYAML>=5.4.0,<=6.0.1' \
             'typing_extensions>=4.12.2' \
