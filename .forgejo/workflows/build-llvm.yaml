@@ -17,7 +17,6 @@ jobs:
 
       - name: Install MLIR build-time Python deps
         run: |
-          pip install --upgrade pip --break-system-packages
           pip install --break-system-packages \
             'nanobind>=2.9,<3.0' \
             'PyYAML>=5.4.0,<=6.0.1' \
@@ -38,7 +37,7 @@ jobs:
             -DCMAKE_CXX_COMPILER=clang++ \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CXX_STANDARD=17 \
-            -DLLVM_TARGETS_TO_BUILD="X86;AArch64" \
+            -DLLVM_TARGETS_TO_BUILD="X86" \
             -DLLVM_ENABLE_PROJECTS="mlir;llvm" \
             -DLLVM_USE_LINKER=mold \
             -DBUILD_SHARED_LIBS=1 \
