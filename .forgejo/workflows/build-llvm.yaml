@@ -5,7 +5,7 @@ on:
 
 jobs:
   build-llvm:
-    runs-on: python-3.14
+    runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
       - name: Install build deps
