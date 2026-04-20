@@ -1,10 +1,57 @@
-cat ~/workplace/rflow-mlir/TODO.md# TODO List
+# TODO List
+
+## 20.04.2026
+
+- [] Check the [requirements](python/requirements.txt), which contains packages needed for documentation.
+- [] Try build the documentation, and take a look at `build/docs/sphinx/index.html`.
+- [] Add doxygen style comments for documentation in C++ files as you need.
+- [] New syntax of the IR, example:
+  ```mlir
+  rflow.reactor @name inputs(%in: !rflow.input<type>, ...) outputs(%out: !rflow.output<type>, ...)
+  {
+    %timer = rflow.timer(0, 1 sec) : !rflow.timer
+    %state = rflow.state : type = 0 // initial value is optional, this needs custom assembly format
+    %action = rflow.action.logical : !rflow.action // startup, shutdown, reset, physical 
+                                                   // should also look like this and with this type
+    
+    // Following reactions would be for example
+    rflow.reaction @start(%startup) {
+      // Now everything is a value, so it could be used as arguments in reactions
+      ...
+    }
+    rflow.reaction @do_something(%in, %timer) -> (%action, %out)
+    {
+      // This looks similar to what LF has now, different from before we have
+      // yield and results from reaction operation, now we use values here, so
+      // we could put the output operation inside the reaction for the same purpose
+      ops ...
+      rflow.output %value to %out : !rflow.output<type>
+      // The operation you created for state could stay, but instead of symbol,
+      // we use values
+      rflow.store %value to %state : type
+      // Other operations can be kept, but we need to remove some later when there's need
+    }
+    // For main/federate reactor, they doesn't have a signature, and we can add a UnitAttr
+    // mark it as one of both types. And for instantiation of reactors, let's make the syntax
+    // more similar to what LF has now, check below
+    rflow.reactor() main/federate {
+      rflow.instance @reactor_name as @instance_name
+
+      rflow.connect @instance_name.output("index of output port") -> @instance_name.input("index of input port") : type
+    }
+  }
+  ```
+  The main changes:
+  - Everything is a value, including timer, state, action, etc...
+  - Try model the [PingPong example](https://github.com/lf-lang/reactor-uc/blob/main/benchmarks/src/PingPongUc.lf) in `reactor-uc`.
+
+# Archived
 
 ## !!! Check the new structure of this repository !!!
 
 ## Build
 
-- [] Rebuild LLVM with following extra configurations
+- [x] Rebuild LLVM with following extra configurations
 ```bash
 -DPython_EXECUTABLE="$VENV_DIR/bin/python" \
 -DPython3_EXECUTABLE="$VENV_DIR/bin/python3" \
@@ -14,8 +61,8 @@ cat ~/workplace/rflow-mlir/TODO.md# TODO List
 -DMLIR_BUILD_MLIR_C_DYLIB=ON \
 -DLLVM_OPTIMIZED_TABLEGEN=ON
 ```
-- [] Check the [requirements](python/requirements.txt)
-- [] Rebuild the project with following extra configurations (!!! Use C++ standard 20!!!)
+- [x] Check the [requirements](python/requirements.txt)
+- [x] Rebuild the project with following extra configurations (!!! Use C++ standard 20!!!)
 ```bash
 DPython_EXECUTABLE="$VENV_DIR/bin/python" \
 -DPython3_EXECUTABLE="$VENV_DIR/bin/python3" \
