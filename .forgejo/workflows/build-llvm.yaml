@@ -73,7 +73,10 @@ jobs:
 
       - name: Upload to Forgejo Package Registry
         run: |
+          curl -s -X DELETE \
+            --user "${{ forgejo.actor }}:${{ secrets.PACKAGE_TOKEN }}" \
+            "${{ forgejo.server_url }}/api/packages/${{ forgejo.repository_owner }}/generic/llvm-mlir/21.1.8-py312-release-shared/llvm-21.tar.zst" || true
           curl --fail-with-body \
             --user "${{ forgejo.actor }}:${{ secrets.PACKAGE_TOKEN }}" \
             --upload-file /tmp/llvm-21.tar.zst \
-            "${{ forgejo.server_url }}/api/packages/${{ forgejo.repository_owner }}/generic/llvm-mlir/21.1.8-py312-release-shared/llvm-21.tar.zst?override=true"
+            "${{ forgejo.server_url }}/api/packages/${{ forgejo.repository_owner }}/generic/llvm-mlir/21.1.8-py312-release-shared/llvm-21.tar.zst"
