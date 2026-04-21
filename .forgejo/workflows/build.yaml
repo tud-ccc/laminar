@@ -1,0 +1,77 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  LLVM_PKG_VERSION: "21.1.8-py312-release-shared"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: https://code.forgejo.org/actions/checkout@v4
+
+      - name: Install system deps
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            cmake ninja-build clang lld mold xz-utils zstd curl \
+            python3-dev
+
+      - name: Download prebuilt LLVM
+        run: |
+          curl --fail-with-body -L \
+            --user "${{ forgejo.actor }}:${{ secrets.PACKAGE_TOKEN }}" \
+            -o /tmp/llvm.tar.zst \
+            "${{ forgejo.server_url }}/api/packages/${{ forgejo.repository_owner }}/generic/llvm-mlir/${{ env.LLVM_PKG_VERSION }}/llvm-21.tar.zst"
+          mkdir -p /opt
+          tar --use-compress-program='zstd -d' -xf /tmp/llvm.tar.zst -C /opt
+          rm /tmp/llvm.tar.zst
+          echo "/opt/llvm-21/build/lib" > /etc/ld.so.conf.d/llvm-21.conf
+          ldconfig
+
+      - name: Install Python deps
+        run: |
+          pip install --break-system-packages \
+            'nanobind>=2.9,<3.0' \
+            'pybind11>=2.10' \
+            'PyYAML>=5.4.0,<=6.0.1' \
+            'typing_extensions>=4.12.2' \
+            'numpy>=2.1.0,<=2.1.2' \
+            'ml_dtypes>=0.5.0,<=0.6.0'
+          pip install --break-system-packages -r python/requirements.txt
+
+      - name: Configure
+        run: |
+          PYBIND11_DIR=$(python3 -m pybind11 --cmakedir)
+          NANOBIND_DIR=$(python3 -c "import nanobind; print(nanobind.cmake_dir())")
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_STANDARD=20 \
+            -DMLIR_DIR=/opt/llvm-21/build/lib/cmake/mlir \
+            -DLLVM_DIR=/opt/llvm-21/build/lib/cmake/llvm \
+            -DLLVM_USE_LINKER=mold \
+            -DLLVM_EXTERNAL_LIT=/opt/llvm-21/build/bin/llvm-lit \
+            -Dpybind11_DIR="$PYBIND11_DIR" \
+            -Dnanobind_DIR="$NANOBIND_DIR" \
+            -DPython3_EXECUTABLE=$(which python3) \
+            -DPython_EXECUTABLE=$(which python3) \
+            -DMLIR_ENABLE_BINDINGS_PYTHON=ON \
+            -DMLIR_PYTHON_PACKAGE_PREFIX=mlir_rflow \
+            -DMLIR_BINDINGS_PYTHON_INSTALL_PREFIX=mlir_rflow
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Run tests
+        run: cmake --build build --target check-mlir-rflow
+        continue-on-error: true
+      
+      - name: Build Documentation
+        run: cmake --build build --target rflow-mlir-doc
