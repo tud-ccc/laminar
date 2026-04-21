@@ -59,25 +59,8 @@ jobs:
             -DPython3_EXECUTABLE=$(which python3) \
             -DPython_EXECUTABLE=$(which python3)
 
-      - name: Check upload information
-        run: |
-          echo "actor: ${{ forgejo.actor }}"
-          echo "token length: ${#TOKEN}"
-          echo "token prefix: ${TOKEN:0:4}..."
-          echo "server_url: ${{ forgejo.server_url }}"
-          echo "repository_owner: ${{ forgejo.repository_owner }}"
-        env:
-          TOKEN: ${{ secrets.PACKAGE_TOKEN }}
-
       - name: Build LLVM
         run: cmake --build /opt/llvm-21/build
-
-      - name: Trim build tree
-        run: |
-          rm -rf /opt/llvm-21/src
-          find /opt/llvm-21/build -name '*.o' -delete
-          find /opt/llvm-21/build -name 'CMakeFiles' -type d -exec rm -rf {} + 2>/dev/null || true
-          du -sh /opt/llvm-21/build
 
       - name: Package build tree
         run: |
