@@ -2,3 +2,4 @@ breath
 exhale
 myst-parser
 sphinx
+sphinx-rtd-theme
