@@ -20,7 +20,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends \
             cmake ninja-build clang lld mold xz-utils zstd curl \
-            python3-dev portaudio19-dev build-essential
+            python3-dev portaudio19-dev build-essential doxygen
 
       - name: Download prebuilt LLVM
         run: |
