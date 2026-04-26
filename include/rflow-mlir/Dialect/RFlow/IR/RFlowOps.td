@@ -56,7 +56,9 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
         SymbolNameAttr:$sym_name,
         TypeAttr:$function_type,
         ArrayAttr:$input_names,
-        ArrayAttr:$output_names
+        ArrayAttr:$output_names,
+        UnitAttr:$is_main,
+        UnitAttr:$is_federate
     );
 
     let regions = (region AnyRegion:$body);
@@ -99,23 +101,19 @@ def RFlow_InstanceOp : RFlow_Op<"instance", [
 
     let description = [{
         Creates an instance of a named reactor type inside a parent reactor.
-        Inputs are passed as SSA operands; outputs are produced as SSA results.
+        Connections between instances are declared via `rflow.connect`.
 
         Syntax:
 ```mlir
-        %out = rflow.instance @s of @Sender() : () -> i32
-        rflow.instance @r of @Receiver(%in) : (i32) -> ()
-        %a, %b = rflow.instance @proc of @Processor(%x, %y) : (i32, i32) -> (i32, i32)
+        rflow.instance @Sender as @sender
+        rflow.instance @Receiver as @receiver
 ```
     }];
 
     let arguments = (ins
-        SymbolNameAttr:$sym_name,
         FlatSymbolRefAttr:$reactor_type,
-        Variadic<AnyType>:$inputs
+        SymbolNameAttr:$sym_name
     );
-
-    let results = (outs Variadic<AnyType>:$outputs);
 
     let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
@@ -190,77 +188,118 @@ def RFlow_OutputOp : RFlow_Op<"output", []> {
 // An optional `after` attribute specifies a logical delay in nanoseconds.
 //===----------------------------------------------------------------------===//
 
-def RFlow_ConnectionOp : RFlow_Op<"connection", []> {
+def RFlow_ConnectOp : RFlow_Op<"connect", []> {
     let summary = "Connect an output port to an input port";
 
     let description = [{
-        Creates a symbolic connection from a source output port to a
-        destination input port. Both ports are identified by nested symbol
-        references of the form `@instance::@port`. An optional delay (in
-        nanoseconds) can be specified with the `after` keyword.
+        Connects an output port of one instance to an input port of another.
+        Port indices are specified as string literals.
 
-        Example:
+        Syntax:
 ```mlir
-        rflow.reactor @Main() {
-            %s_out = rflow.instance @s of @Sender() : () -> i32
-            rflow.instance @r of @Receiver(%s_out) : (i32) -> ()
-            rflow.connection @s::@out -> @r::@in
-            rflow.connection @s::@out -> @r::@in after = 1000000000
-        }
+        rflow.connect @sender.output("0") -> @receiver.input("0") : i32
+        rflow.connect @sender.output("0") -> @receiver.input("0") : i32 after = 1000000000
 ```
     }];
 
     let arguments = (ins
-        SymbolRefAttr:$source,
-        SymbolRefAttr:$destination,
+        FlatSymbolRefAttr:$source_instance,
+        StrAttr:$source_port,
+        FlatSymbolRefAttr:$dest_instance,
+        StrAttr:$dest_port,
+        TypeAttr:$port_type,
         OptionalAttr<I64Attr>:$after
     );
 
-    let assemblyFormat = [{
-        $source `->` $destination (`after` `=` $after^)? attr-dict
-    }];
-
+    let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
-// TriggerOp
+// StartupOp
 //
-// Declares a named trigger inside a reactor. Three kinds are supported:
-//   - startup:  fires once at the very first logical time step.
-//   - timer:    fires periodically with a given offset and period.
-//   - shutdown: fires once when the program is about to terminate.
-//
-// At most one startup and one shutdown trigger may exist per reactor.
+// Produces an SSA value of type `!rflow.trigger` representing the startup
+// trigger. Fires once at the very first logical time step.
 //===----------------------------------------------------------------------===//
 
-def RFlow_TriggerOp : RFlow_Op<"trigger", [
-    Symbol,
+def RFlow_StartupOp : RFlow_Op<"startup", [
     HasParent<"ReactorOp">
 ]> {
-    let summary = "A reactor trigger: startup, timer, or shutdown";
+    let summary = "Startup trigger that fires at the first logical time step";
 
     let description = [{
-        Declares a trigger within a reactor. The `kind` attribute selects
-        the trigger type. Timer triggers additionally carry an offset and
-        a period, each paired with a time-unit attribute.
+        Produces an opaque trigger value representing the startup event.
+        The result can be passed as a trigger argument to `rflow.reaction`.
 
         Syntax:
 ```mlir
-        rflow.trigger @init startup
-        rflow.trigger @t timer (0, 1 sec)
-        rflow.trigger @bye shutdown
+        %startup = rflow.startup : !rflow.trigger
+```
+    }];
+
+    let results = (outs RFlow_TriggerType:$result);
+
+    let assemblyFormat = [{ attr-dict `:` type($result) }];
+}
+
+//===----------------------------------------------------------------------===//
+// ShutdownOp
+//
+// Produces an SSA value of type `!rflow.trigger` representing the shutdown
+// trigger. Fires once when the program is about to terminate.
+//===----------------------------------------------------------------------===//
+
+def RFlow_ShutdownOp : RFlow_Op<"shutdown", [
+    HasParent<"ReactorOp">
+]> {
+    let summary = "Shutdown trigger that fires when the program terminates";
+
+    let description = [{
+        Produces an opaque trigger value representing the shutdown event.
+        The result can be passed as a trigger argument to `rflow.reaction`.
+
+        Syntax:
+```mlir
+        %shutdown = rflow.shutdown : !rflow.trigger
+```
+    }];
+
+    let results = (outs RFlow_TriggerType:$result);
+
+    let assemblyFormat = [{ attr-dict `:` type($result) }];
+}
+
+//===----------------------------------------------------------------------===//
+// TimerOp
+//
+// Produces an SSA value of type `!rflow.timer` representing a periodic timer.
+// The timer fires at the given offset and repeats with the given period.
+//===----------------------------------------------------------------------===//
+
+def RFlow_TimerOp : RFlow_Op<"timer", [
+    HasParent<"ReactorOp">
+]> {
+    let summary = "A periodic timer trigger";
+
+    let description = [{
+        Declares a timer with an offset and a period, both paired with a
+        time-unit attribute. Produces an SSA value of type `!rflow.timer`
+        that can be passed as a trigger argument to `rflow.reaction`.
+
+        Syntax:
+```mlir
+        %t = rflow.timer(0, 1 sec) : !rflow.timer
 ```
     }];
 
     let arguments = (ins
-        SymbolNameAttr:$sym_name,
-        RFlow_TriggerKindAttr:$kind,
-        OptionalAttr<I64Attr>:$offset,
-        OptionalAttr<I64Attr>:$period,
-        OptionalAttr<RFlow_TimeUnitAttr>:$offset_unit,
-        OptionalAttr<RFlow_TimeUnitAttr>:$period_unit
+        I64Attr:$offset,
+        I64Attr:$period,
+        RFlow_TimeUnitAttr:$offset_unit,
+        RFlow_TimeUnitAttr:$period_unit
     );
+
+    let results = (outs RFlow_TimerType:$result);
 
     let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
@@ -287,32 +326,31 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
 
     let description = [{
         Defines a reaction triggered by timers, actions, or input ports.
-        The reaction body is terminated by `rflow.yield`. If the reaction
-        produces values, they become SSA results usable at reactor scope.
+        Triggers are passed directly as SSA arguments. The reaction body
+        is terminated by `rflow.yield`. If the reaction produces values,
+        they become SSA results usable at reactor scope.
 
         Syntax:
 ```mlir
-        // Reaction producing an SSA value
-        %val = rflow.reaction @send() -> i32 {
+        // Reaction triggered by a timer, producing an SSA value
+        %t = rflow.timer(0, 1 sec) : !rflow.timer
+        %val = rflow.reaction @send(%t: !rflow.timer) -> i32 {
             %c = arith.constant 42 : i32
             rflow.yield %c : i32
-        } {triggers = [@t]}
+        }
 
-        // Reaction consuming an input port argument
-        rflow.reaction @handle(%port: !rflow.input<i32>) {
-            %v = rflow.input %port : !rflow.input<i32> -> i32
+        // Reaction triggered by an input port
+        rflow.reaction @handle(%in: !rflow.input<i32>) {
+            %v = rflow.input %in : !rflow.input<i32> -> i32
             rflow.print %v : i32
             rflow.yield
-        } {triggers = [@in]}
+        }
 ```
     }];
 
     let arguments = (ins
         SymbolNameAttr:$sym_name,
-        TypeAttr:$function_type,
-        ArrayAttr:$triggers,
-        OptionalAttr<ArrayAttr>:$sources,
-        OptionalAttr<ArrayAttr>:$effects
+        TypeAttr:$function_type
     );
 
     let results = (outs Variadic<AnyType>:$outputs);
@@ -331,27 +369,28 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
 //===----------------------------------------------------------------------===//
 
 def RFlow_StateOp : RFlow_Op<"state", [
-    Symbol,
     HasParent<"ReactorOp">
 ]> {
     let summary = "A state variable within a reactor";
 
     let description = [{
         Declares a typed state variable that persists across reactions.
+        Produces an SSA value used with `rflow.load` and `rflow.store`.
         An optional initial value is specified after `=`.
 
         Syntax:
 ```mlir
-        rflow.state @counter : i32 = 0
-        rflow.state @data : i32
+        %counter = rflow.state : i32 = 0
+        %data    = rflow.state : i32
 ```
     }];
 
     let arguments = (ins
-        SymbolNameAttr:$sym_name,
-        TypeAttr:$type,
+        TypeAttr:$state_type,
         OptionalAttr<AnyAttr>:$init
     );
+
+    let results = (outs AnyType:$result);
 
     let hasCustomAssemblyFormat = 1;
     let hasCanonicalizer = 1;
@@ -360,36 +399,37 @@ def RFlow_StateOp : RFlow_Op<"state", [
 //===----------------------------------------------------------------------===//
 // ActionOp
 //
-// Declares a named action inside a reactor. Actions are either logical
-// (scheduled relative to logical time) or physical (triggered by external
-// events). An action may carry a typed payload and an optional minimum delay.
+// Produces an SSA value of type `!rflow.action`. The kind keyword selects
+// logical or physical. Startup and shutdown are handled by StartupOp and
+// ShutdownOp respectively.
 //===----------------------------------------------------------------------===//
 
 def RFlow_ActionOp : RFlow_Op<"action", [
-    Symbol,
     HasParent<"ReactorOp">
 ]> {
     let summary = "An action that can be scheduled";
 
     let description = [{
-        Declares a logical or physical action. Actions are scheduled via
-        `rflow.schedule` and can carry an optional typed payload. A minimum
-        delay (in nanoseconds) can be enforced with `min_delay`.
+        Declares a logical or physical action. Produces an SSA value of type
+        `!rflow.action` that can be passed to `rflow.schedule` or used as a
+        reaction trigger. An optional payload type and minimum delay can be
+        specified.
 
         Syntax:
 ```mlir
-        rflow.action @a logical : i32
-        rflow.action @b physical
-        rflow.action @c logical min_delay = 1000000000 : i32
+        %a = rflow.action logical : !rflow.action
+        %b = rflow.action physical : !rflow.action
+        %c = rflow.action logical min_delay = 1000000000 : !rflow.action
 ```
     }];
 
     let arguments = (ins
-        SymbolNameAttr:$sym_name,
-        OptionalAttr<TypeAttr>:$type,
         StrAttr:$kind,
+        OptionalAttr<TypeAttr>:$payload_type,
         OptionalAttr<I64Attr>:$min_delay
     );
+
+    let results = (outs RFlow_ActionType:$result);
 
     let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
@@ -433,28 +473,26 @@ def RFlow_SetOp : RFlow_Op<"set", [AllTypesMatch<["port", "value"]>]> {
 //===----------------------------------------------------------------------===//
 // LoadOp
 //
-// Reads the current value of a state variable or action by symbol reference.
-// For input ports, use `rflow.input` on the block argument instead.
+// Reads the current value of a state variable passed as an SSA value.
 //===----------------------------------------------------------------------===//
 
 def RFlow_LoadOp : RFlow_Op<"load", []> {
-    let summary = "Load the value of a state variable or action";
+    let summary = "Load the value of a state variable";
 
     let description = [{
-        Reads the current value from a named state variable or action.
+        Reads the current value from a state variable SSA handle.
 
         Example:
 ```mlir
-        %val = rflow.load @count : i32
-        %act = rflow.load @a : i32
+        %val = rflow.load %state : i32 -> i32
 ```
     }];
 
-    let arguments = (ins FlatSymbolRefAttr:$ref);
+    let arguments = (ins AnyType:$state);
     let results = (outs AnyType:$result);
 
     let assemblyFormat = [{
-        $ref `:` type($result) attr-dict
+        $state `:` type($state) `->` type($result) attr-dict
     }];
 
     let hasVerifier = 1;
@@ -463,26 +501,25 @@ def RFlow_LoadOp : RFlow_Op<"load", []> {
 //===----------------------------------------------------------------------===//
 // StoreOp
 //
-// Writes a value to a named state variable. Only state variables can be
-// written; actions are written implicitly when scheduled.
+// Writes a value to a state variable passed as an SSA value.
 //===----------------------------------------------------------------------===//
 
 def RFlow_StoreOp : RFlow_Op<"store", []> {
     let summary = "Store a value to a state variable";
 
     let description = [{
-        Writes an SSA value to a named state variable.
+        Writes an SSA value to a state variable SSA handle.
 
         Example:
 ```mlir
-        rflow.store @count = %new : i32
+        rflow.store %new to %state : i32 -> !rflow.state<i32>
 ```
     }];
 
-    let arguments = (ins FlatSymbolRefAttr:$ref, AnyType:$value);
+    let arguments = (ins AnyType:$value, AnyType:$state);
 
     let assemblyFormat = [{
-        $ref `=` $value `:` type($value) attr-dict
+        $value `to` $state `:` type($value) `->` type($state) attr-dict
     }];
 
     let hasVerifier = 1;
@@ -500,19 +537,19 @@ def RFlow_ScheduleOp : RFlow_Op<"schedule", []> {
     let summary = "Schedule an action for a future logical time";
 
     let description = [{
-        Schedules the named action, optionally with a payload value and/or
+        Schedules an action SSA value, optionally with a payload value and/or
         a delay in nanoseconds relative to the current logical time.
 
         Syntax:
 ```mlir
-        rflow.schedule @a
-        rflow.schedule @a(%val : i32)
-        rflow.schedule @a(%val : i32) delay = 1000000000
+        rflow.schedule %a
+        rflow.schedule %a(%val : i32)
+        rflow.schedule %a(%val : i32) delay = 1000000000
 ```
     }];
 
     let arguments = (ins
-        FlatSymbolRefAttr:$action,
+        RFlow_ActionType:$action,
         Optional<AnyType>:$value,
         OptionalAttr<I64Attr>:$delay
     );

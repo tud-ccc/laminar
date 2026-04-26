@@ -2,42 +2,46 @@
 //
 // Test for ReactorGraphPass - prints reactor instance topology
 
-rflow.reactor @Sender() -> (%out: !rflow.output<i32>) {
-  rflow.trigger @t timer (0, 1 sec)
-  rflow.reaction @send() -> i32 {
-    %c = arith.constant 42 : i32
-    rflow.yield %c : i32
-  } {triggers = [@t]}
+rflow.reactor @Sender outputs(%out: !rflow.output<i32>) {
+    %t   = rflow.timer(0, 1 sec) : !rflow.timer
+    %val = rflow.reaction @send(%t_arg: !rflow.timer) -> i32 {
+        %c = arith.constant 42 : i32
+        rflow.yield %c : i32
+    }
+    rflow.output %val to %out : i32 -> !rflow.output<i32>
 }
 
-rflow.reactor @Receiver(%in: !rflow.input<i32>) -> () {
-  rflow.reaction @handle(%v: i32) {
-    rflow.print %v : i32
-    rflow.yield
-  } {triggers = [@in]}
+rflow.reactor @Receiver inputs(%in: !rflow.input<i32>) {
+    rflow.reaction @handle(%port: !rflow.input<i32>) {
+        %v = rflow.input %port : !rflow.input<i32> -> i32
+        rflow.print %v : i32
+        rflow.yield
+    }
 }
 
-rflow.reactor @Filter(%in: !rflow.input<i32>) -> (%out: !rflow.output<i32>) {
-  rflow.reaction @process(%v: i32) -> i32 {
-    rflow.yield %v : i32
-  } {triggers = [@in]}
+rflow.reactor @Filter inputs(%in: !rflow.input<i32>) outputs(%out: !rflow.output<i32>) {
+    %val = rflow.reaction @process(%port: !rflow.input<i32>) -> i32 {
+        %v = rflow.input %port : !rflow.input<i32> -> i32
+        rflow.yield %v : i32
+    }
+    rflow.output %val to %out : i32 -> !rflow.output<i32>
 }
 
 // Top-level: simple connection and fan-out pipeline
-rflow.reactor @Main() -> () {
-  // Simple: Sender -> Receiver
-  %s_out = rflow.instance @s of @Sender() : () -> i32
-  rflow.instance @r of @Receiver(%s_out) : (i32) -> ()
-  rflow.connection @s::@out -> @r::@in
+rflow.reactor @Main() main {
+    // Simple: Sender -> Receiver
+    rflow.instance @Sender as @s
+    rflow.instance @Receiver as @r
+    rflow.connect @s output("out") -> @r input("in") : i32
 
-  // Fan-out: Sender -> Filter x2 -> Receiver x2
-  %src_out = rflow.instance @src of @Sender() : () -> i32
-  %f1_out = rflow.instance @f1 of @Filter(%src_out) : (i32) -> i32
-  %f2_out = rflow.instance @f2 of @Filter(%src_out) : (i32) -> i32
-  rflow.instance @sink1 of @Receiver(%f1_out) : (i32) -> ()
-  rflow.instance @sink2 of @Receiver(%f2_out) : (i32) -> ()
-  rflow.connection @src::@out -> @f1::@in
-  rflow.connection @f1::@out -> @sink1::@in
-  rflow.connection @src::@out -> @f2::@in
-  rflow.connection @f2::@out -> @sink2::@in
+    // Fan-out: Sender -> Filter x2 -> Receiver x2
+    rflow.instance @Sender as @src
+    rflow.instance @Filter as @f1
+    rflow.instance @Filter as @f2
+    rflow.instance @Receiver as @sink1
+    rflow.instance @Receiver as @sink2
+    rflow.connect @src output("out") -> @f1 input("in") : i32
+    rflow.connect @f1 output("out") -> @sink1 input("in") : i32
+    rflow.connect @src output("out") -> @f2 input("in") : i32
+    rflow.connect @f2 output("out") -> @sink2 input("in") : i32
 }

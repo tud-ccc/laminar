@@ -106,4 +106,75 @@ def RFlow_OutputType : RFlow_Type<"Output", []> {
     }];
 }
 
+//===----------------------------------------------------------------------===//
+// TimerType
+//
+// Represents a timer SSA value inside a reactor body. Produced by
+// `rflow.timer` and passed as a trigger argument to reactions.
+//===----------------------------------------------------------------------===//
+
+def RFlow_TimerType : RFlow_Type<"Timer", []> {
+    let mnemonic = "timer";
+    let summary = "Timer trigger value type";
+
+    let description = [{
+        An opaque handle to a timer declared inside a reactor. Produced by
+        `rflow.timer` and used as a trigger argument in `rflow.reaction`.
+
+        Example:
+```mlir
+        %t = rflow.timer(0, 1 sec) : !rflow.timer
+```
+    }];
+}
+
+//===----------------------------------------------------------------------===//
+// ActionType
+//
+// Represents an action SSA value inside a reactor body. Produced by
+// `rflow.action.logical` or `rflow.action.physical` and can be passed
+// to `rflow.schedule` or used as a reaction trigger.
+//===----------------------------------------------------------------------===//
+
+def RFlow_ActionType : RFlow_Type<"Action", []> {
+    let mnemonic = "action";
+    let summary = "Action value type";
+
+    let description = [{
+        An opaque handle to a logical or physical action declared inside
+        a reactor. Produced by `rflow.action.logical` / `rflow.action.physical`
+        and consumed by `rflow.schedule` or used as a reaction trigger.
+
+        Example:
+```mlir
+        %a = rflow.action.logical : !rflow.action
+```
+    }];
+}
+
+//===----------------------------------------------------------------------===//
+// TriggerType
+//
+// Represents a startup or shutdown trigger SSA value inside a reactor body.
+// Produced by `rflow.startup` or `rflow.shutdown` and passed as a trigger
+// argument to reactions.
+//===----------------------------------------------------------------------===//
+
+def RFlow_TriggerType : RFlow_Type<"Trigger", []> {
+    let mnemonic = "trigger";
+    let summary = "Startup or shutdown trigger value type";
+
+    let description = [{
+        An opaque handle to a startup or shutdown trigger. Produced by
+        `rflow.startup` or `rflow.shutdown` and used as a trigger argument
+        in `rflow.reaction`.
+
+        Example:
+```mlir
+        %startup  = rflow.startup  : !rflow.trigger
+        %shutdown = rflow.shutdown : !rflow.trigger
+```
+    }];
+}
+
 #endif // RFLOW_TYPES

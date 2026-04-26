@@ -1,8 +1,7 @@
-//===- RFlow.cpp - C Interface for RFlow dialect --------------------------===//
-//
-// @author  Jiahong Bi (jiahong.bi@tu-dresden.de)
-//===----------------------------------------------------------------------===//
-
+/// C interface implementation for the rflow dialect registration and types.
+///
+/// @file
+/// @author     Jiahong Bi (jiahong.bi@tu-dresden.de)
 #include "rflow-mlir-c/Dialect/RFlow.h"
 
 #include "mlir-c/IR.h"

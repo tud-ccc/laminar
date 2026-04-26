@@ -16,6 +16,7 @@ using namespace mlir::rflow;
 #define GET_ATTRDEF_CLASSES
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowAttributes.cpp.inc"
 
+/// @brief Registers all RFlow attribute definitions with the dialect.
 void RFlowDialect::registerAttributes()
 {
     addAttributes<

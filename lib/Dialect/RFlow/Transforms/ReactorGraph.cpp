@@ -45,6 +45,9 @@ static std::string getNodeName(SymbolRefAttr ref)
 class ReactorGraphPass
         : public impl::RFlowReactorGraphPassBase<ReactorGraphPass> {
 public:
+    /// @brief Entry point for the reactor graph pass. Walks all ReactorOps
+    ///        in the module and prints their connection graphs.
+
     void runOnOperation() override
     {
         auto moduleOp = llvm::dyn_cast<mlir::ModuleOp>(getOperation());
@@ -56,15 +59,19 @@ public:
 
 private:
     /// Print the full graph section for one reactor.
+    /// @brief Prints the full connection graph for a single reactor in
+    ///        DOT-like format.
+    /// @param reactor The reactor to print.
+    /// @param moduleOp The parent module (used to resolve instance types).
     void printReactorGraph(ReactorOp reactor, ModuleOp moduleOp)
     {
         // Collect instances and connections from the reactor body.
         llvm::SmallVector<InstanceOp> instances;
-        llvm::SmallVector<ConnectionOp> connections;
+        llvm::SmallVector<ConnectOp> connections;
         for (auto &op : reactor.getBody().front()) {
             if (auto inst = dyn_cast<InstanceOp>(&op))
                 instances.push_back(inst);
-            if (auto conn = dyn_cast<ConnectionOp>(&op))
+            if (auto conn = dyn_cast<ConnectOp>(&op))
                 connections.push_back(conn);
         }
 
@@ -90,6 +97,11 @@ private:
     }
 
     /// Print the reactor's own (self) input and output ports.
+    /// @brief Returns the graph node name for a port reference.
+    ///        Nested refs like @s::@out return the instance name "s",
+    ///        simple refs like @out return "self".
+    /// @param ref The symbol reference to convert.
+    /// @return A string node name.
     void printSelfPorts(ReactorOp reactor)
     {
         auto funcType =
@@ -157,38 +169,39 @@ private:
     }
 
     /// Print the list of symbolic connections.
-    void printConnections(llvm::ArrayRef<ConnectionOp> connections)
+    void printConnections(llvm::ArrayRef<ConnectOp> connections)
     {
         llvm::outs() << "Connections:\n";
         for (auto conn : connections)
             llvm::outs()
-                << "  " << formatPortRef(conn.getSourceAttr()) << " --> "
-                << formatPortRef(conn.getDestinationAttr()) << "\n";
+                << "  @" << conn.getSourceInstance()
+                << "." << conn.getSourcePort()
+                << " --> @" << conn.getDestInstance()
+                << "." << conn.getDestPort() << "\n";
         llvm::outs() << "\n";
     }
-
     /// Print an ASCII diagram showing data-flow direction between nodes.
     /// Nodes are either "self" (this reactor's own ports) or instance names.
     void printTopologyDiagram(
         ReactorOp reactor,
         llvm::ArrayRef<InstanceOp> instances,
-        llvm::ArrayRef<ConnectionOp> connections)
+        llvm::ArrayRef<ConnectOp> connections)
     {
         llvm::outs() << "Topology:\n\n";
 
         // Determine whether any connection touches self (the parent reactor).
         bool hasSelf = false;
         for (auto conn : connections)
-            if (getNodeName(conn.getSourceAttr()) == "self"
-                || getNodeName(conn.getDestinationAttr()) == "self")
+            if (conn.getSourceInstance() == "self"
+                || conn.getDestInstance() == "self")
                 hasSelf = true;
 
         // Build adjacency list: src node name -> list of dst node names.
         // Duplicate edges (multiple ports between the same pair) are merged.
         llvm::StringMap<llvm::SmallVector<std::string>> adjacency;
         for (auto conn : connections) {
-            std::string src = getNodeName(conn.getSourceAttr());
-            std::string dst = getNodeName(conn.getDestinationAttr());
+            std::string src = conn.getSourceInstance().str();
+            std::string dst = conn.getDestInstance().str();
             auto &dsts = adjacency[src];
             if (llvm::find(dsts, dst) == dsts.end()) dsts.push_back(dst);
         }

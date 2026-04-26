@@ -7,6 +7,7 @@
 #include "mlir/Tools/mlir-translate/MlirTranslateMain.h"
 #include "rflow-mlir/InitAllTranslations.h"
 
+
 using namespace mlir;
 
 int main(int argc, char* argv[])

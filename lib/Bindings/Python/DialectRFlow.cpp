@@ -1,9 +1,7 @@
-//===- DialectRFlow.cpp - Pybind module for RFlow dialect API support
-//---------===//
-//
-// @author  Jiahong Bi (jiahong.bi@tu-dresden.de)
-//===----------------------------------------------------------------------===//
-
+/// DialectRFlow.cpp - Pybind module for RFlow dialect API support
+///
+/// @file
+/// @author     Jiahong Bi (jiahong.bi@tu-dresden.de)
 #include "mlir-c/IR.h"
 #include "mlir-c/Support.h"
 #include "mlir/Bindings/Python/Diagnostics.h"

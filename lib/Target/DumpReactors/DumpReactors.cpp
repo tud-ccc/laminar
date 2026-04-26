@@ -13,36 +13,28 @@
 namespace mlir {
 namespace rflow {
 
+/// @brief Prints human-readable information about a single reaction.
+///        Triggers are now SSA block arguments, printed by type.
+/// @param reaction The reaction operation to print.
+/// @param output   The output stream to write to.
 static void printReaction(ReactionOp reaction, llvm::raw_ostream &output)
 {
-    output << "  Reaction:\n";
-    output << "    triggers: [";
-    auto triggers = reaction.getTriggers();
-    for (unsigned i = 0; i < triggers.size(); ++i) {
-        if (i > 0) output << ", ";
-        output << triggers[i];
-    }
-    output << "]\n";
+    output << "  Reaction: @" << reaction.getSymName() << "\n";
 
-    if (auto sources = reaction.getSources()) {
-        output << "    sources: [";
-        for (unsigned i = 0; i < sources->size(); ++i) {
+    auto &entryBlock = reaction.getBody().front();
+    if (entryBlock.getNumArguments() > 0) {
+        output << "    args: [";
+        for (unsigned i = 0; i < entryBlock.getNumArguments(); ++i) {
             if (i > 0) output << ", ";
-            output << (*sources)[i];
-        }
-        output << "]\n";
-    }
-
-    if (auto effects = reaction.getEffects()) {
-        output << "    effects: [";
-        for (unsigned i = 0; i < effects->size(); ++i) {
-            if (i > 0) output << ", ";
-            output << (*effects)[i];
+            output << entryBlock.getArgument(i).getType();
         }
         output << "]\n";
     }
 }
 
+/// @brief Prints human-readable information about a reactor and its contents.
+/// @param reactor The reactor operation to print.
+/// @param output The output stream to write to.
 static void printReactor(ReactorOp reactor, llvm::raw_ostream &output)
 {
     auto funcType = mlir::cast<mlir::FunctionType>(reactor.getFunctionType());
@@ -74,35 +66,38 @@ static void printReactor(ReactorOp reactor, llvm::raw_ostream &output)
 
     for (auto &op : reactor.getBody().front()) {
         if (auto state = dyn_cast<StateOp>(&op)) {
-            output << "  State:  @" << state.getSymName() << " : "
-                   << state.getType();
+            output << "  State: " << state.getStateType();
             if (auto init = state.getInit()) output << " = " << init;
             output << "\n";
-        } else if (auto trigger = dyn_cast<TriggerOp>(&op)) {
-            output << "  Trigger: @" << trigger.getSymName() << " "
-                   << trigger.getKind();
-            if (trigger.getKind() == TriggerKind::timer) {
-                output << "(" << trigger.getOffset().value_or(0);
-                output << ", " << trigger.getPeriod().value_or(0) << ")";
-            }
-            output << "\n";
+        } else if (auto timer = dyn_cast<TimerOp>(&op)) {
+            output << "  Timer: (" << timer.getOffset()
+                << ", " << timer.getPeriod() << ")\n";
+        } else if (dyn_cast<StartupOp>(&op)) {
+            output << "  Startup\n";
+        } else if (dyn_cast<ShutdownOp>(&op)) {
+            output << "  Shutdown\n";
         } else if (auto action = dyn_cast<ActionOp>(&op)) {
-            output << "  Action: @" << action.getSymName() << " "
-                   << action.getKind();
-            if (auto type = action.getType()) output << " : " << *type;
+            output << "  Action: " << action.getKind();
+            if (auto type = action.getPayloadType()) output << " : " << *type;
             output << "\n";
         } else if (auto inst = dyn_cast<InstanceOp>(&op))
             output << "  Instance: @" << inst.getSymName() << " of @"
                    << inst.getReactorType() << "\n";
         else if (auto reaction = dyn_cast<ReactionOp>(&op))
             printReaction(reaction, output);
-        else if (auto conn = dyn_cast<ConnectionOp>(&op))
-            output << "  Connection: " << conn.getSource() << " -> "
-                   << conn.getDestination() << "\n";
+        else if (auto conn = dyn_cast<ConnectOp>(&op))
+            output << "  Connect: @" << conn.getSourceInstance()
+                << "." << conn.getSourcePort()
+                << " -> @" << conn.getDestInstance()
+                << "." << conn.getDestPort() << "\n";
     }
     output << "\n";
 }
 
+/// @brief Dumps all reactors in the given module to the output stream.
+/// @param op The top-level operation (expected to be a ModuleOp).
+/// @param output The output stream to write to.
+/// @return Success if op is a ModuleOp, failure otherwise.
 mlir::LogicalResult dumpReactors(mlir::Operation* op, llvm::raw_ostream &output)
 {
     auto moduleOp = dyn_cast<mlir::ModuleOp>(op);

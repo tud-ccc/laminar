@@ -10,4 +10,5 @@ add_mlir_translation_library(RFlowTargetDumpReactors
         MLIRIR
         MLIRSupport
         MLIRTranslateLib
+        MLIRArithDialect
 )

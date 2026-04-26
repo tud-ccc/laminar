@@ -2,6 +2,8 @@
 ///
 /// @file
 /// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
+
+#include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Tools/mlir-translate/Translation.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
@@ -21,7 +23,8 @@ void registerDumpReactorsTranslation()
             return rflow::dumpReactors(op, output);
         },
         [](DialectRegistry &registry) {
-            registry.insert<rflow::RFlowDialect>();
+            registry.insert<rflow::RFlowDialect,
+                    mlir::arith::ArithDialect>();
         });
 }
 
