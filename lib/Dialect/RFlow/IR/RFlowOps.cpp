@@ -439,19 +439,47 @@ LogicalResult ReactorOp::verify()
             for (auto &next : it->second) {
                 if (cycleFound) break;
                 if (state[next] == 1) {
-                    // Build a human-readable cycle string from the DFS path
-                    std::string cycle;
-                    bool inCycle = false;
+                    // Check if any reactor in the cycle has a logical action
+                    // (which introduces a logical time delay, breaking causality).
+                    // TODO: full data-flow analysis needed for precise check.
+                    bool hasLogicalAction = false;
+                    auto moduleOp =
+                        getOperation()->getParentOfType<mlir::ModuleOp>();
+                    bool inCyclePath = false;
                     for (auto &p : path) {
-                        if (p == next) inCycle = true;
-                        if (inCycle) {
-                            if (!cycle.empty()) cycle += " -> ";
-                            cycle += "@" + p;
+                        if (p == next) inCyclePath = true;
+                        if (!inCyclePath) continue;
+                        // Look up the reactor type for this instance
+                        for (auto &bodyOp : getBody().front()) {
+                            auto inst = dyn_cast<InstanceOp>(&bodyOp);
+                            if (!inst || inst.getSymName() != p) continue;
+                            auto* reactorOp = mlir::SymbolTable::lookupSymbolIn(
+                                moduleOp, inst.getReactorTypeAttr());
+                            auto reactor = dyn_cast_or_null<ReactorOp>(reactorOp);
+                            if (!reactor) continue;
+                            reactor.getBody().walk([&](ActionOp action) {
+                                if (action.getKind() == "logical")
+                                    hasLogicalAction = true;
+                            });
                         }
                     }
-                    cycle += " -> @" + next;
-                    emitOpError("cyclic dependency detected: ") << cycle;
-                    cycleFound = true;
+
+                    if (!hasLogicalAction) {
+                        // Build a human-readable cycle string from the DFS path
+                        std::string cycle;
+                        bool inCycle = false;
+                        for (auto &p : path) {
+                            if (p == next) inCycle = true;
+                            if (inCycle) {
+                                if (!cycle.empty()) cycle += " -> ";
+                                cycle += "@" + p;
+                            }
+                        }
+                        cycle += " -> @" + next;
+                        emitOpError("cyclic dependency detected: ") << cycle;
+                        cycleFound = true;
+                    }
+                // else: cycle broken by logical action, allowed.
                 } else if (state[next] == 0) {
                     dfs(next);
                 }
