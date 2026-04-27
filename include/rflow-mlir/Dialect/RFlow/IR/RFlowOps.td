@@ -319,7 +319,6 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 
 def RFlow_ReactionOp : RFlow_Op<"reaction", [
     Symbol,
-    IsolatedFromAbove,
     HasParent<"ReactorOp">
 ]> {
     let summary = "A reaction within a reactor";
@@ -350,7 +349,8 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
 
     let arguments = (ins
         SymbolNameAttr:$sym_name,
-        TypeAttr:$function_type
+        TypeAttr:$function_type,
+        Variadic<AnyType>:$operands
     );
 
     let results = (outs Variadic<AnyType>:$outputs);

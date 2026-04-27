@@ -4,8 +4,8 @@
 // instances. The verifier runs automatically on parse; no explicit pass needed.
 
 rflow.reactor @A inputs(%in: !rflow.input<i32>) outputs(%out: !rflow.output<i32>) {
-    %val = rflow.reaction @forward(%port: !rflow.input<i32>) -> i32 {
-        %v = rflow.input %port : !rflow.input<i32> -> i32
+    %val = rflow.reaction @forward(%in) -> i32 {
+        %v = rflow.input %in : !rflow.input<i32> -> i32
         rflow.yield %v : i32
     }
     rflow.output %val to %out : i32 -> !rflow.output<i32>

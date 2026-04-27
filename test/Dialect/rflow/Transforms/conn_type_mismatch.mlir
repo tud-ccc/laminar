@@ -5,7 +5,7 @@
 
 rflow.reactor @IntProducer outputs(%out: !rflow.output<i32>) {
     %t   = rflow.timer(0, 1 sec) : !rflow.timer
-    %val = rflow.reaction @send(%t_arg: !rflow.timer) -> i32 {
+    %val = rflow.reaction @send(%t) -> i32 {
         %c = arith.constant 42 : i32
         rflow.yield %c : i32
     }
@@ -13,8 +13,8 @@ rflow.reactor @IntProducer outputs(%out: !rflow.output<i32>) {
 }
 
 rflow.reactor @FloatConsumer inputs(%in: !rflow.input<f64>) {
-    rflow.reaction @handle(%port: !rflow.input<f64>) {
-        %v = rflow.input %port : !rflow.input<f64> -> f64
+    rflow.reaction @handle(%in) {
+        %v = rflow.input %in : !rflow.input<f64> -> f64
         rflow.yield
     }
 }

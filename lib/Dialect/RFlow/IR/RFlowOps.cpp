@@ -672,17 +672,14 @@ void ReactorOp::print(OpAsmPrinter &p)
 //
 //===----------------------------------------------------------------------===//
 
-/// @brief Parses a reaction definition using function-like syntax with
-///        optional result types and a trailing attribute dict for triggers,
-///        sources, and effects.
+/// @brief Parses a reaction: `@name(%val0, %val1, ...) -> type { ... }`
+///        Operands are existing SSA values from the enclosing reactor scope.
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
-/// @return Success if the reaction was parsed correctly, failure otherwise.
+/// @return Success if parsed correctly, failure otherwise.
 ParseResult ReactionOp::parse(OpAsmParser &parser, OperationState &result)
 {
     StringAttr nameAttr;
-    SmallVector<OpAsmParser::Argument> args;
-    SmallVector<Type> argTypes;
     SmallVector<Type> resultTypes;
 
     // Parse reaction name: @name
@@ -692,87 +689,74 @@ ParseResult ReactionOp::parse(OpAsmParser &parser, OperationState &result)
             result.attributes))
         return failure();
 
-    // Parse arguments: (%arg0: type, %arg1: type, ...)
-    if (parser.parseLParen()) return failure();
-
-    if (failed(parser.parseOptionalRParen())) {
-        do {
-            OpAsmParser::Argument arg;
-            Type argType;
-            if (parser.parseArgument(arg) || parser.parseColonType(argType))
-                return failure();
-            arg.type = argType;
-            args.push_back(arg);
-            argTypes.push_back(argType);
-        } while (succeeded(parser.parseOptionalComma()));
-
-        if (parser.parseRParen()) return failure();
+    // Skip optional empty parens or operand list (ignored, direct SSA access)
+    if (succeeded(parser.parseOptionalLParen())) {
+        if (failed(parser.parseOptionalRParen())) {
+            // consume everything until matching rparen
+            int depth = 1;
+            // just parse and discard — values accessed directly in body
+            do {
+                OpAsmParser::UnresolvedOperand op;
+                Type t;
+                if (parser.parseOperand(op)) return failure();
+                if (succeeded(parser.parseOptionalColon()))
+                    if (parser.parseType(t)) return failure();
+            } while (succeeded(parser.parseOptionalComma()));
+            if (parser.parseRParen()) return failure();
+        }
     }
 
     // Parse optional results: -> type or -> (type, type, ...)
     if (succeeded(parser.parseOptionalArrow())) {
         if (succeeded(parser.parseOptionalLParen())) {
-            // Multiple results: (type, type, ...)
             if (failed(parser.parseOptionalRParen())) {
                 do {
                     Type type;
                     if (parser.parseType(type)) return failure();
                     resultTypes.push_back(type);
                 } while (succeeded(parser.parseOptionalComma()));
-
                 if (parser.parseRParen()) return failure();
             }
         } else {
-            // Single result: type
             Type type;
             if (parser.parseType(type)) return failure();
             resultTypes.push_back(type);
         }
     }
 
-    // Build function type
     auto funcType =
-        FunctionType::get(parser.getContext(), argTypes, resultTypes);
+        FunctionType::get(parser.getContext(), {}, resultTypes);
     result.addAttribute("function_type", TypeAttr::get(funcType));
     result.addTypes(resultTypes);
 
-    // Parse body region
     auto* body = result.addRegion();
-    if (parser.parseRegion(*body, args)) return failure();
-
-    // Ensure the body has at least one block
+    if (parser.parseRegion(*body, {})) return failure();
     if (body->empty()) body->emplaceBlock();
 
-    // Parse optional trailing attributes
     if (parser.parseOptionalAttrDict(result.attributes)) return failure();
 
     return success();
 }
 
-/// @brief Prints a reaction definition including name, arguments, optional
-///        result types, body region, and trailing attribute dict.
+/// @brief Prints a reaction: `@name(%val0, %val1) -> type { ... }`
 /// @param p The printer to use.
 void ReactionOp::print(OpAsmPrinter &p)
 {
-    // Print name
     p << " @" << getSymName();
 
-    // Get function type
-    auto funcType = mlir::cast<FunctionType>(getFunctionType());
-    auto argTypes = funcType.getInputs();
-    auto resultTypes = funcType.getResults();
-
-    // Print arguments: (%arg0: type, ...)
-    p << "(";
-    auto &entryBlock = getBody().front();
-    for (unsigned i = 0; i < argTypes.size(); ++i) {
-        if (i > 0) p << ", ";
-        p.printOperand(entryBlock.getArgument(i));
-        p << ": " << argTypes[i];
+    // Print operands if any
+    if (!getOperands().empty()) {
+        p << "(";
+        llvm::interleaveComma(getOperands(), p, [&](Value v) {
+            p.printOperand(v);
+        });
+        p << ")";
+    } else {
+        p << "()";
     }
-    p << ")";
 
-    // Print results: -> type or -> (type, type, ...)
+    auto funcType = mlir::cast<FunctionType>(getFunctionType());
+    auto resultTypes = funcType.getResults();
     if (!resultTypes.empty()) {
         p << " -> ";
         if (resultTypes.size() == 1) {
@@ -784,11 +768,9 @@ void ReactionOp::print(OpAsmPrinter &p)
         }
     }
 
-    // Print body
     p << " ";
     p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
 
-    // Print optional attributes
     SmallVector<StringRef> elidedAttrs = {"sym_name", "function_type"};
     p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
 }
