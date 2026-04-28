@@ -74,10 +74,10 @@ rflow.reactor @Pong
     }
 }
 
-rflow.reactor @Main() main {
+rflow.deployment @name {
     rflow.instance @Ping as @ping
     rflow.instance @Pong as @pong
-    rflow.connect @ping output("send")     -> @pong input("receive") : i64
-    rflow.connect @pong output("send")     -> @ping input("receive") : i64
-    rflow.connect @ping output("finished") -> @pong input("finish")  : i1
+    rflow.connect @ping output(0) -> @pong input(0) : i64
+    rflow.connect @pong output(0) -> @ping input(0) : i64
+    rflow.connect @ping output(1) -> @pong input(1)  : i1
 }

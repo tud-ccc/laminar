@@ -1,11 +1,18 @@
 # TODO List
 
+## 28.04.2026
+
+- [] Check PingPong.mlir's change to the main reactor. Me and Tassilo decided not to use rflow.reactor with `main/federate` attribute, instead
+let's use a separate op with only a name and a region called deployment.
+- [] The current implementation of connect is not really what I want here, in the parentheses there should be am attribute, in this case an integer
+to point out the port index of the reactor, not the name.
+
 ## 20.04.2026
 
-- [] Check the [requirements](python/requirements.txt), which contains packages needed for documentation.
-- [] Try build the documentation, and take a look at `build/docs/sphinx/index.html`.
-- [] Add doxygen style comments for documentation in C++ files as you need.
-- [] New syntax of the IR, example:
+- [x] Check the [requirements](python/requirements.txt), which contains packages needed for documentation.
+- [x] Try build the documentation, and take a look at `build/docs/sphinx/index.html`.
+- [x] Add doxygen style comments for documentation in C++ files as you need.
+- [x] New syntax of the IR, example:
   ```mlir
   rflow.reactor @name inputs(%in: !rflow.input<type>, ...) outputs(%out: !rflow.output<type>, ...)
   {
