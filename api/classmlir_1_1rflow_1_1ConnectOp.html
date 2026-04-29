@@ -348,10 +348,11 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N4mlir5rflow9ConnectOp6verifyEv">
 <span id="_CPPv3N4mlir5rflow9ConnectOp6verifyEv"></span><span id="_CPPv2N4mlir5rflow9ConnectOp6verifyEv"></span><span id="mlir::rflow::ConnectOp::verify"></span><span class="target" id="classmlir_1_1rflow_1_1ConnectOp_1aada612d1d0b4ca1bafcc910c0e500881"></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">llvm</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">LogicalResult</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">verify</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N4mlir5rflow9ConnectOp6verifyEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Verifies that the optional after delay is non-negative. </p>
+<dd><p>Verifies a connect declaration. </p>
+<p>Checks delay is non-negative, port indices are in bounds, and source/destination port types match. </p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Success if the delay is valid, failure otherwise. </p>
+<dd class="field-odd"><p>Success if all checks pass, failure otherwise. </p>
 </dd>
 </dl>
 </dd></dl>
