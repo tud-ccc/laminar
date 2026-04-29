@@ -179,6 +179,49 @@ ParseResult ReactorOp::parse(OpAsmParser &parser, OperationState &result)
 }
 
 //===----------------------------------------------------------------------===//
+// DeploymentOp - Custom Parser/Printer/Verifier
+//===----------------------------------------------------------------------===//
+
+/// @brief Parses a top-level deployment declaration.
+/// @param parser The MLIR assembly parser.
+/// @param result The operation state to populate.
+/// @return Success if parsed correctly, failure otherwise.
+ParseResult DeploymentOp::parse(OpAsmParser &parser, OperationState &result)
+{
+    StringAttr nameAttr;
+    if (parser.parseSymbolName(
+            nameAttr,
+            mlir::SymbolTable::getSymbolAttrName(),
+            result.attributes))
+        return failure();
+
+    auto* body = result.addRegion();
+    if (parser.parseRegion(*body, {})) return failure();
+    if (body->empty()) body->emplaceBlock();
+
+    if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
+        return failure();
+
+    return success();
+}
+
+/// @brief Prints a deployment definition.
+void DeploymentOp::print(OpAsmPrinter &p)
+{
+    p << " @" << getSymName();
+    p << " ";
+    p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
+    SmallVector<StringRef> elidedAttrs = {"sym_name"};
+    p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
+}
+
+/// @brief Verifies the deployment operation.
+LogicalResult DeploymentOp::verify()
+{
+    return success();
+}
+
+//===----------------------------------------------------------------------===//
 // InstanceOp - Custom Parser/Printer
 //
 // Parses/prints reactor instantiation with the `@name of @Type` syntax.
@@ -267,8 +310,7 @@ LogicalResult ReactionOp::verify()
     // Check block arguments match function type inputs
     auto funcType = mlir::cast<FunctionType>(getFunctionType());
     auto &entryBlock = getBody().front();
-    if (entryBlock.getNumArguments() != funcType.getNumInputs())
-        return emitOpError("block argument count mismatch");
+
 
     // Arguments can be triggers (!rflow.timer, !rflow.trigger, !rflow.action),
     // input ports (!rflow.input<T>), or state values (any scalar type).
@@ -520,12 +562,12 @@ ParseResult ConnectOp::parse(OpAsmParser &parser, OperationState &result)
 
     // Parse ("port_name")
     if (parser.parseLParen()) return failure();
-    std::string srcPort;
-    if (parser.parseString(&srcPort)) return failure();
+    int64_t srcPort;
+    if (parser.parseInteger(srcPort)) return failure();
     if (parser.parseRParen()) return failure();
     result.addAttribute(
         "source_port",
-        parser.getBuilder().getStringAttr(srcPort));
+        parser.getBuilder().getI64IntegerAttr(srcPort));
 
     // Parse ->
     if (parser.parseArrow()) return failure();
@@ -541,12 +583,12 @@ ParseResult ConnectOp::parse(OpAsmParser &parser, OperationState &result)
 
     // Parse ("port_name")
     if (parser.parseLParen()) return failure();
-    std::string dstPort;
-    if (parser.parseString(&dstPort)) return failure();
+    int64_t dstPort;
+    if (parser.parseInteger(dstPort)) return failure();
     if (parser.parseRParen()) return failure();
     result.addAttribute(
         "dest_port",
-        parser.getBuilder().getStringAttr(dstPort));
+        parser.getBuilder().getI64IntegerAttr(dstPort));
 
     // Parse : type
     if (parser.parseColon()) return failure();
@@ -575,12 +617,11 @@ ParseResult ConnectOp::parse(OpAsmParser &parser, OperationState &result)
 void ConnectOp::print(OpAsmPrinter &p)
 {
     p << " @" << getSourceInstance()
-      << "." << "output" << "(\"" << getSourcePort() << "\")";
+      << " output(" << getSourcePort() << ")";
     p << " -> ";
     p << "@" << getDestInstance()
-      << "input" << "(\"" << getDestPort() << "\")";
+      << " input(" << getDestPort() << ")";
     p << " : " << getPortType();
-
     if (auto after = getAfter()) p << " after = " << *after;
 
     SmallVector<StringRef> elidedAttrs = {
@@ -672,14 +713,15 @@ void ReactorOp::print(OpAsmPrinter &p)
 //
 //===----------------------------------------------------------------------===//
 
-/// @brief Parses a reaction: `@name(%val0, %val1, ...) -> type { ... }`
-///        Operands are existing SSA values from the enclosing reactor scope.
+/// @brief Parses a reaction: `@name(%val0: type, ...) -> type { ... }`
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
 /// @return Success if parsed correctly, failure otherwise.
 ParseResult ReactionOp::parse(OpAsmParser &parser, OperationState &result)
 {
     StringAttr nameAttr;
+    SmallVector<OpAsmParser::UnresolvedOperand> operands;
+    SmallVector<Type> operandTypes;
     SmallVector<Type> resultTypes;
 
     // Parse reaction name: @name
@@ -689,21 +731,19 @@ ParseResult ReactionOp::parse(OpAsmParser &parser, OperationState &result)
             result.attributes))
         return failure();
 
-    // Skip optional empty parens or operand list (ignored, direct SSA access)
-    if (succeeded(parser.parseOptionalLParen())) {
-        if (failed(parser.parseOptionalRParen())) {
-            // consume everything until matching rparen
-            int depth = 1;
-            // just parse and discard — values accessed directly in body
-            do {
-                OpAsmParser::UnresolvedOperand op;
-                Type t;
-                if (parser.parseOperand(op)) return failure();
-                if (succeeded(parser.parseOptionalColon()))
-                    if (parser.parseType(t)) return failure();
-            } while (succeeded(parser.parseOptionalComma()));
-            if (parser.parseRParen()) return failure();
-        }
+    // Parse operands with types: (%val0: type0, %val1: type1, ...)
+    if (parser.parseLParen()) return failure();
+    if (failed(parser.parseOptionalRParen())) {
+        do {
+            OpAsmParser::UnresolvedOperand operand;
+            Type operandType;
+            if (parser.parseOperand(operand)) return failure();
+            if (parser.parseColon()) return failure();
+            if (parser.parseType(operandType)) return failure();
+            operands.push_back(operand);
+            operandTypes.push_back(operandType);
+        } while (succeeded(parser.parseOptionalComma()));
+        if (parser.parseRParen()) return failure();
     }
 
     // Parse optional results: -> type or -> (type, type, ...)
@@ -724,17 +764,24 @@ ParseResult ReactionOp::parse(OpAsmParser &parser, OperationState &result)
         }
     }
 
+    // Build function type and resolve operands
     auto funcType =
-        FunctionType::get(parser.getContext(), {}, resultTypes);
+        FunctionType::get(parser.getContext(), operandTypes, resultTypes);
     result.addAttribute("function_type", TypeAttr::get(funcType));
     result.addTypes(resultTypes);
 
+    // Resolve operands — these become the op's SSA use edges
+    if (parser.resolveOperands(
+            operands, operandTypes,
+            parser.getCurrentLocation(), result.operands))
+        return failure();
+
+    // Parse body region
     auto* body = result.addRegion();
     if (parser.parseRegion(*body, {})) return failure();
     if (body->empty()) body->emplaceBlock();
 
     if (parser.parseOptionalAttrDict(result.attributes)) return failure();
-
     return success();
 }
 

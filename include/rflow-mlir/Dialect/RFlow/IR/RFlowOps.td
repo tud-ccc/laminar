@@ -87,6 +87,46 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
 }
 
 //===----------------------------------------------------------------------===//
+// DeploymentOp
+//
+// A top-level deployment that instantiates reactors and connects them.
+// Replaces the main/federate marker on ReactorOp.
+//===----------------------------------------------------------------------===//
+
+def RFlow_DeploymentOp : RFlow_Op<"deployment", [
+    Symbol,
+    SymbolTable,
+    IsolatedFromAbove,
+    NoTerminator
+]> {
+    let summary = "A top-level deployment of reactor instances";
+
+    let description = [{
+        Declares a top-level deployment that instantiates reactors and
+        connects them. Unlike ReactorOp, DeploymentOp has no input/output
+        ports — it is the entry point of the program.
+
+        Syntax:
+```mlir
+        rflow.deployment @Main {
+            rflow.instance @Ping as @ping
+            rflow.instance @Pong as @pong
+            rflow.connect @ping output(0) -> @pong input(0) : i64
+        }
+```
+    }];
+
+    let arguments = (ins
+        SymbolNameAttr:$sym_name
+    );
+
+    let regions = (region AnyRegion:$body);
+
+    let hasCustomAssemblyFormat = 1;
+    let hasVerifier = 1;
+}
+
+//===----------------------------------------------------------------------===//
 // InstanceOp
 //
 // Instantiates a named reactor inside another reactor body.
@@ -95,7 +135,7 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
 //===----------------------------------------------------------------------===//
 
 def RFlow_InstanceOp : RFlow_Op<"instance", [
-    HasParent<"ReactorOp">
+    ParentOneOf<["ReactorOp", "DeploymentOp"]>
 ]> {
     let summary = "An instance of a reactor";
 
@@ -204,9 +244,9 @@ def RFlow_ConnectOp : RFlow_Op<"connect", []> {
 
     let arguments = (ins
         FlatSymbolRefAttr:$source_instance,
-        StrAttr:$source_port,
+        I64Attr:$source_port,
         FlatSymbolRefAttr:$dest_instance,
-        StrAttr:$dest_port,
+        I64Attr:$dest_port,
         TypeAttr:$port_type,
         OptionalAttr<I64Attr>:$after
     );
