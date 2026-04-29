@@ -1,0 +1,26 @@
+.. _exhale_class_classmlir_1_1rflow_1_1DeploymentOp:
+
+Class DeploymentOp
+==================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public mlir::Op< DeploymentOp, ::mlir::OpTrait::OneRegion, ::mlir::OpTrait::ZeroResults, ::mlir::OpTrait::ZeroSuccessors, ::mlir::OpTrait::ZeroOperands, ::mlir::OpTrait::NoTerminator, ::mlir::OpTrait::OpInvariants, ::mlir::BytecodeOpInterface::Trait, ::mlir::SymbolOpInterface::Trait, ::mlir::OpTrait::SymbolTable, ::mlir::OpTrait::IsIsolatedFromAbove >``
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: mlir::rflow::DeploymentOp
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:

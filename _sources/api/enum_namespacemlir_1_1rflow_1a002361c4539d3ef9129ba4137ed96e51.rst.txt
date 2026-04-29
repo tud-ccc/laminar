@@ -1,0 +1,14 @@
+.. _exhale_enum_namespacemlir_1_1rflow_1a002361c4539d3ef9129ba4137ed96e51:
+
+Enum TimeQueryKind
+==================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Enum Documentation
+------------------
+
+
+.. doxygenenum:: mlir::rflow::TimeQueryKind
+   :project: rflow-mlir

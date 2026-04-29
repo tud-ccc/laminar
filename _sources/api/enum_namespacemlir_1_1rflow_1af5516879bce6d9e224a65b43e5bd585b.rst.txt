@@ -1,0 +1,14 @@
+.. _exhale_enum_namespacemlir_1_1rflow_1af5516879bce6d9e224a65b43e5bd585b:
+
+Enum TimeUnit
+=============
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Enum Documentation
+------------------
+
+
+.. doxygenenum:: mlir::rflow::TimeUnit
+   :project: rflow-mlir

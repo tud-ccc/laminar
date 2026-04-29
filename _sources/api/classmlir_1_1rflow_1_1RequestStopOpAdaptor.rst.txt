@@ -1,0 +1,26 @@
+.. _exhale_class_classmlir_1_1rflow_1_1RequestStopOpAdaptor:
+
+Class RequestStopOpAdaptor
+==========================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public mlir::rflow::RequestStopOpGenericAdaptor<::mlir::ValueRange >`` (:ref:`exhale_class_classmlir_1_1rflow_1_1RequestStopOpGenericAdaptor`)
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: mlir::rflow::RequestStopOpAdaptor
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:

@@ -1,0 +1,121 @@
+
+.. _program_listing_file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowTypes.h.inc:
+
+Program Listing for File RFlowTypes.h.inc
+=========================================
+
+|exhale_lsh| :ref:`Return to documentation for file <file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowTypes.h.inc>` (``build/include/rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h.inc``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+.. code-block:: cpp
+
+   /*===- TableGen'erated file -------------------------------------*- C++ -*-===*\
+   |*                                                                            *|
+   |* TypeDef Declarations                                                       *|
+   |*                                                                            *|
+   |* Automatically generated file, do not edit!                                 *|
+   |*                                                                            *|
+   \*===----------------------------------------------------------------------===*/
+   
+   #ifdef GET_TYPEDEF_CLASSES
+   #undef GET_TYPEDEF_CLASSES
+   
+   
+   namespace mlir {
+   class AsmParser;
+   class AsmPrinter;
+   } // namespace mlir
+   namespace mlir {
+   namespace rflow {
+   class TimeType;
+   class InputType;
+   class OutputType;
+   class TimerType;
+   class ActionType;
+   class TriggerType;
+   class TimeType : public ::mlir::Type::TypeBase<TimeType, ::mlir::Type, ::mlir::TypeStorage> {
+   public:
+     using Base::Base;
+     static constexpr ::llvm::StringLiteral name = "rflow.time";
+     static constexpr ::llvm::StringLiteral dialectName = "rflow";
+     static constexpr ::llvm::StringLiteral getMnemonic() {
+       return {"time"};
+     }
+   
+   };
+   namespace detail {
+   struct InputTypeStorage;
+   } // namespace detail
+   class InputType : public ::mlir::Type::TypeBase<InputType, ::mlir::Type, detail::InputTypeStorage> {
+   public:
+     using Base::Base;
+     static constexpr ::llvm::StringLiteral name = "rflow.input";
+     static constexpr ::llvm::StringLiteral dialectName = "rflow";
+     static InputType get(::mlir::MLIRContext *context, mlir::Type elementType);
+     static constexpr ::llvm::StringLiteral getMnemonic() {
+       return {"input"};
+     }
+   
+     static ::mlir::Type parse(::mlir::AsmParser &odsParser);
+     void print(::mlir::AsmPrinter &odsPrinter) const;
+     mlir::Type getElementType() const;
+   };
+   namespace detail {
+   struct OutputTypeStorage;
+   } // namespace detail
+   class OutputType : public ::mlir::Type::TypeBase<OutputType, ::mlir::Type, detail::OutputTypeStorage> {
+   public:
+     using Base::Base;
+     static constexpr ::llvm::StringLiteral name = "rflow.output";
+     static constexpr ::llvm::StringLiteral dialectName = "rflow";
+     static OutputType get(::mlir::MLIRContext *context, mlir::Type elementType);
+     static constexpr ::llvm::StringLiteral getMnemonic() {
+       return {"output"};
+     }
+   
+     static ::mlir::Type parse(::mlir::AsmParser &odsParser);
+     void print(::mlir::AsmPrinter &odsPrinter) const;
+     mlir::Type getElementType() const;
+   };
+   class TimerType : public ::mlir::Type::TypeBase<TimerType, ::mlir::Type, ::mlir::TypeStorage> {
+   public:
+     using Base::Base;
+     static constexpr ::llvm::StringLiteral name = "rflow.timer";
+     static constexpr ::llvm::StringLiteral dialectName = "rflow";
+     static constexpr ::llvm::StringLiteral getMnemonic() {
+       return {"timer"};
+     }
+   
+   };
+   class ActionType : public ::mlir::Type::TypeBase<ActionType, ::mlir::Type, ::mlir::TypeStorage> {
+   public:
+     using Base::Base;
+     static constexpr ::llvm::StringLiteral name = "rflow.action";
+     static constexpr ::llvm::StringLiteral dialectName = "rflow";
+     static constexpr ::llvm::StringLiteral getMnemonic() {
+       return {"action"};
+     }
+   
+   };
+   class TriggerType : public ::mlir::Type::TypeBase<TriggerType, ::mlir::Type, ::mlir::TypeStorage> {
+   public:
+     using Base::Base;
+     static constexpr ::llvm::StringLiteral name = "rflow.trigger";
+     static constexpr ::llvm::StringLiteral dialectName = "rflow";
+     static constexpr ::llvm::StringLiteral getMnemonic() {
+       return {"trigger"};
+     }
+   
+   };
+   } // namespace rflow
+   } // namespace mlir
+   MLIR_DECLARE_EXPLICIT_TYPE_ID(::mlir::rflow::TimeType)
+   MLIR_DECLARE_EXPLICIT_TYPE_ID(::mlir::rflow::InputType)
+   MLIR_DECLARE_EXPLICIT_TYPE_ID(::mlir::rflow::OutputType)
+   MLIR_DECLARE_EXPLICIT_TYPE_ID(::mlir::rflow::TimerType)
+   MLIR_DECLARE_EXPLICIT_TYPE_ID(::mlir::rflow::ActionType)
+   MLIR_DECLARE_EXPLICIT_TYPE_ID(::mlir::rflow::TriggerType)
+   
+   #endif  // GET_TYPEDEF_CLASSES
+   

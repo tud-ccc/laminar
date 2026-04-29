@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1aee0926ab5e0e53352b2f121343175d0c:
+
+Specialized Template Function mlir::rflow::symbolizeEnum< TimeUnit >
+====================================================================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::symbolizeEnum< TimeUnit >(::llvm::StringRef)
+   :project: rflow-mlir

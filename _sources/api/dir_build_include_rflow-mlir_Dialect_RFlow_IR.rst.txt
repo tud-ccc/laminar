@@ -1,0 +1,25 @@
+.. _dir_build_include_rflow-mlir_Dialect_RFlow_IR:
+
+
+Directory IR
+============
+
+
+|exhale_lsh| :ref:`Parent directory <dir_build_include_rflow-mlir_Dialect_RFlow>` (``build/include/rflow-mlir/Dialect/RFlow``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+*Directory path:* ``build/include/rflow-mlir/Dialect/RFlow/IR``
+
+
+Files
+-----
+
+- :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowAttributes.h.inc`
+- :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowBase.h.inc`
+- :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`
+- :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.md`
+- :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowTypes.h.inc`
+
+

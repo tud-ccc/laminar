@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1a4391c0a5201d9c15083ba0dee0821eb1:
+
+Function mlir::rflow::getMaxEnumValForTriggerKind
+=================================================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::getMaxEnumValForTriggerKind()
+   :project: rflow-mlir

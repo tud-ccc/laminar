@@ -1,0 +1,21 @@
+.. _dir_build_include_rflow-mlir:
+
+
+Directory rflow-mlir
+====================
+
+
+|exhale_lsh| :ref:`Parent directory <dir_build_include>` (``build/include``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+*Directory path:* ``build/include/rflow-mlir``
+
+Subdirectories
+--------------
+
+- :ref:`dir_build_include_rflow-mlir_Dialect`
+
+
+

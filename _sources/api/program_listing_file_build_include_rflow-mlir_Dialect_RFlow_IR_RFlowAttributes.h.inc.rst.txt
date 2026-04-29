@@ -1,0 +1,55 @@
+
+.. _program_listing_file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowAttributes.h.inc:
+
+Program Listing for File RFlowAttributes.h.inc
+==============================================
+
+|exhale_lsh| :ref:`Return to documentation for file <file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowAttributes.h.inc>` (``build/include/rflow-mlir/Dialect/RFlow/IR/RFlowAttributes.h.inc``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+.. code-block:: cpp
+
+   /*===- TableGen'erated file -------------------------------------*- C++ -*-===*\
+   |*                                                                            *|
+   |* AttrDef Declarations                                                       *|
+   |*                                                                            *|
+   |* Automatically generated file, do not edit!                                 *|
+   |*                                                                            *|
+   \*===----------------------------------------------------------------------===*/
+   
+   #ifdef GET_ATTRDEF_CLASSES
+   #undef GET_ATTRDEF_CLASSES
+   
+   
+   namespace mlir {
+   class AsmParser;
+   class AsmPrinter;
+   } // namespace mlir
+   namespace mlir {
+   namespace rflow {
+   class TimeAttr;
+   namespace detail {
+   struct TimeAttrStorage;
+   } // namespace detail
+   class TimeAttr : public ::mlir::Attribute::AttrBase<TimeAttr, ::mlir::Attribute, detail::TimeAttrStorage> {
+   public:
+     using Base::Base;
+     static constexpr ::llvm::StringLiteral name = "rflow.time";
+     static constexpr ::llvm::StringLiteral dialectName = "rflow";
+     static TimeAttr get(::mlir::MLIRContext *context, int64_t value, TimeUnit unit);
+     static constexpr ::llvm::StringLiteral getMnemonic() {
+       return {"time"};
+     }
+   
+     static ::mlir::Attribute parse(::mlir::AsmParser &odsParser, ::mlir::Type odsType);
+     void print(::mlir::AsmPrinter &odsPrinter) const;
+     int64_t getValue() const;
+     TimeUnit getUnit() const;
+   };
+   } // namespace rflow
+   } // namespace mlir
+   MLIR_DECLARE_EXPLICIT_TYPE_ID(::mlir::rflow::TimeAttr)
+   
+   #endif  // GET_ATTRDEF_CLASSES
+   

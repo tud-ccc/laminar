@@ -1,0 +1,86 @@
+
+.. _file_lib_Dialect_RFlow_Transforms_ReactorGraph.cpp:
+
+File ReactorGraph.cpp
+=====================
+
+|exhale_lsh| :ref:`Parent directory <dir_lib_Dialect_RFlow_Transforms>` (``lib/Dialect/RFlow/Transforms``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+
+Implements the reactor graph topology pass. 
+
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``lib/Dialect/RFlow/Transforms/ReactorGraph.cpp``)
+--------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_lib_Dialect_RFlow_Transforms_ReactorGraph.cpp.rst
+
+
+
+Detailed Description
+--------------------
+
+Qunchao Huang (qunchao.huang@tu-dresden.de) 
+
+
+
+
+
+
+Includes
+--------
+
+
+- ``llvm/Support/raw_ostream.h``
+
+- ``mlir/IR/BuiltinOps.h``
+
+- ``mlir/Pass/Pass.h``
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowOps.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`)
+
+- ``rflow-mlir/Dialect/RFlow/Transforms/Passes.h``
+
+- ``rflow-mlir/Dialect/RFlow/Transforms/Passes.h.inc``
+
+
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_mlir`
+
+- :ref:`namespace_mlir__rflow`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1a98711425f5bd89f7c72858ccda4b5b89`
+
+
+Defines
+-------
+
+
+- :ref:`exhale_define_ReactorGraph_8cpp_1aaa83a03a1cff830634ba695b54ac4e70`
+
+- :ref:`exhale_define_ReactorGraph_8cpp_1a50fd6f4ec277edd1b62f2efe4a35eede`
+

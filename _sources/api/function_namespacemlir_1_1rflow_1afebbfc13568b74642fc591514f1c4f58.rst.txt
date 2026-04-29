@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1afebbfc13568b74642fc591514f1c4f58:
+
+Function mlir::rflow::symbolizeTimeUnit
+=======================================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::symbolizeTimeUnit(::llvm::StringRef)
+   :project: rflow-mlir

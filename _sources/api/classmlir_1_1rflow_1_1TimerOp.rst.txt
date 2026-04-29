@@ -1,0 +1,26 @@
+.. _exhale_class_classmlir_1_1rflow_1_1TimerOp:
+
+Class TimerOp
+=============
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public mlir::Op< TimerOp, ::mlir::OpTrait::ZeroRegions, ::mlir::OpTrait::OneResult, ::mlir::OpTrait::OneTypedResult<::mlir::rflow::TimerType >::Impl, ::mlir::OpTrait::ZeroSuccessors, ::mlir::OpTrait::ZeroOperands, ::mlir::OpTrait::HasParent< ReactorOp >::Impl, ::mlir::OpTrait::OpInvariants, ::mlir::BytecodeOpInterface::Trait >``
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: mlir::rflow::TimerOp
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:

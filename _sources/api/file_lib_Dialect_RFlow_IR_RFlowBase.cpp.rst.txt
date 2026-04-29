@@ -1,0 +1,59 @@
+
+.. _file_lib_Dialect_RFlow_IR_RFlowBase.cpp:
+
+File RFlowBase.cpp
+==================
+
+|exhale_lsh| :ref:`Parent directory <dir_lib_Dialect_RFlow_IR>` (``lib/Dialect/RFlow/IR``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+
+Implements the rflow dialect registration and initialization. 
+
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``lib/Dialect/RFlow/IR/RFlowBase.cpp``)
+---------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_lib_Dialect_RFlow_IR_RFlowBase.cpp.rst
+
+
+
+Detailed Description
+--------------------
+
+Qunchao Huang (qunchao.huang@tu-dresden.de) 
+
+
+
+
+
+
+Includes
+--------
+
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowAttributes.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowAttributes.h.inc`)
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowBase.cpp.inc``
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowBase.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowBase.h.inc`)
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowOps.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`)
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowTypes.h.inc`)
+
+
+
+
+

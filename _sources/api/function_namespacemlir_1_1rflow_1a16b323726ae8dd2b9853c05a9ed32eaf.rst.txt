@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1a16b323726ae8dd2b9853c05a9ed32eaf:
+
+Function mlir::rflow::stringifyEnum(TimeUnit)
+=============================================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::stringifyEnum(TimeUnit)
+   :project: rflow-mlir

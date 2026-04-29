@@ -1,0 +1,17 @@
+.. _exhale_struct_structmlir_1_1FieldParser_3_01std_1_1optional_3_1_1mlir_1_1rflow_1_1TimeQueryKind_01_4_00_01std_c9adb1ebcca19304228e25a15d9f491b:
+
+Template Struct FieldParser< std::optional< ::mlir::rflow::TimeQueryKind >, std::optional< ::mlir::rflow::TimeQueryKind > >
+===========================================================================================================================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: mlir::FieldParser< std::optional<::mlir::rflow::TimeQueryKind >, std::optional<::mlir::rflow::TimeQueryKind > >
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:

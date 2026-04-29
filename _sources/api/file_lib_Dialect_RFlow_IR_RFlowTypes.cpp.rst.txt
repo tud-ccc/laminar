@@ -1,0 +1,80 @@
+
+.. _file_lib_Dialect_RFlow_IR_RFlowTypes.cpp:
+
+File RFlowTypes.cpp
+===================
+
+|exhale_lsh| :ref:`Parent directory <dir_lib_Dialect_RFlow_IR>` (``lib/Dialect/RFlow/IR``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+
+Implements the rflow dialect type definitions. 
+
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``lib/Dialect/RFlow/IR/RFlowTypes.cpp``)
+----------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_lib_Dialect_RFlow_IR_RFlowTypes.cpp.rst
+
+
+
+Detailed Description
+--------------------
+
+Qunchao Huang (qunchao.huang@mailbox.tu-dresden.de) 
+
+
+
+
+
+
+Includes
+--------
+
+
+- ``llvm/ADT/APFixedPoint.h``
+
+- ``llvm/ADT/SmallString.h``
+
+- ``llvm/ADT/TypeSwitch.h``
+
+- ``llvm/Support/ErrorHandling.h``
+
+- ``mlir/IR/Builders.h``
+
+- ``mlir/IR/DialectImplementation.h``
+
+- ``mlir/IR/OpImplementation.h``
+
+- ``mlir/IR/TypeUtilities.h``
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowBase.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowBase.h.inc`)
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowTypes.cpp.inc``
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowTypes.h.inc`)
+
+
+
+
+
+
+Defines
+-------
+
+
+- :ref:`exhale_define_RFlowTypes_8cpp_1a69e2a4688847620f9e0b19eb7d719156`
+
+- :ref:`exhale_define_RFlowTypes_8cpp_1a04238f0caf2c5ba30e7cf5a550dfd09f`
+

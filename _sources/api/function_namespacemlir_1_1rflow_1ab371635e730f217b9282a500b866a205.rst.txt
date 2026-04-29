@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1ab371635e730f217b9282a500b866a205:
+
+Function mlir::rflow::getMaxEnumValForTimeUnit
+==============================================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::getMaxEnumValForTimeUnit()
+   :project: rflow-mlir

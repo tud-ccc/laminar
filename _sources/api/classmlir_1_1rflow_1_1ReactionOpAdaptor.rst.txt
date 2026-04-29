@@ -1,0 +1,26 @@
+.. _exhale_class_classmlir_1_1rflow_1_1ReactionOpAdaptor:
+
+Class ReactionOpAdaptor
+=======================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public mlir::rflow::ReactionOpGenericAdaptor<::mlir::ValueRange >`` (:ref:`exhale_class_classmlir_1_1rflow_1_1ReactionOpGenericAdaptor`)
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: mlir::rflow::ReactionOpAdaptor
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:

@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1ae05eb4e35e67fec3ad2878238d18be6d:
+
+Function mlir::rflow::symbolizeTimeQueryKind
+============================================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::symbolizeTimeQueryKind(::llvm::StringRef)
+   :project: rflow-mlir

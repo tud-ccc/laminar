@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1aebd8ee5cf205c4a127279526f4aecc21:
+
+Function mlir::rflow::getMaxEnumValForTimeQueryKind
+===================================================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::getMaxEnumValForTimeQueryKind()
+   :project: rflow-mlir

@@ -1,0 +1,17 @@
+.. _exhale_struct_structllvm_1_1DenseMapInfo_3_1_1mlir_1_1rflow_1_1TimeQueryKind_01_4:
+
+Template Struct DenseMapInfo< ::mlir::rflow::TimeQueryKind >
+============================================================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: llvm::DenseMapInfo<::mlir::rflow::TimeQueryKind >
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:

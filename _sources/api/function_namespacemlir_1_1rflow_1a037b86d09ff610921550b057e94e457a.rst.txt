@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1a037b86d09ff610921550b057e94e457a:
+
+Function mlir::rflow::stringifyTimeQueryKind
+============================================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::stringifyTimeQueryKind(TimeQueryKind)
+   :project: rflow-mlir

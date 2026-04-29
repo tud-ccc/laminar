@@ -1,0 +1,26 @@
+.. _exhale_class_classmlir_1_1rflow_1_1CastOp:
+
+Class CastOp
+============
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public mlir::Op< CastOp, ::mlir::OpTrait::ZeroRegions, ::mlir::OpTrait::OneResult, ::mlir::OpTrait::OneTypedResult<::mlir::Type >::Impl, ::mlir::OpTrait::ZeroSuccessors, ::mlir::OpTrait::OneOperand, ::mlir::OpTrait::OpInvariants, ::mlir::ConditionallySpeculatable::Trait, ::mlir::OpTrait::AlwaysSpeculatableImplTrait, ::mlir::MemoryEffectOpInterface::Trait >``
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: mlir::rflow::CastOp
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:

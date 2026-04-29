@@ -1,0 +1,14 @@
+.. _exhale_define_ReactorGraph_8cpp_1a50fd6f4ec277edd1b62f2efe4a35eede:
+
+Define GEN_PASS_REGISTRATION
+============================
+
+- Defined in :ref:`file_lib_Dialect_RFlow_Transforms_ReactorGraph.cpp`
+
+
+Define Documentation
+--------------------
+
+
+.. doxygendefine:: GEN_PASS_REGISTRATION
+   :project: rflow-mlir

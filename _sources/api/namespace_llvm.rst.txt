@@ -1,0 +1,39 @@
+
+.. _namespace_llvm:
+
+Namespace llvm
+==============
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+
+
+
+
+Classes
+-------
+
+
+- :ref:`exhale_struct_structllvm_1_1DenseMapInfo_3_1_1mlir_1_1rflow_1_1TimeKind_01_4`
+
+- :ref:`exhale_struct_structllvm_1_1DenseMapInfo_3_1_1mlir_1_1rflow_1_1TimeQueryKind_01_4`
+
+- :ref:`exhale_struct_structllvm_1_1DenseMapInfo_3_1_1mlir_1_1rflow_1_1TimeUnit_01_4`
+
+- :ref:`exhale_struct_structllvm_1_1DenseMapInfo_3_1_1mlir_1_1rflow_1_1TriggerKind_01_4`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_namespacellvm_1aeb114a340b6c8d978d871a21dfe74db0`
+
+- :ref:`exhale_function_namespacellvm_1a362b534d5ae34ee1c421084dcdde0f67`
+
+- :ref:`exhale_function_namespacellvm_1a4bc32446c3ea026e69c5be47edcc868c`
+
+- :ref:`exhale_function_namespacellvm_1a28df85e7df57e013bb6884aa825ba21d`

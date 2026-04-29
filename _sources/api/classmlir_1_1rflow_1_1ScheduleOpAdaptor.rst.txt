@@ -1,0 +1,26 @@
+.. _exhale_class_classmlir_1_1rflow_1_1ScheduleOpAdaptor:
+
+Class ScheduleOpAdaptor
+=======================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public mlir::rflow::ScheduleOpGenericAdaptor<::mlir::ValueRange >`` (:ref:`exhale_class_classmlir_1_1rflow_1_1ScheduleOpGenericAdaptor`)
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: mlir::rflow::ScheduleOpAdaptor
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:

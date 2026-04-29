@@ -1,0 +1,14 @@
+.. _exhale_define_RFlowOps_8cpp_1a52c883a38e577b8b12282ff70c95a16d:
+
+Define GET_OP_CLASSES
+=====================
+
+- Defined in :ref:`file_lib_Dialect_RFlow_IR_RFlowOps.cpp`
+
+
+Define Documentation
+--------------------
+
+
+.. doxygendefine:: GET_OP_CLASSES
+   :project: rflow-mlir

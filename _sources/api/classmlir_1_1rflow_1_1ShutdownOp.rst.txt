@@ -1,0 +1,26 @@
+.. _exhale_class_classmlir_1_1rflow_1_1ShutdownOp:
+
+Class ShutdownOp
+================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public mlir::Op< ShutdownOp, ::mlir::OpTrait::ZeroRegions, ::mlir::OpTrait::OneResult, ::mlir::OpTrait::OneTypedResult<::mlir::rflow::TriggerType >::Impl, ::mlir::OpTrait::ZeroSuccessors, ::mlir::OpTrait::ZeroOperands, ::mlir::OpTrait::HasParent< ReactorOp >::Impl, ::mlir::OpTrait::OpInvariants >``
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: mlir::rflow::ShutdownOp
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:

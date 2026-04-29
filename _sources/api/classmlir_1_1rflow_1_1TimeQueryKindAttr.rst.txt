@@ -1,0 +1,26 @@
+.. _exhale_class_classmlir_1_1rflow_1_1TimeQueryKindAttr:
+
+Class TimeQueryKindAttr
+=======================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public mlir::IntegerAttr``
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: mlir::rflow::TimeQueryKindAttr
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:

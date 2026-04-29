@@ -1,0 +1,120 @@
+
+.. _file_lib_Dialect_RFlow_IR_RFlowOps.cpp:
+
+File RFlowOps.cpp
+=================
+
+|exhale_lsh| :ref:`Parent directory <dir_lib_Dialect_RFlow_IR>` (``lib/Dialect/RFlow/IR``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+
+Implements the rflow dialect operations. 
+
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``lib/Dialect/RFlow/IR/RFlowOps.cpp``)
+--------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_lib_Dialect_RFlow_IR_RFlowOps.cpp.rst
+
+
+
+Detailed Description
+--------------------
+
+Qunchao Huang (qunchao.huang@tu-dresden.de) 
+
+
+
+
+
+
+Includes
+--------
+
+
+- ``functional``
+
+- ``llvm/ADT/StringMap.h``
+
+- ``llvm/Support/LogicalResult.h``
+
+- ``mlir/Dialect/Arith/IR/Arith.h``
+
+- ``mlir/IR/Builders.h``
+
+- ``mlir/IR/BuiltinAttributes.h``
+
+- ``mlir/IR/BuiltinOps.h``
+
+- ``mlir/IR/BuiltinTypeInterfaces.h``
+
+- ``mlir/IR/Diagnostics.h``
+
+- ``mlir/IR/DialectRegistry.h``
+
+- ``mlir/IR/OpImplementation.h``
+
+- ``mlir/IR/Operation.h``
+
+- ``mlir/IR/PatternMatch.h``
+
+- ``mlir/IR/TypeUtilities.h``
+
+- ``mlir/IR/ValueRange.h``
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowBase.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowBase.h.inc`)
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowOps.cpp.inc``
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowOps.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`)
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowTypes.h.inc`)
+
+- ``rflow-mlir/Dialect/RFlow/RFlowEnums.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`)
+
+
+
+
+
+
+Classes
+-------
+
+
+- :ref:`exhale_struct_structRemoveDeadAction`
+
+- :ref:`exhale_struct_structRemoveDeadReactor`
+
+- :ref:`exhale_struct_structRemoveDeadState`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_RFlowOps_8cpp_1a7e56441fa3bcdd7927cb0d044c473aed`
+
+- :ref:`exhale_function_RFlowOps_8cpp_1aa15e1c2bf7d92578328f978dd7f33ca6`
+
+- :ref:`exhale_function_RFlowOps_8cpp_1ac49d3931ed2bd7472bfd68b9381f3557`
+
+
+Defines
+-------
+
+
+- :ref:`exhale_define_RFlowOps_8cpp_1a52c883a38e577b8b12282ff70c95a16d`
+
+- :ref:`exhale_define_RFlowOps_8cpp_1aeb4eeb99d83d4a53327f3c7a9574ad6f`
+

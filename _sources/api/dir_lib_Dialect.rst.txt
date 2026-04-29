@@ -1,0 +1,21 @@
+.. _dir_lib_Dialect:
+
+
+Directory Dialect
+=================
+
+
+|exhale_lsh| :ref:`Parent directory <dir_lib>` (``lib``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+*Directory path:* ``lib/Dialect``
+
+Subdirectories
+--------------
+
+- :ref:`dir_lib_Dialect_RFlow`
+
+
+

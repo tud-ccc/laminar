@@ -1,0 +1,167 @@
+:orphan:
+
+
+Full API
+========
+
+Directories
+***********
+
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_build.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_build_include.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_build_include_rflow-mlir.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_build_include_rflow-mlir_Dialect.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_build_include_rflow-mlir_Dialect_RFlow.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_build_include_rflow-mlir_Dialect_RFlow_IR.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_docs.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_lib.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_lib_Dialect.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_lib_Dialect_RFlow.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_lib_Dialect_RFlow_IR.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_lib_Dialect_RFlow_Transforms.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_lib_Target.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_lib_Target_DumpReactors.rst
+
+Files
+*****
+
+
+.. toctree::
+   :maxdepth: 5
+
+   file_docs_doxygen-mainpage.dox.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_lib_Target_DumpReactors_DumpReactors.cpp.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_lib_Dialect_RFlow_Transforms_ReactorGraph.cpp.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_lib_Dialect_RFlow_IR_RFlowAttributes.cpp.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowAttributes.h.inc.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_lib_Dialect_RFlow_IR_RFlowBase.cpp.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowBase.h.inc.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_lib_Dialect_RFlow_RFlowEnums.cpp.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_lib_Dialect_RFlow_IR_RFlowOps.cpp.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.md.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_lib_Dialect_RFlow_IR_RFlowTypes.cpp.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowTypes.h.inc.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_lib_Target_DumpReactors_TranslateRegistration.cpp.rst
+
+Pages
+*****
+
+
+.. toctree::
+   :maxdepth: 5
+
+   page_md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps.rst

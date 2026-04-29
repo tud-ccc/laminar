@@ -1,0 +1,26 @@
+.. _exhale_class_classmlir_1_1rflow_1_1ShutdownOpAdaptor:
+
+Class ShutdownOpAdaptor
+=======================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public mlir::rflow::ShutdownOpGenericAdaptor<::mlir::ValueRange >`` (:ref:`exhale_class_classmlir_1_1rflow_1_1ShutdownOpGenericAdaptor`)
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: mlir::rflow::ShutdownOpAdaptor
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:

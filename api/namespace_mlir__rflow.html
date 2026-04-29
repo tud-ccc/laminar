@@ -1,0 +1,290 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Namespace mlir::rflow &mdash; rflow-mlir 0.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=d45e8c67"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Namespace mlir::rflow::detail" href="namespace_mlir__rflow__detail.html" />
+    <link rel="prev" title="Namespace mlir::Attribute" href="namespace_mlir__Attribute.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            rflow-mlir
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">MLIR Dialects</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../Dialects/RFlowOps.html">‘rflow’ Dialect</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">C++ API</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="library_root.html">C++ API Reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="library_root.html#dpe-compiler">dpe-compiler</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="library_root.html#page-hierarchy">Page Hierarchy</a></li>
+<li class="toctree-l3"><a class="reference internal" href="library_root.html#file-hierarchy">File Hierarchy</a></li>
+<li class="toctree-l3 current"><a class="reference internal" href="library_root.html#full-api">Full API</a><ul class="current">
+<li class="toctree-l4 current"><a class="reference internal" href="library_root.html#namespaces">Namespaces</a></li>
+<li class="toctree-l4"><a class="reference internal" href="library_root.html#classes-and-structs">Classes and Structs</a></li>
+<li class="toctree-l4"><a class="reference internal" href="library_root.html#enums">Enums</a></li>
+<li class="toctree-l4"><a class="reference internal" href="library_root.html#functions">Functions</a></li>
+<li class="toctree-l4"><a class="reference internal" href="library_root.html#variables">Variables</a></li>
+<li class="toctree-l4"><a class="reference internal" href="library_root.html#defines">Defines</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">rflow-mlir</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="library_root.html">C++ API Reference</a></li>
+      <li class="breadcrumb-item active">Namespace mlir::rflow</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/api/namespace_mlir__rflow.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="namespace-mlir-rflow">
+<span id="id1"></span><h1>Namespace mlir::rflow<a class="headerlink" href="#namespace-mlir-rflow" title="Link to this heading"></a></h1>
+<nav class="contents local" id="contents">
+<p class="topic-title">Contents</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#namespaces" id="id2">Namespaces</a></p></li>
+<li><p><a class="reference internal" href="#classes" id="id3">Classes</a></p></li>
+<li><p><a class="reference internal" href="#enums" id="id4">Enums</a></p></li>
+<li><p><a class="reference internal" href="#functions" id="id5">Functions</a></p></li>
+<li><p><a class="reference internal" href="#variables" id="id6">Variables</a></p></li>
+</ul>
+</nav>
+<section id="namespaces">
+<h2>Namespaces<a class="headerlink" href="#namespaces" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="namespace_mlir__rflow__detail.html#namespace-mlir-rflow-detail"><span class="std std-ref">Namespace mlir::rflow::detail</span></a></p></li>
+</ul>
+</section>
+<section id="classes">
+<h2>Classes<a class="headerlink" href="#classes" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ActionOp.html#exhale-class-classmlir-1-1rflow-1-1actionop"><span class="std std-ref">Class ActionOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ActionOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1actionopadaptor"><span class="std std-ref">Class ActionOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ActionOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1actionopgenericadaptor"><span class="std std-ref">Template Class ActionOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ActionType.html#exhale-class-classmlir-1-1rflow-1-1actiontype"><span class="std std-ref">Class ActionType</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1AssertOp.html#exhale-class-classmlir-1-1rflow-1-1assertop"><span class="std std-ref">Class AssertOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1AssertOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1assertopadaptor"><span class="std std-ref">Class AssertOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1AssertOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1assertopgenericadaptor"><span class="std std-ref">Template Class AssertOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1CastOp.html#exhale-class-classmlir-1-1rflow-1-1castop"><span class="std std-ref">Class CastOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1CastOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1castopadaptor"><span class="std std-ref">Class CastOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1CastOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1castopgenericadaptor"><span class="std std-ref">Template Class CastOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ConnectOp.html#exhale-class-classmlir-1-1rflow-1-1connectop"><span class="std std-ref">Class ConnectOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ConnectOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1connectopadaptor"><span class="std std-ref">Class ConnectOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ConnectOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1connectopgenericadaptor"><span class="std std-ref">Template Class ConnectOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1DeploymentOp.html#exhale-class-classmlir-1-1rflow-1-1deploymentop"><span class="std std-ref">Class DeploymentOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1DeploymentOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1deploymentopadaptor"><span class="std std-ref">Class DeploymentOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1DeploymentOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1deploymentopgenericadaptor"><span class="std std-ref">Template Class DeploymentOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1InputOp.html#exhale-class-classmlir-1-1rflow-1-1inputop"><span class="std std-ref">Class InputOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1InputOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1inputopadaptor"><span class="std std-ref">Class InputOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1InputOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1inputopgenericadaptor"><span class="std std-ref">Template Class InputOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1InputType.html#exhale-class-classmlir-1-1rflow-1-1inputtype"><span class="std std-ref">Class InputType</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1InstanceOp.html#exhale-class-classmlir-1-1rflow-1-1instanceop"><span class="std std-ref">Class InstanceOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1InstanceOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1instanceopadaptor"><span class="std std-ref">Class InstanceOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1InstanceOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1instanceopgenericadaptor"><span class="std std-ref">Template Class InstanceOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1LoadOp.html#exhale-class-classmlir-1-1rflow-1-1loadop"><span class="std std-ref">Class LoadOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1LoadOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1loadopadaptor"><span class="std std-ref">Class LoadOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1LoadOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1loadopgenericadaptor"><span class="std std-ref">Template Class LoadOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1LogOp.html#exhale-class-classmlir-1-1rflow-1-1logop"><span class="std std-ref">Class LogOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1LogOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1logopadaptor"><span class="std std-ref">Class LogOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1LogOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1logopgenericadaptor"><span class="std std-ref">Template Class LogOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1OutputOp.html#exhale-class-classmlir-1-1rflow-1-1outputop"><span class="std std-ref">Class OutputOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1OutputOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1outputopadaptor"><span class="std std-ref">Class OutputOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1OutputOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1outputopgenericadaptor"><span class="std std-ref">Template Class OutputOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1OutputType.html#exhale-class-classmlir-1-1rflow-1-1outputtype"><span class="std std-ref">Class OutputType</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ParameterOp.html#exhale-class-classmlir-1-1rflow-1-1parameterop"><span class="std std-ref">Class ParameterOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ParameterOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1parameteropadaptor"><span class="std std-ref">Class ParameterOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ParameterOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1parameteropgenericadaptor"><span class="std std-ref">Template Class ParameterOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1PresentOp.html#exhale-class-classmlir-1-1rflow-1-1presentop"><span class="std std-ref">Class PresentOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1PresentOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1presentopadaptor"><span class="std std-ref">Class PresentOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1PresentOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1presentopgenericadaptor"><span class="std std-ref">Template Class PresentOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1PrintOp.html#exhale-class-classmlir-1-1rflow-1-1printop"><span class="std std-ref">Class PrintOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1PrintOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1printopadaptor"><span class="std std-ref">Class PrintOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1PrintOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1printopgenericadaptor"><span class="std std-ref">Template Class PrintOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ReactionOp.html#exhale-class-classmlir-1-1rflow-1-1reactionop"><span class="std std-ref">Class ReactionOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ReactionOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1reactionopadaptor"><span class="std std-ref">Class ReactionOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ReactionOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1reactionopgenericadaptor"><span class="std std-ref">Template Class ReactionOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ReactorOp.html#exhale-class-classmlir-1-1rflow-1-1reactorop"><span class="std std-ref">Class ReactorOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ReactorOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1reactoropadaptor"><span class="std std-ref">Class ReactorOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ReactorOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1reactoropgenericadaptor"><span class="std std-ref">Template Class ReactorOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1RequestStopOp.html#exhale-class-classmlir-1-1rflow-1-1requeststopop"><span class="std std-ref">Class RequestStopOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1RequestStopOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1requeststopopadaptor"><span class="std std-ref">Class RequestStopOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1RequestStopOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1requeststopopgenericadaptor"><span class="std std-ref">Template Class RequestStopOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1RFlowDialect.html#exhale-class-classmlir-1-1rflow-1-1rflowdialect"><span class="std std-ref">Class RFlowDialect</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ScheduleOp.html#exhale-class-classmlir-1-1rflow-1-1scheduleop"><span class="std std-ref">Class ScheduleOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ScheduleOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1scheduleopadaptor"><span class="std std-ref">Class ScheduleOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ScheduleOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1scheduleopgenericadaptor"><span class="std std-ref">Template Class ScheduleOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1SetOp.html#exhale-class-classmlir-1-1rflow-1-1setop"><span class="std std-ref">Class SetOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1SetOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1setopadaptor"><span class="std std-ref">Class SetOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1SetOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1setopgenericadaptor"><span class="std std-ref">Template Class SetOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ShutdownOp.html#exhale-class-classmlir-1-1rflow-1-1shutdownop"><span class="std std-ref">Class ShutdownOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ShutdownOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1shutdownopadaptor"><span class="std std-ref">Class ShutdownOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1ShutdownOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1shutdownopgenericadaptor"><span class="std std-ref">Template Class ShutdownOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1StartupOp.html#exhale-class-classmlir-1-1rflow-1-1startupop"><span class="std std-ref">Class StartupOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1StartupOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1startupopadaptor"><span class="std std-ref">Class StartupOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1StartupOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1startupopgenericadaptor"><span class="std std-ref">Template Class StartupOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1StateOp.html#exhale-class-classmlir-1-1rflow-1-1stateop"><span class="std std-ref">Class StateOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1StateOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1stateopadaptor"><span class="std std-ref">Class StateOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1StateOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1stateopgenericadaptor"><span class="std std-ref">Template Class StateOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1StoreOp.html#exhale-class-classmlir-1-1rflow-1-1storeop"><span class="std std-ref">Class StoreOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1StoreOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1storeopadaptor"><span class="std std-ref">Class StoreOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1StoreOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1storeopgenericadaptor"><span class="std std-ref">Template Class StoreOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1TimeAttr.html#exhale-class-classmlir-1-1rflow-1-1timeattr"><span class="std std-ref">Class TimeAttr</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1TimeKindAttr.html#exhale-class-classmlir-1-1rflow-1-1timekindattr"><span class="std std-ref">Class TimeKindAttr</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1TimeOp.html#exhale-class-classmlir-1-1rflow-1-1timeop"><span class="std std-ref">Class TimeOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1TimeOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1timeopadaptor"><span class="std std-ref">Class TimeOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1TimeOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1timeopgenericadaptor"><span class="std std-ref">Template Class TimeOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1TimeQueryKindAttr.html#exhale-class-classmlir-1-1rflow-1-1timequerykindattr"><span class="std std-ref">Class TimeQueryKindAttr</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1TimerOp.html#exhale-class-classmlir-1-1rflow-1-1timerop"><span class="std std-ref">Class TimerOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1TimerOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1timeropadaptor"><span class="std std-ref">Class TimerOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1TimerOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1timeropgenericadaptor"><span class="std std-ref">Template Class TimerOpGenericAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1TimerType.html#exhale-class-classmlir-1-1rflow-1-1timertype"><span class="std std-ref">Class TimerType</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1TimeType.html#exhale-class-classmlir-1-1rflow-1-1timetype"><span class="std std-ref">Class TimeType</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1TimeUnitAttr.html#exhale-class-classmlir-1-1rflow-1-1timeunitattr"><span class="std std-ref">Class TimeUnitAttr</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1TriggerKindAttr.html#exhale-class-classmlir-1-1rflow-1-1triggerkindattr"><span class="std std-ref">Class TriggerKindAttr</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1TriggerType.html#exhale-class-classmlir-1-1rflow-1-1triggertype"><span class="std std-ref">Class TriggerType</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1YieldOp.html#exhale-class-classmlir-1-1rflow-1-1yieldop"><span class="std std-ref">Class YieldOp</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1YieldOpAdaptor.html#exhale-class-classmlir-1-1rflow-1-1yieldopadaptor"><span class="std std-ref">Class YieldOpAdaptor</span></a></p></li>
+<li><p><a class="reference internal" href="classmlir_1_1rflow_1_1YieldOpGenericAdaptor.html#exhale-class-classmlir-1-1rflow-1-1yieldopgenericadaptor"><span class="std std-ref">Template Class YieldOpGenericAdaptor</span></a></p></li>
+</ul>
+</section>
+<section id="enums">
+<h2>Enums<a class="headerlink" href="#enums" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="enum_namespacemlir_1_1rflow_1aec94ae26dc00fce4c07f97d695e1d716.html#exhale-enum-namespacemlir-1-1rflow-1aec94ae26dc00fce4c07f97d695e1d716"><span class="std std-ref">Enum TimeKind</span></a></p></li>
+<li><p><a class="reference internal" href="enum_namespacemlir_1_1rflow_1a002361c4539d3ef9129ba4137ed96e51.html#exhale-enum-namespacemlir-1-1rflow-1a002361c4539d3ef9129ba4137ed96e51"><span class="std std-ref">Enum TimeQueryKind</span></a></p></li>
+<li><p><a class="reference internal" href="enum_namespacemlir_1_1rflow_1af5516879bce6d9e224a65b43e5bd585b.html#exhale-enum-namespacemlir-1-1rflow-1af5516879bce6d9e224a65b43e5bd585b"><span class="std std-ref">Enum TimeUnit</span></a></p></li>
+<li><p><a class="reference internal" href="enum_namespacemlir_1_1rflow_1ab67537324f684459de7c8fb237385ebd.html#exhale-enum-namespacemlir-1-1rflow-1ab67537324f684459de7c8fb237385ebd"><span class="std std-ref">Enum TriggerKind</span></a></p></li>
+</ul>
+</section>
+<section id="functions">
+<h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1a98711425f5bd89f7c72858ccda4b5b89.html#exhale-function-namespacemlir-1-1rflow-1a98711425f5bd89f7c72858ccda4b5b89"><span class="std std-ref">Function mlir::rflow::createReactorGraphPass</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1aefe9612d5c6e6edc21f59094f9651193.html#exhale-function-namespacemlir-1-1rflow-1aefe9612d5c6e6edc21f59094f9651193"><span class="std std-ref">Function mlir::rflow::dumpReactors</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1a79071939c5e2a22219100b9ce9fbc73d.html#exhale-function-namespacemlir-1-1rflow-1a79071939c5e2a22219100b9ce9fbc73d"><span class="std std-ref">Function mlir::rflow::getMaxEnumValForTimeKind</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1aebd8ee5cf205c4a127279526f4aecc21.html#exhale-function-namespacemlir-1-1rflow-1aebd8ee5cf205c4a127279526f4aecc21"><span class="std std-ref">Function mlir::rflow::getMaxEnumValForTimeQueryKind</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1ab371635e730f217b9282a500b866a205.html#exhale-function-namespacemlir-1-1rflow-1ab371635e730f217b9282a500b866a205"><span class="std std-ref">Function mlir::rflow::getMaxEnumValForTimeUnit</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1a4391c0a5201d9c15083ba0dee0821eb1.html#exhale-function-namespacemlir-1-1rflow-1a4391c0a5201d9c15083ba0dee0821eb1"><span class="std std-ref">Function mlir::rflow::getMaxEnumValForTriggerKind</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1a9d8b8bc509c4021ba05f2fe84a87ce0e.html#exhale-function-namespacemlir-1-1rflow-1a9d8b8bc509c4021ba05f2fe84a87ce0e"><span class="std std-ref">Function mlir::rflow::printReaction</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1a41ca7c2745f6d8cd78780e63b5c31598.html#exhale-function-namespacemlir-1-1rflow-1a41ca7c2745f6d8cd78780e63b5c31598"><span class="std std-ref">Function mlir::rflow::printReactor</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1a8fd3c964c2ce920be2ed93a4f7d56d9a.html#exhale-function-namespacemlir-1-1rflow-1a8fd3c964c2ce920be2ed93a4f7d56d9a"><span class="std std-ref">Function mlir::rflow::registerDumpReactorsTranslation</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1a69715b61d919905b5f27951b328b2f09.html#exhale-function-namespacemlir-1-1rflow-1a69715b61d919905b5f27951b328b2f09"><span class="std std-ref">Function mlir::rflow::stringifyEnum(TimeKind)</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1a1396eb1ad0b33fd34bb3acd285d47d82.html#exhale-function-namespacemlir-1-1rflow-1a1396eb1ad0b33fd34bb3acd285d47d82"><span class="std std-ref">Function mlir::rflow::stringifyEnum(TimeQueryKind)</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1a16b323726ae8dd2b9853c05a9ed32eaf.html#exhale-function-namespacemlir-1-1rflow-1a16b323726ae8dd2b9853c05a9ed32eaf"><span class="std std-ref">Function mlir::rflow::stringifyEnum(TimeUnit)</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1adc26b1e1de288384ec61e01c93ca2cf0.html#exhale-function-namespacemlir-1-1rflow-1adc26b1e1de288384ec61e01c93ca2cf0"><span class="std std-ref">Function mlir::rflow::stringifyEnum(TriggerKind)</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1a4dc927a06259d85c97bcb249354a924d.html#exhale-function-namespacemlir-1-1rflow-1a4dc927a06259d85c97bcb249354a924d"><span class="std std-ref">Function mlir::rflow::stringifyTimeKind</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1a037b86d09ff610921550b057e94e457a.html#exhale-function-namespacemlir-1-1rflow-1a037b86d09ff610921550b057e94e457a"><span class="std std-ref">Function mlir::rflow::stringifyTimeQueryKind</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1aedf344189886b93fefd48b9968edcbca.html#exhale-function-namespacemlir-1-1rflow-1aedf344189886b93fefd48b9968edcbca"><span class="std std-ref">Function mlir::rflow::stringifyTimeUnit</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1a7030efd84775c5b69b77f57691a1e510.html#exhale-function-namespacemlir-1-1rflow-1a7030efd84775c5b69b77f57691a1e510"><span class="std std-ref">Function mlir::rflow::stringifyTriggerKind</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1ad04147e00d6e655a16e774f84332cc34.html#exhale-function-namespacemlir-1-1rflow-1ad04147e00d6e655a16e774f84332cc34"><span class="std std-ref">Specialized Template Function mlir::rflow::symbolizeEnum&lt; TimeKind &gt;</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1ab990e879c51975f83866ec4e9aa446c1.html#exhale-function-namespacemlir-1-1rflow-1ab990e879c51975f83866ec4e9aa446c1"><span class="std std-ref">Specialized Template Function mlir::rflow::symbolizeEnum&lt; TimeQueryKind &gt;</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1aee0926ab5e0e53352b2f121343175d0c.html#exhale-function-namespacemlir-1-1rflow-1aee0926ab5e0e53352b2f121343175d0c"><span class="std std-ref">Specialized Template Function mlir::rflow::symbolizeEnum&lt; TimeUnit &gt;</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1ac2f1870fa5fd3c5fdb840ae3556afbde.html#exhale-function-namespacemlir-1-1rflow-1ac2f1870fa5fd3c5fdb840ae3556afbde"><span class="std std-ref">Specialized Template Function mlir::rflow::symbolizeEnum&lt; TriggerKind &gt;</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1a3f13c9aaa71908b6434a70c3526fe8cf.html#exhale-function-namespacemlir-1-1rflow-1a3f13c9aaa71908b6434a70c3526fe8cf"><span class="std std-ref">Function mlir::rflow::symbolizeTimeKind</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1ae05eb4e35e67fec3ad2878238d18be6d.html#exhale-function-namespacemlir-1-1rflow-1ae05eb4e35e67fec3ad2878238d18be6d"><span class="std std-ref">Function mlir::rflow::symbolizeTimeQueryKind</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1afebbfc13568b74642fc591514f1c4f58.html#exhale-function-namespacemlir-1-1rflow-1afebbfc13568b74642fc591514f1c4f58"><span class="std std-ref">Function mlir::rflow::symbolizeTimeUnit</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespacemlir_1_1rflow_1a20cee5bca4ce460a8f8dc3eb8af1a2cc.html#exhale-function-namespacemlir-1-1rflow-1a20cee5bca4ce460a8f8dc3eb8af1a2cc"><span class="std std-ref">Function mlir::rflow::symbolizeTriggerKind</span></a></p></li>
+</ul>
+</section>
+<section id="variables">
+<h2>Variables<a class="headerlink" href="#variables" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="variable_namespacemlir_1_1rflow_1a82fce3fe97afacea9819e95d3ea02da5.html#exhale-variable-namespacemlir-1-1rflow-1a82fce3fe97afacea9819e95d3ea02da5"><span class="std std-ref">Variable mlir::rflow::symbolizeEnum</span></a></p></li>
+<li><p><a class="reference internal" href="variable_namespacemlir_1_1rflow_1a79ab431f69e09992e0a56f92c6a848f1.html#exhale-variable-namespacemlir-1-1rflow-1a79ab431f69e09992e0a56f92c6a848f1"><span class="std std-ref">Variable mlir::rflow::symbolizeTimeKind</span></a></p></li>
+<li><p><a class="reference internal" href="variable_namespacemlir_1_1rflow_1a0482f82af365d7b9572cdda6ee4f411a.html#exhale-variable-namespacemlir-1-1rflow-1a0482f82af365d7b9572cdda6ee4f411a"><span class="std std-ref">Variable mlir::rflow::symbolizeTimeQueryKind</span></a></p></li>
+<li><p><a class="reference internal" href="variable_namespacemlir_1_1rflow_1ae740c914914d8984b8c22a561638a560.html#exhale-variable-namespacemlir-1-1rflow-1ae740c914914d8984b8c22a561638a560"><span class="std std-ref">Variable mlir::rflow::symbolizeTimeUnit</span></a></p></li>
+<li><p><a class="reference internal" href="variable_namespacemlir_1_1rflow_1af0ef5b8404abf0ea447c80440412e934.html#exhale-variable-namespacemlir-1-1rflow-1af0ef5b8404abf0ea447c80440412e934"><span class="std std-ref">Variable mlir::rflow::symbolizeTriggerKind</span></a></p></li>
+</ul>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="namespace_mlir__Attribute.html" class="btn btn-neutral float-left" title="Namespace mlir::Attribute" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="namespace_mlir__rflow__detail.html" class="btn btn-neutral float-right" title="Namespace mlir::rflow::detail" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright .</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

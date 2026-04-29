@@ -1,0 +1,24 @@
+.. _dir_lib_Dialect_RFlow_IR:
+
+
+Directory IR
+============
+
+
+|exhale_lsh| :ref:`Parent directory <dir_lib_Dialect_RFlow>` (``lib/Dialect/RFlow``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+*Directory path:* ``lib/Dialect/RFlow/IR``
+
+
+Files
+-----
+
+- :ref:`file_lib_Dialect_RFlow_IR_RFlowAttributes.cpp`
+- :ref:`file_lib_Dialect_RFlow_IR_RFlowBase.cpp`
+- :ref:`file_lib_Dialect_RFlow_IR_RFlowOps.cpp`
+- :ref:`file_lib_Dialect_RFlow_IR_RFlowTypes.cpp`
+
+

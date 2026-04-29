@@ -1,0 +1,14 @@
+.. _exhale_function_namespacellvm_1a28df85e7df57e013bb6884aa825ba21d:
+
+Function llvm::operator<<(::llvm::raw_ostream&, ::mlir::rflow::TimeKind)
+========================================================================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: llvm::operator<<(::llvm::raw_ostream&, ::mlir::rflow::TimeKind)
+   :project: rflow-mlir

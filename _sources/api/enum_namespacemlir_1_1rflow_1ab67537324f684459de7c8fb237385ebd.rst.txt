@@ -1,0 +1,14 @@
+.. _exhale_enum_namespacemlir_1_1rflow_1ab67537324f684459de7c8fb237385ebd:
+
+Enum TriggerKind
+================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc`
+
+
+Enum Documentation
+------------------
+
+
+.. doxygenenum:: mlir::rflow::TriggerKind
+   :project: rflow-mlir

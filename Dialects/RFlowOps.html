@@ -1,0 +1,1605 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>‘rflow’ Dialect &mdash; rflow-mlir 0.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=d45e8c67"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="C++ API Reference" href="../api/library_root.html" />
+    <link rel="prev" title="&lt;no title&gt;" href="../README.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            rflow-mlir
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">MLIR Dialects</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">‘rflow’ Dialect</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#operations">Operations</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-action-rflow-actionop"><code class="docutils literal notranslate"><span class="pre">rflow.action</span></code> (rflow::ActionOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#attributes">Attributes:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#results">Results:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-assert-rflow-assertop"><code class="docutils literal notranslate"><span class="pre">rflow.assert</span></code> (rflow::AssertOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id1">Attributes:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#operands">Operands:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-cast-rflow-castop"><code class="docutils literal notranslate"><span class="pre">rflow.cast</span></code> (rflow::CastOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id2">Operands:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id3">Results:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-connect-rflow-connectop"><code class="docutils literal notranslate"><span class="pre">rflow.connect</span></code> (rflow::ConnectOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id4">Attributes:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-deployment-rflow-deploymentop"><code class="docutils literal notranslate"><span class="pre">rflow.deployment</span></code> (rflow::DeploymentOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id5">Attributes:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-input-rflow-inputop"><code class="docutils literal notranslate"><span class="pre">rflow.input</span></code> (rflow::InputOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id6">Operands:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id7">Results:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-instance-rflow-instanceop"><code class="docutils literal notranslate"><span class="pre">rflow.instance</span></code> (rflow::InstanceOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id8">Attributes:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-load-rflow-loadop"><code class="docutils literal notranslate"><span class="pre">rflow.load</span></code> (rflow::LoadOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id9">Operands:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id10">Results:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-log-rflow-logop"><code class="docutils literal notranslate"><span class="pre">rflow.log</span></code> (rflow::LogOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id11">Attributes:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id12">Operands:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-output-rflow-outputop"><code class="docutils literal notranslate"><span class="pre">rflow.output</span></code> (rflow::OutputOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id13">Operands:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-parameter-rflow-parameterop"><code class="docutils literal notranslate"><span class="pre">rflow.parameter</span></code> (rflow::ParameterOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id14">Attributes:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id15">Results:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-present-rflow-presentop"><code class="docutils literal notranslate"><span class="pre">rflow.present</span></code> (rflow::PresentOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id16">Attributes:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id17">Operands:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id18">Results:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-print-rflow-printop"><code class="docutils literal notranslate"><span class="pre">rflow.print</span></code> (rflow::PrintOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id19">Attributes:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id20">Operands:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-reaction-rflow-reactionop"><code class="docutils literal notranslate"><span class="pre">rflow.reaction</span></code> (rflow::ReactionOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id21">Attributes:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id22">Operands:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id23">Results:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-reactor-rflow-reactorop"><code class="docutils literal notranslate"><span class="pre">rflow.reactor</span></code> (rflow::ReactorOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id24">Attributes:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-request-stop-rflow-requeststopop"><code class="docutils literal notranslate"><span class="pre">rflow.request_stop</span></code> (rflow::RequestStopOp)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-schedule-rflow-scheduleop"><code class="docutils literal notranslate"><span class="pre">rflow.schedule</span></code> (rflow::ScheduleOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id25">Attributes:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id26">Operands:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-set-rflow-setop"><code class="docutils literal notranslate"><span class="pre">rflow.set</span></code> (rflow::SetOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id27">Operands:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-shutdown-rflow-shutdownop"><code class="docutils literal notranslate"><span class="pre">rflow.shutdown</span></code> (rflow::ShutdownOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id28">Results:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-startup-rflow-startupop"><code class="docutils literal notranslate"><span class="pre">rflow.startup</span></code> (rflow::StartupOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id29">Results:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-state-rflow-stateop"><code class="docutils literal notranslate"><span class="pre">rflow.state</span></code> (rflow::StateOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id30">Attributes:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id31">Operands:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id32">Results:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-store-rflow-storeop"><code class="docutils literal notranslate"><span class="pre">rflow.store</span></code> (rflow::StoreOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id33">Operands:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-time-rflow-timeop"><code class="docutils literal notranslate"><span class="pre">rflow.time</span></code> (rflow::TimeOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id34">Attributes:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id35">Results:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-timer-rflow-timerop"><code class="docutils literal notranslate"><span class="pre">rflow.timer</span></code> (rflow::TimerOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id36">Attributes:</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id37">Results:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#rflow-yield-rflow-yieldop"><code class="docutils literal notranslate"><span class="pre">rflow.yield</span></code> (rflow::YieldOp)</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id38">Operands:</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#id39">Attributes</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#timeattr">TimeAttr</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#parameters">Parameters:</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#types">Types</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#actiontype">ActionType</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#inputtype">InputType</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id40">Parameters:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#outputtype">OutputType</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id41">Parameters:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#timetype">TimeType</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#timertype">TimerType</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#triggertype">TriggerType</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#enums">Enums</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#timekind">TimeKind</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#cases">Cases:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#timequerykind">TimeQueryKind</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id42">Cases:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#timeunit">TimeUnit</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id43">Cases:</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#triggerkind">TriggerKind</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id44">Cases:</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../api/library_root.html">C++ API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">rflow-mlir</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">‘rflow’ Dialect</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/Dialects/RFlowOps.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <!-- Autogenerated by mlir-tblgen; don't manually edit -->
+<section id="rflow-dialect">
+<h1>‘rflow’ Dialect<a class="headerlink" href="#rflow-dialect" title="Link to this heading"></a></h1>
+<p><em>Reactor Dataflow Dialect</em></p>
+<p>The dialect implements the reactor-based dataflow within MLIR.</p>
+<section id="operations">
+<h2>Operations<a class="headerlink" href="#operations" title="Link to this heading"></a></h2>
+<section id="rflow-action-rflow-actionop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.action</span></code> (rflow::ActionOp)<a class="headerlink" href="#rflow-action-rflow-actionop" title="Link to this heading"></a></h3>
+<p><em>An action that can be scheduled</em></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Declares a logical or physical action. Produces an SSA value of type
+    `!rflow.action` that can be passed to `rflow.schedule` or used as a
+    reaction trigger. An optional payload type and minimum delay can be
+    specified.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        %a = rflow.action logical : !rflow.action
+        %b = rflow.action physical : !rflow.action
+        %c = rflow.action logical min_delay = 1000000000 : !rflow.action
+</pre></div>
+</div>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">HasParent&lt;ReactorOp&gt;</span></code></p>
+<section id="attributes">
+<h4>Attributes:<a class="headerlink" href="#attributes" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>kind</code></td><td>::mlir::StringAttr</td><td>string attribute</td></tr>
+<tr><td><code>payload_type</code></td><td>::mlir::TypeAttr</td><td>any type attribute</td></tr>
+<tr><td><code>min_delay</code></td><td>::mlir::IntegerAttr</td><td>64-bit signless integer attribute</td></tr>
+</table>
+</section>
+<section id="results">
+<h4>Results:<a class="headerlink" href="#results" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Result</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">result</span></code></p></td>
+<td><p>Action value type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-assert-rflow-assertop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.assert</span></code> (rflow::AssertOp)<a class="headerlink" href="#rflow-assert-rflow-assertop" title="Link to this heading"></a></h3>
+<p><em>Assert a condition is true at runtime</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.assert` $condition (`,` $message^)? attr-dict
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Emits a runtime assertion. If `condition` is false and a `message`
+    attribute is present, the message is reported before aborting.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.assert %cond
+        rflow.assert %cond, &quot;value must be non-negative&quot;
+</pre></div>
+</div>
+<section id="id1">
+<h4>Attributes:<a class="headerlink" href="#id1" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>message</code></td><td>::mlir::StringAttr</td><td>string attribute</td></tr>
+</table>
+</section>
+<section id="operands">
+<h4>Operands:<a class="headerlink" href="#operands" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Operand</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">condition</span></code></p></td>
+<td><p>1-bit signless integer</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-cast-rflow-castop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.cast</span></code> (rflow::CastOp)<a class="headerlink" href="#rflow-cast-rflow-castop" title="Link to this heading"></a></h3>
+<p><em>Cast a value to a different type</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.cast` $input `:` type($input) `to` type($result) attr-dict
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Reinterprets an SSA value as a different type. The op is pure and
+    carries no runtime semantics at the rflow dialect level.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        %f = rflow.cast %i : i32 to f64
+</pre></div>
+</div>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">AlwaysSpeculatableImplTrait</span></code></p>
+<p>Interfaces: <code class="docutils literal notranslate"><span class="pre">ConditionallySpeculatable</span></code>, <code class="docutils literal notranslate"><span class="pre">NoMemoryEffect</span> <span class="pre">(MemoryEffectOpInterface)</span></code></p>
+<p>Effects: <code class="docutils literal notranslate"><span class="pre">MemoryEffects::Effect{}</span></code></p>
+<section id="id2">
+<h4>Operands:<a class="headerlink" href="#id2" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Operand</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">input</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="id3">
+<h4>Results:<a class="headerlink" href="#id3" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Result</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">result</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-connect-rflow-connectop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.connect</span></code> (rflow::ConnectOp)<a class="headerlink" href="#rflow-connect-rflow-connectop" title="Link to this heading"></a></h3>
+<p><em>Connect an output port to an input port</em></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Connects an output port of one instance to an input port of another.
+    Port indices are specified as string literals.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.connect @sender.output(&quot;0&quot;) -&gt; @receiver.input(&quot;0&quot;) : i32
+        rflow.connect @sender.output(&quot;0&quot;) -&gt; @receiver.input(&quot;0&quot;) : i32 after = 1000000000
+</pre></div>
+</div>
+<section id="id4">
+<h4>Attributes:<a class="headerlink" href="#id4" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>source_instance</code></td><td>::mlir::FlatSymbolRefAttr</td><td>flat symbol reference attribute</td></tr>
+<tr><td><code>source_port</code></td><td>::mlir::IntegerAttr</td><td>64-bit signless integer attribute</td></tr>
+<tr><td><code>dest_instance</code></td><td>::mlir::FlatSymbolRefAttr</td><td>flat symbol reference attribute</td></tr>
+<tr><td><code>dest_port</code></td><td>::mlir::IntegerAttr</td><td>64-bit signless integer attribute</td></tr>
+<tr><td><code>port_type</code></td><td>::mlir::TypeAttr</td><td>any type attribute</td></tr>
+<tr><td><code>after</code></td><td>::mlir::IntegerAttr</td><td>64-bit signless integer attribute</td></tr>
+</table>
+</section>
+</section>
+<section id="rflow-deployment-rflow-deploymentop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.deployment</span></code> (rflow::DeploymentOp)<a class="headerlink" href="#rflow-deployment-rflow-deploymentop" title="Link to this heading"></a></h3>
+<p><em>A top-level deployment of reactor instances</em></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Declares a top-level deployment that instantiates reactors and
+    connects them. Unlike ReactorOp, DeploymentOp has no input/output
+    ports — it is the entry point of the program.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.deployment @Main {
+            rflow.instance @Ping as @ping
+            rflow.instance @Pong as @pong
+            rflow.connect @ping output(0) -&gt; @pong input(0) : i64
+        }
+</pre></div>
+</div>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">IsolatedFromAbove</span></code>, <code class="docutils literal notranslate"><span class="pre">NoTerminator</span></code>, <code class="docutils literal notranslate"><span class="pre">SymbolTable</span></code></p>
+<p>Interfaces: <code class="docutils literal notranslate"><span class="pre">Symbol</span></code></p>
+<section id="id5">
+<h4>Attributes:<a class="headerlink" href="#id5" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>sym_name</code></td><td>::mlir::StringAttr</td><td>string attribute</td></tr>
+</table>
+</section>
+</section>
+<section id="rflow-input-rflow-inputop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.input</span></code> (rflow::InputOp)<a class="headerlink" href="#rflow-input-rflow-inputop" title="Link to this heading"></a></h3>
+<p><em>Read a value from an input port</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.input` $port `:` type($port) `-&gt;` type($value) attr-dict
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Unwraps the value carried by an `!rflow.input&lt;T&gt;` block argument,
+    producing an SSA value of type T.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        %val = rflow.input %in : !rflow.input&lt;i32&gt; -&gt; i32
+</pre></div>
+</div>
+<section id="id6">
+<h4>Operands:<a class="headerlink" href="#id6" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Operand</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">port</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="id7">
+<h4>Results:<a class="headerlink" href="#id7" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Result</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">value</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-instance-rflow-instanceop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.instance</span></code> (rflow::InstanceOp)<a class="headerlink" href="#rflow-instance-rflow-instanceop" title="Link to this heading"></a></h3>
+<p><em>An instance of a reactor</em></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Creates an instance of a named reactor type inside a parent reactor.
+    Connections between instances are declared via `rflow.connect`.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.instance @Sender as @sender
+        rflow.instance @Receiver as @receiver
+</pre></div>
+</div>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">HasParent&lt;ReactorOp,</span> <span class="pre">DeploymentOp&gt;</span></code></p>
+<section id="id8">
+<h4>Attributes:<a class="headerlink" href="#id8" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>reactor_type</code></td><td>::mlir::FlatSymbolRefAttr</td><td>flat symbol reference attribute</td></tr>
+<tr><td><code>sym_name</code></td><td>::mlir::StringAttr</td><td>string attribute</td></tr>
+</table>
+</section>
+</section>
+<section id="rflow-load-rflow-loadop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.load</span></code> (rflow::LoadOp)<a class="headerlink" href="#rflow-load-rflow-loadop" title="Link to this heading"></a></h3>
+<p><em>Load the value of a state variable</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.load` $state `:` type($state) `-&gt;` type($result) attr-dict
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Reads the current value from a state variable SSA handle.
+
+    Example:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        %val = rflow.load %state : i32 -&gt; i32
+</pre></div>
+</div>
+<section id="id9">
+<h4>Operands:<a class="headerlink" href="#id9" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Operand</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">state</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="id10">
+<h4>Results:<a class="headerlink" href="#id10" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Result</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">result</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-log-rflow-logop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.log</span></code> (rflow::LogOp)<a class="headerlink" href="#rflow-log-rflow-logop" title="Link to this heading"></a></h3>
+<p><em>Log a message with a severity level</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.log` $level $message ($values^ `:` type($values))? attr-dict
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Emits a log entry with the given `level` (e.g., &quot;info&quot;, &quot;warn&quot;,
+    &quot;error&quot;), a format string, and optional argument values.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.log &quot;info&quot; &quot;received value&quot; %val : i32
+</pre></div>
+</div>
+<section id="id11">
+<h4>Attributes:<a class="headerlink" href="#id11" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>level</code></td><td>::mlir::StringAttr</td><td>string attribute</td></tr>
+<tr><td><code>message</code></td><td>::mlir::StringAttr</td><td>string attribute</td></tr>
+</table>
+</section>
+<section id="id12">
+<h4>Operands:<a class="headerlink" href="#id12" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Operand</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">values</span></code></p></td>
+<td><p>variadic of any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-output-rflow-outputop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.output</span></code> (rflow::OutputOp)<a class="headerlink" href="#rflow-output-rflow-outputop" title="Link to this heading"></a></h3>
+<p><em>Write a value to an output port</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.output` $value `to` $port `:` type($value) `-&gt;` type($port) attr-dict
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Routes an SSA value of type T to an `!rflow.output&lt;T&gt;` block argument,
+    making it available on the reactor&#39;s output port.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.output %val to %out : i32 -&gt; !rflow.output&lt;i32&gt;
+</pre></div>
+</div>
+<section id="id13">
+<h4>Operands:<a class="headerlink" href="#id13" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Operand</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">value</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+<tr class="row-odd"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">port</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-parameter-rflow-parameterop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.parameter</span></code> (rflow::ParameterOp)<a class="headerlink" href="#rflow-parameter-rflow-parameterop" title="Link to this heading"></a></h3>
+<p><em>Declare a reactor parameter</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.parameter` $sym_name `:` type($result) (`=` $default_value^)? attr-dict
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Declares a typed, optionally defaulted parameter for the enclosing
+    reactor. Parameters are visible as symbols within the reactor body.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.parameter @limit : i32 = 100 : i32
+        rflow.parameter @name : i32
+</pre></div>
+</div>
+<p>Interfaces: <code class="docutils literal notranslate"><span class="pre">Symbol</span></code></p>
+<section id="id14">
+<h4>Attributes:<a class="headerlink" href="#id14" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>sym_name</code></td><td>::mlir::StringAttr</td><td>string attribute</td></tr>
+<tr><td><code>default_value</code></td><td>::mlir::Attribute</td><td>any attribute</td></tr>
+</table>
+</section>
+<section id="id15">
+<h4>Results:<a class="headerlink" href="#id15" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Result</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">result</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-present-rflow-presentop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.present</span></code> (rflow::PresentOp)<a class="headerlink" href="#rflow-present-rflow-presentop" title="Link to this heading"></a></h3>
+<p><em>Check if a port or action has a value</em></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Returns i1 true if the given port or action has a value present
+    at the current logical time.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        %has = rflow.present %port : i32 -&gt; i1
+        %has = rflow.present @a : i1
+</pre></div>
+</div>
+<section id="id16">
+<h4>Attributes:<a class="headerlink" href="#id16" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>action</code></td><td>::mlir::FlatSymbolRefAttr</td><td>flat symbol reference attribute</td></tr>
+</table>
+</section>
+<section id="id17">
+<h4>Operands:<a class="headerlink" href="#id17" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Operand</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">port</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="id18">
+<h4>Results:<a class="headerlink" href="#id18" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Result</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">result</span></code></p></td>
+<td><p>1-bit signless integer</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-print-rflow-printop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.print</span></code> (rflow::PrintOp)<a class="headerlink" href="#rflow-print-rflow-printop" title="Link to this heading"></a></h3>
+<p><em>Print one or more values for debugging</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.print` ($format^)? ($values^ `:` type($values))? attr-dict
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Prints the given SSA values to standard output. An optional format
+    string controls the output layout.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.print %val : i32
+        rflow.print &quot;count = {}&quot; %val : i32
+</pre></div>
+</div>
+<section id="id19">
+<h4>Attributes:<a class="headerlink" href="#id19" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>format</code></td><td>::mlir::StringAttr</td><td>string attribute</td></tr>
+</table>
+</section>
+<section id="id20">
+<h4>Operands:<a class="headerlink" href="#id20" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Operand</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">values</span></code></p></td>
+<td><p>variadic of any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-reaction-rflow-reactionop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.reaction</span></code> (rflow::ReactionOp)<a class="headerlink" href="#rflow-reaction-rflow-reactionop" title="Link to this heading"></a></h3>
+<p><em>A reaction within a reactor</em></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Defines a reaction triggered by timers, actions, or input ports.
+    Triggers are passed directly as SSA arguments. The reaction body
+    is terminated by `rflow.yield`. If the reaction produces values,
+    they become SSA results usable at reactor scope.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        // Reaction triggered by a timer, producing an SSA value
+        %t = rflow.timer(0, 1 sec) : !rflow.timer
+        %val = rflow.reaction @send(%t: !rflow.timer) -&gt; i32 {
+            %c = arith.constant 42 : i32
+            rflow.yield %c : i32
+        }
+
+        // Reaction triggered by an input port
+        rflow.reaction @handle(%in: !rflow.input&lt;i32&gt;) {
+            %v = rflow.input %in : !rflow.input&lt;i32&gt; -&gt; i32
+            rflow.print %v : i32
+            rflow.yield
+        }
+</pre></div>
+</div>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">HasParent&lt;ReactorOp&gt;</span></code></p>
+<p>Interfaces: <code class="docutils literal notranslate"><span class="pre">Symbol</span></code></p>
+<section id="id21">
+<h4>Attributes:<a class="headerlink" href="#id21" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>sym_name</code></td><td>::mlir::StringAttr</td><td>string attribute</td></tr>
+<tr><td><code>function_type</code></td><td>::mlir::TypeAttr</td><td>any type attribute</td></tr>
+</table>
+</section>
+<section id="id22">
+<h4>Operands:<a class="headerlink" href="#id22" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Operand</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">operands</span></code></p></td>
+<td><p>variadic of any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="id23">
+<h4>Results:<a class="headerlink" href="#id23" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Result</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">outputs</span></code></p></td>
+<td><p>variadic of any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-reactor-rflow-reactorop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.reactor</span></code> (rflow::ReactorOp)<a class="headerlink" href="#rflow-reactor-rflow-reactorop" title="Link to this heading"></a></h3>
+<p><em>A reactor definition</em></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Defines a reactor with typed input and output ports. The body contains
+    triggers, actions, state variables, reactions, and sub-instances.
+    Input ports become block arguments of type `!rflow.input&lt;T&gt;` and
+    output ports become block arguments of type `!rflow.output&lt;T&gt;`.
+
+    Example:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.reactor @Sender() -&gt; (%out: !rflow.output&lt;i32&gt;) {
+            rflow.trigger @t timer (0, 1 sec)
+            %val = rflow.reaction @send() -&gt; i32 {
+                %c = arith.constant 42 : i32
+                rflow.yield %c : i32
+            } {triggers = [@t]}
+            rflow.output %val to %out : i32 -&gt; !rflow.output&lt;i32&gt;
+        }
+</pre></div>
+</div>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">IsolatedFromAbove</span></code>, <code class="docutils literal notranslate"><span class="pre">NoTerminator</span></code>, <code class="docutils literal notranslate"><span class="pre">SymbolTable</span></code></p>
+<p>Interfaces: <code class="docutils literal notranslate"><span class="pre">OpAsmOpInterface</span></code>, <code class="docutils literal notranslate"><span class="pre">Symbol</span></code></p>
+<section id="id24">
+<h4>Attributes:<a class="headerlink" href="#id24" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>sym_name</code></td><td>::mlir::StringAttr</td><td>string attribute</td></tr>
+<tr><td><code>function_type</code></td><td>::mlir::TypeAttr</td><td>any type attribute</td></tr>
+<tr><td><code>input_names</code></td><td>::mlir::ArrayAttr</td><td>array attribute</td></tr>
+<tr><td><code>output_names</code></td><td>::mlir::ArrayAttr</td><td>array attribute</td></tr>
+<tr><td><code>is_main</code></td><td>::mlir::UnitAttr</td><td>unit attribute</td></tr>
+<tr><td><code>is_federate</code></td><td>::mlir::UnitAttr</td><td>unit attribute</td></tr>
+</table>
+</section>
+</section>
+<section id="rflow-request-stop-rflow-requeststopop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.request_stop</span></code> (rflow::RequestStopOp)<a class="headerlink" href="#rflow-request-stop-rflow-requeststopop" title="Link to this heading"></a></h3>
+<p><em>Request the runtime to stop execution</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.request_stop` attr-dict
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Asks the runtime to stop the program after finishing the current
+    logical time step. Any shutdown triggers will still fire.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.request_stop
+</pre></div>
+</div>
+</section>
+<section id="rflow-schedule-rflow-scheduleop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.schedule</span></code> (rflow::ScheduleOp)<a class="headerlink" href="#rflow-schedule-rflow-scheduleop" title="Link to this heading"></a></h3>
+<p><em>Schedule an action for a future logical time</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.schedule` $action (`(` $value^ `:` type($value) `)`)? (`delay` `=` $delay^)? attr-dict
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Schedules an action SSA value, optionally with a payload value and/or
+    a delay in nanoseconds relative to the current logical time.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.schedule %a
+        rflow.schedule %a(%val : i32)
+        rflow.schedule %a(%val : i32) delay = 1000000000
+</pre></div>
+</div>
+<section id="id25">
+<h4>Attributes:<a class="headerlink" href="#id25" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>delay</code></td><td>::mlir::IntegerAttr</td><td>64-bit signless integer attribute</td></tr>
+</table>
+</section>
+<section id="id26">
+<h4>Operands:<a class="headerlink" href="#id26" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Operand</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">action</span></code></p></td>
+<td><p>Action value type</p></td>
+</tr>
+<tr class="row-odd"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">value</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-set-rflow-setop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.set</span></code> (rflow::SetOp)<a class="headerlink" href="#rflow-set-rflow-setop" title="Link to this heading"></a></h3>
+<p><em>Set the value of an output port inside a reaction</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.set` $port `,` $value `:` type($value) attr-dict
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Writes a value to an output port block argument passed into the
+    reaction via the `effects` attribute list.
+
+    Example:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.reaction @produce(%port: i32) {
+            %c = arith.constant 7 : i32
+            rflow.set %port, %c : i32
+            rflow.yield
+        } {triggers = [@t], effects = [@out]}
+</pre></div>
+</div>
+<section id="id27">
+<h4>Operands:<a class="headerlink" href="#id27" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Operand</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">port</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+<tr class="row-odd"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">value</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-shutdown-rflow-shutdownop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.shutdown</span></code> (rflow::ShutdownOp)<a class="headerlink" href="#rflow-shutdown-rflow-shutdownop" title="Link to this heading"></a></h3>
+<p><em>Shutdown trigger that fires when the program terminates</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.shutdown` attr-dict `:` type($result)
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Produces an opaque trigger value representing the shutdown event.
+    The result can be passed as a trigger argument to `rflow.reaction`.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        %shutdown = rflow.shutdown : !rflow.trigger
+</pre></div>
+</div>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">HasParent&lt;ReactorOp&gt;</span></code></p>
+<section id="id28">
+<h4>Results:<a class="headerlink" href="#id28" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Result</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">result</span></code></p></td>
+<td><p>Startup or shutdown trigger value type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-startup-rflow-startupop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.startup</span></code> (rflow::StartupOp)<a class="headerlink" href="#rflow-startup-rflow-startupop" title="Link to this heading"></a></h3>
+<p><em>Startup trigger that fires at the first logical time step</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.startup` attr-dict `:` type($result)
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Produces an opaque trigger value representing the startup event.
+    The result can be passed as a trigger argument to `rflow.reaction`.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        %startup = rflow.startup : !rflow.trigger
+</pre></div>
+</div>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">HasParent&lt;ReactorOp&gt;</span></code></p>
+<section id="id29">
+<h4>Results:<a class="headerlink" href="#id29" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Result</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">result</span></code></p></td>
+<td><p>Startup or shutdown trigger value type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-state-rflow-stateop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.state</span></code> (rflow::StateOp)<a class="headerlink" href="#rflow-state-rflow-stateop" title="Link to this heading"></a></h3>
+<p><em>A state variable within a reactor</em></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Declares a typed state variable that persists across reactions.
+    Produces an SSA value used with `rflow.load` and `rflow.store`.
+    An optional initial value is specified after `=`.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        %counter = rflow.state : i32 = 0
+        %data    = rflow.state : i32
+</pre></div>
+</div>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">HasParent&lt;ReactorOp&gt;</span></code></p>
+<section id="id30">
+<h4>Attributes:<a class="headerlink" href="#id30" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>state_type</code></td><td>::mlir::TypeAttr</td><td>any type attribute</td></tr>
+<tr><td><code>init</code></td><td>::mlir::Attribute</td><td>any attribute</td></tr>
+</table>
+</section>
+<section id="id31">
+<h4>Operands:<a class="headerlink" href="#id31" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Operand</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">init_value</span></code></p></td>
+<td><p>variadic of any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="id32">
+<h4>Results:<a class="headerlink" href="#id32" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Result</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">result</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-store-rflow-storeop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.store</span></code> (rflow::StoreOp)<a class="headerlink" href="#rflow-store-rflow-storeop" title="Link to this heading"></a></h3>
+<p><em>Store a value to a state variable</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.store` $value `to` $state `:` type($value) `-&gt;` type($state) attr-dict
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Writes an SSA value to a state variable SSA handle.
+
+    Example:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.store %new to %state : i32 -&gt; !rflow.state&lt;i32&gt;
+</pre></div>
+</div>
+<section id="id33">
+<h4>Operands:<a class="headerlink" href="#id33" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Operand</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">value</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+<tr class="row-odd"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">state</span></code></p></td>
+<td><p>any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-time-rflow-timeop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.time</span></code> (rflow::TimeOp)<a class="headerlink" href="#rflow-time-rflow-timeop" title="Link to this heading"></a></h3>
+<p><em>Query logical time, physical time, elapsed time, or tag</em></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Queries the current time in one of five modes selected by keywords:
+      - `logical`          : current logical time (i64, nanoseconds)
+      - `physical`         : current physical time (i64, nanoseconds)
+      - `elapsed logical`  : elapsed logical time since startup (i64)
+      - `elapsed physical` : elapsed physical time since startup (i64)
+      - `tag`              : current tag as (time: i64, microstep: i32)
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        %t      = rflow.time logical : i64
+        %t      = rflow.time physical : i64
+        %t      = rflow.time elapsed logical : i64
+        %t      = rflow.time elapsed physical : i64
+        %t, %m  = rflow.time tag : i64, i32
+</pre></div>
+</div>
+<section id="id34">
+<h4>Attributes:<a class="headerlink" href="#id34" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>kind</code></td><td>::mlir::StringAttr</td><td>string attribute</td></tr>
+</table>
+</section>
+<section id="id35">
+<h4>Results:<a class="headerlink" href="#id35" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Result</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">time</span></code></p></td>
+<td><p>64-bit signless integer</p></td>
+</tr>
+<tr class="row-odd"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">microstep</span></code></p></td>
+<td><p>32-bit signless integer</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-timer-rflow-timerop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.timer</span></code> (rflow::TimerOp)<a class="headerlink" href="#rflow-timer-rflow-timerop" title="Link to this heading"></a></h3>
+<p><em>A periodic timer trigger</em></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Declares a timer with an offset and a period, both paired with a
+    time-unit attribute. Produces an SSA value of type `!rflow.timer`
+    that can be passed as a trigger argument to `rflow.reaction`.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        %t = rflow.timer(0, 1 sec) : !rflow.timer
+</pre></div>
+</div>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">HasParent&lt;ReactorOp&gt;</span></code></p>
+<section id="id36">
+<h4>Attributes:<a class="headerlink" href="#id36" title="Link to this heading"></a></h4>
+<table>
+<tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>offset</code></td><td>::mlir::IntegerAttr</td><td>64-bit signless integer attribute</td></tr>
+<tr><td><code>period</code></td><td>::mlir::IntegerAttr</td><td>64-bit signless integer attribute</td></tr>
+<tr><td><code>offset_unit</code></td><td>::mlir::rflow::TimeUnitAttr</td><td>Time unit for a Lingua Franca time literal</td></tr>
+<tr><td><code>period_unit</code></td><td>::mlir::rflow::TimeUnitAttr</td><td>Time unit for a Lingua Franca time literal</td></tr>
+</table>
+</section>
+<section id="id37">
+<h4>Results:<a class="headerlink" href="#id37" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Result</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">result</span></code></p></td>
+<td><p>Timer trigger value type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="rflow-yield-rflow-yieldop">
+<h3><code class="docutils literal notranslate"><span class="pre">rflow.yield</span></code> (rflow::YieldOp)<a class="headerlink" href="#rflow-yield-rflow-yieldop" title="Link to this heading"></a></h3>
+<p><em>Yield values from a reaction body</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.yield` attr-dict ($operands^ `:` type($operands))?
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Terminates a reaction region. Operands become the SSA results of
+    the enclosing `rflow.reaction` op, which can then be used at
+    reactor scope.
+
+    Syntax:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.yield
+        rflow.yield %val : i32
+        rflow.yield %a, %b : i32, f64
+</pre></div>
+</div>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">Terminator</span></code></p>
+<section id="id38">
+<h4>Operands:<a class="headerlink" href="#id38" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Operand</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">operands</span></code></p></td>
+<td><p>variadic of any type</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+</section>
+<section id="id39">
+<h2>Attributes<a class="headerlink" href="#id39" title="Link to this heading"></a></h2>
+<section id="timeattr">
+<h3>TimeAttr<a class="headerlink" href="#timeattr" title="Link to this heading"></a></h3>
+<p><em>A time value with unit</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1">#rflow.time&lt;</span>
+  <span class="n">int64_t</span><span class="p">,</span>   <span class="c1"># value</span>
+  <span class="n">TimeUnit</span>   <span class="c1"># unit</span>
+<span class="o">&gt;</span>
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Represents a time value with a unit in Lingua Franca.
+
+    Example:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        #rflow.time&lt;1, &quot;sec&quot;&gt;   // 1 second
+        #rflow.time&lt;100, &quot;msec&quot;&gt; // 100 milliseconds
+</pre></div>
+</div>
+<section id="parameters">
+<h4>Parameters:<a class="headerlink" href="#parameters" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Parameter</p></th>
+<th class="head text-center"><p>C++ type</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p>value</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">int64_t</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td class="text-center"><p>unit</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">TimeUnit</span></code></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+</section>
+<section id="types">
+<h2>Types<a class="headerlink" href="#types" title="Link to this heading"></a></h2>
+<section id="actiontype">
+<h3>ActionType<a class="headerlink" href="#actiontype" title="Link to this heading"></a></h3>
+<p><em>Action value type</em></p>
+<p>Syntax: <code class="docutils literal notranslate"><span class="pre">!rflow.action</span></code></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    An opaque handle to a logical or physical action declared inside
+    a reactor. Produced by `rflow.action.logical` / `rflow.action.physical`
+    and consumed by `rflow.schedule` or used as a reaction trigger.
+
+    Example:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        %a = rflow.action.logical : !rflow.action
+</pre></div>
+</div>
+</section>
+<section id="inputtype">
+<h3>InputType<a class="headerlink" href="#inputtype" title="Link to this heading"></a></h3>
+<p><em>Input port type wrapping element type T</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>!rflow.input&lt;
+  mlir::Type   # elementType
+&gt;
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Marks a reactor block argument as a typed input port. The element
+    type T is the type of the value carried by the port. Reactions
+    receive the port as a block argument and unwrap it with `rflow.input`.
+
+    Example:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.reactor @Receiver(%in: !rflow.input&lt;i32&gt;) {
+            rflow.reaction @handle(%port: !rflow.input&lt;i32&gt;) {
+                %v = rflow.input %port : !rflow.input&lt;i32&gt; -&gt; i32
+                rflow.yield
+            } {triggers = [@in]}
+        }
+</pre></div>
+</div>
+<section id="id40">
+<h4>Parameters:<a class="headerlink" href="#id40" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Parameter</p></th>
+<th class="head text-center"><p>C++ type</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p>elementType</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">mlir::Type</span></code></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="outputtype">
+<h3>OutputType<a class="headerlink" href="#outputtype" title="Link to this heading"></a></h3>
+<p><em>Output port type wrapping element type T</em></p>
+<p>Syntax:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>!rflow.output&lt;
+  mlir::Type   # elementType
+&gt;
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    Marks a reactor block argument as a typed output port. The element
+    type T is the type of the value emitted on the port. After a reaction
+    produces a result, it is routed to the port with `rflow.output`.
+
+    Example:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        rflow.reactor @Sender() -&gt; (%out: !rflow.output&lt;i32&gt;) {
+            %val = rflow.reaction @send() -&gt; i32 {
+                %c = arith.constant 42 : i32
+                rflow.yield %c : i32
+            } {triggers = [@t]}
+            rflow.output %val to %out : i32 -&gt; !rflow.output&lt;i32&gt;
+        }
+</pre></div>
+</div>
+<section id="id41">
+<h4>Parameters:<a class="headerlink" href="#id41" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Parameter</p></th>
+<th class="head text-center"><p>C++ type</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p>elementType</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">mlir::Type</span></code></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="timetype">
+<h3>TimeType<a class="headerlink" href="#timetype" title="Link to this heading"></a></h3>
+<p><em>Lingua Franca time value type</em></p>
+<p>Syntax: <code class="docutils literal notranslate"><span class="pre">!rflow.time</span></code></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    An opaque time value expressed in nanoseconds. Produced by time-query
+    operations such as `rflow.time logical` and consumed by downstream
+    logic or lowering passes.
+
+    Example:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        %t = rflow.time logical : i64
+</pre></div>
+</div>
+</section>
+<section id="timertype">
+<h3>TimerType<a class="headerlink" href="#timertype" title="Link to this heading"></a></h3>
+<p><em>Timer trigger value type</em></p>
+<p>Syntax: <code class="docutils literal notranslate"><span class="pre">!rflow.timer</span></code></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    An opaque handle to a timer declared inside a reactor. Produced by
+    `rflow.timer` and used as a trigger argument in `rflow.reaction`.
+
+    Example:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        %t = rflow.timer(0, 1 sec) : !rflow.timer
+</pre></div>
+</div>
+</section>
+<section id="triggertype">
+<h3>TriggerType<a class="headerlink" href="#triggertype" title="Link to this heading"></a></h3>
+<p><em>Startup or shutdown trigger value type</em></p>
+<p>Syntax: <code class="docutils literal notranslate"><span class="pre">!rflow.trigger</span></code></p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    An opaque handle to a startup or shutdown trigger. Produced by
+    `rflow.startup` or `rflow.shutdown` and used as a trigger argument
+    in `rflow.reaction`.
+
+    Example:
+</pre></div>
+</div>
+<div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>        %startup  = rflow.startup  : !rflow.trigger
+        %shutdown = rflow.shutdown : !rflow.trigger
+</pre></div>
+</div>
+</section>
+</section>
+<section id="enums">
+<h2>Enums<a class="headerlink" href="#enums" title="Link to this heading"></a></h2>
+<section id="timekind">
+<h3>TimeKind<a class="headerlink" href="#timekind" title="Link to this heading"></a></h3>
+<p><em>Selects logical or physical time for a time query</em></p>
+<section id="cases">
+<h4>Cases:<a class="headerlink" href="#cases" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Symbol</p></th>
+<th class="head text-center"><p>Value</p></th>
+<th class="head"><p>String</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p>logical</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
+<td><p>logical</p></td>
+</tr>
+<tr class="row-odd"><td class="text-center"><p>physical</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td><p>physical</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="timequerykind">
+<h3>TimeQueryKind<a class="headerlink" href="#timequerykind" title="Link to this heading"></a></h3>
+<p><em>Kind of a unified time query</em></p>
+<section id="id42">
+<h4>Cases:<a class="headerlink" href="#id42" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Symbol</p></th>
+<th class="head text-center"><p>Value</p></th>
+<th class="head"><p>String</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p>Logical</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
+<td><p>logical</p></td>
+</tr>
+<tr class="row-odd"><td class="text-center"><p>Physical</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td><p>physical</p></td>
+</tr>
+<tr class="row-even"><td class="text-center"><p>ElapsedLogical</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">2</span></code></p></td>
+<td><p>elapsed_logical</p></td>
+</tr>
+<tr class="row-odd"><td class="text-center"><p>ElapsedPhysical</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">3</span></code></p></td>
+<td><p>elapsed_physical</p></td>
+</tr>
+<tr class="row-even"><td class="text-center"><p>Tag</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">4</span></code></p></td>
+<td><p>tag</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="timeunit">
+<h3>TimeUnit<a class="headerlink" href="#timeunit" title="Link to this heading"></a></h3>
+<p><em>Time unit for a Lingua Franca time literal</em></p>
+<section id="id43">
+<h4>Cases:<a class="headerlink" href="#id43" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Symbol</p></th>
+<th class="head text-center"><p>Value</p></th>
+<th class="head"><p>String</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p>Nanosecond</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
+<td><p>nsec</p></td>
+</tr>
+<tr class="row-odd"><td class="text-center"><p>Microsecond</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td><p>usec</p></td>
+</tr>
+<tr class="row-even"><td class="text-center"><p>Millisecond</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">2</span></code></p></td>
+<td><p>msec</p></td>
+</tr>
+<tr class="row-odd"><td class="text-center"><p>Second</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">3</span></code></p></td>
+<td><p>sec</p></td>
+</tr>
+<tr class="row-even"><td class="text-center"><p>Minute</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">4</span></code></p></td>
+<td><p>min</p></td>
+</tr>
+<tr class="row-odd"><td class="text-center"><p>Hour</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">5</span></code></p></td>
+<td><p>hour</p></td>
+</tr>
+<tr class="row-even"><td class="text-center"><p>Day</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">6</span></code></p></td>
+<td><p>day</p></td>
+</tr>
+<tr class="row-odd"><td class="text-center"><p>Week</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">7</span></code></p></td>
+<td><p>week</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="triggerkind">
+<h3>TriggerKind<a class="headerlink" href="#triggerkind" title="Link to this heading"></a></h3>
+<p><em>Kind of a reactor trigger</em></p>
+<section id="id44">
+<h4>Cases:<a class="headerlink" href="#id44" title="Link to this heading"></a></h4>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-center"><p>Symbol</p></th>
+<th class="head text-center"><p>Value</p></th>
+<th class="head"><p>String</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-center"><p>startup</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
+<td><p>startup</p></td>
+</tr>
+<tr class="row-odd"><td class="text-center"><p>timer</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td><p>timer</p></td>
+</tr>
+<tr class="row-even"><td class="text-center"><p>shutdown</p></td>
+<td class="text-center"><p><code class="docutils literal notranslate"><span class="pre">2</span></code></p></td>
+<td><p>shutdown</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../README.html" class="btn btn-neutral float-left" title="&lt;no title&gt;" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../api/library_root.html" class="btn btn-neutral float-right" title="C++ API Reference" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright .</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -1,0 +1,26 @@
+.. _exhale_class_classmlir_1_1rflow_1_1RFlowDialect:
+
+Class RFlowDialect
+==================
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowBase.h.inc`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public mlir::Dialect``
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: mlir::rflow::RFlowDialect
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:

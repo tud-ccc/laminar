@@ -1,0 +1,14 @@
+.. _exhale_function_RFlowOps_8cpp_1a7e56441fa3bcdd7927cb0d044c473aed:
+
+Function parseTimeUnit
+======================
+
+- Defined in :ref:`file_lib_Dialect_RFlow_IR_RFlowOps.cpp`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: parseTimeUnit(StringRef)
+   :project: rflow-mlir

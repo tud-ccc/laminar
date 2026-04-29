@@ -1,0 +1,26 @@
+.. _exhale_class_classmlir_1_1rflow_1_1TimeOp:
+
+Class TimeOp
+============
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public mlir::Op< TimeOp, ::mlir::OpTrait::ZeroRegions, ::mlir::OpTrait::AtLeastNResults< 1 >::Impl, ::mlir::OpTrait::ZeroSuccessors, ::mlir::OpTrait::ZeroOperands, ::mlir::OpTrait::OpInvariants, ::mlir::BytecodeOpInterface::Trait, ::mlir::OpAsmOpInterface::Trait >``
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: mlir::rflow::TimeOp
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:

@@ -1,0 +1,756 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RFlowOps &mdash; rflow-mlir 0.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=d45e8c67"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            rflow-mlir
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">MLIR Dialects</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../Dialects/RFlowOps.html">‘rflow’ Dialect</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="library_root.html">C++ API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">rflow-mlir</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">RFlowOps</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/api/page_md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="rflowops">
+<span id="page-md-build-2include-2rflow-mlir-2dialect-2rflow-2ir-2rflowops"></span><h1>RFlowOps<a class="headerlink" href="#rflowops" title="Link to this heading"></a></h1>
+<dl>
+<dt class="sig sig-object cpp">
+<span class="target" id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps"></span><em><span class="pre">page</span></em> <span class="sig-name descname"><span class="pre">RFlowOps</span></span></dt>
+<dd><section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md0">
+<h2>‘rflow’ Dialect<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md0" title="Link to this heading"></a></h2>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md0"><em>Reactor Dataflow Dialect</em></p>
+<p>The dialect implements the reactor-based dataflow within MLIR.</p>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md1">
+<h3>Operations<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md1" title="Link to this heading"></a></h3>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md2">
+<span id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md1"></span><h4>&lt;tt&gt;rflow.action&lt;/tt&gt; (rflow::ActionOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md2" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md2"><em>An action that can be scheduled</em> <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Declares a logical or physical action. Produces an SSA value of type
+    `!rflow.action` that can be passed to `rflow.schedule` or used as a
+    reaction trigger. An optional payload type and minimum delay can be
+    specified.
+
+    Syntax:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>%a = rflow.action logical : !rflow.action
+%b = rflow.action physical : !rflow.action
+%c = rflow.action logical min_delay = 1000000000 : !rflow.action
+</pre></div>
+</div>
+</p>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">HasParent&lt;ReactorOp&gt;</span></code></p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md5">
+<h4>&lt;tt&gt;rflow.assert&lt;/tt&gt; (rflow::AssertOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md5" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md5"><em>Assert a condition is true at runtime</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.assert` $condition (`,` $message^)? attr-dict
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Emits a runtime assertion. If `condition` is false and a `message`
+    attribute is present, the message is reported before aborting.
+
+    Syntax:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.assert %cond
+rflow.assert %cond, &quot;value must be non-negative&quot;
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md8">
+<h4>&lt;tt&gt;rflow.cast&lt;/tt&gt; (rflow::CastOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md8" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md8"><em>Cast a value to a different type</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.cast` $input `:` type($input) `to` type($result) attr-dict
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    <span class="n">Reinterprets</span> <span class="n">an</span> <span class="n">SSA</span> <span class="n">value</span> <span class="k">as</span> <span class="n">a</span> <span class="n">different</span> <span class="nb">type</span><span class="o">.</span> <span class="n">The</span> <span class="n">op</span> <span class="ow">is</span> <span class="n">pure</span> <span class="ow">and</span>
+    <span class="n">carries</span> <span class="n">no</span> <span class="n">runtime</span> <span class="n">semantics</span> <span class="n">at</span> <span class="n">the</span> <span class="n">rflow</span> <span class="n">dialect</span> <span class="n">level</span><span class="o">.</span>
+
+    <span class="n">Syntax</span><span class="p">:</span>
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>%f = rflow.cast %i : i32 to f64
+</pre></div>
+</div>
+</p>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">AlwaysSpeculatableImplTrait</span></code></p>
+<p>Interfaces: <code class="docutils literal notranslate"><span class="pre">ConditionallySpeculatable</span></code>, <code class="docutils literal notranslate"><span class="pre">NoMemoryEffect</span> <span class="pre">(MemoryEffectOpInterface)</span></code></p>
+<p>Effects: <code class="docutils literal notranslate"><span class="pre">MemoryEffects::Effect{}</span></code></p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md11">
+<h4>&lt;tt&gt;rflow.connect&lt;/tt&gt; (rflow::ConnectOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md11" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md11"><em>Connect an output port to an input port</em> <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    <span class="n">Connects</span> <span class="n">an</span> <span class="n">output</span> <span class="n">port</span> <span class="n">of</span> <span class="n">one</span> <span class="n">instance</span> <span class="n">to</span> <span class="n">an</span> <span class="nb">input</span> <span class="n">port</span> <span class="n">of</span> <span class="n">another</span><span class="o">.</span>
+    <span class="n">Port</span> <span class="n">indices</span> <span class="n">are</span> <span class="n">specified</span> <span class="k">as</span> <span class="n">string</span> <span class="n">literals</span><span class="o">.</span>
+
+    <span class="n">Syntax</span><span class="p">:</span>
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.connect @sender.output(&quot;0&quot;) -&gt; @receiver.input(&quot;0&quot;) : i32
+rflow.connect @sender.output(&quot;0&quot;) -&gt; @receiver.input(&quot;0&quot;) : i32 after = 1000000000
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md13">
+<h4>&lt;tt&gt;rflow.deployment&lt;/tt&gt; (rflow::DeploymentOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md13" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md13"><em>A top-level deployment of reactor instances</em> <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Declares a top-level deployment that instantiates reactors and
+    connects them. Unlike ReactorOp, DeploymentOp has no input/output
+    ports — it is the entry point of the program.
+
+    Syntax:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.deployment @Main {
+    rflow.instance @Ping as @ping
+    rflow.instance @Pong as @pong
+    rflow.connect @ping output(0) -&gt; @pong input(0) : i64
+}
+</pre></div>
+</div>
+</p>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">IsolatedFromAbove</span></code>, <code class="docutils literal notranslate"><span class="pre">NoTerminator</span></code>, <code class="docutils literal notranslate"><span class="pre">SymbolTable</span></code></p>
+<p>Interfaces: <code class="docutils literal notranslate"><span class="pre">Symbol</span></code></p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md15">
+<h4>&lt;tt&gt;rflow.input&lt;/tt&gt; (rflow::InputOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md15" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md15"><em>Read a value from an input port</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.input` $port `:` type($port) `-&gt;` type($value) attr-dict
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Unwraps the value carried by an `!rflow.input&lt;T&gt;` block argument,
+    producing an SSA value of type T.
+
+    Syntax:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>%val = rflow.input %in : !rflow.input&lt;i32&gt; -&gt; i32
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md18">
+<h4>&lt;tt&gt;rflow.instance&lt;/tt&gt; (rflow::InstanceOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md18" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md18"><em>An instance of a reactor</em> <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Creates an instance of a named reactor type inside a parent reactor.
+    Connections between instances are declared via `rflow.connect`.
+
+    Syntax:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.instance @Sender as @sender
+rflow.instance @Receiver as @receiver
+</pre></div>
+</div>
+</p>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">HasParent&lt;ReactorOp,</span> <span class="pre">DeploymentOp&gt;</span></code></p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md20">
+<h4>&lt;tt&gt;rflow.load&lt;/tt&gt; (rflow::LoadOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md20" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md20"><em>Load the value of a state variable</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.load` $state `:` type($state) `-&gt;` type($result) attr-dict
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    <span class="n">Reads</span> <span class="n">the</span> <span class="n">current</span> <span class="n">value</span> <span class="kn">from</span><span class="w"> </span><span class="nn">a</span> <span class="n">state</span> <span class="n">variable</span> <span class="n">SSA</span> <span class="n">handle</span><span class="o">.</span>
+
+    <span class="n">Example</span><span class="p">:</span>
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>%val = rflow.load %state : i32 -&gt; i32
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md23">
+<h4>&lt;tt&gt;rflow.log&lt;/tt&gt; (rflow::LogOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md23" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md23"><em>Log a message with a severity level</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.log` $level $message ($values^ `:` type($values))? attr-dict
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Emits a log entry with the given `level` (e.g., &quot;info&quot;, &quot;warn&quot;,
+    &quot;error&quot;), a format string, and optional argument values.
+
+    Syntax:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.log &quot;info&quot; &quot;received value&quot; %val : i32
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md26">
+<h4>&lt;tt&gt;rflow.output&lt;/tt&gt; (rflow::OutputOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md26" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md26"><em>Write a value to an output port</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.output` $value `to` $port `:` type($value) `-&gt;` type($port) attr-dict
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Routes an SSA value of type T to an `!rflow.output&lt;T&gt;` block argument,
+    making it available on the reactor&#39;s output port.
+
+    Syntax:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.output %val to %out : i32 -&gt; !rflow.output&lt;i32&gt;
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md28">
+<h4>&lt;tt&gt;rflow.parameter&lt;/tt&gt; (rflow::ParameterOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md28" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md28"><em>Declare a reactor parameter</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.parameter` $sym_name `:` type($result) (`=` $default_value^)? attr-dict
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    <span class="n">Declares</span> <span class="n">a</span> <span class="n">typed</span><span class="p">,</span> <span class="n">optionally</span> <span class="n">defaulted</span> <span class="n">parameter</span> <span class="k">for</span> <span class="n">the</span> <span class="n">enclosing</span>
+    <span class="n">reactor</span><span class="o">.</span> <span class="n">Parameters</span> <span class="n">are</span> <span class="n">visible</span> <span class="k">as</span> <span class="n">symbols</span> <span class="n">within</span> <span class="n">the</span> <span class="n">reactor</span> <span class="n">body</span><span class="o">.</span>
+
+    <span class="n">Syntax</span><span class="p">:</span>
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.parameter @limit : i32 = 100 : i32
+rflow.parameter @name : i32
+</pre></div>
+</div>
+</p>
+<p>Interfaces: <code class="docutils literal notranslate"><span class="pre">Symbol</span></code></p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md31">
+<h4>&lt;tt&gt;rflow.present&lt;/tt&gt; (rflow::PresentOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md31" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md31"><em>Check if a port or action has a value</em> <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    <span class="n">Returns</span> <span class="n">i1</span> <span class="n">true</span> <span class="k">if</span> <span class="n">the</span> <span class="n">given</span> <span class="n">port</span> <span class="ow">or</span> <span class="n">action</span> <span class="n">has</span> <span class="n">a</span> <span class="n">value</span> <span class="n">present</span>
+    <span class="n">at</span> <span class="n">the</span> <span class="n">current</span> <span class="n">logical</span> <span class="n">time</span><span class="o">.</span>
+
+    <span class="n">Syntax</span><span class="p">:</span>
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>%has = rflow.present %port : i32 -&gt; i1
+%has = rflow.present @a : i1
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md35">
+<h4>&lt;tt&gt;rflow.print&lt;/tt&gt; (rflow::PrintOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md35" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md35"><em>Print one or more values for debugging</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.print` ($format^)? ($values^ `:` type($values))? attr-dict
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    <span class="n">Prints</span> <span class="n">the</span> <span class="n">given</span> <span class="n">SSA</span> <span class="n">values</span> <span class="n">to</span> <span class="n">standard</span> <span class="n">output</span><span class="o">.</span> <span class="n">An</span> <span class="n">optional</span> <span class="nb">format</span>
+    <span class="n">string</span> <span class="n">controls</span> <span class="n">the</span> <span class="n">output</span> <span class="n">layout</span><span class="o">.</span>
+
+    <span class="n">Syntax</span><span class="p">:</span>
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.print %val : i32
+rflow.print &quot;count = {}&quot; %val : i32
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md38">
+<h4>&lt;tt&gt;rflow.reaction&lt;/tt&gt; (rflow::ReactionOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md38" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md38"><em>A reaction within a reactor</em> <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Defines a reaction triggered by timers, actions, or input ports.
+    Triggers are passed directly as SSA arguments. The reaction body
+    is terminated by `rflow.yield`. If the reaction produces values,
+    they become SSA results usable at reactor scope.
+
+    Syntax:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>// Reaction triggered by a timer, producing an SSA value
+%t = rflow.timer(0, 1 sec) : !rflow.timer
+%val = rflow.reaction @send(%t: !rflow.timer) -&gt; i32 {
+    %c = arith.constant 42 : i32
+    rflow.yield %c : i32
+}
+
+// Reaction triggered by an input port
+rflow.reaction @handle(%in: !rflow.input&lt;i32&gt;) {
+    %v = rflow.input %in : !rflow.input&lt;i32&gt; -&gt; i32
+    rflow.print %v : i32
+    rflow.yield
+}
+</pre></div>
+</div>
+</p>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">HasParent&lt;ReactorOp&gt;</span></code></p>
+<p>Interfaces: <code class="docutils literal notranslate"><span class="pre">Symbol</span></code></p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md42">
+<h4>&lt;tt&gt;rflow.reactor&lt;/tt&gt; (rflow::ReactorOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md42" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md42"><em>A reactor definition</em> <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Defines a reactor with typed input and output ports. The body contains
+    triggers, actions, state variables, reactions, and sub-instances.
+    Input ports become block arguments of type `!rflow.input&lt;T&gt;` and
+    output ports become block arguments of type `!rflow.output&lt;T&gt;`.
+
+    Example:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.reactor @Sender() -&gt; (%out: !rflow.output&lt;i32&gt;) {
+    rflow.trigger @t timer (0, 1 sec)
+    %val = rflow.reaction @send() -&gt; i32 {
+        %c = arith.constant 42 : i32
+        rflow.yield %c : i32
+    } {triggers = [@t]}
+    rflow.output %val to %out : i32 -&gt; !rflow.output&lt;i32&gt;
+}
+</pre></div>
+</div>
+</p>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">IsolatedFromAbove</span></code>, <code class="docutils literal notranslate"><span class="pre">NoTerminator</span></code>, <code class="docutils literal notranslate"><span class="pre">SymbolTable</span></code></p>
+<p>Interfaces: <code class="docutils literal notranslate"><span class="pre">OpAsmOpInterface</span></code>, <code class="docutils literal notranslate"><span class="pre">Symbol</span></code></p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md44">
+<h4>&lt;tt&gt;rflow.request_stop&lt;/tt&gt; (rflow::RequestStopOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md44" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md44"><em>Request the runtime to stop execution</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.request_stop` attr-dict
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    <span class="n">Asks</span> <span class="n">the</span> <span class="n">runtime</span> <span class="n">to</span> <span class="n">stop</span> <span class="n">the</span> <span class="n">program</span> <span class="n">after</span> <span class="n">finishing</span> <span class="n">the</span> <span class="n">current</span>
+    <span class="n">logical</span> <span class="n">time</span> <span class="n">step</span><span class="o">.</span> <span class="n">Any</span> <span class="n">shutdown</span> <span class="n">triggers</span> <span class="n">will</span> <span class="n">still</span> <span class="n">fire</span><span class="o">.</span>
+
+    <span class="n">Syntax</span><span class="p">:</span>
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.request_stop
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md45">
+<h4>&lt;tt&gt;rflow.schedule&lt;/tt&gt; (rflow::ScheduleOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md45" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md45"><em>Schedule an action for a future logical time</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.schedule` $action (`(` $value^ `:` type($value) `)`)? (`delay` `=` $delay^)? attr-dict
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    <span class="n">Schedules</span> <span class="n">an</span> <span class="n">action</span> <span class="n">SSA</span> <span class="n">value</span><span class="p">,</span> <span class="n">optionally</span> <span class="k">with</span> <span class="n">a</span> <span class="n">payload</span> <span class="n">value</span> <span class="ow">and</span><span class="o">/</span><span class="ow">or</span>
+    <span class="n">a</span> <span class="n">delay</span> <span class="ow">in</span> <span class="n">nanoseconds</span> <span class="n">relative</span> <span class="n">to</span> <span class="n">the</span> <span class="n">current</span> <span class="n">logical</span> <span class="n">time</span><span class="o">.</span>
+
+    <span class="n">Syntax</span><span class="p">:</span>
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.schedule %a
+rflow.schedule %a(%val : i32)
+rflow.schedule %a(%val : i32) delay = 1000000000
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md48">
+<h4>&lt;tt&gt;rflow.set&lt;/tt&gt; (rflow::SetOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md48" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md48"><em>Set the value of an output port inside a reaction</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.set` $port `,` $value `:` type($value) attr-dict
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Writes a value to an output port block argument passed into the
+    reaction via the `effects` attribute list.
+
+    Example:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.reaction @produce(%port: i32) {
+    %c = arith.constant 7 : i32
+    rflow.set %port, %c : i32
+    rflow.yield
+} {triggers = [@t], effects = [@out]}
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md50">
+<h4>&lt;tt&gt;rflow.shutdown&lt;/tt&gt; (rflow::ShutdownOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md50" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md50"><em>Shutdown trigger that fires when the program terminates</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.shutdown` attr-dict `:` type($result)
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Produces an opaque trigger value representing the shutdown event.
+    The result can be passed as a trigger argument to `rflow.reaction`.
+
+    Syntax:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>%shutdown = rflow.shutdown : !rflow.trigger
+</pre></div>
+</div>
+</p>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">HasParent&lt;ReactorOp&gt;</span></code></p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md52">
+<h4>&lt;tt&gt;rflow.startup&lt;/tt&gt; (rflow::StartupOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md52" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md52"><em>Startup trigger that fires at the first logical time step</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.startup` attr-dict `:` type($result)
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Produces an opaque trigger value representing the startup event.
+    The result can be passed as a trigger argument to `rflow.reaction`.
+
+    Syntax:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>%startup = rflow.startup : !rflow.trigger
+</pre></div>
+</div>
+</p>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">HasParent&lt;ReactorOp&gt;</span></code></p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md54">
+<h4>&lt;tt&gt;rflow.state&lt;/tt&gt; (rflow::StateOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md54" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md54"><em>A state variable within a reactor</em> <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Declares a typed state variable that persists across reactions.
+    Produces an SSA value used with `rflow.load` and `rflow.store`.
+    An optional initial value is specified after `=`.
+
+    Syntax:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>%counter = rflow.state : i32 = 0
+%data    = rflow.state : i32
+</pre></div>
+</div>
+</p>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">HasParent&lt;ReactorOp&gt;</span></code></p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md58">
+<h4>&lt;tt&gt;rflow.store&lt;/tt&gt; (rflow::StoreOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md58" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md58"><em>Store a value to a state variable</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.store` $value `to` $state `:` type($value) `-&gt;` type($state) attr-dict
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    <span class="n">Writes</span> <span class="n">an</span> <span class="n">SSA</span> <span class="n">value</span> <span class="n">to</span> <span class="n">a</span> <span class="n">state</span> <span class="n">variable</span> <span class="n">SSA</span> <span class="n">handle</span><span class="o">.</span>
+
+    <span class="n">Example</span><span class="p">:</span>
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.store %new to %state : i32 -&gt; !rflow.state&lt;i32&gt;
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md60">
+<h4>&lt;tt&gt;rflow.time&lt;/tt&gt; (rflow::TimeOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md60" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md60"><em>Query logical time, physical time, elapsed time, or tag</em> <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Queries the current time in one of five modes selected by keywords:
+      - `logical`          : current logical time (i64, nanoseconds)
+      - `physical`         : current physical time (i64, nanoseconds)
+      - `elapsed logical`  : elapsed logical time since startup (i64)
+      - `elapsed physical` : elapsed physical time since startup (i64)
+      - `tag`              : current tag as (time: i64, microstep: i32)
+
+    Syntax:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>%t      = rflow.time logical : i64
+%t      = rflow.time physical : i64
+%t      = rflow.time elapsed logical : i64
+%t      = rflow.time elapsed physical : i64
+%t, %m  = rflow.time tag : i64, i32
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md63">
+<h4>&lt;tt&gt;rflow.timer&lt;/tt&gt; (rflow::TimerOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md63" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md63"><em>A periodic timer trigger</em> <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Declares a timer with an offset and a period, both paired with a
+    time-unit attribute. Produces an SSA value of type `!rflow.timer`
+    that can be passed as a trigger argument to `rflow.reaction`.
+
+    Syntax:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>%t = rflow.timer(0, 1 sec) : !rflow.timer
+</pre></div>
+</div>
+</p>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">HasParent&lt;ReactorOp&gt;</span></code></p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md66">
+<h4>&lt;tt&gt;rflow.yield&lt;/tt&gt; (rflow::YieldOp)<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md66" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md66"><em>Yield values from a reaction body</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>operation ::= `rflow.yield` attr-dict ($operands^ `:` type($operands))?
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Terminates a reaction region. Operands become the SSA results of
+    the enclosing `rflow.reaction` op, which can then be used at
+    reactor scope.
+
+    Syntax:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.yield
+rflow.yield %val : i32
+rflow.yield %a, %b : i32, f64
+</pre></div>
+</div>
+</p>
+<p>Traits: <code class="docutils literal notranslate"><span class="pre">Terminator</span></code></p>
+</section>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md68">
+<h3>Attributes<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md68" title="Link to this heading"></a></h3>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md69">
+<span id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md68"></span><h4>TimeAttr<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md69" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md69"><em>A time value with unit</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1">#rflow.time&lt;</span>
+  <span class="n">int64_t</span><span class="p">,</span>   <span class="c1"># value</span>
+  <span class="n">TimeUnit</span>   <span class="c1"># unit</span>
+<span class="o">&gt;</span>
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    <span class="n">Represents</span> <span class="n">a</span> <span class="n">time</span> <span class="n">value</span> <span class="k">with</span> <span class="n">a</span> <span class="n">unit</span> <span class="ow">in</span> <span class="n">Lingua</span> <span class="n">Franca</span><span class="o">.</span>
+
+    <span class="n">Example</span><span class="p">:</span>
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>#rflow.time&lt;1, &quot;sec&quot;&gt;   // 1 second
+#rflow.time&lt;100, &quot;msec&quot;&gt; // 100 milliseconds
+</pre></div>
+</div>
+</p>
+</section>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md71">
+<h3>Types<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md71" title="Link to this heading"></a></h3>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md72">
+<span id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md71"></span><h4>ActionType<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md72" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md72"><em>Action value type</em></p>
+<p>Syntax: <code class="docutils literal notranslate"><span class="pre">!rflow.action</span></code> <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    An opaque handle to a logical or physical action declared inside
+    a reactor. Produced by `rflow.action.logical` / `rflow.action.physical`
+    and consumed by `rflow.schedule` or used as a reaction trigger.
+
+    Example:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>%a = rflow.action.logical : !rflow.action
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md73">
+<h4>InputType<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md73" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md73"><em>Input port type wrapping element type T</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>!rflow.input&lt;
+  mlir::Type   # elementType
+&gt;
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Marks a reactor block argument as a typed input port. The element
+    type T is the type of the value carried by the port. Reactions
+    receive the port as a block argument and unwrap it with `rflow.input`.
+
+    Example:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.reactor @Receiver(%in: !rflow.input&lt;i32&gt;) {
+    rflow.reaction @handle(%port: !rflow.input&lt;i32&gt;) {
+        %v = rflow.input %port : !rflow.input&lt;i32&gt; -&gt; i32
+        rflow.yield
+    } {triggers = [@in]}
+}
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md75">
+<h4>OutputType<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md75" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md75"><em>Output port type wrapping element type T</em></p>
+<p>Syntax:</p>
+<p><div class="highlight-default notranslate"><div class="highlight"><pre><span></span>!rflow.output&lt;
+  mlir::Type   # elementType
+&gt;
+</pre></div>
+</div>
+ <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    Marks a reactor block argument as a typed output port. The element
+    type T is the type of the value emitted on the port. After a reaction
+    produces a result, it is routed to the port with `rflow.output`.
+
+    Example:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>rflow.reactor @Sender() -&gt; (%out: !rflow.output&lt;i32&gt;) {
+    %val = rflow.reaction @send() -&gt; i32 {
+        %c = arith.constant 42 : i32
+        rflow.yield %c : i32
+    } {triggers = [@t]}
+    rflow.output %val to %out : i32 -&gt; !rflow.output&lt;i32&gt;
+}
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md77">
+<h4>TimeType<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md77" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md77"><em>Lingua Franca time value type</em></p>
+<p>Syntax: <code class="docutils literal notranslate"><span class="pre">!rflow.time</span></code> <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    An opaque time value expressed in nanoseconds. Produced by time-query
+    operations such as `rflow.time logical` and consumed by downstream
+    logic or lowering passes.
+
+    Example:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>%t = rflow.time logical : i64
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md78">
+<h4>TimerType<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md78" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md78"><em>Timer trigger value type</em></p>
+<p>Syntax: <code class="docutils literal notranslate"><span class="pre">!rflow.timer</span></code> <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    An opaque handle to a timer declared inside a reactor. Produced by
+    `rflow.timer` and used as a trigger argument in `rflow.reaction`.
+
+    Example:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>%t = rflow.timer(0, 1 sec) : !rflow.timer
+</pre></div>
+</div>
+</p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md79">
+<h4>TriggerType<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md79" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md79"><em>Startup or shutdown trigger value type</em></p>
+<p>Syntax: <code class="docutils literal notranslate"><span class="pre">!rflow.trigger</span></code> <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>    An opaque handle to a startup or shutdown trigger. Produced by
+    `rflow.startup` or `rflow.shutdown` and used as a trigger argument
+    in `rflow.reaction`.
+
+    Example:
+</pre></div>
+</div>
+ <div class="highlight-mlir notranslate"><div class="highlight"><pre><span></span>%startup  = rflow.startup  : !rflow.trigger
+%shutdown = rflow.shutdown : !rflow.trigger
+</pre></div>
+</div>
+</p>
+</section>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md80">
+<h3>Enums<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md80" title="Link to this heading"></a></h3>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md81">
+<span id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md80"></span><h4>TimeKind<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md81" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md81"><em>Selects logical or physical time for a time query</em></p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md83">
+<h4>TimeQueryKind<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md83" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md83"><em>Kind of a unified time query</em></p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md85">
+<h4>TimeUnit<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md85" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md85"><em>Time unit for a Lingua Franca time literal</em></p>
+</section>
+<section id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md87">
+<h4>TriggerKind<a class="headerlink" href="#md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md87" title="Link to this heading"></a></h4>
+<p id="md_build_2include_2rflow-mlir_2Dialect_2RFlow_2IR_2RFlowOps_1autotoc_md87"><em>Kind of a reactor trigger</em></p>
+</section>
+</section>
+</section>
+</dd></dl>
+
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright .</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -1,0 +1,459 @@
+
+.. _program_listing_file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc:
+
+Program Listing for File RFlowEnums.h.inc
+=========================================
+
+|exhale_lsh| :ref:`Return to documentation for file <file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc>` (``build/include/rflow-mlir/Dialect/RFlow/RFlowEnums.h.inc``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+.. code-block:: cpp
+
+   /*===- TableGen'erated file -------------------------------------*- C++ -*-===*\
+   |*                                                                            *|
+   |* Enum Utility Declarations                                                  *|
+   |*                                                                            *|
+   |* Automatically generated file, do not edit!                                 *|
+   |* From: RFlowEnums.td                                                        *|
+   |*                                                                            *|
+   \*===----------------------------------------------------------------------===*/
+   
+   namespace mlir {
+   namespace rflow {
+   // Selects logical or physical time for a time query
+   enum class TimeKind : uint32_t {
+     logical = 0,
+     physical = 1,
+   };
+   
+   ::std::optional<TimeKind> symbolizeTimeKind(uint32_t);
+   ::llvm::StringRef stringifyTimeKind(TimeKind);
+   ::std::optional<TimeKind> symbolizeTimeKind(::llvm::StringRef);
+   inline constexpr unsigned getMaxEnumValForTimeKind() {
+     return 1;
+   }
+   
+   
+   inline ::llvm::StringRef stringifyEnum(TimeKind enumValue) {
+     return stringifyTimeKind(enumValue);
+   }
+   
+   template <typename EnumType>
+   ::std::optional<EnumType> symbolizeEnum(::llvm::StringRef);
+   
+   template <>
+   inline ::std::optional<TimeKind> symbolizeEnum<TimeKind>(::llvm::StringRef str) {
+     return symbolizeTimeKind(str);
+   }
+   
+   class TimeKindAttr : public ::mlir::IntegerAttr {
+   public:
+     using ValueType = TimeKind;
+     using ::mlir::IntegerAttr::IntegerAttr;
+     static bool classof(::mlir::Attribute attr);
+     static TimeKindAttr get(::mlir::MLIRContext *context, TimeKind val);
+     TimeKind getValue() const;
+   };
+   } // namespace rflow
+   } // namespace mlir
+   
+   namespace mlir {
+   template <typename T, typename>
+   struct FieldParser;
+   
+   template<>
+   struct FieldParser<::mlir::rflow::TimeKind, ::mlir::rflow::TimeKind> {
+     template <typename ParserT>
+     static FailureOr<::mlir::rflow::TimeKind> parse(ParserT &parser) {
+       // Parse the keyword/string containing the enum.
+       std::string enumKeyword;
+       auto loc = parser.getCurrentLocation();
+       if (failed(parser.parseOptionalKeywordOrString(&enumKeyword)))
+         return parser.emitError(loc, "expected keyword for Selects logical or physical time for a time query");
+   
+       // Symbolize the keyword.
+       if (::std::optional<::mlir::rflow::TimeKind> attr = ::mlir::rflow::symbolizeEnum<::mlir::rflow::TimeKind>(enumKeyword))
+         return *attr;
+       return parser.emitError(loc, "expected one of [logical, physical] for Selects logical or physical time for a time query, got: ") << enumKeyword;
+     }
+   };
+   
+   template<>
+   struct FieldParser<std::optional<::mlir::rflow::TimeKind>, std::optional<::mlir::rflow::TimeKind>> {
+     template <typename ParserT>
+     static FailureOr<std::optional<::mlir::rflow::TimeKind>> parse(ParserT &parser) {
+       // Parse the keyword/string containing the enum.
+       std::string enumKeyword;
+       auto loc = parser.getCurrentLocation();
+       if (failed(parser.parseOptionalKeywordOrString(&enumKeyword)))
+         return std::optional<::mlir::rflow::TimeKind>{};
+   
+       // Symbolize the keyword.
+       if (::std::optional<::mlir::rflow::TimeKind> attr = ::mlir::rflow::symbolizeEnum<::mlir::rflow::TimeKind>(enumKeyword))
+         return attr;
+       return parser.emitError(loc, "expected one of [logical, physical] for Selects logical or physical time for a time query, got: ") << enumKeyword;
+     }
+   };
+   } // namespace mlir
+   
+   namespace llvm {
+   inline ::llvm::raw_ostream &operator<<(::llvm::raw_ostream &p, ::mlir::rflow::TimeKind value) {
+     auto valueStr = stringifyEnum(value);
+     return p << valueStr;
+   }
+   } // namespace llvm
+   
+   namespace llvm {
+   template<> struct DenseMapInfo<::mlir::rflow::TimeKind> {
+     using StorageInfo = ::llvm::DenseMapInfo<uint32_t>;
+   
+     static inline ::mlir::rflow::TimeKind getEmptyKey() {
+       return static_cast<::mlir::rflow::TimeKind>(StorageInfo::getEmptyKey());
+     }
+   
+     static inline ::mlir::rflow::TimeKind getTombstoneKey() {
+       return static_cast<::mlir::rflow::TimeKind>(StorageInfo::getTombstoneKey());
+     }
+   
+     static unsigned getHashValue(const ::mlir::rflow::TimeKind &val) {
+       return StorageInfo::getHashValue(static_cast<uint32_t>(val));
+     }
+   
+     static bool isEqual(const ::mlir::rflow::TimeKind &lhs, const ::mlir::rflow::TimeKind &rhs) {
+       return lhs == rhs;
+     }
+   };
+   }
+   
+   namespace mlir {
+   namespace rflow {
+   // Kind of a unified time query
+   enum class TimeQueryKind : uint32_t {
+     Logical = 0,
+     Physical = 1,
+     ElapsedLogical = 2,
+     ElapsedPhysical = 3,
+     Tag = 4,
+   };
+   
+   ::std::optional<TimeQueryKind> symbolizeTimeQueryKind(uint32_t);
+   ::llvm::StringRef stringifyTimeQueryKind(TimeQueryKind);
+   ::std::optional<TimeQueryKind> symbolizeTimeQueryKind(::llvm::StringRef);
+   inline constexpr unsigned getMaxEnumValForTimeQueryKind() {
+     return 4;
+   }
+   
+   
+   inline ::llvm::StringRef stringifyEnum(TimeQueryKind enumValue) {
+     return stringifyTimeQueryKind(enumValue);
+   }
+   
+   template <typename EnumType>
+   ::std::optional<EnumType> symbolizeEnum(::llvm::StringRef);
+   
+   template <>
+   inline ::std::optional<TimeQueryKind> symbolizeEnum<TimeQueryKind>(::llvm::StringRef str) {
+     return symbolizeTimeQueryKind(str);
+   }
+   
+   class TimeQueryKindAttr : public ::mlir::IntegerAttr {
+   public:
+     using ValueType = TimeQueryKind;
+     using ::mlir::IntegerAttr::IntegerAttr;
+     static bool classof(::mlir::Attribute attr);
+     static TimeQueryKindAttr get(::mlir::MLIRContext *context, TimeQueryKind val);
+     TimeQueryKind getValue() const;
+   };
+   } // namespace rflow
+   } // namespace mlir
+   
+   namespace mlir {
+   template <typename T, typename>
+   struct FieldParser;
+   
+   template<>
+   struct FieldParser<::mlir::rflow::TimeQueryKind, ::mlir::rflow::TimeQueryKind> {
+     template <typename ParserT>
+     static FailureOr<::mlir::rflow::TimeQueryKind> parse(ParserT &parser) {
+       // Parse the keyword/string containing the enum.
+       std::string enumKeyword;
+       auto loc = parser.getCurrentLocation();
+       if (failed(parser.parseOptionalKeywordOrString(&enumKeyword)))
+         return parser.emitError(loc, "expected keyword for Kind of a unified time query");
+   
+       // Symbolize the keyword.
+       if (::std::optional<::mlir::rflow::TimeQueryKind> attr = ::mlir::rflow::symbolizeEnum<::mlir::rflow::TimeQueryKind>(enumKeyword))
+         return *attr;
+       return parser.emitError(loc, "expected one of [logical, physical, elapsed_logical, elapsed_physical, tag] for Kind of a unified time query, got: ") << enumKeyword;
+     }
+   };
+   
+   template<>
+   struct FieldParser<std::optional<::mlir::rflow::TimeQueryKind>, std::optional<::mlir::rflow::TimeQueryKind>> {
+     template <typename ParserT>
+     static FailureOr<std::optional<::mlir::rflow::TimeQueryKind>> parse(ParserT &parser) {
+       // Parse the keyword/string containing the enum.
+       std::string enumKeyword;
+       auto loc = parser.getCurrentLocation();
+       if (failed(parser.parseOptionalKeywordOrString(&enumKeyword)))
+         return std::optional<::mlir::rflow::TimeQueryKind>{};
+   
+       // Symbolize the keyword.
+       if (::std::optional<::mlir::rflow::TimeQueryKind> attr = ::mlir::rflow::symbolizeEnum<::mlir::rflow::TimeQueryKind>(enumKeyword))
+         return attr;
+       return parser.emitError(loc, "expected one of [logical, physical, elapsed_logical, elapsed_physical, tag] for Kind of a unified time query, got: ") << enumKeyword;
+     }
+   };
+   } // namespace mlir
+   
+   namespace llvm {
+   inline ::llvm::raw_ostream &operator<<(::llvm::raw_ostream &p, ::mlir::rflow::TimeQueryKind value) {
+     auto valueStr = stringifyEnum(value);
+     return p << valueStr;
+   }
+   } // namespace llvm
+   
+   namespace llvm {
+   template<> struct DenseMapInfo<::mlir::rflow::TimeQueryKind> {
+     using StorageInfo = ::llvm::DenseMapInfo<uint32_t>;
+   
+     static inline ::mlir::rflow::TimeQueryKind getEmptyKey() {
+       return static_cast<::mlir::rflow::TimeQueryKind>(StorageInfo::getEmptyKey());
+     }
+   
+     static inline ::mlir::rflow::TimeQueryKind getTombstoneKey() {
+       return static_cast<::mlir::rflow::TimeQueryKind>(StorageInfo::getTombstoneKey());
+     }
+   
+     static unsigned getHashValue(const ::mlir::rflow::TimeQueryKind &val) {
+       return StorageInfo::getHashValue(static_cast<uint32_t>(val));
+     }
+   
+     static bool isEqual(const ::mlir::rflow::TimeQueryKind &lhs, const ::mlir::rflow::TimeQueryKind &rhs) {
+       return lhs == rhs;
+     }
+   };
+   }
+   
+   namespace mlir {
+   namespace rflow {
+   // Time unit for a Lingua Franca time literal
+   enum class TimeUnit : uint32_t {
+     Nanosecond = 0,
+     Microsecond = 1,
+     Millisecond = 2,
+     Second = 3,
+     Minute = 4,
+     Hour = 5,
+     Day = 6,
+     Week = 7,
+   };
+   
+   ::std::optional<TimeUnit> symbolizeTimeUnit(uint32_t);
+   ::llvm::StringRef stringifyTimeUnit(TimeUnit);
+   ::std::optional<TimeUnit> symbolizeTimeUnit(::llvm::StringRef);
+   inline constexpr unsigned getMaxEnumValForTimeUnit() {
+     return 7;
+   }
+   
+   
+   inline ::llvm::StringRef stringifyEnum(TimeUnit enumValue) {
+     return stringifyTimeUnit(enumValue);
+   }
+   
+   template <typename EnumType>
+   ::std::optional<EnumType> symbolizeEnum(::llvm::StringRef);
+   
+   template <>
+   inline ::std::optional<TimeUnit> symbolizeEnum<TimeUnit>(::llvm::StringRef str) {
+     return symbolizeTimeUnit(str);
+   }
+   
+   class TimeUnitAttr : public ::mlir::IntegerAttr {
+   public:
+     using ValueType = TimeUnit;
+     using ::mlir::IntegerAttr::IntegerAttr;
+     static bool classof(::mlir::Attribute attr);
+     static TimeUnitAttr get(::mlir::MLIRContext *context, TimeUnit val);
+     TimeUnit getValue() const;
+   };
+   } // namespace rflow
+   } // namespace mlir
+   
+   namespace mlir {
+   template <typename T, typename>
+   struct FieldParser;
+   
+   template<>
+   struct FieldParser<::mlir::rflow::TimeUnit, ::mlir::rflow::TimeUnit> {
+     template <typename ParserT>
+     static FailureOr<::mlir::rflow::TimeUnit> parse(ParserT &parser) {
+       // Parse the keyword/string containing the enum.
+       std::string enumKeyword;
+       auto loc = parser.getCurrentLocation();
+       if (failed(parser.parseOptionalKeywordOrString(&enumKeyword)))
+         return parser.emitError(loc, "expected keyword for Time unit for a Lingua Franca time literal");
+   
+       // Symbolize the keyword.
+       if (::std::optional<::mlir::rflow::TimeUnit> attr = ::mlir::rflow::symbolizeEnum<::mlir::rflow::TimeUnit>(enumKeyword))
+         return *attr;
+       return parser.emitError(loc, "expected one of [nsec, usec, msec, sec, min, hour, day, week] for Time unit for a Lingua Franca time literal, got: ") << enumKeyword;
+     }
+   };
+   
+   template<>
+   struct FieldParser<std::optional<::mlir::rflow::TimeUnit>, std::optional<::mlir::rflow::TimeUnit>> {
+     template <typename ParserT>
+     static FailureOr<std::optional<::mlir::rflow::TimeUnit>> parse(ParserT &parser) {
+       // Parse the keyword/string containing the enum.
+       std::string enumKeyword;
+       auto loc = parser.getCurrentLocation();
+       if (failed(parser.parseOptionalKeywordOrString(&enumKeyword)))
+         return std::optional<::mlir::rflow::TimeUnit>{};
+   
+       // Symbolize the keyword.
+       if (::std::optional<::mlir::rflow::TimeUnit> attr = ::mlir::rflow::symbolizeEnum<::mlir::rflow::TimeUnit>(enumKeyword))
+         return attr;
+       return parser.emitError(loc, "expected one of [nsec, usec, msec, sec, min, hour, day, week] for Time unit for a Lingua Franca time literal, got: ") << enumKeyword;
+     }
+   };
+   } // namespace mlir
+   
+   namespace llvm {
+   inline ::llvm::raw_ostream &operator<<(::llvm::raw_ostream &p, ::mlir::rflow::TimeUnit value) {
+     auto valueStr = stringifyEnum(value);
+     return p << valueStr;
+   }
+   } // namespace llvm
+   
+   namespace llvm {
+   template<> struct DenseMapInfo<::mlir::rflow::TimeUnit> {
+     using StorageInfo = ::llvm::DenseMapInfo<uint32_t>;
+   
+     static inline ::mlir::rflow::TimeUnit getEmptyKey() {
+       return static_cast<::mlir::rflow::TimeUnit>(StorageInfo::getEmptyKey());
+     }
+   
+     static inline ::mlir::rflow::TimeUnit getTombstoneKey() {
+       return static_cast<::mlir::rflow::TimeUnit>(StorageInfo::getTombstoneKey());
+     }
+   
+     static unsigned getHashValue(const ::mlir::rflow::TimeUnit &val) {
+       return StorageInfo::getHashValue(static_cast<uint32_t>(val));
+     }
+   
+     static bool isEqual(const ::mlir::rflow::TimeUnit &lhs, const ::mlir::rflow::TimeUnit &rhs) {
+       return lhs == rhs;
+     }
+   };
+   }
+   
+   namespace mlir {
+   namespace rflow {
+   // Kind of a reactor trigger
+   enum class TriggerKind : uint32_t {
+     startup = 0,
+     timer = 1,
+     shutdown = 2,
+   };
+   
+   ::std::optional<TriggerKind> symbolizeTriggerKind(uint32_t);
+   ::llvm::StringRef stringifyTriggerKind(TriggerKind);
+   ::std::optional<TriggerKind> symbolizeTriggerKind(::llvm::StringRef);
+   inline constexpr unsigned getMaxEnumValForTriggerKind() {
+     return 2;
+   }
+   
+   
+   inline ::llvm::StringRef stringifyEnum(TriggerKind enumValue) {
+     return stringifyTriggerKind(enumValue);
+   }
+   
+   template <typename EnumType>
+   ::std::optional<EnumType> symbolizeEnum(::llvm::StringRef);
+   
+   template <>
+   inline ::std::optional<TriggerKind> symbolizeEnum<TriggerKind>(::llvm::StringRef str) {
+     return symbolizeTriggerKind(str);
+   }
+   
+   class TriggerKindAttr : public ::mlir::IntegerAttr {
+   public:
+     using ValueType = TriggerKind;
+     using ::mlir::IntegerAttr::IntegerAttr;
+     static bool classof(::mlir::Attribute attr);
+     static TriggerKindAttr get(::mlir::MLIRContext *context, TriggerKind val);
+     TriggerKind getValue() const;
+   };
+   } // namespace rflow
+   } // namespace mlir
+   
+   namespace mlir {
+   template <typename T, typename>
+   struct FieldParser;
+   
+   template<>
+   struct FieldParser<::mlir::rflow::TriggerKind, ::mlir::rflow::TriggerKind> {
+     template <typename ParserT>
+     static FailureOr<::mlir::rflow::TriggerKind> parse(ParserT &parser) {
+       // Parse the keyword/string containing the enum.
+       std::string enumKeyword;
+       auto loc = parser.getCurrentLocation();
+       if (failed(parser.parseOptionalKeywordOrString(&enumKeyword)))
+         return parser.emitError(loc, "expected keyword for Kind of a reactor trigger");
+   
+       // Symbolize the keyword.
+       if (::std::optional<::mlir::rflow::TriggerKind> attr = ::mlir::rflow::symbolizeEnum<::mlir::rflow::TriggerKind>(enumKeyword))
+         return *attr;
+       return parser.emitError(loc, "expected one of [startup, timer, shutdown] for Kind of a reactor trigger, got: ") << enumKeyword;
+     }
+   };
+   
+   template<>
+   struct FieldParser<std::optional<::mlir::rflow::TriggerKind>, std::optional<::mlir::rflow::TriggerKind>> {
+     template <typename ParserT>
+     static FailureOr<std::optional<::mlir::rflow::TriggerKind>> parse(ParserT &parser) {
+       // Parse the keyword/string containing the enum.
+       std::string enumKeyword;
+       auto loc = parser.getCurrentLocation();
+       if (failed(parser.parseOptionalKeywordOrString(&enumKeyword)))
+         return std::optional<::mlir::rflow::TriggerKind>{};
+   
+       // Symbolize the keyword.
+       if (::std::optional<::mlir::rflow::TriggerKind> attr = ::mlir::rflow::symbolizeEnum<::mlir::rflow::TriggerKind>(enumKeyword))
+         return attr;
+       return parser.emitError(loc, "expected one of [startup, timer, shutdown] for Kind of a reactor trigger, got: ") << enumKeyword;
+     }
+   };
+   } // namespace mlir
+   
+   namespace llvm {
+   inline ::llvm::raw_ostream &operator<<(::llvm::raw_ostream &p, ::mlir::rflow::TriggerKind value) {
+     auto valueStr = stringifyEnum(value);
+     return p << valueStr;
+   }
+   } // namespace llvm
+   
+   namespace llvm {
+   template<> struct DenseMapInfo<::mlir::rflow::TriggerKind> {
+     using StorageInfo = ::llvm::DenseMapInfo<uint32_t>;
+   
+     static inline ::mlir::rflow::TriggerKind getEmptyKey() {
+       return static_cast<::mlir::rflow::TriggerKind>(StorageInfo::getEmptyKey());
+     }
+   
+     static inline ::mlir::rflow::TriggerKind getTombstoneKey() {
+       return static_cast<::mlir::rflow::TriggerKind>(StorageInfo::getTombstoneKey());
+     }
+   
+     static unsigned getHashValue(const ::mlir::rflow::TriggerKind &val) {
+       return StorageInfo::getHashValue(static_cast<uint32_t>(val));
+     }
+   
+     static bool isEqual(const ::mlir::rflow::TriggerKind &lhs, const ::mlir::rflow::TriggerKind &rhs) {
+       return lhs == rhs;
+     }
+   };
+   }
+   

@@ -1,0 +1,53 @@
+
+.. _program_listing_file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowBase.h.inc:
+
+Program Listing for File RFlowBase.h.inc
+========================================
+
+|exhale_lsh| :ref:`Return to documentation for file <file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowBase.h.inc>` (``build/include/rflow-mlir/Dialect/RFlow/IR/RFlowBase.h.inc``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+.. code-block:: cpp
+
+   /*===- TableGen'erated file -------------------------------------*- C++ -*-===*\
+   |*                                                                            *|
+   |* Dialect Declarations                                                       *|
+   |*                                                                            *|
+   |* Automatically generated file, do not edit!                                 *|
+   |* From: RFlowOps.td                                                          *|
+   |*                                                                            *|
+   \*===----------------------------------------------------------------------===*/
+   
+   namespace mlir {
+   namespace rflow {
+   
+   class RFlowDialect : public ::mlir::Dialect {
+     explicit RFlowDialect(::mlir::MLIRContext *context);
+   
+     void initialize();
+     friend class ::mlir::MLIRContext;
+   public:
+     ~RFlowDialect() override;
+     static constexpr ::llvm::StringLiteral getDialectNamespace() {
+       return ::llvm::StringLiteral("rflow");
+     }
+   
+     ::mlir::Attribute parseAttribute(::mlir::DialectAsmParser &parser,
+                                      ::mlir::Type type) const override;
+   
+     void printAttribute(::mlir::Attribute attr,
+                         ::mlir::DialectAsmPrinter &os) const override;
+   
+     ::mlir::Type parseType(::mlir::DialectAsmParser &parser) const override;
+   
+     void printType(::mlir::Type type,
+                    ::mlir::DialectAsmPrinter &os) const override;
+   
+           void registerOps();
+           void registerTypes();
+           void registerAttributes();
+       };
+   } // namespace rflow
+   } // namespace mlir
+   MLIR_DECLARE_EXPLICIT_TYPE_ID(::mlir::rflow::RFlowDialect)

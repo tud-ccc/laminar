@@ -1,0 +1,560 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File RFlowEnums.h.inc &mdash; rflow-mlir 0.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=d45e8c67"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            rflow-mlir
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">MLIR Dialects</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../Dialects/RFlowOps.html">‘rflow’ Dialect</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">C++ API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="library_root.html">C++ API Reference</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">rflow-mlir</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File RFlowEnums.h.inc</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/api/program_listing_file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-rflowenums-h-inc">
+<span id="program-listing-file-build-include-rflow-mlir-dialect-rflow-rflowenums-h-inc"></span><h1>Program Listing for File RFlowEnums.h.inc<a class="headerlink" href="#program-listing-for-file-rflowenums-h-inc" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_build_include_rflow-mlir_Dialect_RFlow_RFlowEnums.h.inc.html#file-build-include-rflow-mlir-dialect-rflow-rflowenums-h-inc"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">build/include/rflow-mlir/Dialect/RFlow/RFlowEnums.h.inc</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="cm">/*===- TableGen&#39;erated file -------------------------------------*- C++ -*-===*\</span>
+<span class="cm">|*                                                                            *|</span>
+<span class="cm">|* Enum Utility Declarations                                                  *|</span>
+<span class="cm">|*                                                                            *|</span>
+<span class="cm">|* Automatically generated file, do not edit!                                 *|</span>
+<span class="cm">|* From: RFlowEnums.td                                                        *|</span>
+<span class="cm">|*                                                                            *|</span>
+<span class="cm">\*===----------------------------------------------------------------------===*/</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">mlir</span><span class="w"> </span><span class="p">{</span>
+<span class="k">namespace</span><span class="w"> </span><span class="nn">rflow</span><span class="w"> </span><span class="p">{</span>
+<span class="c1">// Selects logical or physical time for a time query</span>
+<span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">TimeKind</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">logical</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="n">physical</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="p">};</span>
+
+<span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeTimeKind</span><span class="p">(</span><span class="kt">uint32_t</span><span class="p">);</span>
+<span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="w"> </span><span class="nf">stringifyTimeKind</span><span class="p">(</span><span class="n">TimeKind</span><span class="p">);</span>
+<span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeTimeKind</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="p">);</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="nf">getMaxEnumValForTimeKind</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="p">}</span>
+
+
+<span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="w"> </span><span class="nf">stringifyEnum</span><span class="p">(</span><span class="n">TimeKind</span><span class="w"> </span><span class="n">enumValue</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">stringifyTimeKind</span><span class="p">(</span><span class="n">enumValue</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">EnumType</span><span class="o">&gt;</span>
+<span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">EnumType</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeEnum</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="p">);</span>
+
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;&gt;</span>
+<span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeEnum</span><span class="o">&lt;</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="w"> </span><span class="n">str</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">symbolizeTimeKind</span><span class="p">(</span><span class="n">str</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">TimeKindAttr</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">IntegerAttr</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">ValueType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TimeKind</span><span class="p">;</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">IntegerAttr</span><span class="o">::</span><span class="n">IntegerAttr</span><span class="p">;</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">classof</span><span class="p">(</span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">Attribute</span><span class="w"> </span><span class="n">attr</span><span class="p">);</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">TimeKindAttr</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">MLIRContext</span><span class="w"> </span><span class="o">*</span><span class="n">context</span><span class="p">,</span><span class="w"> </span><span class="n">TimeKind</span><span class="w"> </span><span class="n">val</span><span class="p">);</span>
+<span class="w">  </span><span class="n">TimeKind</span><span class="w"> </span><span class="nf">getValue</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="p">};</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace rflow</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace mlir</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">mlir</span><span class="w"> </span><span class="p">{</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="p">,</span><span class="w"> </span><span class="k">typename</span><span class="o">&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">FieldParser</span><span class="p">;</span>
+
+<span class="k">template</span><span class="o">&lt;&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">FieldParser</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="p">,</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">ParserT</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">FailureOr</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">ParserT</span><span class="w"> </span><span class="o">&amp;</span><span class="n">parser</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Parse the keyword/string containing the enum.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">loc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">getCurrentLocation</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">failed</span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseOptionalKeywordOrString</span><span class="p">(</span><span class="o">&amp;</span><span class="n">enumKeyword</span><span class="p">)))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">emitError</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;expected keyword for Selects logical or physical time for a time query&quot;</span><span class="p">);</span>
+
+<span class="w">    </span><span class="c1">// Symbolize the keyword.</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">attr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">symbolizeEnum</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="p">(</span><span class="n">enumKeyword</span><span class="p">))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="n">attr</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">emitError</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;expected one of [logical, physical] for Selects logical or physical time for a time query, got: &quot;</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+
+<span class="k">template</span><span class="o">&lt;&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">FieldParser</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">ParserT</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">FailureOr</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">ParserT</span><span class="w"> </span><span class="o">&amp;</span><span class="n">parser</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Parse the keyword/string containing the enum.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">loc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">getCurrentLocation</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">failed</span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseOptionalKeywordOrString</span><span class="p">(</span><span class="o">&amp;</span><span class="n">enumKeyword</span><span class="p">)))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="p">{};</span>
+
+<span class="w">    </span><span class="c1">// Symbolize the keyword.</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">attr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">symbolizeEnum</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="p">(</span><span class="n">enumKeyword</span><span class="p">))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">attr</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">emitError</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;expected one of [logical, physical] for Selects logical or physical time for a time query, got: &quot;</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace mlir</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">llvm</span><span class="w"> </span><span class="p">{</span>
+<span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">raw_ostream</span><span class="w"> </span><span class="o">&amp;</span><span class="k">operator</span><span class="o">&lt;&lt;</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">raw_ostream</span><span class="w"> </span><span class="o">&amp;</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="w"> </span><span class="n">value</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">valueStr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stringifyEnum</span><span class="p">(</span><span class="n">value</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">valueStr</span><span class="p">;</span>
+<span class="p">}</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace llvm</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">llvm</span><span class="w"> </span><span class="p">{</span>
+<span class="k">template</span><span class="o">&lt;&gt;</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">DenseMapInfo</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">StorageInfo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">DenseMapInfo</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">;</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="w"> </span><span class="nf">getEmptyKey</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="p">(</span><span class="n">StorageInfo</span><span class="o">::</span><span class="n">getEmptyKey</span><span class="p">());</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="w"> </span><span class="nf">getTombstoneKey</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="o">&gt;</span><span class="p">(</span><span class="n">StorageInfo</span><span class="o">::</span><span class="n">getTombstoneKey</span><span class="p">());</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="nf">getHashValue</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="w"> </span><span class="o">&amp;</span><span class="n">val</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">StorageInfo</span><span class="o">::</span><span class="n">getHashValue</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">val</span><span class="p">));</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">isEqual</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="w"> </span><span class="o">&amp;</span><span class="n">lhs</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeKind</span><span class="w"> </span><span class="o">&amp;</span><span class="n">rhs</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">lhs</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">rhs</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+<span class="p">}</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">mlir</span><span class="w"> </span><span class="p">{</span>
+<span class="k">namespace</span><span class="w"> </span><span class="nn">rflow</span><span class="w"> </span><span class="p">{</span>
+<span class="c1">// Kind of a unified time query</span>
+<span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">TimeQueryKind</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">Logical</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="n">Physical</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="n">ElapsedLogical</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">  </span><span class="n">ElapsedPhysical</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<span class="w">  </span><span class="n">Tag</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
+<span class="p">};</span>
+
+<span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeTimeQueryKind</span><span class="p">(</span><span class="kt">uint32_t</span><span class="p">);</span>
+<span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="w"> </span><span class="nf">stringifyTimeQueryKind</span><span class="p">(</span><span class="n">TimeQueryKind</span><span class="p">);</span>
+<span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeTimeQueryKind</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="p">);</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="nf">getMaxEnumValForTimeQueryKind</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
+<span class="p">}</span>
+
+
+<span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="w"> </span><span class="nf">stringifyEnum</span><span class="p">(</span><span class="n">TimeQueryKind</span><span class="w"> </span><span class="n">enumValue</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">stringifyTimeQueryKind</span><span class="p">(</span><span class="n">enumValue</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">EnumType</span><span class="o">&gt;</span>
+<span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">EnumType</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeEnum</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="p">);</span>
+
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;&gt;</span>
+<span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeEnum</span><span class="o">&lt;</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="w"> </span><span class="n">str</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">symbolizeTimeQueryKind</span><span class="p">(</span><span class="n">str</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">TimeQueryKindAttr</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">IntegerAttr</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">ValueType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TimeQueryKind</span><span class="p">;</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">IntegerAttr</span><span class="o">::</span><span class="n">IntegerAttr</span><span class="p">;</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">classof</span><span class="p">(</span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">Attribute</span><span class="w"> </span><span class="n">attr</span><span class="p">);</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">TimeQueryKindAttr</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">MLIRContext</span><span class="w"> </span><span class="o">*</span><span class="n">context</span><span class="p">,</span><span class="w"> </span><span class="n">TimeQueryKind</span><span class="w"> </span><span class="n">val</span><span class="p">);</span>
+<span class="w">  </span><span class="n">TimeQueryKind</span><span class="w"> </span><span class="nf">getValue</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="p">};</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace rflow</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace mlir</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">mlir</span><span class="w"> </span><span class="p">{</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="p">,</span><span class="w"> </span><span class="k">typename</span><span class="o">&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">FieldParser</span><span class="p">;</span>
+
+<span class="k">template</span><span class="o">&lt;&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">FieldParser</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="p">,</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">ParserT</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">FailureOr</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">ParserT</span><span class="w"> </span><span class="o">&amp;</span><span class="n">parser</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Parse the keyword/string containing the enum.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">loc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">getCurrentLocation</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">failed</span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseOptionalKeywordOrString</span><span class="p">(</span><span class="o">&amp;</span><span class="n">enumKeyword</span><span class="p">)))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">emitError</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;expected keyword for Kind of a unified time query&quot;</span><span class="p">);</span>
+
+<span class="w">    </span><span class="c1">// Symbolize the keyword.</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">attr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">symbolizeEnum</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="p">(</span><span class="n">enumKeyword</span><span class="p">))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="n">attr</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">emitError</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;expected one of [logical, physical, elapsed_logical, elapsed_physical, tag] for Kind of a unified time query, got: &quot;</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+
+<span class="k">template</span><span class="o">&lt;&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">FieldParser</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">ParserT</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">FailureOr</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">ParserT</span><span class="w"> </span><span class="o">&amp;</span><span class="n">parser</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Parse the keyword/string containing the enum.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">loc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">getCurrentLocation</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">failed</span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseOptionalKeywordOrString</span><span class="p">(</span><span class="o">&amp;</span><span class="n">enumKeyword</span><span class="p">)))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="p">{};</span>
+
+<span class="w">    </span><span class="c1">// Symbolize the keyword.</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">attr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">symbolizeEnum</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="p">(</span><span class="n">enumKeyword</span><span class="p">))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">attr</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">emitError</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;expected one of [logical, physical, elapsed_logical, elapsed_physical, tag] for Kind of a unified time query, got: &quot;</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace mlir</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">llvm</span><span class="w"> </span><span class="p">{</span>
+<span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">raw_ostream</span><span class="w"> </span><span class="o">&amp;</span><span class="k">operator</span><span class="o">&lt;&lt;</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">raw_ostream</span><span class="w"> </span><span class="o">&amp;</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="w"> </span><span class="n">value</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">valueStr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stringifyEnum</span><span class="p">(</span><span class="n">value</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">valueStr</span><span class="p">;</span>
+<span class="p">}</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace llvm</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">llvm</span><span class="w"> </span><span class="p">{</span>
+<span class="k">template</span><span class="o">&lt;&gt;</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">DenseMapInfo</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">StorageInfo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">DenseMapInfo</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">;</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="w"> </span><span class="nf">getEmptyKey</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="p">(</span><span class="n">StorageInfo</span><span class="o">::</span><span class="n">getEmptyKey</span><span class="p">());</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="w"> </span><span class="nf">getTombstoneKey</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="o">&gt;</span><span class="p">(</span><span class="n">StorageInfo</span><span class="o">::</span><span class="n">getTombstoneKey</span><span class="p">());</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="nf">getHashValue</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="w"> </span><span class="o">&amp;</span><span class="n">val</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">StorageInfo</span><span class="o">::</span><span class="n">getHashValue</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">val</span><span class="p">));</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">isEqual</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="w"> </span><span class="o">&amp;</span><span class="n">lhs</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeQueryKind</span><span class="w"> </span><span class="o">&amp;</span><span class="n">rhs</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">lhs</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">rhs</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+<span class="p">}</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">mlir</span><span class="w"> </span><span class="p">{</span>
+<span class="k">namespace</span><span class="w"> </span><span class="nn">rflow</span><span class="w"> </span><span class="p">{</span>
+<span class="c1">// Time unit for a Lingua Franca time literal</span>
+<span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">TimeUnit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">Nanosecond</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="n">Microsecond</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="n">Millisecond</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">  </span><span class="n">Second</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<span class="w">  </span><span class="n">Minute</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
+<span class="w">  </span><span class="n">Hour</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span>
+<span class="w">  </span><span class="n">Day</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">6</span><span class="p">,</span>
+<span class="w">  </span><span class="n">Week</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span>
+<span class="p">};</span>
+
+<span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeTimeUnit</span><span class="p">(</span><span class="kt">uint32_t</span><span class="p">);</span>
+<span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="w"> </span><span class="nf">stringifyTimeUnit</span><span class="p">(</span><span class="n">TimeUnit</span><span class="p">);</span>
+<span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeTimeUnit</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="p">);</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="nf">getMaxEnumValForTimeUnit</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">7</span><span class="p">;</span>
+<span class="p">}</span>
+
+
+<span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="w"> </span><span class="nf">stringifyEnum</span><span class="p">(</span><span class="n">TimeUnit</span><span class="w"> </span><span class="n">enumValue</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">stringifyTimeUnit</span><span class="p">(</span><span class="n">enumValue</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">EnumType</span><span class="o">&gt;</span>
+<span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">EnumType</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeEnum</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="p">);</span>
+
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;&gt;</span>
+<span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeEnum</span><span class="o">&lt;</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="w"> </span><span class="n">str</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">symbolizeTimeUnit</span><span class="p">(</span><span class="n">str</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">TimeUnitAttr</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">IntegerAttr</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">ValueType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TimeUnit</span><span class="p">;</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">IntegerAttr</span><span class="o">::</span><span class="n">IntegerAttr</span><span class="p">;</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">classof</span><span class="p">(</span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">Attribute</span><span class="w"> </span><span class="n">attr</span><span class="p">);</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">TimeUnitAttr</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">MLIRContext</span><span class="w"> </span><span class="o">*</span><span class="n">context</span><span class="p">,</span><span class="w"> </span><span class="n">TimeUnit</span><span class="w"> </span><span class="n">val</span><span class="p">);</span>
+<span class="w">  </span><span class="n">TimeUnit</span><span class="w"> </span><span class="nf">getValue</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="p">};</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace rflow</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace mlir</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">mlir</span><span class="w"> </span><span class="p">{</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="p">,</span><span class="w"> </span><span class="k">typename</span><span class="o">&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">FieldParser</span><span class="p">;</span>
+
+<span class="k">template</span><span class="o">&lt;&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">FieldParser</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="p">,</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">ParserT</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">FailureOr</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">ParserT</span><span class="w"> </span><span class="o">&amp;</span><span class="n">parser</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Parse the keyword/string containing the enum.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">loc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">getCurrentLocation</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">failed</span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseOptionalKeywordOrString</span><span class="p">(</span><span class="o">&amp;</span><span class="n">enumKeyword</span><span class="p">)))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">emitError</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;expected keyword for Time unit for a Lingua Franca time literal&quot;</span><span class="p">);</span>
+
+<span class="w">    </span><span class="c1">// Symbolize the keyword.</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="w"> </span><span class="n">attr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">symbolizeEnum</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="p">(</span><span class="n">enumKeyword</span><span class="p">))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="n">attr</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">emitError</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;expected one of [nsec, usec, msec, sec, min, hour, day, week] for Time unit for a Lingua Franca time literal, got: &quot;</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+
+<span class="k">template</span><span class="o">&lt;&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">FieldParser</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">ParserT</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">FailureOr</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">ParserT</span><span class="w"> </span><span class="o">&amp;</span><span class="n">parser</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Parse the keyword/string containing the enum.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">loc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">getCurrentLocation</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">failed</span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseOptionalKeywordOrString</span><span class="p">(</span><span class="o">&amp;</span><span class="n">enumKeyword</span><span class="p">)))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="p">{};</span>
+
+<span class="w">    </span><span class="c1">// Symbolize the keyword.</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="w"> </span><span class="n">attr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">symbolizeEnum</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="p">(</span><span class="n">enumKeyword</span><span class="p">))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">attr</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">emitError</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;expected one of [nsec, usec, msec, sec, min, hour, day, week] for Time unit for a Lingua Franca time literal, got: &quot;</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace mlir</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">llvm</span><span class="w"> </span><span class="p">{</span>
+<span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">raw_ostream</span><span class="w"> </span><span class="o">&amp;</span><span class="k">operator</span><span class="o">&lt;&lt;</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">raw_ostream</span><span class="w"> </span><span class="o">&amp;</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="w"> </span><span class="n">value</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">valueStr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stringifyEnum</span><span class="p">(</span><span class="n">value</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">valueStr</span><span class="p">;</span>
+<span class="p">}</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace llvm</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">llvm</span><span class="w"> </span><span class="p">{</span>
+<span class="k">template</span><span class="o">&lt;&gt;</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">DenseMapInfo</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">StorageInfo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">DenseMapInfo</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">;</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="w"> </span><span class="nf">getEmptyKey</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="p">(</span><span class="n">StorageInfo</span><span class="o">::</span><span class="n">getEmptyKey</span><span class="p">());</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="w"> </span><span class="nf">getTombstoneKey</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="o">&gt;</span><span class="p">(</span><span class="n">StorageInfo</span><span class="o">::</span><span class="n">getTombstoneKey</span><span class="p">());</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="nf">getHashValue</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="w"> </span><span class="o">&amp;</span><span class="n">val</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">StorageInfo</span><span class="o">::</span><span class="n">getHashValue</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">val</span><span class="p">));</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">isEqual</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="w"> </span><span class="o">&amp;</span><span class="n">lhs</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TimeUnit</span><span class="w"> </span><span class="o">&amp;</span><span class="n">rhs</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">lhs</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">rhs</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+<span class="p">}</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">mlir</span><span class="w"> </span><span class="p">{</span>
+<span class="k">namespace</span><span class="w"> </span><span class="nn">rflow</span><span class="w"> </span><span class="p">{</span>
+<span class="c1">// Kind of a reactor trigger</span>
+<span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">TriggerKind</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">startup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">  </span><span class="n">timer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="n">shutdown</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="p">};</span>
+
+<span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeTriggerKind</span><span class="p">(</span><span class="kt">uint32_t</span><span class="p">);</span>
+<span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="w"> </span><span class="nf">stringifyTriggerKind</span><span class="p">(</span><span class="n">TriggerKind</span><span class="p">);</span>
+<span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeTriggerKind</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="p">);</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="nf">getMaxEnumValForTriggerKind</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+<span class="p">}</span>
+
+
+<span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="w"> </span><span class="nf">stringifyEnum</span><span class="p">(</span><span class="n">TriggerKind</span><span class="w"> </span><span class="n">enumValue</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">stringifyTriggerKind</span><span class="p">(</span><span class="n">enumValue</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">EnumType</span><span class="o">&gt;</span>
+<span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">EnumType</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeEnum</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="p">);</span>
+
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;&gt;</span>
+<span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">symbolizeEnum</span><span class="o">&lt;</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="w"> </span><span class="n">str</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">symbolizeTriggerKind</span><span class="p">(</span><span class="n">str</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">TriggerKindAttr</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">IntegerAttr</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">ValueType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TriggerKind</span><span class="p">;</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">IntegerAttr</span><span class="o">::</span><span class="n">IntegerAttr</span><span class="p">;</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">classof</span><span class="p">(</span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">Attribute</span><span class="w"> </span><span class="n">attr</span><span class="p">);</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">TriggerKindAttr</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">MLIRContext</span><span class="w"> </span><span class="o">*</span><span class="n">context</span><span class="p">,</span><span class="w"> </span><span class="n">TriggerKind</span><span class="w"> </span><span class="n">val</span><span class="p">);</span>
+<span class="w">  </span><span class="n">TriggerKind</span><span class="w"> </span><span class="nf">getValue</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="p">};</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace rflow</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace mlir</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">mlir</span><span class="w"> </span><span class="p">{</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="p">,</span><span class="w"> </span><span class="k">typename</span><span class="o">&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">FieldParser</span><span class="p">;</span>
+
+<span class="k">template</span><span class="o">&lt;&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">FieldParser</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="p">,</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">ParserT</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">FailureOr</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">ParserT</span><span class="w"> </span><span class="o">&amp;</span><span class="n">parser</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Parse the keyword/string containing the enum.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">loc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">getCurrentLocation</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">failed</span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseOptionalKeywordOrString</span><span class="p">(</span><span class="o">&amp;</span><span class="n">enumKeyword</span><span class="p">)))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">emitError</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;expected keyword for Kind of a reactor trigger&quot;</span><span class="p">);</span>
+
+<span class="w">    </span><span class="c1">// Symbolize the keyword.</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">attr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">symbolizeEnum</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="p">(</span><span class="n">enumKeyword</span><span class="p">))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="n">attr</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">emitError</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;expected one of [startup, timer, shutdown] for Kind of a reactor trigger, got: &quot;</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+
+<span class="k">template</span><span class="o">&lt;&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">FieldParser</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">ParserT</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">FailureOr</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">parse</span><span class="p">(</span><span class="n">ParserT</span><span class="w"> </span><span class="o">&amp;</span><span class="n">parser</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Parse the keyword/string containing the enum.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">loc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">getCurrentLocation</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">failed</span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseOptionalKeywordOrString</span><span class="p">(</span><span class="o">&amp;</span><span class="n">enumKeyword</span><span class="p">)))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="p">{};</span>
+
+<span class="w">    </span><span class="c1">// Symbolize the keyword.</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">::</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="w"> </span><span class="n">attr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">symbolizeEnum</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="p">(</span><span class="n">enumKeyword</span><span class="p">))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">attr</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">emitError</span><span class="p">(</span><span class="n">loc</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;expected one of [startup, timer, shutdown] for Kind of a reactor trigger, got: &quot;</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">enumKeyword</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace mlir</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">llvm</span><span class="w"> </span><span class="p">{</span>
+<span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">raw_ostream</span><span class="w"> </span><span class="o">&amp;</span><span class="k">operator</span><span class="o">&lt;&lt;</span><span class="p">(</span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">raw_ostream</span><span class="w"> </span><span class="o">&amp;</span><span class="n">p</span><span class="p">,</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="w"> </span><span class="n">value</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">valueStr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">stringifyEnum</span><span class="p">(</span><span class="n">value</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">valueStr</span><span class="p">;</span>
+<span class="p">}</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace llvm</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">llvm</span><span class="w"> </span><span class="p">{</span>
+<span class="k">template</span><span class="o">&lt;&gt;</span><span class="w"> </span><span class="k">struct</span><span class="w"> </span><span class="nc">DenseMapInfo</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">StorageInfo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">::</span><span class="n">llvm</span><span class="o">::</span><span class="n">DenseMapInfo</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">;</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="w"> </span><span class="nf">getEmptyKey</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="p">(</span><span class="n">StorageInfo</span><span class="o">::</span><span class="n">getEmptyKey</span><span class="p">());</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kr">inline</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="w"> </span><span class="nf">getTombstoneKey</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="o">&gt;</span><span class="p">(</span><span class="n">StorageInfo</span><span class="o">::</span><span class="n">getTombstoneKey</span><span class="p">());</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="nf">getHashValue</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="w"> </span><span class="o">&amp;</span><span class="n">val</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">StorageInfo</span><span class="o">::</span><span class="n">getHashValue</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">val</span><span class="p">));</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">isEqual</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="w"> </span><span class="o">&amp;</span><span class="n">lhs</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">::</span><span class="n">mlir</span><span class="o">::</span><span class="n">rflow</span><span class="o">::</span><span class="n">TriggerKind</span><span class="w"> </span><span class="o">&amp;</span><span class="n">rhs</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">lhs</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">rhs</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright .</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

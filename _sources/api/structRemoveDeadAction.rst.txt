@@ -1,0 +1,26 @@
+.. _exhale_struct_structRemoveDeadAction:
+
+Struct RemoveDeadAction
+=======================
+
+- Defined in :ref:`file_lib_Dialect_RFlow_IR_RFlowOps.cpp`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public OpRewritePattern< ActionOp >``
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: RemoveDeadAction
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:

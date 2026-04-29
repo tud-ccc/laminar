@@ -1,0 +1,17 @@
+.. _dir_lib:
+
+
+Directory lib
+=============
+
+
+*Directory path:* ``lib``
+
+Subdirectories
+--------------
+
+- :ref:`dir_lib_Dialect`
+- :ref:`dir_lib_Target`
+
+
+

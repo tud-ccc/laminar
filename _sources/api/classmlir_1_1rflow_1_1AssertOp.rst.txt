@@ -1,0 +1,26 @@
+.. _exhale_class_classmlir_1_1rflow_1_1AssertOp:
+
+Class AssertOp
+==============
+
+- Defined in :ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public mlir::Op< AssertOp, ::mlir::OpTrait::ZeroRegions, ::mlir::OpTrait::ZeroResults, ::mlir::OpTrait::ZeroSuccessors, ::mlir::OpTrait::OneOperand, ::mlir::OpTrait::OpInvariants, ::mlir::BytecodeOpInterface::Trait >``
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: mlir::rflow::AssertOp
+   :project: rflow-mlir
+   :members:
+   :protected-members:
+   :undoc-members:
