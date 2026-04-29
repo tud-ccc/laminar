@@ -3,6 +3,7 @@
 - ParameterOp now produces an SSA value (removes TypeAttr, uses result type)
 - StateOp supports SSA value as init (via Variadic init_value operand)
 - Update PingPong.mlir: %pingsLeft initialized from %count parameter
+- Add scf.if/else to on_receive reaction.
 
 ## 28.04.2026
 

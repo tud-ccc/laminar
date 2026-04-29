@@ -3,6 +3,7 @@
 /// @file
 /// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
 
+#include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/InitAllDialects.h"
 #include "mlir/InitAllPasses.h"
@@ -33,6 +34,7 @@ int main(int argc, char* argv[])
     rflow::registerRFlowPasses();
 
     registry.insert<rflow::RFlowDialect>();
+    registry.insert<mlir::scf::SCFDialect>();
 
     return asMainReturnCode(
         MlirOptMain(argc, argv, "rflow-mlir optimizer driver\n", registry));

@@ -29,13 +29,20 @@ rflow.reactor @Ping
     %fin_val = rflow.reaction @on_receive(
         %receive: !rflow.input<i64>,
         %pingsLeft: i64,
-        %serve: !rflow.action
+        %serve: !rflow.action,
+        %count: i64
     ) -> i1 {
         %v    = rflow.input %receive : !rflow.input<i64> -> i64
         %zero = arith.constant 0 : i64
-        %gt   = arith.cmpi sgt, %v, %zero : i64
-        rflow.schedule %serve
-        rflow.yield %gt : i1
+        %gt   = arith.cmpi sgt, %pingsLeft, %zero : i64
+        scf.if %gt {
+            rflow.schedule %serve
+        } else {
+            rflow.store %count to %pingsLeft : i64 -> i64
+        }
+        %true     = arith.constant true
+        %fin = arith.xori %gt, %true : i1
+        rflow.yield %fin : i1
     }
     rflow.output %fin_val to %finished : i1 -> !rflow.output<i1>
 }
