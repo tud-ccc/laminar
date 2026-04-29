@@ -74,4 +74,31 @@ jobs:
         continue-on-error: true
       
       - name: Build Documentation
+        env:
+          SPHINXOPTS: "-D html_baseurl=https://pages.cc.inf.tu-dresden.de/${{ forgejo.repository }}/"
         run: cmake --build build --target rflow-mlir-doc
+
+      - name: Deploy Documentation
+        if: ${{ forgejo.ref == 'refs/heads/main' }}
+        run: |
+          USER_EMAIL=$(curl -sf \
+            -H "Authorization: token ${{ secrets.GIT_TOKEN }}" \
+            "${{ forgejo.server_url }}/api/v1/users/${{ forgejo.actor }}" \
+            | python3 -c "import sys,json; print(json.load(sys.stdin)['email'])")
+          git config --global user.name "${{ forgejo.actor }}"
+          git config --global user.email "$USER_EMAIL"
+          REPO_URL="https://${{ forgejo.actor }}:${{ secrets.GIT_TOKEN }}@$(echo '${{ forgejo.server_url }}' | sed 's|https://||')/${{ forgejo.repository }}"
+          git remote set-url origin "$REPO_URL"
+          if git ls-remote --exit-code origin pages; then
+            git clone --branch pages --single-branch "$REPO_URL" /tmp/pages
+          else
+            git clone "$REPO_URL" /tmp/pages
+            git -C /tmp/pages checkout --orphan pages
+            git -C /tmp/pages rm -rf . --quiet
+          fi
+          git -C /tmp/pages rm -rf . --quiet 2>/dev/null || true
+          cp -r build/docs/sphinx/. /tmp/pages/
+          git -C /tmp/pages add -A
+          git -C /tmp/pages diff --cached --quiet || \
+            git -C /tmp/pages commit -m "docs: deploy from ${{ forgejo.sha }}"
+          git -C /tmp/pages push origin pages
