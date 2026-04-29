@@ -1,4 +1,4 @@
-// RUN: rflow-opt %s
+// RUN: rflow-opt --verify-diagnostics %s
 //
 // Test that ConnectOp parses correctly even with mismatched port types.
 // Type checking is not enforced at the dialect level currently.
@@ -22,5 +22,6 @@ rflow.reactor @FloatConsumer inputs(%in: !rflow.input<f64>) {
 rflow.deployment @BadMain {
     rflow.instance @IntProducer as @p
     rflow.instance @FloatConsumer as @c
+    // expected-error @below {{port type mismatch}}
     rflow.connect @p output(0) -> @c input(0) : i32
 }

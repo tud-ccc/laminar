@@ -658,16 +658,76 @@ void ConnectOp::print(OpAsmPrinter &p)
 //
 //===----------------------------------------------------------------------===//
 
-/// @brief Verifies that the optional after delay is non-negative.
-/// @return Success if the delay is valid, failure otherwise.
+/// @brief Verifies a connect declaration.
+///        Checks delay is non-negative, port indices are in bounds,
+///        and source/destination port types match.
+/// @return Success if all checks pass, failure otherwise.
 LogicalResult ConnectOp::verify()
 {
+    // Check optional delay is non-negative
     if (getAfter()) {
         int64_t after = static_cast<int64_t>(*getAfter());
         if (after < 0)
             return emitOpError("delay 'after' cannot be negative, got ")
                    << after;
     }
+
+    auto moduleOp = getOperation()->getParentOfType<mlir::ModuleOp>();
+    if (!moduleOp) return emitOpError("must be inside a module");
+
+    // Helper: resolve reactor type for an instance name in parent reactor/deployment
+    auto resolveReactor = [&](FlatSymbolRefAttr instName) -> ReactorOp {
+        mlir::Operation* parent = getOperation()->getParentOp();
+        auto* instOp = mlir::SymbolTable::lookupSymbolIn(parent, instName);
+        if (!instOp) return {};
+        auto inst = dyn_cast<InstanceOp>(instOp);
+        if (!inst) return {};
+        auto* reactorOp = mlir::SymbolTable::lookupSymbolIn(
+            moduleOp, inst.getReactorTypeAttr());
+        return dyn_cast_or_null<ReactorOp>(reactorOp);
+    };
+
+    auto srcReactor = resolveReactor(getSourceInstanceAttr());
+    auto dstReactor = resolveReactor(getDestInstanceAttr());
+
+    // If reactors can't be resolved, skip further checks
+    if (!srcReactor || !dstReactor) return success();
+
+    int64_t srcIdx = static_cast<int64_t>(getSourcePort());
+    int64_t dstIdx = static_cast<int64_t>(getDestPort());
+
+    auto srcOutputTypes = srcReactor.getOutputTypes();
+    auto dstInputTypes  = dstReactor.getInputTypes();
+
+    // Check port indices are in bounds
+    if (srcIdx < 0 || srcIdx >= (int64_t)srcOutputTypes.size())
+        return emitOpError("source port index ")
+               << srcIdx << " out of bounds for reactor '@"
+               << srcReactor.getSymName() << "' which has "
+               << srcOutputTypes.size() << " output(s)";
+
+    if (dstIdx < 0 || dstIdx >= (int64_t)dstInputTypes.size())
+        return emitOpError("destination port index ")
+               << dstIdx << " out of bounds for reactor '@"
+               << dstReactor.getSymName() << "' which has "
+               << dstInputTypes.size() << " input(s)";
+
+    // Check type match
+    auto srcType = srcOutputTypes[srcIdx];
+    auto dstType = dstInputTypes[dstIdx];
+
+    auto getElem = [](mlir::Type t) -> mlir::Type {
+        if (auto out = dyn_cast<OutputType>(t)) return out.getElementType();
+        if (auto in  = dyn_cast<InputType>(t))  return in.getElementType();
+        return t;
+    };
+
+    if (getElem(srcType) != getElem(dstType))
+        return emitOpError("port type mismatch: source port ")
+               << srcIdx << " has type " << srcType
+               << " but destination port " << dstIdx
+               << " has type " << dstType;
+
     return success();
 }
 
