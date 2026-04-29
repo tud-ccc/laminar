@@ -215,9 +215,28 @@ void DeploymentOp::print(OpAsmPrinter &p)
     p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
 }
 
-/// @brief Verifies the deployment operation.
+/// @brief Verifies that all instantiated reactor types exist in the module.
+/// @return Success if all reactor types resolve, failure otherwise.
 LogicalResult DeploymentOp::verify()
 {
+    auto moduleOp = getOperation()->getParentOfType<mlir::ModuleOp>();
+    if (!moduleOp) return emitOpError("must be inside a module");
+
+    for (auto &op : getBody().front()) {
+        auto inst = dyn_cast<InstanceOp>(&op);
+        if (!inst) continue;
+
+        auto* reactorOp = mlir::SymbolTable::lookupSymbolIn(
+            moduleOp, inst.getReactorTypeAttr());
+        if (!reactorOp)
+            return inst.emitOpError("reactor type '@")
+                   << inst.getReactorType() << "' not found in module";
+
+        if (!isa<ReactorOp>(reactorOp))
+            return inst.emitOpError("'@")
+                   << inst.getReactorType() << "' is not a reactor";
+    }
+
     return success();
 }
 
