@@ -1,10 +1,14 @@
 # TODO List
+## 29.04.2026 UPDATE
+- ParameterOp now produces an SSA value (removes TypeAttr, uses result type)
+- StateOp supports SSA value as init (via Variadic init_value operand)
+- Update PingPong.mlir: %pingsLeft initialized from %count parameter
 
 ## 28.04.2026
 
-- [] Check PingPong.mlir's change to the main reactor. Me and Tassilo decided not to use rflow.reactor with `main/federate` attribute, instead
+- [x] Check PingPong.mlir's change to the main reactor. Me and Tassilo decided not to use rflow.reactor with `main/federate` attribute, instead
 let's use a separate op with only a name and a region called deployment.
-- [] The current implementation of connect is not really what I want here, in the parentheses there should be am attribute, in this case an integer
+- [x] The current implementation of connect is not really what I want here, in the parentheses there should be am attribute, in this case an integer
 to point out the port index of the reactor, not the name.
 
 ## 20.04.2026

@@ -308,8 +308,8 @@ LogicalResult ReactionOp::verify()
     if (!reactor) return emitOpError("must be inside a reactor");
 
     // Check block arguments match function type inputs
-    auto funcType = mlir::cast<FunctionType>(getFunctionType());
-    auto &entryBlock = getBody().front();
+    /*auto funcType = mlir::cast<FunctionType>(getFunctionType());
+    auto &entryBlock = getBody().front();*/
 
 
     // Arguments can be triggers (!rflow.timer, !rflow.trigger, !rflow.action),
@@ -1117,23 +1117,29 @@ LogicalResult ActionOp::verify()
 ParseResult StateOp::parse(OpAsmParser &parser, OperationState &result)
 {
     Type type;
-
-    // Parse type: : i32
     if (parser.parseColon() || parser.parseType(type)) return failure();
     result.addAttribute("state_type", TypeAttr::get(type));
     result.addTypes(type);
 
-    // Parse optional initial value: = 0
     if (succeeded(parser.parseOptionalEqual())) {
-        Attribute initAttr;
-        if (parser.parseAttribute(initAttr, type)) return failure();
-        result.addAttribute("init", initAttr);
+        // Try to parse as SSA value first (%val)
+        OpAsmParser::UnresolvedOperand operand;
+        //auto loc = parser.getCurrentLocation();
+        auto parseResult = parser.parseOptionalOperand(operand);
+        if (parseResult.has_value() && succeeded(*parseResult)) {
+            // SSA value — resolve it
+            if (parser.resolveOperand(operand, type, result.operands))
+                return failure();
+        } else {
+            // Compile-time constant attribute
+            Attribute initAttr;
+            if (parser.parseAttribute(initAttr, type)) return failure();
+            result.addAttribute("init", initAttr);
+        }
     }
 
-    // Parse optional attributes
     if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
         return failure();
-
     return success();
 }
 
@@ -1143,12 +1149,13 @@ ParseResult StateOp::parse(OpAsmParser &parser, OperationState &result)
 void StateOp::print(OpAsmPrinter &p)
 {
     p << " : " << getStateType();
-
-    if (auto init = getInit()) {
+    if (!getInitValue().empty()) {
+        p << " = ";
+        p.printOperand(getInitValue().front());
+    } else if (auto init = getInit()) {
         p << " = ";
         p.printAttributeWithoutType(*init);
     }
-
     SmallVector<StringRef> elidedAttrs = {"state_type", "init"};
     p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
 }

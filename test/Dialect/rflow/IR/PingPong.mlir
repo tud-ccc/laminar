@@ -7,9 +7,8 @@ rflow.reactor @Ping
     inputs(%receive: !rflow.input<i64>, %start: !rflow.input<i1>)
     outputs(%send: !rflow.output<i64>, %finished: !rflow.output<i1>)
 {
-    rflow.parameter @count : i64 = 1000000 : i64
-
-    %pingsLeft = rflow.state : i64 = 1000000
+    %count     = rflow.parameter @count : i64 = 1000000 : i64
+    %pingsLeft = rflow.state : i64 = %count
     %serve     = rflow.action logical : !rflow.action
 
     // reaction(start, serve) -> send

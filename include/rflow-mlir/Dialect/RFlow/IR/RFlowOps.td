@@ -427,7 +427,8 @@ def RFlow_StateOp : RFlow_Op<"state", [
 
     let arguments = (ins
         TypeAttr:$state_type,
-        OptionalAttr<AnyAttr>:$init
+        OptionalAttr<AnyAttr>:$init,
+        Variadic<AnyType>:$init_value
     );
 
     let results = (outs AnyType:$result);
@@ -657,12 +658,13 @@ def RFlow_ParameterOp : RFlow_Op<"parameter", [Symbol]> {
 
     let arguments = (ins
         SymbolNameAttr:$sym_name,
-        TypeAttr:$type,
         OptionalAttr<AnyAttr>:$default_value
     );
 
+    let results = (outs AnyType:$result);
+
     let assemblyFormat = [{
-        $sym_name `:` $type (`=` $default_value^)? attr-dict
+        $sym_name `:` type($result) (`=` $default_value^)? attr-dict
     }];
 }
 
