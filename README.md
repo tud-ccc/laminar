@@ -13,7 +13,6 @@ reactor dataflow graph descriptions down to target-specific output.
 
 Built and tested against
 [`llvm-21.1.8`](https://github.com/llvm/llvm-project/tree/llvmorg-21.1.8).
-Python tooling is managed with [uv](https://github.com/astral-sh/uv).
 
 **Toolchain**
 
@@ -22,18 +21,24 @@ Python tooling is managed with [uv](https://github.com/astral-sh/uv).
 | `clang` / `clang++` | ≥ 18 |
 | `ninja` | any recent |
 | `lld` or `mold` | any recent |
-| `uv` | any recent |
 
-**Building LLVM/MLIR**
+If to build the documentation, make sure the following packages are installed.
+
+| Python Package | Version |
+|---|---|
+| `breath` | 4.36.0 |
+| `exhale` | 0.3.7 |
+| `myst-parser` | 5.0.0 |
+| `sphinx` | 9.1.0 |
+| `sphinx-rtd-theme` | 3.1.0 |
+
+## Building LLVM/MLIR
 
 The Python bindings require MLIR to be built with Python support enabled.
 Set `$LLVM_DIR` to the llvm-project source root and `$VENV_DIR` to where you
 want the virtual environment to live.
 
 ```bash
-# Set up the Python virtual environment
-uv venv $VENV_DIR -p 3.12
-uv pip install -r $LLVM_DIR/mlir/python/requirements.txt -p $VENV_DIR/bin/python
 
 # Configure and build LLVM/MLIR
 cmake -S $LLVM_DIR/llvm -B $LLVM_DIR/build -G Ninja \
@@ -48,21 +53,11 @@ cmake -S $LLVM_DIR/llvm -B $LLVM_DIR/build -G Ninja \
       -DLLVM_INSTALL_UTILS=ON \
       -DLLVM_ENABLE_ASSERTIONS=ON \
       -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-      -DPython_EXECUTABLE="$VENV_DIR/bin/python" \
-      -DPython3_EXECUTABLE="$VENV_DIR/bin/python3" \
-      -DMLIR_ENABLE_BINDINGS_PYTHON=ON \
       -DMLIR_ENABLE_EXECUTION_ENGINE=ON \
       -DLLVM_BUILD_TOOLS=ON \
       -DMLIR_BUILD_MLIR_C_DYLIB=ON \
       -DLLVM_OPTIMIZED_TABLEGEN=ON
 cmake --build $LLVM_DIR/build
-
-# Configure the Python package
-cat >> $VENV_DIR$/bin/activate << 'EOF'
-
-export PYTHONPATH=$LLVM_DIR/build/tools/mlir/python_packages/mlir_core:$PYTHONPATH
-export LD_LIBRARY_PATH=$LLVM_DIR/build/lib:$LD_LIBRARY_PATH
-EOF
 ```
 
 > Swap `-DLLVM_USE_LINKER=mold` for `lld` if mold is unavailable.
@@ -83,19 +78,8 @@ cmake -S . -B build -G Ninja \
       -DMLIR_DIR=$LLVM_DIR/build/lib/cmake/mlir \
       -DLLVM_DIR=$LLVM_DIR/build/lib/cmake/llvm \
       -DLLVM_EXTERNAL_LIT=$LLVM_DIR/build/bin/llvm-lit \
-      -DPython_EXECUTABLE="$VENV_DIR/bin/python" \
-      -DPython3_EXECUTABLE="$VENV_DIR/bin/python3" \
-      -DMLIR_ENABLE_BINDINGS_PYTHON=ON \
-      -DMLIR_PYTHON_PACKAGE_PREFIX=mlir_rflow \
-      -DMLIR_BINDINGS_PYTHON_INSTALL_PREFIX=mlir_rflow \
       -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 cmake --build build
-
-# Configure the Python package
-cat >> $VENV_DIR$/bin/activate << 'EOF'
-
-export PYTHONPATH=$PWD$/build:$PYTHONPATH
-EOF
 ```
 
 To build the `Doxygen` and `Sphinx` documentation:
