@@ -37,7 +37,7 @@ jobs:
       - name: Install Python deps
         run: |
           pip install --break-system-packages \
-            'breath==4.36.0' \
+            'breath==0.9' \
             'exhale==0.3.7' \
             'myst-parser==5.0.0' \
             'sphinx==9.1.0' \

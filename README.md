@@ -26,7 +26,7 @@ If to build the documentation, make sure the following packages are installed.
 
 | Python Package | Version |
 |---|---|
-| `breath` | 4.36.0 |
+| `breath` | 0.9 |
 | `exhale` | 0.3.7 |
 | `myst-parser` | 5.0.0 |
 | `sphinx` | 9.1.0 |
