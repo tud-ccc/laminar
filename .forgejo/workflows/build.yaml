@@ -37,18 +37,14 @@ jobs:
       - name: Install Python deps
         run: |
           pip install --break-system-packages \
-            'nanobind>=2.9,<3.0' \
-            'pybind11>=2.10' \
-            'PyYAML>=5.4.0,<=6.0.1' \
-            'typing_extensions>=4.12.2' \
-            'numpy>=2.1.0,<=2.1.2' \
-            'ml_dtypes>=0.5.0,<=0.6.0'
-          pip install --break-system-packages -r python/requirements.txt
+            'breath==4.36.0' \
+            'exhale==0.3.7' \
+            'myst-parser==5.0.0' \
+            'sphinx==9.1.0' \
+            'sphinx-rtd-theme==3.1.0'
 
       - name: Configure
         run: |
-          PYBIND11_DIR=$(python3 -m pybind11 --cmakedir)
-          NANOBIND_DIR=$(python3 -c "import nanobind; print(nanobind.cmake_dir())")
           cmake -S . -B build -G Ninja \
             -DCMAKE_C_COMPILER=clang \
             -DCMAKE_CXX_COMPILER=clang++ \
@@ -57,14 +53,7 @@ jobs:
             -DMLIR_DIR=/opt/llvm-21/build/lib/cmake/mlir \
             -DLLVM_DIR=/opt/llvm-21/build/lib/cmake/llvm \
             -DLLVM_USE_LINKER=mold \
-            -DLLVM_EXTERNAL_LIT=/opt/llvm-21/build/bin/llvm-lit \
-            -Dpybind11_DIR="$PYBIND11_DIR" \
-            -Dnanobind_DIR="$NANOBIND_DIR" \
-            -DPython3_EXECUTABLE=$(which python3) \
-            -DPython_EXECUTABLE=$(which python3) \
-            -DMLIR_ENABLE_BINDINGS_PYTHON=ON \
-            -DMLIR_PYTHON_PACKAGE_PREFIX=mlir_rflow \
-            -DMLIR_BINDINGS_PYTHON_INSTALL_PREFIX=mlir_rflow
+            -DLLVM_EXTERNAL_LIT=/opt/llvm-21/build/bin/llvm-lit
 
       - name: Build
         run: cmake --build build
