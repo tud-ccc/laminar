@@ -1,4 +1,18 @@
 # TODO List
+
+## 30.04.2026
+
+Tauseef:
+- [] Check `pest`, `melior`, and `cxx` Rust Crates for the front-end
+
+Qunchao:
+- [] Check LF's annotations and see how to integrate in the `rflow` dialect
+  - [] Ask Tauseef/Tassilo to get a clearer view
+- [] Check Tassilo's DATE paper and slides, get PingPong example to work with
+the macros using the $\mu c$ library with all the timers and stuffs.
+- [] If there is time, explore how to implemente a small backend to generate
+the PingPong example.
+
 ## 29.04.2026 UPDATE
 - ParameterOp now produces an SSA value (removes TypeAttr, uses result type)
 - StateOp supports SSA value as init (via Variadic init_value operand)
