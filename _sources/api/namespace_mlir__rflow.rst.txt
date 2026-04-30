@@ -234,13 +234,13 @@ Functions
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1a8fd3c964c2ce920be2ed93a4f7d56d9a`
 
-- :ref:`exhale_function_namespacemlir_1_1rflow_1a69715b61d919905b5f27951b328b2f09`
-
-- :ref:`exhale_function_namespacemlir_1_1rflow_1a1396eb1ad0b33fd34bb3acd285d47d82`
-
 - :ref:`exhale_function_namespacemlir_1_1rflow_1a16b323726ae8dd2b9853c05a9ed32eaf`
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1adc26b1e1de288384ec61e01c93ca2cf0`
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1a69715b61d919905b5f27951b328b2f09`
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1a1396eb1ad0b33fd34bb3acd285d47d82`
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1a4dc927a06259d85c97bcb249354a924d`
 

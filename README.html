@@ -49,6 +49,7 @@
 <ul class="current">
 <li class="toctree-l1 current"><a class="current reference internal" href="#">About the project</a></li>
 <li class="toctree-l1"><a class="reference internal" href="#prerequisites">Prerequisites</a></li>
+<li class="toctree-l1"><a class="reference internal" href="#building-llvm-mlir">Building LLVM/MLIR</a></li>
 <li class="toctree-l1"><a class="reference internal" href="#build-the-project">Build the Project</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">MLIR Dialects</span></p>
@@ -96,8 +97,7 @@ reactor dataflow graph descriptions down to target-specific output.</p>
 <section id="prerequisites">
 <h1>Prerequisites<a class="headerlink" href="#prerequisites" title="Link to this heading"></a></h1>
 <p>Built and tested against
-<a class="reference external" href="https://github.com/llvm/llvm-project/tree/llvmorg-21.1.8"><code class="docutils literal notranslate"><span class="pre">llvm-21.1.8</span></code></a>.
-Python tooling is managed with <a class="reference external" href="https://github.com/astral-sh/uv">uv</a>.</p>
+<a class="reference external" href="https://github.com/llvm/llvm-project/tree/llvmorg-21.1.8"><code class="docutils literal notranslate"><span class="pre">llvm-21.1.8</span></code></a>.</p>
 <p><strong>Toolchain</strong></p>
 <table class="docutils align-default">
 <thead>
@@ -115,20 +115,40 @@ Python tooling is managed with <a class="reference external" href="https://githu
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">lld</span></code> or <code class="docutils literal notranslate"><span class="pre">mold</span></code></p></td>
 <td><p>any recent</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">uv</span></code></p></td>
-<td><p>any recent</p></td>
+</tbody>
+</table>
+<p>If to build the documentation, make sure the following packages are installed.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Python Package</p></th>
+<th class="head"><p>Version</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">breath</span></code></p></td>
+<td><p>0.9</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">exhale</span></code></p></td>
+<td><p>0.3.7</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">myst-parser</span></code></p></td>
+<td><p>5.0.0</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sphinx</span></code></p></td>
+<td><p>9.1.0</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sphinx-rtd-theme</span></code></p></td>
+<td><p>3.1.0</p></td>
 </tr>
 </tbody>
 </table>
-<p><strong>Building LLVM/MLIR</strong></p>
+</section>
+<section id="building-llvm-mlir">
+<h1>Building LLVM/MLIR<a class="headerlink" href="#building-llvm-mlir" title="Link to this heading"></a></h1>
 <p>The Python bindings require MLIR to be built with Python support enabled.
 Set <code class="docutils literal notranslate"><span class="pre">$LLVM_DIR</span></code> to the llvm-project source root and <code class="docutils literal notranslate"><span class="pre">$VENV_DIR</span></code> to where you
 want the virtual environment to live.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Set up the Python virtual environment</span>
-uv<span class="w"> </span>venv<span class="w"> </span><span class="nv">$VENV_DIR</span><span class="w"> </span>-p<span class="w"> </span><span class="m">3</span>.12
-uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span><span class="nv">$LLVM_DIR</span>/mlir/python/requirements.txt<span class="w"> </span>-p<span class="w"> </span><span class="nv">$VENV_DIR</span>/bin/python
-
-<span class="c1"># Configure and build LLVM/MLIR</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Configure and build LLVM/MLIR</span>
 cmake<span class="w"> </span>-S<span class="w"> </span><span class="nv">$LLVM_DIR</span>/llvm<span class="w"> </span>-B<span class="w"> </span><span class="nv">$LLVM_DIR</span>/build<span class="w"> </span>-G<span class="w"> </span>Ninja<span class="w"> </span><span class="se">\</span>
 <span class="w">      </span>-DCMAKE_C_COMPILER<span class="o">=</span>clang<span class="w"> </span><span class="se">\</span>
 <span class="w">      </span>-DCMAKE_CXX_COMPILER<span class="o">=</span>clang++<span class="w"> </span><span class="se">\</span>
@@ -141,21 +161,11 @@ cmake<span class="w"> </span>-S<span class="w"> </span><span class="nv">$LLVM_DI
 <span class="w">      </span>-DLLVM_INSTALL_UTILS<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
 <span class="w">      </span>-DLLVM_ENABLE_ASSERTIONS<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
 <span class="w">      </span>-DCMAKE_EXPORT_COMPILE_COMMANDS<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
-<span class="w">      </span>-DPython_EXECUTABLE<span class="o">=</span><span class="s2">&quot;</span><span class="nv">$VENV_DIR</span><span class="s2">/bin/python&quot;</span><span class="w"> </span><span class="se">\</span>
-<span class="w">      </span>-DPython3_EXECUTABLE<span class="o">=</span><span class="s2">&quot;</span><span class="nv">$VENV_DIR</span><span class="s2">/bin/python3&quot;</span><span class="w"> </span><span class="se">\</span>
-<span class="w">      </span>-DMLIR_ENABLE_BINDINGS_PYTHON<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
 <span class="w">      </span>-DMLIR_ENABLE_EXECUTION_ENGINE<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
 <span class="w">      </span>-DLLVM_BUILD_TOOLS<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
 <span class="w">      </span>-DMLIR_BUILD_MLIR_C_DYLIB<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
 <span class="w">      </span>-DLLVM_OPTIMIZED_TABLEGEN<span class="o">=</span>ON
 cmake<span class="w"> </span>--build<span class="w"> </span><span class="nv">$LLVM_DIR</span>/build
-
-<span class="c1"># Configure the Python package</span>
-cat<span class="w"> </span>&gt;&gt;<span class="w"> </span><span class="nv">$VENV_DIR</span>$/bin/activate<span class="w"> </span><span class="s">&lt;&lt; &#39;EOF&#39;</span>
-
-<span class="s">export PYTHONPATH=$LLVM_DIR/build/tools/mlir/python_packages/mlir_core:$PYTHONPATH</span>
-<span class="s">export LD_LIBRARY_PATH=$LLVM_DIR/build/lib:$LD_LIBRARY_PATH</span>
-<span class="s">EOF</span>
 </pre></div>
 </div>
 <blockquote>
@@ -175,19 +185,8 @@ cat<span class="w"> </span>&gt;&gt;<span class="w"> </span><span class="nv">$VEN
 <span class="w">      </span>-DMLIR_DIR<span class="o">=</span><span class="nv">$LLVM_DIR</span>/build/lib/cmake/mlir<span class="w"> </span><span class="se">\</span>
 <span class="w">      </span>-DLLVM_DIR<span class="o">=</span><span class="nv">$LLVM_DIR</span>/build/lib/cmake/llvm<span class="w"> </span><span class="se">\</span>
 <span class="w">      </span>-DLLVM_EXTERNAL_LIT<span class="o">=</span><span class="nv">$LLVM_DIR</span>/build/bin/llvm-lit<span class="w"> </span><span class="se">\</span>
-<span class="w">      </span>-DPython_EXECUTABLE<span class="o">=</span><span class="s2">&quot;</span><span class="nv">$VENV_DIR</span><span class="s2">/bin/python&quot;</span><span class="w"> </span><span class="se">\</span>
-<span class="w">      </span>-DPython3_EXECUTABLE<span class="o">=</span><span class="s2">&quot;</span><span class="nv">$VENV_DIR</span><span class="s2">/bin/python3&quot;</span><span class="w"> </span><span class="se">\</span>
-<span class="w">      </span>-DMLIR_ENABLE_BINDINGS_PYTHON<span class="o">=</span>ON<span class="w"> </span><span class="se">\</span>
-<span class="w">      </span>-DMLIR_PYTHON_PACKAGE_PREFIX<span class="o">=</span>mlir_rflow<span class="w"> </span><span class="se">\</span>
-<span class="w">      </span>-DMLIR_BINDINGS_PYTHON_INSTALL_PREFIX<span class="o">=</span>mlir_rflow<span class="w"> </span><span class="se">\</span>
 <span class="w">      </span>-DCMAKE_EXPORT_COMPILE_COMMANDS<span class="o">=</span>ON
 cmake<span class="w"> </span>--build<span class="w"> </span>build
-
-<span class="c1"># Configure the Python package</span>
-cat<span class="w"> </span>&gt;&gt;<span class="w"> </span><span class="nv">$VENV_DIR</span>$/bin/activate<span class="w"> </span><span class="s">&lt;&lt; &#39;EOF&#39;</span>
-
-<span class="s">export PYTHONPATH=$PWD$/build:$PYTHONPATH</span>
-<span class="s">EOF</span>
 </pre></div>
 </div>
 <p>To build the <code class="docutils literal notranslate"><span class="pre">Doxygen</span></code> and <code class="docutils literal notranslate"><span class="pre">Sphinx</span></code> documentation:</p>
