@@ -57,5 +57,5 @@ def setup(app):
     app.connect("source-read", _strip_toc_markers)
 
 # Serve the docs/ subdirectory (logo image, etc.) at the same relative path
-# that README.md references it with: <img src="docs/dpe-compiler.png"/>.
+# that README.md references.
 html_extra_path = ["docs"]

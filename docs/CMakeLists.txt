@@ -32,9 +32,9 @@ if (DOXYGEN_FOUND)
             COPYONLY)
 
         # Copy the root README and its logo into the build docs tree so Sphinx
-        # can include them.  The image lives at docs/dpe-compiler.png relative
-        # to the project root; html_extra_path in conf.py re-exports the docs/
-        # subdirectory at that same relative path in the HTML output.
+        # can include them.  The image lives at docs relative to the project 
+        # root; html_extra_path in conf.py re-exports the docs subdirectory 
+        # at that same relative path in the HTML output.
         configure_file(
             ${CMAKE_SOURCE_DIR}/README.md
             ${CMAKE_CURRENT_BINARY_DIR}/README.md
