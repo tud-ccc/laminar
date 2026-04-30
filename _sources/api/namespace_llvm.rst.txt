@@ -32,8 +32,8 @@ Functions
 
 - :ref:`exhale_function_namespacellvm_1a28df85e7df57e013bb6884aa825ba21d`
 
+- :ref:`exhale_function_namespacellvm_1a4bc32446c3ea026e69c5be47edcc868c`
+
 - :ref:`exhale_function_namespacellvm_1aeb114a340b6c8d978d871a21dfe74db0`
 
 - :ref:`exhale_function_namespacellvm_1a362b534d5ae34ee1c421084dcdde0f67`
-
-- :ref:`exhale_function_namespacellvm_1a4bc32446c3ea026e69c5be47edcc868c`
