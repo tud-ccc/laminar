@@ -168,6 +168,189 @@ Program Listing for File ReactorUC.cpp
    }
    
    //===----------------------------------------------------------------------===//
+   // Emit Ping.c / Pong.c style source for each ReactorOp
+   //===----------------------------------------------------------------------===//
+   
+   static void emitReactorSource(ReactorOp reactor, llvm::raw_ostream &os)
+   {
+       std::string name = "Reactor_" + reactor.getSymName().str();
+       auto funcType = mlir::cast<mlir::FunctionType>(reactor.getFunctionType());
+       auto inputTypes  = funcType.getInputs();
+       auto outputTypes = funcType.getResults();
+       auto inputNames  = reactor.getInputNames();
+       auto outputNames = reactor.getOutputNames();
+   
+       os << "#include \"" << reactor.getSymName() << ".h\"\n\n";
+   
+       // Collect components
+       llvm::SmallVector<ReactionOp> reactions;
+       llvm::SmallVector<StateOp>    states;
+       llvm::SmallVector<ActionOp>   actions;
+       llvm::SmallVector<ParameterOp> parameters;
+   
+       for (auto &op : reactor.getBody().front()) {
+           if (auto r = dyn_cast<ReactionOp>(&op))   reactions.push_back(r);
+           else if (auto s = dyn_cast<StateOp>(&op))  states.push_back(s);
+           else if (auto a = dyn_cast<ActionOp>(&op)) actions.push_back(a);
+           else if (auto p = dyn_cast<ParameterOp>(&op)) parameters.push_back(p);
+       }
+   
+       // 1. Reaction bodies
+       os << "// Reaction bodies\n";
+       for (unsigned i = 0; i < reactions.size(); ++i) {
+           auto reaction = reactions[i];
+           os << "LF_DEFINE_REACTION_BODY(" << name << ", reaction" << i << ") {\n";
+           os << "  LF_SCOPE_SELF(" << name << ");\n";
+           os << "  LF_SCOPE_ENV();\n";
+           // Scope each operand
+           for (auto operand : reaction.getOperands()) {
+               auto type = operand.getType();
+               if (isa<InputType>(type) || isa<OutputType>(type)) {
+                   // find port name from reactor inputs/outputs
+                   for (unsigned j = 0; j < inputTypes.size(); ++j) {
+                       if (operand == reactor.getBody().getArgument(j)) {
+                           auto portName = mlir::cast<StringAttr>(inputNames[j]).getValue();
+                           os << "  LF_SCOPE_PORT(" << name << ", " << portName << ");\n";
+                       }
+                   }
+                   for (unsigned j = 0; j < outputTypes.size(); ++j) {
+                       if (operand == reactor.getBody().getArgument(inputTypes.size() + j)) {
+                           auto portName = mlir::cast<StringAttr>(outputNames[j]).getValue();
+                           os << "  LF_SCOPE_PORT(" << name << ", " << portName << ");\n";
+                       }
+                   }
+               } else if (isa<ActionType>(type)) {
+                   // find action name
+                   for (auto action : actions) {
+                       if (operand == action.getResult())
+                           os << "  LF_SCOPE_ACTION(" << name << ", "
+                              << action.getSymName() << ");\n";
+                   }
+               }
+           }
+           os << "  // TODO: reaction body\n";
+           os << "}\n\n";
+       }
+   
+       // 2. CTORs
+       os << "// Reaction CTORs\n";
+       for (unsigned i = 0; i < reactions.size(); ++i)
+           os << "LF_DEFINE_REACTION_CTOR(" << name << ", reaction" << i
+              << ", " << i << ", NULL, NULL);\n";
+       os << "\n";
+   
+       if (!actions.empty()) {
+           os << "// Action CTORs\n";
+           for (auto action : actions)
+               os << "LF_DEFINE_ACTION_CTOR_VOID(" << name << ", "
+                  << action.getSymName()
+                  << ", LogicalAction, 1, 1, 0, 1);\n";
+           os << "\n";
+       }
+   
+       os << "// Port CTORs\n";
+       for (unsigned i = 0; i < inputTypes.size(); ++i) {
+           auto portName = mlir::cast<StringAttr>(inputNames[i]).getValue();
+           os << "LF_DEFINE_INPUT_CTOR(" << name << ", " << portName
+              << ", 1, 0, " << toCType(inputTypes[i]) << ", 0);\n";
+       }
+       for (unsigned i = 0; i < outputTypes.size(); ++i) {
+           auto portName = mlir::cast<StringAttr>(outputNames[i]).getValue();
+           os << "LF_DEFINE_OUTPUT_CTOR(" << name << ", " << portName << ", 1);\n";
+       }
+       os << "\n";
+   
+       // 3. Reactor constructor
+       if (inputTypes.empty() && outputTypes.empty()) {
+           os << "LF_REACTOR_CTOR_SIGNATURE(" << name << ") {\n";
+       } else {
+           os << "LF_REACTOR_CTOR_SIGNATURE_WITH_PARAMETERS(" << name;
+           for (unsigned i = 0; i < outputTypes.size(); ++i) {
+               auto portName = mlir::cast<StringAttr>(outputNames[i]).getValue();
+               os << ", OutputExternalCtorArgs *_" << portName << "_external";
+           }
+           for (unsigned i = 0; i < inputTypes.size(); ++i) {
+               auto portName = mlir::cast<StringAttr>(inputNames[i]).getValue();
+               os << ", InputExternalCtorArgs *_" << portName << "_external";
+           }
+           // parameters
+           for (auto param : parameters)
+               os << ", " << toCType(param.getResult().getType())
+                  << " " << param.getSymName();
+           os << ") {\n";
+       }
+       os << "  LF_REACTOR_CTOR_PREAMBLE();\n";
+       os << "  LF_REACTOR_CTOR(" << name << ");\n";
+   
+       // Initialize parameters and state
+       for (auto param : parameters)
+           os << "  self->" << param.getSymName() << " = " << param.getSymName() << ";\n";
+       for (auto state : states) {
+           if (!state.getInitValue().empty())
+               os << "  self->" << state.getSymName() << " = self->"
+                  << /* find param name */ "count" << ";\n";
+           else if (auto init = state.getInit()) {
+               os << "  self->" << state.getSymName() << " = ";
+               if (auto intAttr = mlir::dyn_cast<mlir::IntegerAttr>(*init))
+                   os << intAttr.getValue();
+               else
+                   os << *init;
+               os << ";\n";
+           }
+       }
+   
+       // Initialize actions
+       for (auto action : actions)
+           os << "  LF_INITIALIZE_ACTION(" << name << ", "
+              << action.getSymName() << ", 0, 0);\n";
+   
+       // Initialize ports
+       for (unsigned i = 0; i < inputTypes.size(); ++i) {
+           auto portName = mlir::cast<StringAttr>(inputNames[i]).getValue();
+           os << "  LF_INITIALIZE_INPUT(" << name << ", " << portName
+              << ", 1, _" << portName << "_external);\n";
+       }
+       for (unsigned i = 0; i < outputTypes.size(); ++i) {
+           auto portName = mlir::cast<StringAttr>(outputNames[i]).getValue();
+           os << "  LF_INITIALIZE_OUTPUT(" << name << ", " << portName
+              << ", 1, _" << portName << "_external);\n";
+       }
+   
+       // Initialize reactions and register effects
+       for (unsigned i = 0; i < reactions.size(); ++i) {
+           os << "  LF_INITIALIZE_REACTION(" << name << ", reaction" << i << ", NEVER);\n";
+           for (auto operand : reactions[i].getOperands()) {
+               auto type = operand.getType();
+               if (isa<InputType>(type)) {
+                   for (unsigned j = 0; j < inputTypes.size(); ++j) {
+                       if (operand == reactor.getBody().getArgument(j)) {
+                           auto portName = mlir::cast<StringAttr>(inputNames[j]).getValue();
+                           os << "  LF_PORT_REGISTER_EFFECT(self->" << portName
+                              << ", self->reaction" << i << ", 1);\n";
+                       }
+                   }
+               } else if (isa<ActionType>(type)) {
+                   for (auto action : actions) {
+                       if (operand == action.getResult())
+                           os << "  LF_ACTION_REGISTER_EFFECT(self->"
+                              << action.getSymName()
+                              << ", self->reaction" << i << ");\n";
+                   }
+               } else if (isa<OutputType>(type)) {
+                   for (unsigned j = 0; j < outputTypes.size(); ++j) {
+                       if (operand == reactor.getBody().getArgument(inputTypes.size() + j)) {
+                           auto portName = mlir::cast<StringAttr>(outputNames[j]).getValue();
+                           os << "  LF_PORT_REGISTER_SOURCE(self->" << portName
+                              << ", self->reaction" << i << ", 1);\n";
+                       }
+                   }
+               }
+           }
+       }
+       os << "}\n";
+   }
+   
+   //===----------------------------------------------------------------------===//
    // Top-level entry point
    //===----------------------------------------------------------------------===//
    
@@ -182,6 +365,9 @@ Program Listing for File ReactorUC.cpp
        moduleOp->walk([&](ReactorOp reactor) {
            output << "//===--- " << reactor.getSymName() << ".h ---===//\n";
            emitReactorHeader(reactor, output);
+           output << "\n";
+           output << "//===--- " << reactor.getSymName() << ".c ---===//\n";
+           emitReactorSource(reactor, output);
            output << "\n";
        });
    

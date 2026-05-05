@@ -222,6 +222,8 @@ Functions
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1ad330f281664f2de6e05cb46bca645b4a`
 
+- :ref:`exhale_function_namespacemlir_1_1rflow_1ac439526e98ccbd78812a9c088d89239d`
+
 - :ref:`exhale_function_namespacemlir_1_1rflow_1a71217f519855519ca4eabe936e5601c3`
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1a79071939c5e2a22219100b9ce9fbc73d`
