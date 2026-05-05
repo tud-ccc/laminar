@@ -409,6 +409,7 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
 //===----------------------------------------------------------------------===//
 
 def RFlow_StateOp : RFlow_Op<"state", [
+    Symbol,
     HasParent<"ReactorOp">
 ]> {
     let summary = "A state variable within a reactor";
@@ -426,6 +427,7 @@ def RFlow_StateOp : RFlow_Op<"state", [
     }];
 
     let arguments = (ins
+        SymbolNameAttr:$sym_name,
         TypeAttr:$state_type,
         OptionalAttr<AnyAttr>:$init,
         Variadic<AnyType>:$init_value
@@ -446,6 +448,7 @@ def RFlow_StateOp : RFlow_Op<"state", [
 //===----------------------------------------------------------------------===//
 
 def RFlow_ActionOp : RFlow_Op<"action", [
+    Symbol,
     HasParent<"ReactorOp">
 ]> {
     let summary = "An action that can be scheduled";
@@ -465,6 +468,7 @@ def RFlow_ActionOp : RFlow_Op<"action", [
     }];
 
     let arguments = (ins
+        SymbolNameAttr:$sym_name,
         StrAttr:$kind,
         OptionalAttr<TypeAttr>:$payload_type,
         OptionalAttr<I64Attr>:$min_delay

@@ -1,5 +1,10 @@
 # TODO List
 
+## 4.5 UPDATE
+- Add ReactorUC translation target (ReactorUC.cpp, TranslateRegistration.cpp)
+- Add sym_name back to StateOp and ActionOp
+- Update PingPong.mlir with @sym_name syntax for state and action
+
 ## 30.04.2026
 
 Tauseef:

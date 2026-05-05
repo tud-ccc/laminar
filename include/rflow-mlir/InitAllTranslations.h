@@ -5,6 +5,7 @@
 
 #pragma once
 #include "rflow-mlir/Target/DumpReactors/DumpReactors.h"
+#include "rflow-mlir/Target/ReactorUC/ReactorUC.h"
 
 namespace mlir {
 
@@ -14,6 +15,7 @@ inline void registerAllRFlowTranslations()
 {
     static bool initOnce = []() {
         rflow::registerDumpReactorsTranslation();
+        rflow::registerEmitReactorUCTranslation();
         return true;
     }();
     (void)initOnce;

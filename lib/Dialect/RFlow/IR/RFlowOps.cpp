@@ -1118,6 +1118,14 @@ LogicalResult TimerOp::verify()
 /// @return Success if the action was parsed correctly, failure otherwise.
 ParseResult ActionOp::parse(OpAsmParser &parser, OperationState &result)
 {
+    // Parse symbol name: @name
+    StringAttr nameAttr;
+    if (parser.parseSymbolName(
+            nameAttr,
+            mlir::SymbolTable::getSymbolAttrName(),
+            result.attributes))
+        return failure();
+
     // Parse kind: logical or physical
     StringRef kindStr;
     if (parser.parseKeyword(&kindStr)) return failure();
@@ -1156,6 +1164,7 @@ ParseResult ActionOp::parse(OpAsmParser &parser, OperationState &result)
 /// @param p The printer to use.
 void ActionOp::print(OpAsmPrinter &p)
 {
+    p << " @" << getSymName();
     p << " " << getKind();
     if (auto minDelay = getMinDelay()) p << " min_delay = " << *minDelay;
     SmallVector<StringRef> elidedAttrs = {"kind", "payload_type", "min_delay"};
@@ -1195,6 +1204,14 @@ LogicalResult ActionOp::verify()
 /// @return Success if the state was parsed correctly, failure otherwise.
 ParseResult StateOp::parse(OpAsmParser &parser, OperationState &result)
 {
+    // Parse symbol name: @name
+    StringAttr nameAttr;
+    if (parser.parseSymbolName(
+            nameAttr,
+            mlir::SymbolTable::getSymbolAttrName(),
+            result.attributes))
+        return failure();
+
     Type type;
     if (parser.parseColon() || parser.parseType(type)) return failure();
     result.addAttribute("state_type", TypeAttr::get(type));
@@ -1227,6 +1244,7 @@ ParseResult StateOp::parse(OpAsmParser &parser, OperationState &result)
 /// @param p The printer to use.
 void StateOp::print(OpAsmPrinter &p)
 {
+    p << " @" << getSymName();
     p << " : " << getStateType();
     if (!getInitValue().empty()) {
         p << " = ";
