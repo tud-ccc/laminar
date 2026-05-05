@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1ad37e4cfecb605e368c7e1092792ff914:
+
+Function mlir::rflow::toCType
+=============================
+
+- Defined in :ref:`file_lib_Target_ReactorUC_ReactorUC.cpp`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::toCType(mlir::Type)
+   :project: rflow-mlir

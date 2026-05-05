@@ -220,6 +220,10 @@ Functions
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1aefe9612d5c6e6edc21f59094f9651193`
 
+- :ref:`exhale_function_namespacemlir_1_1rflow_1ad330f281664f2de6e05cb46bca645b4a`
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1a71217f519855519ca4eabe936e5601c3`
+
 - :ref:`exhale_function_namespacemlir_1_1rflow_1a79071939c5e2a22219100b9ce9fbc73d`
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1aebd8ee5cf205c4a127279526f4aecc21`
@@ -234,13 +238,15 @@ Functions
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1a8fd3c964c2ce920be2ed93a4f7d56d9a`
 
-- :ref:`exhale_function_namespacemlir_1_1rflow_1a16b323726ae8dd2b9853c05a9ed32eaf`
-
-- :ref:`exhale_function_namespacemlir_1_1rflow_1adc26b1e1de288384ec61e01c93ca2cf0`
+- :ref:`exhale_function_namespacemlir_1_1rflow_1a4953752d0c6b1119878aea8185b9e4ed`
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1a69715b61d919905b5f27951b328b2f09`
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1a1396eb1ad0b33fd34bb3acd285d47d82`
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1a16b323726ae8dd2b9853c05a9ed32eaf`
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1adc26b1e1de288384ec61e01c93ca2cf0`
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1a4dc927a06259d85c97bcb249354a924d`
 
@@ -265,6 +271,8 @@ Functions
 - :ref:`exhale_function_namespacemlir_1_1rflow_1afebbfc13568b74642fc591514f1c4f58`
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1a20cee5bca4ce460a8f8dc3eb8af1a2cc`
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1ad37e4cfecb605e368c7e1092792ff914`
 
 
 Variables

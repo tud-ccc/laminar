@@ -1116,6 +1116,14 @@
 
 <span class="n">ParseResult</span><span class="w"> </span><span class="n">ActionOp</span><span class="o">::</span><span class="n">parse</span><span class="p">(</span><span class="n">OpAsmParser</span><span class="w"> </span><span class="o">&amp;</span><span class="n">parser</span><span class="p">,</span><span class="w"> </span><span class="n">OperationState</span><span class="w"> </span><span class="o">&amp;</span><span class="n">result</span><span class="p">)</span>
 <span class="p">{</span>
+<span class="w">    </span><span class="c1">// Parse symbol name: @name</span>
+<span class="w">    </span><span class="n">StringAttr</span><span class="w"> </span><span class="n">nameAttr</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseSymbolName</span><span class="p">(</span>
+<span class="w">            </span><span class="n">nameAttr</span><span class="p">,</span>
+<span class="w">            </span><span class="n">mlir</span><span class="o">::</span><span class="n">SymbolTable</span><span class="o">::</span><span class="n">getSymbolAttrName</span><span class="p">(),</span>
+<span class="w">            </span><span class="n">result</span><span class="p">.</span><span class="n">attributes</span><span class="p">))</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">failure</span><span class="p">();</span>
+
 <span class="w">    </span><span class="c1">// Parse kind: logical or physical</span>
 <span class="w">    </span><span class="n">StringRef</span><span class="w"> </span><span class="n">kindStr</span><span class="p">;</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseKeyword</span><span class="p">(</span><span class="o">&amp;</span><span class="n">kindStr</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">failure</span><span class="p">();</span>
@@ -1151,6 +1159,7 @@
 
 <span class="kt">void</span><span class="w"> </span><span class="n">ActionOp</span><span class="o">::</span><span class="n">print</span><span class="p">(</span><span class="n">OpAsmPrinter</span><span class="w"> </span><span class="o">&amp;</span><span class="n">p</span><span class="p">)</span>
 <span class="p">{</span>
+<span class="w">    </span><span class="n">p</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">&quot; @&quot;</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">getSymName</span><span class="p">();</span>
 <span class="w">    </span><span class="n">p</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">&quot; &quot;</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">getKind</span><span class="p">();</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">minDelay</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">getMinDelay</span><span class="p">())</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">&quot; min_delay = &quot;</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="o">*</span><span class="n">minDelay</span><span class="p">;</span>
 <span class="w">    </span><span class="n">SmallVector</span><span class="o">&lt;</span><span class="n">StringRef</span><span class="o">&gt;</span><span class="w"> </span><span class="n">elidedAttrs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="s">&quot;kind&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;payload_type&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;min_delay&quot;</span><span class="p">};</span>
@@ -1184,6 +1193,14 @@
 
 <span class="n">ParseResult</span><span class="w"> </span><span class="n">StateOp</span><span class="o">::</span><span class="n">parse</span><span class="p">(</span><span class="n">OpAsmParser</span><span class="w"> </span><span class="o">&amp;</span><span class="n">parser</span><span class="p">,</span><span class="w"> </span><span class="n">OperationState</span><span class="w"> </span><span class="o">&amp;</span><span class="n">result</span><span class="p">)</span>
 <span class="p">{</span>
+<span class="w">    </span><span class="c1">// Parse symbol name: @name</span>
+<span class="w">    </span><span class="n">StringAttr</span><span class="w"> </span><span class="n">nameAttr</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseSymbolName</span><span class="p">(</span>
+<span class="w">            </span><span class="n">nameAttr</span><span class="p">,</span>
+<span class="w">            </span><span class="n">mlir</span><span class="o">::</span><span class="n">SymbolTable</span><span class="o">::</span><span class="n">getSymbolAttrName</span><span class="p">(),</span>
+<span class="w">            </span><span class="n">result</span><span class="p">.</span><span class="n">attributes</span><span class="p">))</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">failure</span><span class="p">();</span>
+
 <span class="w">    </span><span class="n">Type</span><span class="w"> </span><span class="n">type</span><span class="p">;</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseColon</span><span class="p">()</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">parser</span><span class="p">.</span><span class="n">parseType</span><span class="p">(</span><span class="n">type</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">failure</span><span class="p">();</span>
 <span class="w">    </span><span class="n">result</span><span class="p">.</span><span class="n">addAttribute</span><span class="p">(</span><span class="s">&quot;state_type&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">TypeAttr</span><span class="o">::</span><span class="n">get</span><span class="p">(</span><span class="n">type</span><span class="p">));</span>
@@ -1213,6 +1230,7 @@
 
 <span class="kt">void</span><span class="w"> </span><span class="n">StateOp</span><span class="o">::</span><span class="n">print</span><span class="p">(</span><span class="n">OpAsmPrinter</span><span class="w"> </span><span class="o">&amp;</span><span class="n">p</span><span class="p">)</span>
 <span class="p">{</span>
+<span class="w">    </span><span class="n">p</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">&quot; @&quot;</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">getSymName</span><span class="p">();</span>
 <span class="w">    </span><span class="n">p</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">&quot; : &quot;</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">getStateType</span><span class="p">();</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">getInitValue</span><span class="p">().</span><span class="n">empty</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="n">p</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">&quot; = &quot;</span><span class="p">;</span>

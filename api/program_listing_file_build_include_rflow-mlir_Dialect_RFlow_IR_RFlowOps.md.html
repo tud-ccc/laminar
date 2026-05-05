@@ -115,10 +115,13 @@ The dialect implements the reactor-based dataflow within MLIR.
 
 Traits: <span class="sb">`HasParent&lt;ReactorOp&gt;`</span>
 
+Interfaces: <span class="sb">`Symbol`</span>
+
 <span class="gu">#### Attributes:</span>
 
 &lt;table&gt;
 &lt;tr&gt;&lt;th&gt;Attribute&lt;/th&gt;&lt;th&gt;MLIR Type&lt;/th&gt;&lt;th&gt;Description&lt;/th&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;sym_name&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::StringAttr&lt;/td&gt;&lt;td&gt;string attribute&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;&lt;code&gt;kind&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::StringAttr&lt;/td&gt;&lt;td&gt;string attribute&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;&lt;code&gt;payload_type&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::TypeAttr&lt;/td&gt;&lt;td&gt;any type attribute&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;&lt;code&gt;min_delay&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::IntegerAttr&lt;/td&gt;&lt;td&gt;64-bit signless integer attribute&lt;/td&gt;&lt;/tr&gt;
@@ -765,10 +768,13 @@ Traits: <span class="sb">`HasParent&lt;ReactorOp&gt;`</span>
 
 Traits: <span class="sb">`HasParent&lt;ReactorOp&gt;`</span>
 
+Interfaces: <span class="sb">`Symbol`</span>
+
 <span class="gu">#### Attributes:</span>
 
 &lt;table&gt;
 &lt;tr&gt;&lt;th&gt;Attribute&lt;/th&gt;&lt;th&gt;MLIR Type&lt;/th&gt;&lt;th&gt;Description&lt;/th&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;sym_name&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::StringAttr&lt;/td&gt;&lt;td&gt;string attribute&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;&lt;code&gt;state_type&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::TypeAttr&lt;/td&gt;&lt;td&gt;any type attribute&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;&lt;code&gt;init&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::Attribute&lt;/td&gt;&lt;td&gt;any attribute&lt;/td&gt;&lt;/tr&gt;
 &lt;/table&gt;

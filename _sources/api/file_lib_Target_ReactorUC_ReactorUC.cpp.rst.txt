@@ -1,0 +1,79 @@
+
+.. _file_lib_Target_ReactorUC_ReactorUC.cpp:
+
+File ReactorUC.cpp
+==================
+
+|exhale_lsh| :ref:`Parent directory <dir_lib_Target_ReactorUC>` (``lib/Target/ReactorUC``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+
+Implements reactor-uc C code generation from rflow IR. 
+
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``lib/Target/ReactorUC/ReactorUC.cpp``)
+---------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_lib_Target_ReactorUC_ReactorUC.cpp.rst
+
+
+
+Detailed Description
+--------------------
+
+Qunchao Huang (qunchao.huang@tu-dresden.de) 
+
+
+
+
+
+
+Includes
+--------
+
+
+- ``llvm/Support/raw_ostream.h``
+
+- ``mlir/IR/BuiltinOps.h``
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowOps.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`)
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowTypes.h.inc`)
+
+- ``rflow-mlir/Target/ReactorUC/ReactorUC.h``
+
+
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_mlir`
+
+- :ref:`namespace_mlir__rflow`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1ad330f281664f2de6e05cb46bca645b4a`
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1a71217f519855519ca4eabe936e5601c3`
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1ad37e4cfecb605e368c7e1092792ff914`
+

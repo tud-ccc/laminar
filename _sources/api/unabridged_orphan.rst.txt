@@ -78,6 +78,11 @@ Directories
 
    dir_lib_Target_DumpReactors.rst
 
+.. toctree::
+   :maxdepth: 5
+
+   dir_lib_Target_ReactorUC.rst
+
 Files
 *****
 
@@ -96,6 +101,11 @@ Files
    :maxdepth: 5
 
    file_lib_Dialect_RFlow_Transforms_ReactorGraph.cpp.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_lib_Target_ReactorUC_ReactorUC.cpp.rst
 
 .. toctree::
    :maxdepth: 5
@@ -156,6 +166,11 @@ Files
    :maxdepth: 5
 
    file_lib_Target_DumpReactors_TranslateRegistration.cpp.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_lib_Target_ReactorUC_TranslateRegistration.cpp.rst
 
 Pages
 *****

@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1ad330f281664f2de6e05cb46bca645b4a:
+
+Function mlir::rflow::emitReactorHeader
+=======================================
+
+- Defined in :ref:`file_lib_Target_ReactorUC_ReactorUC.cpp`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::emitReactorHeader(ReactorOp, llvm::raw_ostream&)
+   :project: rflow-mlir

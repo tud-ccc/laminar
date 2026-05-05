@@ -28,10 +28,13 @@ _An action that can be scheduled_
 
 Traits: `HasParent<ReactorOp>`
 
+Interfaces: `Symbol`
+
 #### Attributes:
 
 <table>
 <tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>sym_name</code></td><td>::mlir::StringAttr</td><td>string attribute</td></tr>
 <tr><td><code>kind</code></td><td>::mlir::StringAttr</td><td>string attribute</td></tr>
 <tr><td><code>payload_type</code></td><td>::mlir::TypeAttr</td><td>any type attribute</td></tr>
 <tr><td><code>min_delay</code></td><td>::mlir::IntegerAttr</td><td>64-bit signless integer attribute</td></tr>
@@ -678,10 +681,13 @@ _A state variable within a reactor_
 
 Traits: `HasParent<ReactorOp>`
 
+Interfaces: `Symbol`
+
 #### Attributes:
 
 <table>
 <tr><th>Attribute</th><th>MLIR Type</th><th>Description</th></tr>
+<tr><td><code>sym_name</code></td><td>::mlir::StringAttr</td><td>string attribute</td></tr>
 <tr><td><code>state_type</code></td><td>::mlir::TypeAttr</td><td>any type attribute</td></tr>
 <tr><td><code>init</code></td><td>::mlir::Attribute</td><td>any attribute</td></tr>
 </table>
