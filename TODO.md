@@ -1,6 +1,19 @@
 # TODO List
 
-## 4.5 UPDATE
+## 06.05 UPDATE
+- Add max_pending_events and min_spacing to ActionOp 
+   ```mlir
+    %serve = rflow.action @serve logical {min_spacing = 1000,max_pending_events = 20} : !rflow.action
+  ```
+
+- Add platform, fast, keepalive, timeout, build_type to DeploymentOp
+  ```mlir
+  rflow.deployment @Main attributes {platform = "NATIVE", fast = true, build_type = "RELEASE"} {
+    ...
+  }
+  ```
+
+## 04.05 UPDATE
 - Add ReactorUC translation target (ReactorUC.cpp, TranslateRegistration.cpp)
 - Add sym_name back to StateOp and ActionOp
 - Update PingPong.mlir with @sym_name syntax for state and action

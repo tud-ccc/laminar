@@ -117,7 +117,12 @@ def RFlow_DeploymentOp : RFlow_Op<"deployment", [
     }];
 
     let arguments = (ins
-        SymbolNameAttr:$sym_name
+        SymbolNameAttr:$sym_name,
+        OptionalAttr<StrAttr>:$platform,
+        OptionalAttr<BoolAttr>:$fast,
+        OptionalAttr<BoolAttr>:$keepalive,
+        OptionalAttr<I64Attr>:$timeout,
+        OptionalAttr<StrAttr>:$build_type
     );
 
     let regions = (region AnyRegion:$body);
@@ -471,7 +476,9 @@ def RFlow_ActionOp : RFlow_Op<"action", [
         SymbolNameAttr:$sym_name,
         StrAttr:$kind,
         OptionalAttr<TypeAttr>:$payload_type,
-        OptionalAttr<I64Attr>:$min_delay
+        OptionalAttr<I64Attr>:$min_delay,
+        OptionalAttr<I64Attr>:$min_spacing,
+        OptionalAttr<I64Attr>:$max_pending_events
     );
 
     let results = (outs RFlow_ActionType:$result);

@@ -194,13 +194,12 @@ ParseResult DeploymentOp::parse(OpAsmParser &parser, OperationState &result)
             mlir::SymbolTable::getSymbolAttrName(),
             result.attributes))
         return failure();
-
+    
+    if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
+        return failure();
     auto* body = result.addRegion();
     if (parser.parseRegion(*body, {})) return failure();
     if (body->empty()) body->emplaceBlock();
-
-    if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
-        return failure();
 
     return success();
 }
@@ -209,10 +208,10 @@ ParseResult DeploymentOp::parse(OpAsmParser &parser, OperationState &result)
 void DeploymentOp::print(OpAsmPrinter &p)
 {
     p << " @" << getSymName();
-    p << " ";
-    p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
     SmallVector<StringRef> elidedAttrs = {"sym_name"};
     p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
+    p << " ";
+    p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
 }
 
 /// @brief Verifies that all instantiated reactor types exist in the module.
@@ -1147,7 +1146,7 @@ ParseResult ActionOp::parse(OpAsmParser &parser, OperationState &result)
     }
 
     // Parse optional attributes
-    if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
+    if (parser.parseOptionalAttrDict(result.attributes))
         return failure();
 
     // Parse `: !rflow.action`
@@ -1167,8 +1166,8 @@ void ActionOp::print(OpAsmPrinter &p)
     p << " @" << getSymName();
     p << " " << getKind();
     if (auto minDelay = getMinDelay()) p << " min_delay = " << *minDelay;
-    SmallVector<StringRef> elidedAttrs = {"kind", "payload_type", "min_delay"};
-    p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
+    SmallVector<StringRef> elidedAttrs = {"sym_name", "kind", "payload_type", "min_delay"};
+    p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
     p << " : " << getResult().getType();
 }
 
