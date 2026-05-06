@@ -168,6 +168,16 @@ Program Listing for File RFlowOps.h.inc
        void setKind(const ::mlir::StringAttr &propValue) {
          this->kind = propValue;
        }
+       using max_pending_eventsTy = ::mlir::IntegerAttr;
+       max_pending_eventsTy max_pending_events;
+   
+       auto getMaxPendingEvents() const {
+         auto &propStorage = this->max_pending_events;
+         return ::llvm::dyn_cast_or_null<::mlir::IntegerAttr>(propStorage);
+       }
+       void setMaxPendingEvents(const ::mlir::IntegerAttr &propValue) {
+         this->max_pending_events = propValue;
+       }
        using min_delayTy = ::mlir::IntegerAttr;
        min_delayTy min_delay;
    
@@ -177,6 +187,16 @@ Program Listing for File RFlowOps.h.inc
        }
        void setMinDelay(const ::mlir::IntegerAttr &propValue) {
          this->min_delay = propValue;
+       }
+       using min_spacingTy = ::mlir::IntegerAttr;
+       min_spacingTy min_spacing;
+   
+       auto getMinSpacing() const {
+         auto &propStorage = this->min_spacing;
+         return ::llvm::dyn_cast_or_null<::mlir::IntegerAttr>(propStorage);
+       }
+       void setMinSpacing(const ::mlir::IntegerAttr &propValue) {
+         this->min_spacing = propValue;
        }
        using payload_typeTy = ::mlir::TypeAttr;
        payload_typeTy payload_type;
@@ -201,7 +221,9 @@ Program Listing for File RFlowOps.h.inc
        bool operator==(const Properties &rhs) const {
          return 
            rhs.kind == this->kind &&
+           rhs.max_pending_events == this->max_pending_events &&
            rhs.min_delay == this->min_delay &&
+           rhs.min_spacing == this->min_spacing &&
            rhs.payload_type == this->payload_type &&
            rhs.sym_name == this->sym_name &&
            true;
@@ -258,6 +280,18 @@ Program Listing for File RFlowOps.h.inc
      }
    
      ::std::optional<uint64_t> getMinDelay();
+     ::mlir::IntegerAttr getMinSpacingAttr() {
+       auto attr = ::llvm::dyn_cast_or_null<::mlir::IntegerAttr>(getProperties().min_spacing);
+       return attr;
+     }
+   
+     ::std::optional<uint64_t> getMinSpacing();
+     ::mlir::IntegerAttr getMaxPendingEventsAttr() {
+       auto attr = ::llvm::dyn_cast_or_null<::mlir::IntegerAttr>(getProperties().max_pending_events);
+       return attr;
+     }
+   
+     ::std::optional<uint64_t> getMaxPendingEvents();
    };
    } // namespace detail
    template <typename RangeT>
@@ -310,7 +344,7 @@ Program Listing for File RFlowOps.h.inc
      using FoldAdaptor = GenericAdaptor<::llvm::ArrayRef<::mlir::Attribute>>;
      using Properties = FoldAdaptor::Properties;
      static ::llvm::ArrayRef<::llvm::StringRef> getAttributeNames() {
-       static ::llvm::StringRef attrNames[] = {::llvm::StringRef("kind"), ::llvm::StringRef("min_delay"), ::llvm::StringRef("payload_type"), ::llvm::StringRef("sym_name")};
+       static ::llvm::StringRef attrNames[] = {::llvm::StringRef("kind"), ::llvm::StringRef("max_pending_events"), ::llvm::StringRef("min_delay"), ::llvm::StringRef("min_spacing"), ::llvm::StringRef("payload_type"), ::llvm::StringRef("sym_name")};
        return ::llvm::ArrayRef(attrNames);
      }
    
@@ -322,28 +356,44 @@ Program Listing for File RFlowOps.h.inc
        return getAttributeNameForIndex(name, 0);
      }
    
-     ::mlir::StringAttr getMinDelayAttrName() {
+     ::mlir::StringAttr getMaxPendingEventsAttrName() {
        return getAttributeNameForIndex(1);
      }
    
-     static ::mlir::StringAttr getMinDelayAttrName(::mlir::OperationName name) {
+     static ::mlir::StringAttr getMaxPendingEventsAttrName(::mlir::OperationName name) {
        return getAttributeNameForIndex(name, 1);
      }
    
-     ::mlir::StringAttr getPayloadTypeAttrName() {
+     ::mlir::StringAttr getMinDelayAttrName() {
        return getAttributeNameForIndex(2);
      }
    
-     static ::mlir::StringAttr getPayloadTypeAttrName(::mlir::OperationName name) {
+     static ::mlir::StringAttr getMinDelayAttrName(::mlir::OperationName name) {
        return getAttributeNameForIndex(name, 2);
      }
    
-     ::mlir::StringAttr getSymNameAttrName() {
+     ::mlir::StringAttr getMinSpacingAttrName() {
        return getAttributeNameForIndex(3);
      }
    
-     static ::mlir::StringAttr getSymNameAttrName(::mlir::OperationName name) {
+     static ::mlir::StringAttr getMinSpacingAttrName(::mlir::OperationName name) {
        return getAttributeNameForIndex(name, 3);
+     }
+   
+     ::mlir::StringAttr getPayloadTypeAttrName() {
+       return getAttributeNameForIndex(4);
+     }
+   
+     static ::mlir::StringAttr getPayloadTypeAttrName(::mlir::OperationName name) {
+       return getAttributeNameForIndex(name, 4);
+     }
+   
+     ::mlir::StringAttr getSymNameAttrName() {
+       return getAttributeNameForIndex(5);
+     }
+   
+     static ::mlir::StringAttr getSymNameAttrName(::mlir::OperationName name) {
+       return getAttributeNameForIndex(name, 5);
      }
    
      static constexpr ::llvm::StringLiteral getOperationName() {
@@ -403,6 +453,16 @@ Program Listing for File RFlowOps.h.inc
      }
    
      ::std::optional<uint64_t> getMinDelay();
+     ::mlir::IntegerAttr getMinSpacingAttr() {
+       return ::llvm::dyn_cast_or_null<::mlir::IntegerAttr>(getProperties().min_spacing);
+     }
+   
+     ::std::optional<uint64_t> getMinSpacing();
+     ::mlir::IntegerAttr getMaxPendingEventsAttr() {
+       return ::llvm::dyn_cast_or_null<::mlir::IntegerAttr>(getProperties().max_pending_events);
+     }
+   
+     ::std::optional<uint64_t> getMaxPendingEvents();
      void setSymNameAttr(::mlir::StringAttr attr) {
        getProperties().sym_name = attr;
      }
@@ -423,6 +483,16 @@ Program Listing for File RFlowOps.h.inc
      }
    
      void setMinDelay(::std::optional<uint64_t> attrValue);
+     void setMinSpacingAttr(::mlir::IntegerAttr attr) {
+       getProperties().min_spacing = attr;
+     }
+   
+     void setMinSpacing(::std::optional<uint64_t> attrValue);
+     void setMaxPendingEventsAttr(::mlir::IntegerAttr attr) {
+       getProperties().max_pending_events = attr;
+     }
+   
+     void setMaxPendingEvents(::std::optional<uint64_t> attrValue);
      ::mlir::Attribute removePayloadTypeAttr() {
          auto attr = getProperties().payload_type;
          getProperties().payload_type = {};
@@ -435,18 +505,30 @@ Program Listing for File RFlowOps.h.inc
          return attr;
      }
    
-     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::mlir::Type result, ::mlir::StringAttr sym_name, ::mlir::StringAttr kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay);
-     static ActionOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::Type result, ::mlir::StringAttr sym_name, ::mlir::StringAttr kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay);
-     static ActionOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::Type result, ::mlir::StringAttr sym_name, ::mlir::StringAttr kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay);
-     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::mlir::TypeRange resultTypes, ::mlir::StringAttr sym_name, ::mlir::StringAttr kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay);
-     static ActionOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::TypeRange resultTypes, ::mlir::StringAttr sym_name, ::mlir::StringAttr kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay);
-     static ActionOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::TypeRange resultTypes, ::mlir::StringAttr sym_name, ::mlir::StringAttr kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay);
-     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::mlir::Type result, ::llvm::StringRef sym_name, ::llvm::StringRef kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay);
-     static ActionOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::Type result, ::llvm::StringRef sym_name, ::llvm::StringRef kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay);
-     static ActionOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::Type result, ::llvm::StringRef sym_name, ::llvm::StringRef kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay);
-     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::mlir::TypeRange resultTypes, ::llvm::StringRef sym_name, ::llvm::StringRef kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay);
-     static ActionOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::TypeRange resultTypes, ::llvm::StringRef sym_name, ::llvm::StringRef kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay);
-     static ActionOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::TypeRange resultTypes, ::llvm::StringRef sym_name, ::llvm::StringRef kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay);
+     ::mlir::Attribute removeMinSpacingAttr() {
+         auto attr = getProperties().min_spacing;
+         getProperties().min_spacing = {};
+         return attr;
+     }
+   
+     ::mlir::Attribute removeMaxPendingEventsAttr() {
+         auto attr = getProperties().max_pending_events;
+         getProperties().max_pending_events = {};
+         return attr;
+     }
+   
+     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::mlir::Type result, ::mlir::StringAttr sym_name, ::mlir::StringAttr kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay, /*optional*/::mlir::IntegerAttr min_spacing, /*optional*/::mlir::IntegerAttr max_pending_events);
+     static ActionOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::Type result, ::mlir::StringAttr sym_name, ::mlir::StringAttr kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay, /*optional*/::mlir::IntegerAttr min_spacing, /*optional*/::mlir::IntegerAttr max_pending_events);
+     static ActionOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::Type result, ::mlir::StringAttr sym_name, ::mlir::StringAttr kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay, /*optional*/::mlir::IntegerAttr min_spacing, /*optional*/::mlir::IntegerAttr max_pending_events);
+     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::mlir::TypeRange resultTypes, ::mlir::StringAttr sym_name, ::mlir::StringAttr kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay, /*optional*/::mlir::IntegerAttr min_spacing, /*optional*/::mlir::IntegerAttr max_pending_events);
+     static ActionOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::TypeRange resultTypes, ::mlir::StringAttr sym_name, ::mlir::StringAttr kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay, /*optional*/::mlir::IntegerAttr min_spacing, /*optional*/::mlir::IntegerAttr max_pending_events);
+     static ActionOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::TypeRange resultTypes, ::mlir::StringAttr sym_name, ::mlir::StringAttr kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay, /*optional*/::mlir::IntegerAttr min_spacing, /*optional*/::mlir::IntegerAttr max_pending_events);
+     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::mlir::Type result, ::llvm::StringRef sym_name, ::llvm::StringRef kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay, /*optional*/::mlir::IntegerAttr min_spacing, /*optional*/::mlir::IntegerAttr max_pending_events);
+     static ActionOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::Type result, ::llvm::StringRef sym_name, ::llvm::StringRef kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay, /*optional*/::mlir::IntegerAttr min_spacing, /*optional*/::mlir::IntegerAttr max_pending_events);
+     static ActionOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::Type result, ::llvm::StringRef sym_name, ::llvm::StringRef kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay, /*optional*/::mlir::IntegerAttr min_spacing, /*optional*/::mlir::IntegerAttr max_pending_events);
+     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::mlir::TypeRange resultTypes, ::llvm::StringRef sym_name, ::llvm::StringRef kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay, /*optional*/::mlir::IntegerAttr min_spacing, /*optional*/::mlir::IntegerAttr max_pending_events);
+     static ActionOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::TypeRange resultTypes, ::llvm::StringRef sym_name, ::llvm::StringRef kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay, /*optional*/::mlir::IntegerAttr min_spacing, /*optional*/::mlir::IntegerAttr max_pending_events);
+     static ActionOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::TypeRange resultTypes, ::llvm::StringRef sym_name, ::llvm::StringRef kind, /*optional*/::mlir::TypeAttr payload_type, /*optional*/::mlir::IntegerAttr min_delay, /*optional*/::mlir::IntegerAttr min_spacing, /*optional*/::mlir::IntegerAttr max_pending_events);
      static void build(::mlir::OpBuilder &, ::mlir::OperationState &odsState, ::mlir::TypeRange resultTypes, ::mlir::ValueRange operands, ::llvm::ArrayRef<::mlir::NamedAttribute> attributes = {});
      static ActionOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::TypeRange resultTypes, ::mlir::ValueRange operands, ::llvm::ArrayRef<::mlir::NamedAttribute> attributes = {});
      static ActionOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::TypeRange resultTypes, ::mlir::ValueRange operands, ::llvm::ArrayRef<::mlir::NamedAttribute> attributes = {});
@@ -466,7 +548,7 @@ Program Listing for File RFlowOps.h.inc
      }
    
      static ::mlir::StringAttr getAttributeNameForIndex(::mlir::OperationName name, unsigned index) {
-       assert(index < 4 && "invalid attribute index");
+       assert(index < 6 && "invalid attribute index");
        assert(name.getStringRef() == getOperationName() && "invalid operation name");
        assert(name.isRegistered() && "Operation isn't registered, missing a "
              "dependent dialect loading?");
@@ -1267,6 +1349,46 @@ Program Listing for File RFlowOps.h.inc
    class DeploymentOpGenericAdaptorBase {
    public:
      struct Properties {
+       using build_typeTy = ::mlir::StringAttr;
+       build_typeTy build_type;
+   
+       auto getBuildType() const {
+         auto &propStorage = this->build_type;
+         return ::llvm::dyn_cast_or_null<::mlir::StringAttr>(propStorage);
+       }
+       void setBuildType(const ::mlir::StringAttr &propValue) {
+         this->build_type = propValue;
+       }
+       using fastTy = ::mlir::BoolAttr;
+       fastTy fast;
+   
+       auto getFast() const {
+         auto &propStorage = this->fast;
+         return ::llvm::dyn_cast_or_null<::mlir::BoolAttr>(propStorage);
+       }
+       void setFast(const ::mlir::BoolAttr &propValue) {
+         this->fast = propValue;
+       }
+       using keepaliveTy = ::mlir::BoolAttr;
+       keepaliveTy keepalive;
+   
+       auto getKeepalive() const {
+         auto &propStorage = this->keepalive;
+         return ::llvm::dyn_cast_or_null<::mlir::BoolAttr>(propStorage);
+       }
+       void setKeepalive(const ::mlir::BoolAttr &propValue) {
+         this->keepalive = propValue;
+       }
+       using platformTy = ::mlir::StringAttr;
+       platformTy platform;
+   
+       auto getPlatform() const {
+         auto &propStorage = this->platform;
+         return ::llvm::dyn_cast_or_null<::mlir::StringAttr>(propStorage);
+       }
+       void setPlatform(const ::mlir::StringAttr &propValue) {
+         this->platform = propValue;
+       }
        using sym_nameTy = ::mlir::StringAttr;
        sym_nameTy sym_name;
    
@@ -1277,9 +1399,24 @@ Program Listing for File RFlowOps.h.inc
        void setSymName(const ::mlir::StringAttr &propValue) {
          this->sym_name = propValue;
        }
+       using timeoutTy = ::mlir::IntegerAttr;
+       timeoutTy timeout;
+   
+       auto getTimeout() const {
+         auto &propStorage = this->timeout;
+         return ::llvm::dyn_cast_or_null<::mlir::IntegerAttr>(propStorage);
+       }
+       void setTimeout(const ::mlir::IntegerAttr &propValue) {
+         this->timeout = propValue;
+       }
        bool operator==(const Properties &rhs) const {
          return 
+           rhs.build_type == this->build_type &&
+           rhs.fast == this->fast &&
+           rhs.keepalive == this->keepalive &&
+           rhs.platform == this->platform &&
            rhs.sym_name == this->sym_name &&
+           rhs.timeout == this->timeout &&
            true;
        }
        bool operator!=(const Properties &rhs) const {
@@ -1316,6 +1453,36 @@ Program Listing for File RFlowOps.h.inc
      }
    
      ::llvm::StringRef getSymName();
+     ::mlir::StringAttr getPlatformAttr() {
+       auto attr = ::llvm::dyn_cast_or_null<::mlir::StringAttr>(getProperties().platform);
+       return attr;
+     }
+   
+     ::std::optional< ::llvm::StringRef > getPlatform();
+     ::mlir::BoolAttr getFastAttr() {
+       auto attr = ::llvm::dyn_cast_or_null<::mlir::BoolAttr>(getProperties().fast);
+       return attr;
+     }
+   
+     ::std::optional< bool > getFast();
+     ::mlir::BoolAttr getKeepaliveAttr() {
+       auto attr = ::llvm::dyn_cast_or_null<::mlir::BoolAttr>(getProperties().keepalive);
+       return attr;
+     }
+   
+     ::std::optional< bool > getKeepalive();
+     ::mlir::IntegerAttr getTimeoutAttr() {
+       auto attr = ::llvm::dyn_cast_or_null<::mlir::IntegerAttr>(getProperties().timeout);
+       return attr;
+     }
+   
+     ::std::optional<uint64_t> getTimeout();
+     ::mlir::StringAttr getBuildTypeAttr() {
+       auto attr = ::llvm::dyn_cast_or_null<::mlir::StringAttr>(getProperties().build_type);
+       return attr;
+     }
+   
+     ::std::optional< ::llvm::StringRef > getBuildType();
      ::mlir::Region &getBody() {
        return *odsRegions[0];
      }
@@ -1376,16 +1543,56 @@ Program Listing for File RFlowOps.h.inc
      using FoldAdaptor = GenericAdaptor<::llvm::ArrayRef<::mlir::Attribute>>;
      using Properties = FoldAdaptor::Properties;
      static ::llvm::ArrayRef<::llvm::StringRef> getAttributeNames() {
-       static ::llvm::StringRef attrNames[] = {::llvm::StringRef("sym_name")};
+       static ::llvm::StringRef attrNames[] = {::llvm::StringRef("build_type"), ::llvm::StringRef("fast"), ::llvm::StringRef("keepalive"), ::llvm::StringRef("platform"), ::llvm::StringRef("sym_name"), ::llvm::StringRef("timeout")};
        return ::llvm::ArrayRef(attrNames);
      }
    
-     ::mlir::StringAttr getSymNameAttrName() {
+     ::mlir::StringAttr getBuildTypeAttrName() {
        return getAttributeNameForIndex(0);
      }
    
-     static ::mlir::StringAttr getSymNameAttrName(::mlir::OperationName name) {
+     static ::mlir::StringAttr getBuildTypeAttrName(::mlir::OperationName name) {
        return getAttributeNameForIndex(name, 0);
+     }
+   
+     ::mlir::StringAttr getFastAttrName() {
+       return getAttributeNameForIndex(1);
+     }
+   
+     static ::mlir::StringAttr getFastAttrName(::mlir::OperationName name) {
+       return getAttributeNameForIndex(name, 1);
+     }
+   
+     ::mlir::StringAttr getKeepaliveAttrName() {
+       return getAttributeNameForIndex(2);
+     }
+   
+     static ::mlir::StringAttr getKeepaliveAttrName(::mlir::OperationName name) {
+       return getAttributeNameForIndex(name, 2);
+     }
+   
+     ::mlir::StringAttr getPlatformAttrName() {
+       return getAttributeNameForIndex(3);
+     }
+   
+     static ::mlir::StringAttr getPlatformAttrName(::mlir::OperationName name) {
+       return getAttributeNameForIndex(name, 3);
+     }
+   
+     ::mlir::StringAttr getSymNameAttrName() {
+       return getAttributeNameForIndex(4);
+     }
+   
+     static ::mlir::StringAttr getSymNameAttrName(::mlir::OperationName name) {
+       return getAttributeNameForIndex(name, 4);
+     }
+   
+     ::mlir::StringAttr getTimeoutAttrName() {
+       return getAttributeNameForIndex(5);
+     }
+   
+     static ::mlir::StringAttr getTimeoutAttrName(::mlir::OperationName name) {
+       return getAttributeNameForIndex(name, 5);
      }
    
      static constexpr ::llvm::StringLiteral getOperationName() {
@@ -1430,23 +1637,103 @@ Program Listing for File RFlowOps.h.inc
      }
    
      ::llvm::StringRef getSymName();
+     ::mlir::StringAttr getPlatformAttr() {
+       return ::llvm::dyn_cast_or_null<::mlir::StringAttr>(getProperties().platform);
+     }
+   
+     ::std::optional< ::llvm::StringRef > getPlatform();
+     ::mlir::BoolAttr getFastAttr() {
+       return ::llvm::dyn_cast_or_null<::mlir::BoolAttr>(getProperties().fast);
+     }
+   
+     ::std::optional< bool > getFast();
+     ::mlir::BoolAttr getKeepaliveAttr() {
+       return ::llvm::dyn_cast_or_null<::mlir::BoolAttr>(getProperties().keepalive);
+     }
+   
+     ::std::optional< bool > getKeepalive();
+     ::mlir::IntegerAttr getTimeoutAttr() {
+       return ::llvm::dyn_cast_or_null<::mlir::IntegerAttr>(getProperties().timeout);
+     }
+   
+     ::std::optional<uint64_t> getTimeout();
+     ::mlir::StringAttr getBuildTypeAttr() {
+       return ::llvm::dyn_cast_or_null<::mlir::StringAttr>(getProperties().build_type);
+     }
+   
+     ::std::optional< ::llvm::StringRef > getBuildType();
      void setSymNameAttr(::mlir::StringAttr attr) {
        getProperties().sym_name = attr;
      }
    
      void setSymName(::llvm::StringRef attrValue);
-     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::mlir::StringAttr sym_name);
-     static DeploymentOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::StringAttr sym_name);
-     static DeploymentOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::StringAttr sym_name);
-     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::mlir::TypeRange resultTypes, ::mlir::StringAttr sym_name);
-     static DeploymentOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::TypeRange resultTypes, ::mlir::StringAttr sym_name);
-     static DeploymentOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::TypeRange resultTypes, ::mlir::StringAttr sym_name);
-     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::llvm::StringRef sym_name);
-     static DeploymentOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::llvm::StringRef sym_name);
-     static DeploymentOp create(::mlir::ImplicitLocOpBuilder &builder, ::llvm::StringRef sym_name);
-     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::mlir::TypeRange resultTypes, ::llvm::StringRef sym_name);
-     static DeploymentOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::TypeRange resultTypes, ::llvm::StringRef sym_name);
-     static DeploymentOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::TypeRange resultTypes, ::llvm::StringRef sym_name);
+     void setPlatformAttr(::mlir::StringAttr attr) {
+       getProperties().platform = attr;
+     }
+   
+     void setPlatform(::std::optional<::llvm::StringRef> attrValue);
+     void setFastAttr(::mlir::BoolAttr attr) {
+       getProperties().fast = attr;
+     }
+   
+     void setFast(::std::optional<bool> attrValue);
+     void setKeepaliveAttr(::mlir::BoolAttr attr) {
+       getProperties().keepalive = attr;
+     }
+   
+     void setKeepalive(::std::optional<bool> attrValue);
+     void setTimeoutAttr(::mlir::IntegerAttr attr) {
+       getProperties().timeout = attr;
+     }
+   
+     void setTimeout(::std::optional<uint64_t> attrValue);
+     void setBuildTypeAttr(::mlir::StringAttr attr) {
+       getProperties().build_type = attr;
+     }
+   
+     void setBuildType(::std::optional<::llvm::StringRef> attrValue);
+     ::mlir::Attribute removePlatformAttr() {
+         auto attr = getProperties().platform;
+         getProperties().platform = {};
+         return attr;
+     }
+   
+     ::mlir::Attribute removeFastAttr() {
+         auto attr = getProperties().fast;
+         getProperties().fast = {};
+         return attr;
+     }
+   
+     ::mlir::Attribute removeKeepaliveAttr() {
+         auto attr = getProperties().keepalive;
+         getProperties().keepalive = {};
+         return attr;
+     }
+   
+     ::mlir::Attribute removeTimeoutAttr() {
+         auto attr = getProperties().timeout;
+         getProperties().timeout = {};
+         return attr;
+     }
+   
+     ::mlir::Attribute removeBuildTypeAttr() {
+         auto attr = getProperties().build_type;
+         getProperties().build_type = {};
+         return attr;
+     }
+   
+     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::mlir::StringAttr sym_name, /*optional*/::mlir::StringAttr platform, /*optional*/::mlir::BoolAttr fast, /*optional*/::mlir::BoolAttr keepalive, /*optional*/::mlir::IntegerAttr timeout, /*optional*/::mlir::StringAttr build_type);
+     static DeploymentOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::StringAttr sym_name, /*optional*/::mlir::StringAttr platform, /*optional*/::mlir::BoolAttr fast, /*optional*/::mlir::BoolAttr keepalive, /*optional*/::mlir::IntegerAttr timeout, /*optional*/::mlir::StringAttr build_type);
+     static DeploymentOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::StringAttr sym_name, /*optional*/::mlir::StringAttr platform, /*optional*/::mlir::BoolAttr fast, /*optional*/::mlir::BoolAttr keepalive, /*optional*/::mlir::IntegerAttr timeout, /*optional*/::mlir::StringAttr build_type);
+     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::mlir::TypeRange resultTypes, ::mlir::StringAttr sym_name, /*optional*/::mlir::StringAttr platform, /*optional*/::mlir::BoolAttr fast, /*optional*/::mlir::BoolAttr keepalive, /*optional*/::mlir::IntegerAttr timeout, /*optional*/::mlir::StringAttr build_type);
+     static DeploymentOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::TypeRange resultTypes, ::mlir::StringAttr sym_name, /*optional*/::mlir::StringAttr platform, /*optional*/::mlir::BoolAttr fast, /*optional*/::mlir::BoolAttr keepalive, /*optional*/::mlir::IntegerAttr timeout, /*optional*/::mlir::StringAttr build_type);
+     static DeploymentOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::TypeRange resultTypes, ::mlir::StringAttr sym_name, /*optional*/::mlir::StringAttr platform, /*optional*/::mlir::BoolAttr fast, /*optional*/::mlir::BoolAttr keepalive, /*optional*/::mlir::IntegerAttr timeout, /*optional*/::mlir::StringAttr build_type);
+     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::llvm::StringRef sym_name, /*optional*/::mlir::StringAttr platform, /*optional*/::mlir::BoolAttr fast, /*optional*/::mlir::BoolAttr keepalive, /*optional*/::mlir::IntegerAttr timeout, /*optional*/::mlir::StringAttr build_type);
+     static DeploymentOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::llvm::StringRef sym_name, /*optional*/::mlir::StringAttr platform, /*optional*/::mlir::BoolAttr fast, /*optional*/::mlir::BoolAttr keepalive, /*optional*/::mlir::IntegerAttr timeout, /*optional*/::mlir::StringAttr build_type);
+     static DeploymentOp create(::mlir::ImplicitLocOpBuilder &builder, ::llvm::StringRef sym_name, /*optional*/::mlir::StringAttr platform, /*optional*/::mlir::BoolAttr fast, /*optional*/::mlir::BoolAttr keepalive, /*optional*/::mlir::IntegerAttr timeout, /*optional*/::mlir::StringAttr build_type);
+     static void build(::mlir::OpBuilder &odsBuilder, ::mlir::OperationState &odsState, ::mlir::TypeRange resultTypes, ::llvm::StringRef sym_name, /*optional*/::mlir::StringAttr platform, /*optional*/::mlir::BoolAttr fast, /*optional*/::mlir::BoolAttr keepalive, /*optional*/::mlir::IntegerAttr timeout, /*optional*/::mlir::StringAttr build_type);
+     static DeploymentOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::TypeRange resultTypes, ::llvm::StringRef sym_name, /*optional*/::mlir::StringAttr platform, /*optional*/::mlir::BoolAttr fast, /*optional*/::mlir::BoolAttr keepalive, /*optional*/::mlir::IntegerAttr timeout, /*optional*/::mlir::StringAttr build_type);
+     static DeploymentOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::TypeRange resultTypes, ::llvm::StringRef sym_name, /*optional*/::mlir::StringAttr platform, /*optional*/::mlir::BoolAttr fast, /*optional*/::mlir::BoolAttr keepalive, /*optional*/::mlir::IntegerAttr timeout, /*optional*/::mlir::StringAttr build_type);
      static void build(::mlir::OpBuilder &, ::mlir::OperationState &odsState, ::mlir::TypeRange resultTypes, ::mlir::ValueRange operands, ::llvm::ArrayRef<::mlir::NamedAttribute> attributes = {});
      static DeploymentOp create(::mlir::OpBuilder &builder, ::mlir::Location location, ::mlir::TypeRange resultTypes, ::mlir::ValueRange operands, ::llvm::ArrayRef<::mlir::NamedAttribute> attributes = {});
      static DeploymentOp create(::mlir::ImplicitLocOpBuilder &builder, ::mlir::TypeRange resultTypes, ::mlir::ValueRange operands, ::llvm::ArrayRef<::mlir::NamedAttribute> attributes = {});
@@ -1465,7 +1752,7 @@ Program Listing for File RFlowOps.h.inc
      }
    
      static ::mlir::StringAttr getAttributeNameForIndex(::mlir::OperationName name, unsigned index) {
-       assert(index < 1 && "invalid attribute index");
+       assert(index < 6 && "invalid attribute index");
        assert(name.getStringRef() == getOperationName() && "invalid operation name");
        assert(name.isRegistered() && "Operation isn't registered, missing a "
              "dependent dialect loading?");

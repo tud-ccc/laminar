@@ -195,13 +195,12 @@ Program Listing for File RFlowOps.cpp
                mlir::SymbolTable::getSymbolAttrName(),
                result.attributes))
            return failure();
-   
+       
+       if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
+           return failure();
        auto* body = result.addRegion();
        if (parser.parseRegion(*body, {})) return failure();
        if (body->empty()) body->emplaceBlock();
-   
-       if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
-           return failure();
    
        return success();
    }
@@ -209,10 +208,10 @@ Program Listing for File RFlowOps.cpp
    void DeploymentOp::print(OpAsmPrinter &p)
    {
        p << " @" << getSymName();
-       p << " ";
-       p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
        SmallVector<StringRef> elidedAttrs = {"sym_name"};
        p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
+       p << " ";
+       p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
    }
    
    LogicalResult DeploymentOp::verify()
@@ -1071,7 +1070,7 @@ Program Listing for File RFlowOps.cpp
        }
    
        // Parse optional attributes
-       if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
+       if (parser.parseOptionalAttrDict(result.attributes))
            return failure();
    
        // Parse `: !rflow.action`
@@ -1088,8 +1087,8 @@ Program Listing for File RFlowOps.cpp
        p << " @" << getSymName();
        p << " " << getKind();
        if (auto minDelay = getMinDelay()) p << " min_delay = " << *minDelay;
-       SmallVector<StringRef> elidedAttrs = {"kind", "payload_type", "min_delay"};
-       p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
+       SmallVector<StringRef> elidedAttrs = {"sym_name", "kind", "payload_type", "min_delay"};
+       p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
        p << " : " << getResult().getType();
    }
    
