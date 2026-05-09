@@ -1,5 +1,19 @@
 # TODO List
 
+## 07.05. UPDATE
+
+- Properties:
+  docs: http://micro-lf.org/documentation/annotations/
+  deployment: fast, keepalive
+  fed instancation: platform, logging, clock_sync, interface_x, joining_policy
+  connect: @link, maxwait
+  action: max_pending_events
+  delayed connections: @buffer
+
+- code generation:
+  IR should provide analysis functions like counting number of downstreams, upstreams, oberservers, triggers, sources, ...
+  Modular code-gen based on inherited classes.
+
 ## 06.05 UPDATE
 - Add max_pending_events and min_spacing to ActionOp 
    ```mlir
