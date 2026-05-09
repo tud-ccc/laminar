@@ -11,6 +11,7 @@ Subdirectories
 --------------
 
 - :ref:`dir_lib_Dialect`
+- :ref:`dir_lib_rflow_code_generator`
 - :ref:`dir_lib_Target`
 
 

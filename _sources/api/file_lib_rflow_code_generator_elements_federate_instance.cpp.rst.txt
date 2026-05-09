@@ -1,0 +1,32 @@
+
+.. _file_lib_rflow_code_generator_elements_federate_instance.cpp:
+
+File federate_instance.cpp
+==========================
+
+|exhale_lsh| :ref:`Parent directory <dir_lib_rflow_code_generator_elements>` (``lib/rflow_code_generator/elements``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``lib/rflow_code_generator/elements/federate_instance.cpp``)
+------------------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_lib_rflow_code_generator_elements_federate_instance.cpp.rst
+
+
+
+
+
+
+
+
+

@@ -71,6 +71,16 @@ Directories
 .. toctree::
    :maxdepth: 5
 
+   dir_lib_rflow_code_generator.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   dir_lib_rflow_code_generator_elements.rst
+
+.. toctree::
+   :maxdepth: 5
+
    dir_lib_Target.rst
 
 .. toctree::
@@ -96,6 +106,11 @@ Files
    :maxdepth: 5
 
    file_lib_Target_DumpReactors_DumpReactors.cpp.rst
+
+.. toctree::
+   :maxdepth: 5
+
+   file_lib_rflow_code_generator_elements_federate_instance.cpp.rst
 
 .. toctree::
    :maxdepth: 5

@@ -1,0 +1,21 @@
+.. _dir_lib_rflow_code_generator_elements:
+
+
+Directory elements
+==================
+
+
+|exhale_lsh| :ref:`Parent directory <dir_lib_rflow_code_generator>` (``lib/rflow_code_generator``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+*Directory path:* ``lib/rflow_code_generator/elements``
+
+
+Files
+-----
+
+- :ref:`file_lib_rflow_code_generator_elements_federate_instance.cpp`
+
+
