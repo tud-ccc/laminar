@@ -9,7 +9,7 @@ rflow.reactor @Sensor outputs(%out: !rflow.output<i32>) {
     %boot  = rflow.startup          : !rflow.trigger
     %bye   = rflow.shutdown         : !rflow.trigger
     %count = rflow.state @count: i32 = 0
-    %alert = rflow.action @alert logical   : !rflow.action
+    %alert = rflow.action @alert logical {max_pending_events = 20, min_spacing = 1000} : !rflow.action
 
     // startup: initialise state
     rflow.reaction @on_boot(%boot: !rflow.trigger) {
@@ -71,9 +71,9 @@ rflow.reactor @Monitor inputs(%in: !rflow.input<i32>) outputs(%forwarded: !rflow
     }
 }
 
-rflow.deployment @Main {
-    rflow.instance @Sensor  as @sensor
-    rflow.instance @Monitor as @monitor
-    rflow.connect @sensor output(0) -> @monitor input(0) : i32
+rflow.deployment @Main attributes {platform = "NATIVE", fast = true, build_type = "RELEASE"} {
+    rflow.instance @Sensor  as @sensor {platform = "PICO", logging = "INFO"}
+    rflow.instance @Monitor as @monitor {platform = "RIOT", joining_policy = "TIMER_ALIGNED"}
+    rflow.connect @sensor output(0) -> @monitor input(0) : i32 {buffer = 10, maxwait = 100000000}
     rflow.connect @sensor output(0) -> @monitor input(0) : i32 after = 500000000
 }

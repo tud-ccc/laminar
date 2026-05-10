@@ -157,7 +157,15 @@ def RFlow_InstanceOp : RFlow_Op<"instance", [
 
     let arguments = (ins
         FlatSymbolRefAttr:$reactor_type,
-        SymbolNameAttr:$sym_name
+        SymbolNameAttr:$sym_name,
+        OptionalAttr<StrAttr>:$platform,
+        OptionalAttr<StrAttr>:$logging,
+        OptionalAttr<StrAttr>:$joining_policy,
+        OptionalAttr<StrAttr>:$interface_tcp,
+        OptionalAttr<StrAttr>:$interface_uart,
+        OptionalAttr<StrAttr>:$interface_coap,
+        OptionalAttr<I64Attr>:$interface_s4noc,
+        OptionalAttr<StrAttr>:$interface_custom
     );
 
     let hasCustomAssemblyFormat = 1;
@@ -253,7 +261,11 @@ def RFlow_ConnectOp : RFlow_Op<"connect", []> {
         FlatSymbolRefAttr:$dest_instance,
         I64Attr:$dest_port,
         TypeAttr:$port_type,
-        OptionalAttr<I64Attr>:$after
+        OptionalAttr<I64Attr>:$after,
+        OptionalAttr<I64Attr>:$buffer,
+        OptionalAttr<I64Attr>:$maxwait,
+        OptionalAttr<StrAttr>:$link_left,
+        OptionalAttr<StrAttr>:$link_right
     );
 
     let hasCustomAssemblyFormat = 1;

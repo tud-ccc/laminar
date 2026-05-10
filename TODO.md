@@ -1,4 +1,15 @@
 # TODO List
+## 10.05 UPDATE
+- Add `buffer`, `maxwait`, `link_left`, `link_right` to `ConnectOp`
+```mlir
+  rflow.connect @ping output(0) -> @pong input(0) : i64 {buffer = 10, maxwait = 100000000}
+```
+
+- Add `platform`, `logging`, `joining_policy`, `interface_tcp/uart/coap/s4noc/custom` to `InstanceOp`
+```mlir
+  rflow.instance @Ping as @ping {platform = "PICO", logging = "INFO"}
+  rflow.instance @Pong as @pong {platform = "RIOT", joining_policy = "TIMER_ALIGNED"}
+```
 
 ## 07.05. UPDATE
 

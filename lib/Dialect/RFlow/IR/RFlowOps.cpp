@@ -271,7 +271,7 @@ ParseResult InstanceOp::parse(OpAsmParser &parser, OperationState &result)
         return failure();
 
     // Parse optional attributes
-    if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
+    if (parser.parseOptionalAttrDict(result.attributes))
         return failure();
 
     return success();
@@ -285,7 +285,7 @@ void InstanceOp::print(OpAsmPrinter &p)
     p << " as @" << getSymName();
 
     SmallVector<StringRef> elidedAttrs = {"sym_name", "reactor_type"};
-    p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
+    p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
 }
 
 //===----------------------------------------------------------------------===//
@@ -299,8 +299,40 @@ void InstanceOp::print(OpAsmPrinter &p)
 /// @return Success if the reactor type is valid, failure otherwise.
 LogicalResult InstanceOp::verify()
 {
-    // Basic verification - reactor type must be a valid symbol reference
-    if (getReactorType().empty()) return emitOpError("requires a reactor type");
+    if (getReactorType().empty())
+        return emitOpError("requires a reactor type");
+
+    // Validate platform
+    if (auto platform = getPlatform()) {
+        static const llvm::SmallVector<llvm::StringRef> validPlatforms = {
+            "NATIVE", "PICO", "ZEPHYR", "RIOT", "FLEXPRET",
+            "PATMOS", "ESP-IDF", "FREERTOS"};
+        if (!llvm::is_contained(validPlatforms, *platform))
+            return emitOpError("invalid platform '")
+                   << *platform
+                   << "'; expected one of: NATIVE, PICO, ZEPHYR, RIOT, "
+                      "FLEXPRET, PATMOS, ESP-IDF, FREERTOS";
+    }
+
+    // Validate logging
+    if (auto logging = getLogging()) {
+        static const llvm::SmallVector<llvm::StringRef> validLevels = {
+            "ERROR", "WARN", "INFO", "DEBUG"};
+        if (!llvm::is_contained(validLevels, *logging))
+            return emitOpError("invalid logging level '")
+                   << *logging
+                   << "'; expected one of: ERROR, WARN, INFO, DEBUG";
+    }
+
+    // Validate joining_policy
+    if (auto policy = getJoiningPolicy()) {
+        static const llvm::SmallVector<llvm::StringRef> validPolicies = {
+            "TIMER_ALIGNED", "IMMEDIATELY"};
+        if (!llvm::is_contained(validPolicies, *policy))
+            return emitOpError("invalid joining_policy '")
+                   << *policy
+                   << "'; expected one of: TIMER_ALIGNED, IMMEDIATELY";
+    }
 
     return success();
 }
@@ -624,7 +656,7 @@ ParseResult ConnectOp::parse(OpAsmParser &parser, OperationState &result)
             parser.getBuilder().getI64IntegerAttr(after));
     }
 
-    if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
+    if (parser.parseOptionalAttrDict(result.attributes))
         return failure();
 
     return success();
@@ -646,7 +678,7 @@ void ConnectOp::print(OpAsmPrinter &p)
         "source_instance", "source_port",
         "dest_instance", "dest_port",
         "port_type", "after"};
-    p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
+    p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
 }
 
 //===----------------------------------------------------------------------===//
@@ -669,6 +701,22 @@ LogicalResult ConnectOp::verify()
         if (after < 0)
             return emitOpError("delay 'after' cannot be negative, got ")
                    << after;
+    }
+
+    // Check buffer is positive
+    if (getBuffer()) {
+        int64_t buffer = static_cast<int64_t>(*getBuffer());
+        if (buffer <= 0)
+            return emitOpError("'buffer' must be a positive integer, got ")
+                   << buffer;
+    }
+
+    // Check maxwait is non-negative
+    if (getMaxwait()) {
+        int64_t maxwait = static_cast<int64_t>(*getMaxwait());
+        if (maxwait < 0)
+            return emitOpError("'maxwait' cannot be negative, got ")
+                   << maxwait;
     }
 
     auto moduleOp = getOperation()->getParentOfType<mlir::ModuleOp>();
