@@ -232,6 +232,10 @@ Effects: <span class="sb">`MemoryEffects::Effect{}`</span>
 &lt;tr&gt;&lt;td&gt;&lt;code&gt;dest_port&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::IntegerAttr&lt;/td&gt;&lt;td&gt;64-bit signless integer attribute&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;&lt;code&gt;port_type&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::TypeAttr&lt;/td&gt;&lt;td&gt;any type attribute&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;&lt;code&gt;after&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::IntegerAttr&lt;/td&gt;&lt;td&gt;64-bit signless integer attribute&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;buffer&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::IntegerAttr&lt;/td&gt;&lt;td&gt;64-bit signless integer attribute&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;maxwait&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::IntegerAttr&lt;/td&gt;&lt;td&gt;64-bit signless integer attribute&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;link_left&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::StringAttr&lt;/td&gt;&lt;td&gt;string attribute&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;link_right&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::StringAttr&lt;/td&gt;&lt;td&gt;string attribute&lt;/td&gt;&lt;/tr&gt;
 &lt;/table&gt;
 
 
@@ -324,6 +328,14 @@ Traits: <span class="sb">`HasParent&lt;ReactorOp, DeploymentOp&gt;`</span>
 &lt;tr&gt;&lt;th&gt;Attribute&lt;/th&gt;&lt;th&gt;MLIR Type&lt;/th&gt;&lt;th&gt;Description&lt;/th&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;&lt;code&gt;reactor_type&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::FlatSymbolRefAttr&lt;/td&gt;&lt;td&gt;flat symbol reference attribute&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;&lt;code&gt;sym_name&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::StringAttr&lt;/td&gt;&lt;td&gt;string attribute&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;platform&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::StringAttr&lt;/td&gt;&lt;td&gt;string attribute&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;logging&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::StringAttr&lt;/td&gt;&lt;td&gt;string attribute&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;joining_policy&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::StringAttr&lt;/td&gt;&lt;td&gt;string attribute&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;interface_tcp&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::StringAttr&lt;/td&gt;&lt;td&gt;string attribute&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;interface_uart&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::StringAttr&lt;/td&gt;&lt;td&gt;string attribute&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;interface_coap&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::StringAttr&lt;/td&gt;&lt;td&gt;string attribute&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;interface_s4noc&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::IntegerAttr&lt;/td&gt;&lt;td&gt;64-bit signless integer attribute&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;interface_custom&lt;/code&gt;&lt;/td&gt;&lt;td&gt;::mlir::StringAttr&lt;/td&gt;&lt;td&gt;string attribute&lt;/td&gt;&lt;/tr&gt;
 &lt;/table&gt;
 
 

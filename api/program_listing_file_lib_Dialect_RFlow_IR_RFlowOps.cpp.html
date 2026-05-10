@@ -339,7 +339,7 @@
 <span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">failure</span><span class="p">();</span>
 
 <span class="w">    </span><span class="c1">// Parse optional attributes</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseOptionalAttrDictWithKeyword</span><span class="p">(</span><span class="n">result</span><span class="p">.</span><span class="n">attributes</span><span class="p">))</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseOptionalAttrDict</span><span class="p">(</span><span class="n">result</span><span class="p">.</span><span class="n">attributes</span><span class="p">))</span>
 <span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">failure</span><span class="p">();</span>
 
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">success</span><span class="p">();</span>
@@ -351,7 +351,7 @@
 <span class="w">    </span><span class="n">p</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">&quot; as @&quot;</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">getSymName</span><span class="p">();</span>
 
 <span class="w">    </span><span class="n">SmallVector</span><span class="o">&lt;</span><span class="n">StringRef</span><span class="o">&gt;</span><span class="w"> </span><span class="n">elidedAttrs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="s">&quot;sym_name&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;reactor_type&quot;</span><span class="p">};</span>
-<span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">printOptionalAttrDictWithKeyword</span><span class="p">((</span><span class="o">*</span><span class="k">this</span><span class="p">)</span><span class="o">-&gt;</span><span class="n">getAttrs</span><span class="p">(),</span><span class="w"> </span><span class="n">elidedAttrs</span><span class="p">);</span>
+<span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">printOptionalAttrDict</span><span class="p">((</span><span class="o">*</span><span class="k">this</span><span class="p">)</span><span class="o">-&gt;</span><span class="n">getAttrs</span><span class="p">(),</span><span class="w"> </span><span class="n">elidedAttrs</span><span class="p">);</span>
 <span class="p">}</span>
 
 <span class="c1">//===----------------------------------------------------------------------===//</span>
@@ -363,8 +363,40 @@
 
 <span class="n">LogicalResult</span><span class="w"> </span><span class="nf">InstanceOp::verify</span><span class="p">()</span>
 <span class="p">{</span>
-<span class="w">    </span><span class="c1">// Basic verification - reactor type must be a valid symbol reference</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">getReactorType</span><span class="p">().</span><span class="n">empty</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">emitOpError</span><span class="p">(</span><span class="s">&quot;requires a reactor type&quot;</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">getReactorType</span><span class="p">().</span><span class="n">empty</span><span class="p">())</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">emitOpError</span><span class="p">(</span><span class="s">&quot;requires a reactor type&quot;</span><span class="p">);</span>
+
+<span class="w">    </span><span class="c1">// Validate platform</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">platform</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">getPlatform</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">static</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">llvm</span><span class="o">::</span><span class="n">SmallVector</span><span class="o">&lt;</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="o">&gt;</span><span class="w"> </span><span class="n">validPlatforms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="s">&quot;NATIVE&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;PICO&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;ZEPHYR&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;RIOT&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;FLEXPRET&quot;</span><span class="p">,</span>
+<span class="w">            </span><span class="s">&quot;PATMOS&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;ESP-IDF&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;FREERTOS&quot;</span><span class="p">};</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">llvm</span><span class="o">::</span><span class="n">is_contained</span><span class="p">(</span><span class="n">validPlatforms</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">platform</span><span class="p">))</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">emitOpError</span><span class="p">(</span><span class="s">&quot;invalid platform &#39;&quot;</span><span class="p">)</span>
+<span class="w">                   </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="o">*</span><span class="n">platform</span>
+<span class="w">                   </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">&quot;&#39;; expected one of: NATIVE, PICO, ZEPHYR, RIOT, &quot;</span>
+<span class="w">                      </span><span class="s">&quot;FLEXPRET, PATMOS, ESP-IDF, FREERTOS&quot;</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// Validate logging</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">logging</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">getLogging</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">static</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">llvm</span><span class="o">::</span><span class="n">SmallVector</span><span class="o">&lt;</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="o">&gt;</span><span class="w"> </span><span class="n">validLevels</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="s">&quot;ERROR&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;WARN&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;INFO&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;DEBUG&quot;</span><span class="p">};</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">llvm</span><span class="o">::</span><span class="n">is_contained</span><span class="p">(</span><span class="n">validLevels</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">logging</span><span class="p">))</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">emitOpError</span><span class="p">(</span><span class="s">&quot;invalid logging level &#39;&quot;</span><span class="p">)</span>
+<span class="w">                   </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="o">*</span><span class="n">logging</span>
+<span class="w">                   </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">&quot;&#39;; expected one of: ERROR, WARN, INFO, DEBUG&quot;</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// Validate joining_policy</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">policy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">getJoiningPolicy</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">static</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">llvm</span><span class="o">::</span><span class="n">SmallVector</span><span class="o">&lt;</span><span class="n">llvm</span><span class="o">::</span><span class="n">StringRef</span><span class="o">&gt;</span><span class="w"> </span><span class="n">validPolicies</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="s">&quot;TIMER_ALIGNED&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;IMMEDIATELY&quot;</span><span class="p">};</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">llvm</span><span class="o">::</span><span class="n">is_contained</span><span class="p">(</span><span class="n">validPolicies</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">policy</span><span class="p">))</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">emitOpError</span><span class="p">(</span><span class="s">&quot;invalid joining_policy &#39;&quot;</span><span class="p">)</span>
+<span class="w">                   </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="o">*</span><span class="n">policy</span>
+<span class="w">                   </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">&quot;&#39;; expected one of: TIMER_ALIGNED, IMMEDIATELY&quot;</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
 
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">success</span><span class="p">();</span>
 <span class="p">}</span>
@@ -666,7 +698,7 @@
 <span class="w">            </span><span class="n">parser</span><span class="p">.</span><span class="n">getBuilder</span><span class="p">().</span><span class="n">getI64IntegerAttr</span><span class="p">(</span><span class="n">after</span><span class="p">));</span>
 <span class="w">    </span><span class="p">}</span>
 
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseOptionalAttrDictWithKeyword</span><span class="p">(</span><span class="n">result</span><span class="p">.</span><span class="n">attributes</span><span class="p">))</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">parser</span><span class="p">.</span><span class="n">parseOptionalAttrDict</span><span class="p">(</span><span class="n">result</span><span class="p">.</span><span class="n">attributes</span><span class="p">))</span>
 <span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">failure</span><span class="p">();</span>
 
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">success</span><span class="p">();</span>
@@ -686,7 +718,7 @@
 <span class="w">        </span><span class="s">&quot;source_instance&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;source_port&quot;</span><span class="p">,</span>
 <span class="w">        </span><span class="s">&quot;dest_instance&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;dest_port&quot;</span><span class="p">,</span>
 <span class="w">        </span><span class="s">&quot;port_type&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;after&quot;</span><span class="p">};</span>
-<span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">printOptionalAttrDictWithKeyword</span><span class="p">((</span><span class="o">*</span><span class="k">this</span><span class="p">)</span><span class="o">-&gt;</span><span class="n">getAttrs</span><span class="p">(),</span><span class="w"> </span><span class="n">elidedAttrs</span><span class="p">);</span>
+<span class="w">    </span><span class="n">p</span><span class="p">.</span><span class="n">printOptionalAttrDict</span><span class="p">((</span><span class="o">*</span><span class="k">this</span><span class="p">)</span><span class="o">-&gt;</span><span class="n">getAttrs</span><span class="p">(),</span><span class="w"> </span><span class="n">elidedAttrs</span><span class="p">);</span>
 <span class="p">}</span>
 
 <span class="c1">//===----------------------------------------------------------------------===//</span>
@@ -705,6 +737,22 @@
 <span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">after</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
 <span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">emitOpError</span><span class="p">(</span><span class="s">&quot;delay &#39;after&#39; cannot be negative, got &quot;</span><span class="p">)</span>
 <span class="w">                   </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">after</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// Check buffer is positive</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">getBuffer</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">buffer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int64_t</span><span class="o">&gt;</span><span class="p">(</span><span class="o">*</span><span class="n">getBuffer</span><span class="p">());</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">buffer</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">emitOpError</span><span class="p">(</span><span class="s">&quot;&#39;buffer&#39; must be a positive integer, got &quot;</span><span class="p">)</span>
+<span class="w">                   </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">buffer</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// Check maxwait is non-negative</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">getMaxwait</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">maxwait</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int64_t</span><span class="o">&gt;</span><span class="p">(</span><span class="o">*</span><span class="n">getMaxwait</span><span class="p">());</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">maxwait</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">emitOpError</span><span class="p">(</span><span class="s">&quot;&#39;maxwait&#39; cannot be negative, got &quot;</span><span class="p">)</span>
+<span class="w">                   </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">maxwait</span><span class="p">;</span>
 <span class="w">    </span><span class="p">}</span>
 
 <span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">moduleOp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">getOperation</span><span class="p">()</span><span class="o">-&gt;</span><span class="n">getParentOfType</span><span class="o">&lt;</span><span class="n">mlir</span><span class="o">::</span><span class="n">ModuleOp</span><span class="o">&gt;</span><span class="p">();</span>
