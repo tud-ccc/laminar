@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1_1analysis_1a90bc89064eb898fc811bcb52f3bfc5da:
+
+Function mlir::rflow::analysis::countInputEffects
+=================================================
+
+- Defined in :ref:`file_lib_rflow_code_generator_elements_federate_instance.cpp`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::analysis::countInputEffects(mlir::Value, ReactorOp)
+   :project: rflow-mlir

@@ -60,6 +60,10 @@ Functions
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1_1analysis_1a607c150b3b2a66d5592c4c27fed273be`
 
+- :ref:`exhale_function_namespacemlir_1_1rflow_1_1analysis_1a90bc89064eb898fc811bcb52f3bfc5da`
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1_1analysis_1a4450b234c0ecafc764a842c17f2744f9`
+
 - :ref:`exhale_function_namespacemlir_1_1rflow_1_1analysis_1a71ff57e67a11d33eca0d2e676009cd0a`
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1_1analysis_1adc846214eaf6191b5b6b4f84cf78646a`

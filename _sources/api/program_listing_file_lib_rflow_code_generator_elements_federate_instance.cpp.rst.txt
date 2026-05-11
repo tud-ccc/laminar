@@ -21,6 +21,22 @@ Program Listing for File federate_instance.cpp
    namespace rflow {
    namespace analysis {
    
+   unsigned countInputEffects(mlir::Value inputPort, ReactorOp reactor)
+   {
+       unsigned count = 0;
+       for (auto &op : reactor.getBody().front()) {
+           auto reaction = dyn_cast<ReactionOp>(&op);
+           if (!reaction) continue;
+           for (auto operand : reaction.getOperands()) {
+               if (operand == inputPort && isa<InputType>(operand.getType())) {
+                   count++;
+                   break;
+               }
+           }
+       }
+       return count;
+   }
+   
    unsigned countTriggers(ReactionOp reaction)
    {
        unsigned count = 0;
@@ -81,6 +97,22 @@ Program Listing for File federate_instance.cpp
            if (!conn) continue;
            // Check if this connection points to the given reactor type at portIdx
            if (static_cast<unsigned>(conn.getDestPort()) == portIdx) count++;
+       }
+       return count;
+   }
+   
+   unsigned countOutputSources(mlir::Value outputPort, ReactorOp reactor)
+   {
+       unsigned count = 0;
+       for (auto &op : reactor.getBody().front()) {
+           auto outputOp = dyn_cast<OutputOp>(&op);
+           if (!outputOp) continue;
+           if (outputOp.getPort() == outputPort) {
+               // Check if the value written to this port comes from a reaction
+               auto val = outputOp.getValue();
+               if (val.getDefiningOp() && isa<ReactionOp>(val.getDefiningOp()))
+                   count++;
+           }
        }
        return count;
    }

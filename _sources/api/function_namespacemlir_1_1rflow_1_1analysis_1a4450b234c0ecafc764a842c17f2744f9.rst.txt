@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1_1analysis_1a4450b234c0ecafc764a842c17f2744f9:
+
+Function mlir::rflow::analysis::countOutputSources
+==================================================
+
+- Defined in :ref:`file_lib_rflow_code_generator_elements_federate_instance.cpp`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::analysis::countOutputSources(mlir::Value, ReactorOp)
+   :project: rflow-mlir
