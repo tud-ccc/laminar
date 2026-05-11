@@ -12,6 +12,12 @@ namespace mlir {
 namespace rflow {
 namespace analysis {
 
+/// @brief Count how many reactions are triggered by a given input port value.
+/// @param inputPort The SSA value representing the input port.
+/// @param reactor The enclosing reactor to search within.
+/// @return Number of reactions that have this input port as a trigger operand.
+unsigned countInputEffects(mlir::Value inputPort, ReactorOp reactor);
+
 /// @brief Count the number of trigger operands in a reaction.
 ///        Triggers are inputs, timers, actions, or builtin triggers.
 /// @param reaction The reaction to analyze.
@@ -43,6 +49,11 @@ unsigned countDownstreams(mlir::Value value, ReactorOp reactor);
 /// @return Number of upstream connections.
 unsigned countUpstreams(unsigned portIdx, ReactorOp reactor,
                         DeploymentOp deployment);
+/// @brief Count how many reactions write to a given output port value.
+/// @param outputPort The SSA value representing the output port.
+/// @param reactor The enclosing reactor to search within.
+/// @return Number of reactions that have this output port as a source.
+unsigned countOutputSources(mlir::Value outputPort, ReactorOp reactor);
 
 } // namespace analysis
 } // namespace rflow

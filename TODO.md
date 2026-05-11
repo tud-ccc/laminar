@@ -1,4 +1,10 @@
 # TODO List
+## 11.05 UPDATE
+ - Link RFlowCodeGen into RFlowTargetReactorUC (used via rflow-translate --emit-reactor-uc)"
+ - Add lib/rflow_code_generator with analysis functions (countTriggers,    countSources, countEffects, countDownstreams, countUpstreams)
+ - Add countInputEffects and countOutputSources to RFlowCodeGen
+ - All values now correctly computed from IR analysis: Values now derived from IR structure instead of being hardcoded
+
 ## 10.05 UPDATE
 - Add `buffer`, `maxwait`, `link_left`, `link_right` to `ConnectOp`
 ```mlir
@@ -11,7 +17,7 @@
   rflow.instance @Pong as @pong {platform = "RIOT", joining_policy = "TIMER_ALIGNED"}
 ```
 
-## 07.05. UPDATE
+## 07.05 
 
 - Properties:
   docs: http://micro-lf.org/documentation/annotations/

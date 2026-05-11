@@ -96,15 +96,19 @@ static void emitReactorHeader(ReactorOp reactor, llvm::raw_ostream &os)
     for (unsigned i = 0; i < inputTypes.size(); ++i) {
         auto portName = mlir::cast<StringAttr>(inputNames[i]).getValue();
         auto elemType = toCType(inputTypes[i]);
+        auto inputVal = reactor.getBody().getArgument(i);
+        unsigned effects = analysis::countInputEffects(inputVal, reactor);
         os << "LF_DEFINE_INPUT_STRUCT(" << name << ", " << portName
-           << ", 1, 0, " << elemType << ", 0);\n";
+           << ", " << effects << ", 0, " << elemType << ", 0);\n";
     }
     // Output port structs
     for (unsigned i = 0; i < outputTypes.size(); ++i) {
         auto portName = mlir::cast<StringAttr>(outputNames[i]).getValue();
         auto elemType = toCType(outputTypes[i]);
+        auto outputVal = reactor.getBody().getArgument(inputTypes.size() + i);
+        unsigned sources = analysis::countOutputSources(outputVal, reactor);
         os << "LF_DEFINE_OUTPUT_STRUCT(" << name << ", " << portName
-           << ", 1, " << elemType << ");\n";
+           << ", " << sources << ", " << elemType << ");\n";
     }
     os << "\n";
 
