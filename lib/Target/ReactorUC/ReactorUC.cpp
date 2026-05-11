@@ -5,6 +5,7 @@
 #include "rflow-mlir/Target/ReactorUC/ReactorUC.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
+#include "rflow-code-gen/elements/federate_instance.hpp"
 #include "mlir/IR/BuiltinOps.h"
 #include "llvm/Support/raw_ostream.h"
 
@@ -64,13 +65,8 @@ static void emitReactorHeader(ReactorOp reactor, llvm::raw_ostream &os)
     // Count triggers per reaction (operands that are timer/action/trigger)
     os << "// Reaction structs\n";
     for (unsigned i = 0; i < reactions.size(); ++i) {
-        int numTriggers = 0;
-        for (auto operand : reactions[i].getOperands()) {
-            auto t = operand.getType();
-            if (isa<TimerType, TriggerType, ActionType>(t)) numTriggers++;
-        }
         os << "LF_DEFINE_REACTION_STRUCT(" << name << ", reaction" << i
-           << ", " << numTriggers << ");\n";
+           << ", " << analysis::countSources(reactions[i]) << ");\n";
     }
     os << "\n";
 

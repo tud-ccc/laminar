@@ -5,4 +5,49 @@
 #ifndef RFLOW_MLIR_FEDERATE_INSTANCE_HPP
 #define RFLOW_MLIR_FEDERATE_INSTANCE_HPP
 
+#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
+#include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
+
+namespace mlir {
+namespace rflow {
+namespace analysis {
+
+/// @brief Count the number of trigger operands in a reaction.
+///        Triggers are inputs, timers, actions, or builtin triggers.
+/// @param reaction The reaction to analyze.
+/// @return Number of trigger operands.
+unsigned countTriggers(ReactionOp reaction);
+
+/// @brief Count the number of source operands in a reaction.
+///        Sources are outputs that the reaction writes to.
+/// @param reaction The reaction to analyze.
+/// @return Number of source operands.
+unsigned countSources(ReactionOp reaction);
+
+/// @brief Count the number of effect operands in a reaction.
+///        Effects are inputs that trigger the reaction.
+/// @param reaction The reaction to analyze.
+/// @return Number of effect operands.
+unsigned countEffects(ReactionOp reaction);
+
+/// @brief Count how many reactions in a reactor are triggered by a given value.
+/// @param value The SSA value (port, timer, action, etc.) to check.
+/// @param reactor The enclosing reactor.
+/// @return Number of reactions triggered by this value.
+unsigned countDownstreams(mlir::Value value, ReactorOp reactor);
+
+/// @brief Count how many connections point to a given input port index.
+/// @param portIdx The input port index.
+/// @param reactor The reactor type.
+/// @param deployment The deployment containing the connections.
+/// @return Number of upstream connections.
+unsigned countUpstreams(unsigned portIdx, ReactorOp reactor,
+                        DeploymentOp deployment);
+
+} // namespace analysis
+} // namespace rflow
+} // namespace mlir
+
+
+
 #endif // RFLOW_MLIR_FEDERATE_INSTANCE_HPP
