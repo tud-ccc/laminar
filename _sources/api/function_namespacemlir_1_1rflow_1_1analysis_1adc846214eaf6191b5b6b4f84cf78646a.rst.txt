@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1_1analysis_1adc846214eaf6191b5b6b4f84cf78646a:
+
+Function mlir::rflow::analysis::countTriggers
+=============================================
+
+- Defined in :ref:`file_lib_rflow_code_generator_elements_federate_instance.cpp`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::analysis::countTriggers(ReactionOp)
+   :project: rflow-mlir

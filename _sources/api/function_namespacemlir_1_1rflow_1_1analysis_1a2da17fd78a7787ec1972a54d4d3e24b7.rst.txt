@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1_1analysis_1a2da17fd78a7787ec1972a54d4d3e24b7:
+
+Function mlir::rflow::analysis::countUpstreams
+==============================================
+
+- Defined in :ref:`file_lib_rflow_code_generator_elements_federate_instance.cpp`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::analysis::countUpstreams(unsigned, ReactorOp, DeploymentOp)
+   :project: rflow-mlir

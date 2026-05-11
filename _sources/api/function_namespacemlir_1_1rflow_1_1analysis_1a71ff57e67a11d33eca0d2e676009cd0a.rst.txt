@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1_1analysis_1a71ff57e67a11d33eca0d2e676009cd0a:
+
+Function mlir::rflow::analysis::countSources
+============================================
+
+- Defined in :ref:`file_lib_rflow_code_generator_elements_federate_instance.cpp`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::analysis::countSources(ReactionOp)
+   :project: rflow-mlir

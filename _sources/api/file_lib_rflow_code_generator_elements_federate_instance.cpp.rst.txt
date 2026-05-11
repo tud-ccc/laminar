@@ -26,7 +26,43 @@ Definition (``lib/rflow_code_generator/elements/federate_instance.cpp``)
 
 
 
+Includes
+--------
+
+
+- ``rflow-code-gen/elements/federate_instance.hpp``
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowOps.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`)
+
+- ``rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowTypes.h.inc`)
 
 
 
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_mlir`
+
+- :ref:`namespace_mlir__rflow`
+
+- :ref:`namespace_mlir__rflow__analysis`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1_1analysis_1a49388dfc2433c64a7bbc32e8fed73539`
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1_1analysis_1a607c150b3b2a66d5592c4c27fed273be`
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1_1analysis_1a71ff57e67a11d33eca0d2e676009cd0a`
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1_1analysis_1adc846214eaf6191b5b6b4f84cf78646a`
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1_1analysis_1a2da17fd78a7787ec1972a54d4d3e24b7`
 

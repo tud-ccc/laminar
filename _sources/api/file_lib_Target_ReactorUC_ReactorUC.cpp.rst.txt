@@ -47,6 +47,8 @@ Includes
 
 - ``mlir/IR/BuiltinOps.h``
 
+- ``rflow-code-gen/elements/federate_instance.hpp``
+
 - ``rflow-mlir/Dialect/RFlow/IR/RFlowOps.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowOps.h.inc`)
 
 - ``rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h`` (:ref:`file_build_include_rflow-mlir_Dialect_RFlow_IR_RFlowTypes.h.inc`)
