@@ -2,6 +2,8 @@
 ## 12.05 UPDATE
 - Add countInstanceOutputConnections: counts ConnectOps with given instance as source
 - Add countInstanceInputSources: counts ConnectOps with given instance as dest
+- Add emitDeploymentSource generating PingPongUc.c-style source file
+- Add emitLFStart generating lf_start.c-style entry point
 
 ## 11.05 UPDATE
  - Link RFlowCodeGen into RFlowTargetReactorUC (used via rflow-translate --emit-reactor-uc)"
