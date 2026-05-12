@@ -1,4 +1,8 @@
 # TODO List
+## 12.05 UPDATE
+- Add countInstanceOutputConnections: counts ConnectOps with given instance as source
+- Add countInstanceInputSources: counts ConnectOps with given instance as dest
+
 ## 11.05 UPDATE
  - Link RFlowCodeGen into RFlowTargetReactorUC (used via rflow-translate --emit-reactor-uc)"
  - Add lib/rflow_code_generator with analysis functions (countTriggers,    countSources, countEffects, countDownstreams, countUpstreams)

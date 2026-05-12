@@ -55,6 +55,24 @@ unsigned countUpstreams(unsigned portIdx, ReactorOp reactor,
 /// @return Number of reactions that have this output port as a source.
 unsigned countOutputSources(mlir::Value outputPort, ReactorOp reactor);
 
+/// @brief Count how many connect ops have a given instance's output port as source.
+/// @param instanceName The name of the reactor instance.
+/// @param portIdx The output port index.
+/// @param deployment The deployment containing the connections.
+/// @return Number of downstream connections from this output port.
+unsigned countInstanceOutputConnections(llvm::StringRef instanceName,
+                                        unsigned portIdx,
+                                        DeploymentOp deployment);
+
+/// @brief Count how many connect ops point to a given instance's input port.
+/// @param instanceName The name of the reactor instance.
+/// @param portIdx The input port index.
+/// @param deployment The deployment containing the connections.
+/// @return Number of upstream connections to this input port.
+unsigned countInstanceInputSources(llvm::StringRef instanceName,
+                                   unsigned portIdx,
+                                   DeploymentOp deployment);
+                                   
 } // namespace analysis
 } // namespace rflow
 } // namespace mlir

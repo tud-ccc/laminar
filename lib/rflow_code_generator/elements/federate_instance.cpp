@@ -105,6 +105,36 @@ unsigned countOutputSources(mlir::Value outputPort, ReactorOp reactor)
     return count;
 }
 
+unsigned countInstanceOutputConnections(llvm::StringRef instanceName,
+                                        unsigned portIdx,
+                                        DeploymentOp deployment)
+{
+    unsigned count = 0;
+    for (auto &op : deployment.getBody().front()) {
+        auto conn = dyn_cast<ConnectOp>(&op);
+        if (!conn) continue;
+        if (conn.getSourceInstance() == instanceName &&
+            static_cast<unsigned>(conn.getSourcePort()) == portIdx)
+            count++;
+    }
+    return count;
+}
+
+unsigned countInstanceInputSources(llvm::StringRef instanceName,
+                                   unsigned portIdx,
+                                   DeploymentOp deployment)
+{
+    unsigned count = 0;
+    for (auto &op : deployment.getBody().front()) {
+        auto conn = dyn_cast<ConnectOp>(&op);
+        if (!conn) continue;
+        if (conn.getDestInstance() == instanceName &&
+            static_cast<unsigned>(conn.getDestPort()) == portIdx)
+            count++;
+    }
+    return count;
+}
+
 } // namespace analysis
 } // namespace rflow
 } // namespace mlir
