@@ -351,7 +351,7 @@ Program Listing for File ReactorUC.cpp
    }
    
    //===----------------------------------------------------------------------===//
-   // Emit DeploymentOp header (PingPongUc.h style)
+   // Emit DeploymentOp header 
    //===----------------------------------------------------------------------===//
    
    static void emitDeploymentHeader(DeploymentOp deployment,
@@ -452,6 +452,229 @@ Program Listing for File ReactorUC.cpp
    }
    
    //===----------------------------------------------------------------------===//
+   // Emit DeploymentOp source 
+   //===----------------------------------------------------------------------===//
+   
+   static void emitDeploymentSource(DeploymentOp deployment,
+                                    mlir::ModuleOp moduleOp,
+                                    llvm::raw_ostream &os)
+   {
+       std::string name = "Reactor_" + deployment.getSymName().str();
+   
+       os << "#include \"" << deployment.getSymName() << ".h\"\n\n";
+   
+       // Collect instances and connections
+       llvm::SmallVector<InstanceOp> instances;
+       llvm::SmallVector<ConnectOp>  connections;
+       for (auto &op : deployment.getBody().front()) {
+           if (auto inst = dyn_cast<InstanceOp>(&op))  instances.push_back(inst);
+           if (auto conn = dyn_cast<ConnectOp>(&op))   connections.push_back(conn);
+       }
+   
+       // Connection CTORs
+       os << "// Connection CTORs\n";
+       for (unsigned i = 0; i < connections.size(); ++i) {
+           auto conn = connections[i];
+           os << "LF_DEFINE_LOGICAL_CONNECTION_CTOR(" << name
+              << ", conn_" << conn.getSourceInstance()
+              << "_" << conn.getSourcePort() << "_" << i << ", 1);\n";
+       }
+       os << "\n";
+   
+       // Reactor constructor
+       os << "LF_REACTOR_CTOR_SIGNATURE(" << name << ") {\n";
+       os << "  LF_REACTOR_CTOR_PREAMBLE();\n";
+       os << "  LF_REACTOR_CTOR(" << name << ");\n\n";
+   
+       // Initialize child reactors
+       for (auto inst : instances) {
+           std::string instName = inst.getSymName().str();
+           std::string reactorType = "Reactor_" + inst.getReactorType().str();
+   
+           auto* reactorOp = mlir::SymbolTable::lookupSymbolIn(
+               moduleOp, inst.getReactorTypeAttr());
+           if (!reactorOp) continue;
+           auto reactor = dyn_cast<ReactorOp>(reactorOp);
+           if (!reactor) continue;
+   
+           auto funcType = mlir::cast<mlir::FunctionType>(reactor.getFunctionType());
+           auto inputTypes  = funcType.getInputs();
+           auto outputTypes = funcType.getResults();
+           auto inputNames  = reactor.getInputNames();
+           auto outputNames = reactor.getOutputNames();
+   
+           // Output args
+           for (unsigned i = 0; i < outputTypes.size(); ++i) {
+               auto portName = mlir::cast<StringAttr>(outputNames[i]).getValue();
+               os << "  LF_DEFINE_CHILD_OUTPUT_ARGS("
+                  << instName << ", " << portName << ", 1, 1);\n";
+           }
+           // Input args
+           for (unsigned i = 0; i < inputTypes.size(); ++i) {
+               auto portName = mlir::cast<StringAttr>(inputNames[i]).getValue();
+               os << "  LF_DEFINE_CHILD_INPUT_ARGS("
+                  << instName << ", " << portName << ", 1, 1);\n";
+           }
+   
+           // Initialize child reactor
+           // Collect parameters
+           llvm::SmallVector<ParameterOp> params;
+           for (auto &op : reactor.getBody().front())
+               if (auto p = dyn_cast<ParameterOp>(&op)) params.push_back(p);
+   
+           if (params.empty()) {
+               os << "  LF_INITIALIZE_CHILD_REACTOR(" << reactorType
+                  << ", " << instName << ", 1";
+           } else {
+               os << "  LF_INITIALIZE_CHILD_REACTOR_WITH_PARAMETERS("
+                  << reactorType << ", " << instName << ", 1";
+               // Output args
+               for (unsigned i = 0; i < outputTypes.size(); ++i) {
+                   auto portName = mlir::cast<StringAttr>(outputNames[i]).getValue();
+                   os << ", _" << instName << "_" << portName << "_args[i]";
+               }
+               // Input args
+               for (unsigned i = 0; i < inputTypes.size(); ++i) {
+                   auto portName = mlir::cast<StringAttr>(inputNames[i]).getValue();
+                   os << ", _" << instName << "_" << portName << "_args[i]";
+               }
+               // Parameter values
+               for (auto param : params) {
+                   if (auto defVal = param.getDefaultValue()) {
+                       if (auto intAttr = mlir::dyn_cast<mlir::IntegerAttr>(*defVal))
+                           os << ", " << intAttr.getValue();
+                   }
+               }
+           }
+           os << ");\n\n";
+       }
+   
+       // Initialize connections
+       os << "  // Initialize connections\n";
+       for (unsigned i = 0; i < connections.size(); ++i) {
+           auto conn = connections[i];
+           os << "  LF_INITIALIZE_LOGICAL_CONNECTION(" << name
+              << ", conn_" << conn.getSourceInstance()
+              << "_" << conn.getSourcePort() << "_" << i << ", 1, 1);\n";
+       }
+   
+       // lf_connect calls
+       os << "\n  // Do connections\n";
+       for (unsigned i = 0; i < connections.size(); ++i) {
+           auto conn = connections[i];
+           
+           // Get source port name
+           auto* srcInstOp = mlir::SymbolTable::lookupSymbolIn(
+               deployment, conn.getSourceInstanceAttr());
+           std::string srcPortName = "unknown";
+           if (auto srcInst = dyn_cast_or_null<InstanceOp>(srcInstOp)) {
+               auto* srcReactorOp = mlir::SymbolTable::lookupSymbolIn(
+                   moduleOp, srcInst.getReactorTypeAttr());
+               if (auto srcReactor = dyn_cast_or_null<ReactorOp>(srcReactorOp)) {
+                   auto outputNames = srcReactor.getOutputNames();
+                   unsigned idx = static_cast<unsigned>(conn.getSourcePort());
+                   if (idx < outputNames.size())
+                       srcPortName = mlir::cast<StringAttr>(outputNames[idx]).getValue().str();
+               }
+           }
+   
+           // Get dest port name
+           auto* dstInstOp = mlir::SymbolTable::lookupSymbolIn(
+               deployment, conn.getDestInstanceAttr());
+           std::string dstPortName = "unknown";
+           if (auto dstInst = dyn_cast_or_null<InstanceOp>(dstInstOp)) {
+               auto* dstReactorOp = mlir::SymbolTable::lookupSymbolIn(
+                   moduleOp, dstInst.getReactorTypeAttr());
+               if (auto dstReactor = dyn_cast_or_null<ReactorOp>(dstReactorOp)) {
+                   auto inputNames = dstReactor.getInputNames();
+                   unsigned idx = static_cast<unsigned>(conn.getDestPort());
+                   if (idx < inputNames.size())
+                       dstPortName = mlir::cast<StringAttr>(inputNames[idx]).getValue().str();
+               }
+           }
+   
+           os << "  lf_connect("
+              << "(Connection *) &self->conn_" << conn.getSourceInstance()
+              << "_" << conn.getSourcePort() << "_" << i << "[0][0], "
+              << "(Port *) &self->" << conn.getSourceInstance()
+              << "[0]." << srcPortName << "[0], "
+              << "(Port *) &self->" << conn.getDestInstance()
+              << "[0]." << dstPortName << "[0]);\n";
+       }
+   
+       os << "}\n";
+   }
+   
+   //===----------------------------------------------------------------------===//
+   // Emit lf_start.c
+   //===----------------------------------------------------------------------===//
+   
+   static void emitLFStart(DeploymentOp deployment,
+                           mlir::ModuleOp moduleOp,
+                           llvm::raw_ostream &os)
+   {
+       std::string name = "Reactor_" + deployment.getSymName().str();
+   
+       // Count total reactions and max pending events
+       unsigned totalReactions = 0;
+       unsigned maxPendingEvents = 1;
+       moduleOp->walk([&](ReactorOp reactor) {
+           for (auto &op : reactor.getBody().front()) {
+               if (isa<ReactionOp>(&op)) totalReactions++;
+               if (auto action = dyn_cast<ActionOp>(&op)) {
+                   if (auto mpe = action.getMaxPendingEvents())
+                       maxPendingEvents = std::max(
+                           maxPendingEvents, (unsigned)(*mpe));
+               }
+           }
+       });
+   
+       // Get deployment attributes
+       bool fast      = deployment.getFast().value_or(false);
+       bool keepalive = deployment.getKeepalive().value_or(false);
+       std::string timeout = "FOREVER";
+       if (auto t = deployment.getTimeout())
+           timeout = std::to_string(*t);
+   
+       unsigned numEvents = maxPendingEvents * 4;
+       unsigned numReactions = totalReactions * 2;
+   
+       os << "#include \"reactor-uc/reactor-uc.h\"\n";
+       os << "#include \"reactor-uc/schedulers/dynamic/scheduler.h\"\n";
+       os << "#include \"" << deployment.getSymName() << ".h\"\n\n";
+   
+       os << "static " << name << " main_reactor;\n";
+       os << "static Environment lf_environment;\n";
+       os << "Environment *_lf_environment = &lf_environment;\n\n";
+   
+       os << "LF_DEFINE_EVENT_QUEUE(Main_EventQueue, " << numEvents << ")\n";
+       os << "LF_DEFINE_EVENT_QUEUE(Main_SystemEventQueue, 0)\n";
+       os << "LF_DEFINE_REACTION_QUEUE(Main_ReactionQueue, " << numReactions << ")\n";
+       os << "static DynamicScheduler _scheduler;\n";
+       os << "static Scheduler* scheduler = &_scheduler.super;\n\n";
+   
+       os << "void lf_exit(void) {\n";
+       os << "  Environment_free(&lf_environment);\n";
+       os << "}\n\n";
+   
+       os << "void lf_start(void) {\n";
+       os << "  LF_INITIALIZE_EVENT_QUEUE(Main_EventQueue, " << numEvents << ")\n";
+       os << "  LF_INITIALIZE_EVENT_QUEUE(Main_SystemEventQueue, 0)\n";
+       os << "  LF_INITIALIZE_REACTION_QUEUE(Main_ReactionQueue, " << numReactions << ")\n";
+       os << "  DynamicScheduler_ctor(&_scheduler, _lf_environment, "
+          << "&Main_EventQueue.super, &Main_SystemEventQueue.super, "
+          << "&Main_ReactionQueue.super, " << timeout << ", "
+          << (keepalive ? "true" : "false") << ");\n";
+       os << "  Environment_ctor(&lf_environment, (Reactor *)&main_reactor, "
+          << "scheduler, " << (fast ? "true" : "false") << ");\n";
+       os << "  " << name << "_ctor(&main_reactor, NULL, _lf_environment);\n";
+       os << "  _lf_environment->assemble(_lf_environment);\n";
+       os << "  _lf_environment->start(_lf_environment);\n";
+       os << "  lf_exit();\n";
+       os << "}\n";
+   }
+   
+   //===----------------------------------------------------------------------===//
    // Top-level entry point
    //===----------------------------------------------------------------------===//
    
@@ -475,6 +698,12 @@ Program Listing for File ReactorUC.cpp
        moduleOp->walk([&](DeploymentOp deployment) {
            output << "//===--- " << deployment.getSymName() << ".h ---===//\n";
            emitDeploymentHeader(deployment, moduleOp, output);
+           output << "\n";
+           output << "//===--- " << deployment.getSymName() << ".c ---===//\n";
+           emitDeploymentSource(deployment, moduleOp, output);
+           output << "\n";
+           output << "//===--- lf_start.c ---===//\n";
+           emitLFStart(deployment, moduleOp, output);
            output << "\n";
        });
    

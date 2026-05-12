@@ -224,6 +224,10 @@ Functions
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1ac13dd35684073da549304d0b366bc109`
 
+- :ref:`exhale_function_namespacemlir_1_1rflow_1a07ef12855da4be2d6f9c4adbc81ffa80`
+
+- :ref:`exhale_function_namespacemlir_1_1rflow_1ac51c125274cb0096a6b2eaee90252244`
+
 - :ref:`exhale_function_namespacemlir_1_1rflow_1ad330f281664f2de6e05cb46bca645b4a`
 
 - :ref:`exhale_function_namespacemlir_1_1rflow_1ac439526e98ccbd78812a9c088d89239d`
