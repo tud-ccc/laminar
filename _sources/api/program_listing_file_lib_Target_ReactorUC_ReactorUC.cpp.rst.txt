@@ -351,6 +351,107 @@ Program Listing for File ReactorUC.cpp
    }
    
    //===----------------------------------------------------------------------===//
+   // Emit DeploymentOp header (PingPongUc.h style)
+   //===----------------------------------------------------------------------===//
+   
+   static void emitDeploymentHeader(DeploymentOp deployment,
+                                    mlir::ModuleOp moduleOp,
+                                    llvm::raw_ostream &os)
+   {
+       std::string name = "Reactor_" + deployment.getSymName().str();
+   
+       os << "#ifndef LFC_GEN_" << deployment.getSymName().upper() << "_H\n";
+       os << "#define LFC_GEN_" << deployment.getSymName().upper() << "_H\n\n";
+       os << "#include \"reactor-uc/reactor-uc.h\"\n\n";
+   
+       // Collect instances and connections
+       llvm::SmallVector<InstanceOp> instances;
+       llvm::SmallVector<ConnectOp>  connections;
+       for (auto &op : deployment.getBody().front()) {
+           if (auto inst = dyn_cast<InstanceOp>(&op))   instances.push_back(inst);
+           if (auto conn = dyn_cast<ConnectOp>(&op))    connections.push_back(conn);
+       }
+   
+       // Include instantiated reactor headers
+       os << "// Include instantiated reactors\n";
+       for (auto inst : instances)
+           os << "#include \"" << inst.getReactorType() << ".h\"\n";
+       os << "\n";
+   
+       // Connection structs
+       os << "// Connection structs\n";
+       for (unsigned i = 0; i < connections.size(); ++i) {
+           auto conn = connections[i];
+           os << "LF_DEFINE_LOGICAL_CONNECTION_STRUCT(" << name
+              << ", conn_" << conn.getSourceInstance()
+              << "_" << conn.getSourcePort() << "_" << i << ", 1);\n";
+       }
+       os << "\n";
+   
+       // Self struct
+       os << "typedef struct {\n";
+       os << "  Reactor super;\n";
+   
+       for (auto inst : instances) {
+           std::string instName = inst.getSymName().str();
+           std::string reactorType = "Reactor_" + inst.getReactorType().str();
+   
+           // Find the reactor type
+           auto* reactorOp = mlir::SymbolTable::lookupSymbolIn(
+               moduleOp, inst.getReactorTypeAttr());
+           if (!reactorOp) continue;
+           auto reactor = dyn_cast<ReactorOp>(reactorOp);
+           if (!reactor) continue;
+   
+           auto funcType = mlir::cast<mlir::FunctionType>(reactor.getFunctionType());
+           auto inputTypes  = funcType.getInputs();
+           auto outputTypes = funcType.getResults();
+           auto inputNames  = reactor.getInputNames();
+           auto outputNames = reactor.getOutputNames();
+   
+           os << "\n  LF_CHILD_REACTOR_INSTANCE(" << reactorType
+              << ", " << instName << ", 1);\n";
+   
+           // Output connections
+           for (unsigned i = 0; i < outputTypes.size(); ++i) {
+               auto portName = mlir::cast<StringAttr>(outputNames[i]).getValue();
+               unsigned numConns = analysis::countInstanceOutputConnections(
+                   instName, i, deployment);
+               os << "  LF_CHILD_OUTPUT_CONNECTIONS("
+                  << instName << ", " << portName << ", 1, 1, " << numConns << ");\n";
+               os << "  LF_CHILD_OUTPUT_EFFECTS("
+                  << instName << ", " << portName << ", 1, 1, 0);\n";
+               os << "  LF_CHILD_OUTPUT_OBSERVERS("
+                  << instName << ", " << portName << ", 1, 1, 0);\n";
+           }
+   
+           // Input sources
+           for (unsigned i = 0; i < inputTypes.size(); ++i) {
+               auto portName = mlir::cast<StringAttr>(inputNames[i]).getValue();
+               unsigned numSrcs = analysis::countInstanceInputSources(
+                   instName, i, deployment);
+               os << "  LF_CHILD_INPUT_SOURCES("
+                  << instName << ", " << portName << ", 1, 1, " << numSrcs << ");\n";
+           }
+       }
+   
+       // Connection instances
+       os << "\n  // Connections\n";
+       for (unsigned i = 0; i < connections.size(); ++i) {
+           auto conn = connections[i];
+           os << "  LF_LOGICAL_CONNECTION_INSTANCE(" << name
+              << ", conn_" << conn.getSourceInstance()
+              << "_" << conn.getSourcePort() << "_" << i << ", 1, 1);\n";
+       }
+   
+       os << "\n  LF_REACTOR_BOOKKEEPING_INSTANCES(0, 0, "
+          << instances.size() << ");\n";
+       os << "} " << name << ";\n\n";
+       os << "LF_REACTOR_CTOR_SIGNATURE(" << name << ");\n";
+       os << "\n#endif\n";
+   }
+   
+   //===----------------------------------------------------------------------===//
    // Top-level entry point
    //===----------------------------------------------------------------------===//
    
@@ -368,6 +469,12 @@ Program Listing for File ReactorUC.cpp
            output << "\n";
            output << "//===--- " << reactor.getSymName() << ".c ---===//\n";
            emitReactorSource(reactor, output);
+           output << "\n";
+       });
+   
+       moduleOp->walk([&](DeploymentOp deployment) {
+           output << "//===--- " << deployment.getSymName() << ".h ---===//\n";
+           emitDeploymentHeader(deployment, moduleOp, output);
            output << "\n";
        });
    

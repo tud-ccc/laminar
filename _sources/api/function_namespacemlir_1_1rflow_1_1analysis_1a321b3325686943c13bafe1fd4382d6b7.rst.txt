@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1_1analysis_1a321b3325686943c13bafe1fd4382d6b7:
+
+Function mlir::rflow::analysis::countInstanceInputSources
+=========================================================
+
+- Defined in :ref:`file_lib_rflow_code_generator_elements_federate_instance.cpp`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::analysis::countInstanceInputSources(llvm::StringRef, unsigned, DeploymentOp)
+   :project: rflow-mlir
