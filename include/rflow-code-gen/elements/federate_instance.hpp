@@ -72,6 +72,12 @@ unsigned countInstanceOutputConnections(llvm::StringRef instanceName,
 unsigned countInstanceInputSources(llvm::StringRef instanceName,
                                    unsigned portIdx,
                                    DeploymentOp deployment);
+                                      
+/// @brief Count how many reactions are triggered by a given action value.
+/// @param actionVal The SSA value representing the action.
+/// @param reactor The enclosing reactor to search within.
+/// @return Number of reactions triggered by this action.
+unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor);
                                    
 } // namespace analysis
 } // namespace rflow

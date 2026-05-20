@@ -135,6 +135,19 @@ unsigned countInstanceInputSources(llvm::StringRef instanceName,
     return count;
 }
 
+unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor)
+{
+    unsigned count = 0;
+    for (auto &op : reactor.getBody().front()) {
+        auto reaction = dyn_cast<ReactionOp>(&op);
+        if (!reaction) continue;
+        for (auto operand : reaction.getOperands()) {
+            if (operand == actionVal) { count++; break; }
+        }
+    }
+    return count;
+}
+
 } // namespace analysis
 } // namespace rflow
 } // namespace mlir

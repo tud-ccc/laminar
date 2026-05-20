@@ -50,18 +50,20 @@ static void emitReactorHeader(ReactorOp reactor, llvm::raw_ostream &os)
     os << "#include \"reactor-uc/reactor-uc.h\"\n\n";
 
     // Collect components from reactor body
-    llvm::SmallVector<ReactionOp> reactions;
-    llvm::SmallVector<StateOp>    states;
-    llvm::SmallVector<ActionOp>   actions;
-    llvm::SmallVector<TimerOp>    timers;
-
+    llvm::SmallVector<ReactionOp>  reactions;
+    llvm::SmallVector<StateOp>     states;
+    llvm::SmallVector<ActionOp>    actions;
+    llvm::SmallVector<TimerOp>     timers;
+    llvm::SmallVector<ParameterOp> parameters;
+    bool hasStartup = false;
     for (auto &op : reactor.getBody().front()) {
-        if (auto r = dyn_cast<ReactionOp>(&op)) reactions.push_back(r);
-        else if (auto s = dyn_cast<StateOp>(&op)) states.push_back(s);
-        else if (auto a = dyn_cast<ActionOp>(&op)) actions.push_back(a);
-        else if (auto t = dyn_cast<TimerOp>(&op)) timers.push_back(t);
+        if (auto r = dyn_cast<ReactionOp>(&op))       reactions.push_back(r);
+        else if (auto s = dyn_cast<StateOp>(&op))     states.push_back(s);
+        else if (auto a = dyn_cast<ActionOp>(&op))    actions.push_back(a);
+        else if (auto t = dyn_cast<TimerOp>(&op))     timers.push_back(t);
+        else if (auto p = dyn_cast<ParameterOp>(&op)) parameters.push_back(p);
+        else if (isa<StartupOp>(&op))                 hasStartup = true;
     }
-
     // Count triggers per reaction (operands that are timer/action/trigger)
     os << "// Reaction structs\n";
     for (unsigned i = 0; i < reactions.size(); ++i) {
@@ -84,11 +86,19 @@ static void emitReactorHeader(ReactorOp reactor, llvm::raw_ostream &os)
     if (!actions.empty()) {
         os << "// Action structs\n";
         for (unsigned i = 0; i < actions.size(); ++i) {
+            unsigned effects = analysis::countActionEffects(
+                actions[i].getResult(), reactor);
             os << "LF_DEFINE_ACTION_STRUCT_VOID(" << name << ", "
                << actions[i].getSymName()
-               << ", LogicalAction, 1, 1, 0, 1);\n";
+               << ", LogicalAction, " << effects << ", 1, 0, 1);\n";
         }
         os << "\n";
+    }
+
+    // Startup struct
+    if (hasStartup) {
+        os << "// Startup struct\n";
+        os << "LF_DEFINE_STARTUP_STRUCT(" << name << ", 1, 0);\n\n";
     }
 
     // Input port structs
@@ -114,7 +124,7 @@ static void emitReactorHeader(ReactorOp reactor, llvm::raw_ostream &os)
 
     // Self struct
     int numTriggers = (int)timers.size() + (int)actions.size()
-                    + (int)inputTypes.size() + (int)outputTypes.size();
+                    + (int)inputTypes.size() + (int)outputTypes.size()+ (hasStartup ? 1 : 0);
     os << "typedef struct {\n";
     os << "  Reactor super;\n";
     for (unsigned i = 0; i < reactions.size(); ++i)
@@ -123,6 +133,8 @@ static void emitReactorHeader(ReactorOp reactor, llvm::raw_ostream &os)
         os << "  LF_TIMER_INSTANCE(" << name << ", timer" << i << ");\n";
     for (auto action : actions)
         os << "  LF_ACTION_INSTANCE(" << name << ", " << action.getSymName() << ");\n";
+    if (hasStartup)
+        os << "  LF_STARTUP_INSTANCE(" << name << ");\n";
     for (unsigned i = 0; i < inputTypes.size(); ++i) {
         auto portName = mlir::cast<StringAttr>(inputNames[i]).getValue();
         os << "  LF_PORT_INSTANCE(" << name << ", " << portName << ", 1);\n";
@@ -131,6 +143,10 @@ static void emitReactorHeader(ReactorOp reactor, llvm::raw_ostream &os)
         auto portName = mlir::cast<StringAttr>(outputNames[i]).getValue();
         os << "  LF_PORT_INSTANCE(" << name << ", " << portName << ", 1);\n";
     }
+    // Parameter fields
+    for (auto param : parameters)
+        os << "  " << toCType(param.getResult().getType())
+           << " " << param.getSymName() << ";\n";
     // State variables
     for (auto state : states) {
         os << "  " << toCType(state.getStateType()) << " " << state.getSymName() << ";\n";
@@ -138,6 +154,7 @@ static void emitReactorHeader(ReactorOp reactor, llvm::raw_ostream &os)
     os << "  LF_REACTOR_BOOKKEEPING_INSTANCES("
        << reactions.size() << ", " << numTriggers << ", 0);\n";
     os << "} " << name << ";\n\n";
+    
 
     // Constructor signature
     if (inputTypes.empty() && outputTypes.empty()) {
@@ -152,6 +169,9 @@ static void emitReactorHeader(ReactorOp reactor, llvm::raw_ostream &os)
             auto portName = mlir::cast<StringAttr>(inputNames[i]).getValue();
             os << ", InputExternalCtorArgs *_" << portName << "_external";
         }
+        for (auto param : parameters)
+            os << ", " << toCType(param.getResult().getType())
+               << " " << param.getSymName();
         os << ");\n";
     }
 
@@ -174,16 +194,17 @@ static void emitReactorSource(ReactorOp reactor, llvm::raw_ostream &os)
     os << "#include \"" << reactor.getSymName() << ".h\"\n\n";
 
     // Collect components
-    llvm::SmallVector<ReactionOp> reactions;
-    llvm::SmallVector<StateOp>    states;
-    llvm::SmallVector<ActionOp>   actions;
+    llvm::SmallVector<ReactionOp>  reactions;
+    llvm::SmallVector<StateOp>     states;
+    llvm::SmallVector<ActionOp>    actions;
     llvm::SmallVector<ParameterOp> parameters;
-
+    bool hasStartup = false;
     for (auto &op : reactor.getBody().front()) {
-        if (auto r = dyn_cast<ReactionOp>(&op))   reactions.push_back(r);
-        else if (auto s = dyn_cast<StateOp>(&op))  states.push_back(s);
-        else if (auto a = dyn_cast<ActionOp>(&op)) actions.push_back(a);
+        if (auto r = dyn_cast<ReactionOp>(&op))       reactions.push_back(r);
+        else if (auto s = dyn_cast<StateOp>(&op))     states.push_back(s);
+        else if (auto a = dyn_cast<ActionOp>(&op))    actions.push_back(a);
         else if (auto p = dyn_cast<ParameterOp>(&op)) parameters.push_back(p);
+        else if (isa<StartupOp>(&op))                 hasStartup = true;
     }
 
     // 1. Reaction bodies
@@ -232,12 +253,18 @@ static void emitReactorSource(ReactorOp reactor, llvm::raw_ostream &os)
 
     if (!actions.empty()) {
         os << "// Action CTORs\n";
-        for (auto action : actions)
+        for (auto action : actions) {
+            unsigned effects = analysis::countActionEffects(
+                action.getResult(), reactor);
             os << "LF_DEFINE_ACTION_CTOR_VOID(" << name << ", "
                << action.getSymName()
-               << ", LogicalAction, 1, 1, 0, 1);\n";
+               << ", LogicalAction, " << effects << ", 1, 0, 1);\n";
+        }
         os << "\n";
     }
+
+    if (hasStartup)
+        os << "LF_DEFINE_STARTUP_CTOR(" << name << ");\n\n";
 
     os << "// Port CTORs\n";
     for (unsigned i = 0; i < inputTypes.size(); ++i) {
@@ -295,6 +322,10 @@ static void emitReactorSource(ReactorOp reactor, llvm::raw_ostream &os)
         os << "  LF_INITIALIZE_ACTION(" << name << ", "
            << action.getSymName() << ", 0, 0);\n";
 
+    // Initialize startup
+    if (hasStartup)
+        os << "  LF_INITIALIZE_STARTUP(" << name << ");\n";
+
     // Initialize ports
     for (unsigned i = 0; i < inputTypes.size(); ++i) {
         auto portName = mlir::cast<StringAttr>(inputNames[i]).getValue();
@@ -322,11 +353,26 @@ static void emitReactorSource(ReactorOp reactor, llvm::raw_ostream &os)
                 }
             } else if (isa<ActionType>(type)) {
                 for (auto action : actions) {
-                    if (operand == action.getResult())
-                        os << "  LF_ACTION_REGISTER_EFFECT(self->"
-                           << action.getSymName()
-                           << ", self->reaction" << i << ");\n";
+                    if (operand == action.getResult()) {
+                        // Check if this action is scheduled inside the reaction body
+                        bool isScheduled = false;
+                        reactions[i].getBody().walk([&](ScheduleOp schedule) {
+                            if (schedule.getAction() == action.getResult())
+                                isScheduled = true;
+                        });
+                        if (isScheduled)
+                            os << "  LF_ACTION_REGISTER_SOURCE(self->"
+                               << action.getSymName()
+                               << ", self->reaction" << i << ");\n";
+                        else
+                            os << "  LF_ACTION_REGISTER_EFFECT(self->"
+                               << action.getSymName()
+                               << ", self->reaction" << i << ");\n";
+                    }
                 }
+            } else if (isa<TriggerType>(type)) {
+                // startup trigger
+                os << "  LF_STARTUP_REGISTER_EFFECT(self->reaction" << i << ");\n";
             } else if (isa<OutputType>(type)) {
                 for (unsigned j = 0; j < outputTypes.size(); ++j) {
                     if (operand == reactor.getBody().getArgument(inputTypes.size() + j)) {
@@ -337,9 +383,25 @@ static void emitReactorSource(ReactorOp reactor, llvm::raw_ostream &os)
                 }
             }
         }
+        // Register output port sources from rflow.output ops
+        for (auto &bodyOp : reactor.getBody().front()) {
+            auto outputOp = dyn_cast<OutputOp>(&bodyOp);
+            if (!outputOp) continue;
+            if (outputOp.getValue().getDefiningOp() != reactions[i].getOperation())
+                continue;
+            for (unsigned j = 0; j < outputTypes.size(); ++j) {
+                if (outputOp.getPort() == reactor.getBody().getArgument(
+                        inputTypes.size() + j)) {
+                    auto portName = mlir::cast<StringAttr>(outputNames[j]).getValue();
+                    os << "  LF_PORT_REGISTER_SOURCE(self->" << portName
+                       << ", self->reaction" << i << ", 1);\n";
+                }
+            }
+        }
     }
     os << "}\n";
 }
+   
 
 //===----------------------------------------------------------------------===//
 // Emit DeploymentOp header 
@@ -422,7 +484,7 @@ static void emitDeploymentHeader(DeploymentOp deployment,
             unsigned numSrcs = analysis::countInstanceInputSources(
                 instName, i, deployment);
             os << "  LF_CHILD_INPUT_SOURCES("
-               << instName << ", " << portName << ", 1, 1, " << numSrcs << ");\n";
+               << instName << ", " << portName << ", 1, 1, 0);\n";
         }
     }
 
