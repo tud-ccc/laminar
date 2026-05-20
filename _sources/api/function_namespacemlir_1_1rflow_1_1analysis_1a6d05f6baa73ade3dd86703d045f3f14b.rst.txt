@@ -1,0 +1,14 @@
+.. _exhale_function_namespacemlir_1_1rflow_1_1analysis_1a6d05f6baa73ade3dd86703d045f3f14b:
+
+Function mlir::rflow::analysis::countActionEffects
+==================================================
+
+- Defined in :ref:`file_lib_rflow_code_generator_elements_federate_instance.cpp`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: mlir::rflow::analysis::countActionEffects(mlir::Value, ReactorOp)
+   :project: rflow-mlir
