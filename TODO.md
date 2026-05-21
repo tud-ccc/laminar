@@ -1,4 +1,13 @@
 # TODO List
+
+## 21.05 Tasks
+
+- Check [Reactor-UC's generator](https://github.com/lf-lang/reactor-uc/blob/main/lfc/core/src/main/kotlin/org/lflang/generator/uc/UcPortGenerator.kt) and see how to use **Interface** for code generator.
+- Check [Reactor-UC's tutorial](https://github.com/lf-lang/reactor-uc-tutorial) to see if there is anything to test with the current code generator.
+- Fix current code generator
+  - int64_t and size_t, try use `index` type in MLIR
+  - Hardcoded generation to be optimized
+
 ## 20.05 UPDATE
 Successfully generated reactor-uc C code from rflow IR that compiles and runs with the reactor-uc runtime.
 
