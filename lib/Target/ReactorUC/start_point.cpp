@@ -22,12 +22,9 @@ namespace mlir {
             moduleOp->walk([&](mlir::rflow::ReactorOp reactor) {
                 auto reactor_generator = CodeGenReactor(reactor);
                 reactor_generator.generate_struct(output);
-                output << "//===--- " << reactor.getSymName() << ".h ---===//\n";
-                //emitReactorHeader(reactor, output);
-                output << "\n";
-                output << "//===--- " << reactor.getSymName() << ".c ---===//\n";
-                //emitReactorSource(reactor, output);
-                output << "\n";
+                reactor_generator.generate_constructor(output);
+                reactor_generator.generate_instantiation(output);
+                reactor_generator.generate_initialization(output);
             });
 
             return mlir::success();

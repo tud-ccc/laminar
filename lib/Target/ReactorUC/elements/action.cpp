@@ -49,12 +49,12 @@ auto CodeGenAction::generate_constructor(llvm::raw_ostream& stream) -> code_gen_
 }
 
 auto CodeGenAction::generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status {
-    stream << std::format("LF_ACTION_INSTANCE({}, {})", reactor_name_, action_name_);
+    stream << std::format("LF_ACTION_INSTANCE({}, {})\n", reactor_name_, action_name_);
     return SUCCESS;
 }
 
 auto CodeGenAction::generate_initialization(llvm::raw_ostream& stream) -> code_gen_status {
-    stream << std::format("LF_INITIALIZE_ACTION({}, {}, {}, {})", reactor_name_, action_name_, min_spacing_.emit_code(), min_delay_.emit_code());
+    stream << std::format("LF_INITIALIZE_ACTION({}, {}, {}, {})\n", reactor_name_, action_name_, min_spacing_.emit_code(), min_delay_.emit_code());
     return SUCCESS;
 }
 

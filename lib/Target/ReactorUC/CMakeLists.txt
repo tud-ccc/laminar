@@ -5,6 +5,7 @@ add_mlir_translation_library(RFlowTargetReactorUC
     elements/reactor.cpp
     elements/action.cpp
     elements/reaction.cpp
+    elements/input.cpp
     TranslateRegistration.cpp
 
     LINK_LIBS PUBLIC
