@@ -3,46 +3,58 @@
 //
 
 #include "rflow-mlir/Target/ReactorUC/elements/action.hpp"
+#include "rflow-code-gen/elements/federate_instance.hpp"
 
 #include <format>
 
-
-auto CodeGenAction::number_sources(llvm::raw_ostream& stream) -> std::size_t {
-    for (auto op_operand: action_op_->getUsers()) {
-        stream << op_operand-> << "\n";
+auto CodeGenAction::get_max_pending_events() const -> std::size_t {
+    if (action_op_->hasAttr("max_pending_events")) {
+        return action_op_->getAttrOfType<mlir::IntegerAttr>("max_pending_events").getInt();
     }
-
-    return 0;
+    return 10;
 }
-auto CodeGenAction::number_effects(llvm::raw_ostream& stream) -> std::size_t {
-    for (auto& op_operand: action_op_->getUses()) {
-        stream << op_operand.get() << "\n";
+auto CodeGenAction::get_payload_type() const -> std::string {
+    if (action_op_->hasAttr("payload_type")) {
+        return action_op_->getAttrOfType<mlir::StringAttr>("payload_type").str();
     }
+    return "int";
+}
 
-    return 0;
+auto CodeGenAction::get_min_spacing() const -> CodeGenTimeValue {
+    if (action_op_->hasAttr("min_spacing")) {
+        return CodeGenTimeValue(action_op_->getAttrOfType<mlir::rflow::TimeAttr>("min_spacing"));
+    }
+    return CodeGenTimeValue("MSEC", 0);
+}
+
+auto CodeGenAction::get_min_delay() const -> CodeGenTimeValue {
+    if (action_op_->hasAttr("min_delay")) {
+        return CodeGenTimeValue(action_op_->getAttrOfType<mlir::rflow::TimeAttr>("min_delay"));
+    }
+    return CodeGenTimeValue("MSEC", 0);
 }
 
 auto CodeGenAction::generate_struct(llvm::raw_ostream& stream) -> code_gen_status {
-    auto reactor_name = action_op_.getParentOp<mlir::rflow::ReactorOp>().getName().str();
-    auto action_name = action_op_.getName().str();
-    auto effect_size = number_effects(stream);
-    auto sources_size = number_sources(stream);
-    stream << std::format("LF_DEFINE_ACTION_STRUCT({}, {}, LOGICAL, {})\n", reactor_name, action_name, effect_size);
+    stream << std::format("LF_DEFINE_ACTION_STRUCT({}, {}, LOGICAL_ACTION, {}, {}, {}, {})\n",
+        reactor_name_, action_name_, effect_size_, sources_size_, observers_size_, max_pending_events_, payload_type_);
     return SUCCESS;
 }
 
 auto CodeGenAction::generate_constructor(llvm::raw_ostream& stream) -> code_gen_status {
-    stream << "LF_TIMER_GENERATE_CTOR";
+
+
+    stream << std::format("LF_DEFINE_ACTION_CTOR({}, {}, LOGICAL_ACTION, ACTION_POLICY_DEFER, {}, {}, {}, {}, {})\n",
+        reactor_name_, action_name_, effect_size_, sources_size_, observers_size_, max_pending_events_, payload_type_);
     return SUCCESS;
 }
 
 auto CodeGenAction::generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status {
-    stream << "LF_TIMER_INSTANTIATION";
+    stream << std::format("LF_ACTION_INSTANCE({}, {})", reactor_name_, action_name_);
     return SUCCESS;
 }
 
 auto CodeGenAction::generate_initialization(llvm::raw_ostream& stream) -> code_gen_status {
-    stream << "LF_TIMER_INITIALIZATION";
+    stream << std::format("LF_INITIALIZE_ACTION({}, {}, {}, {})", reactor_name_, action_name_, min_spacing_.emit_code(), min_delay_.emit_code());
     return SUCCESS;
 }
 
