@@ -1,8 +1,0 @@
-//
-// Created by tanneberger on 5/7/26.
-//
-
-#ifndef RFLOW_MLIR_FEDERATE_INSTANCE_HPP
-#define RFLOW_MLIR_FEDERATE_INSTANCE_HPP
-
-#endif // RFLOW_MLIR_FEDERATE_INSTANCE_HPP
