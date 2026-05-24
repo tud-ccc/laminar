@@ -4,16 +4,17 @@
 // Based on https://github.com/lf-lang/reactor-uc/blob/main/benchmarks/src/PingPongUc.lf
 
 rflow.reactor @Ping
-    inputs(%receive: !rflow.input<i64>, %start: !rflow.input<i1>)
+    inputs(%receive: !rflow.input<i64>)
     outputs(%send: !rflow.output<i64>, %finished: !rflow.output<i1>)
 {
     %count     = rflow.parameter @count : i64 = 1000000 : i64
     %pingsLeft = rflow.state @pingsLeft: i64 = %count
     %serve     = rflow.action @serve logical : !rflow.action
+    %boot = rflow.startup : !rflow.trigger
 
     // reaction(start, serve) -> send
     %send_val = rflow.reaction @do_send(
-        %start: !rflow.input<i1>,
+        %boot: !rflow.trigger,
         %serve: !rflow.action,
         %pingsLeft: i64
     ) -> i64 {

@@ -1,6 +1,82 @@
 # TODO List
 
-## 07.05. UPDATE
+## 21.05 Tasks
+
+- Check [Reactor-UC's generator](https://github.com/lf-lang/reactor-uc/blob/main/lfc/core/src/main/kotlin/org/lflang/generator/uc/UcPortGenerator.kt) and see how to use **Interface** for code generator.
+- Check [Reactor-UC's tutorial](https://github.com/lf-lang/reactor-uc-tutorial) to see if there is anything to test with the current code generator.
+- Fix current code generator
+  - int64_t and size_t, try use `index` type in MLIR
+  - Hardcoded generation to be optimized
+
+## 20.05 UPDATE
+Successfully generated reactor-uc C code from rflow IR that compiles and runs with the reactor-uc runtime.
+
+**Key fixes in code generation:**
+
+- Fixed `LF_CHILD_INPUT_SOURCES` to always output 0 (this value represents reactions in the parent scope that directly source the port, not connection counts)
+- Fixed `LF_ACTION_REGISTER_SOURCE` vs `LF_ACTION_REGISTER_EFFECT` distinction: if a reaction schedules an action via `rflow.schedule`, it uses `REGISTER_SOURCE`; if the action triggers the reaction, it uses `REGISTER_EFFECT`
+- Fixed `LF_PORT_REGISTER_SOURCE` ordering: must be inside the `LF_INITIALIZE_REACTION` block, not after all reactions
+- Added `StartupOp` support: generates `LF_DEFINE_STARTUP_STRUCT`, `LF_STARTUP_INSTANCE`, `LF_INITIALIZE_STARTUP`, `LF_STARTUP_REGISTER_EFFECT`
+- Fixed `countActionEffects` for correct `EffectSize` in `LF_DEFINE_ACTION_STRUCT_VOID` and `LF_DEFINE_ACTION_CTOR_VOID`
+
+**Generated files from PingPong.mlir:**
+- `Ping.h/c`, `Pong.h/c`: reactor struct definitions and constructors
+- `name.h/c`: deployment (main reactor) with child instances and connections
+- `lf_start.c`: entry point with scheduler initialization
+
+**Result:** Generated PingPong program compiles and runs. Level calculation succeeds (Ping.reaction0=0, Pong.reaction0=1, Ping.reaction1=2, Pong.reaction1=3). Startup trigger fires correctly. Program terminates due to `keep_alive=false` (reaction bodies are still `// TODO` placeholders)
+
+### Comparison with lfc-generated code
+
+**lfc generated:**
+```c
+LF_DEFINE_ACTION_STRUCT_VOID(Reactor_Ping, serve, LogicalAction, 1, 1, 0, 1);
+LF_DEFINE_INPUT_STRUCT(Reactor_Ping, receive, 1, 0, size_t, 0);
+LF_DEFINE_INPUT_STRUCT(Reactor_Ping, start, 1, 0, bool, 0);
+LF_DEFINE_OUTPUT_STRUCT(Reactor_Ping, send, 1, size_t);
+size_t pingsLeft;
+size_t count;
+```
+
+**Our generated:**
+```c
+LF_DEFINE_ACTION_STRUCT_VOID(Reactor_Ping, serve, LogicalAction, 2, 1, 0, 1);
+LF_DEFINE_STARTUP_STRUCT(Reactor_Ping, 1, 0);
+LF_DEFINE_INPUT_STRUCT(Reactor_Ping, receive, 1, 0, int64_t, 0);
+LF_DEFINE_OUTPUT_STRUCT(Reactor_Ping, send, 1, int64_t);
+int64_t count;
+int64_t pingsLeft;
+```
+
+- lfc generates `size_t` for all numeric state/parameter types
+- We generate `int64_t` (mapped from MLIR `i64`)
+- **Question:** Should rflow IR use `!rflow.size_t` as a distinct type, or should the backend map `i64` → `size_t` for reactor-uc targets?
+
+## 12.05 UPDATE
+- Add countInstanceOutputConnections: counts ConnectOps with given instance as source
+- Add countInstanceInputSources: counts ConnectOps with given instance as dest
+- Add emitDeploymentSource generating PingPongUc.c-style source file
+- Add emitLFStart generating lf_start.c-style entry point
+
+## 11.05 UPDATE
+ - Link RFlowCodeGen into RFlowTargetReactorUC (used via rflow-translate --emit-reactor-uc)"
+ - Add lib/rflow_code_generator with analysis functions (countTriggers,    countSources, countEffects, countDownstreams, countUpstreams)
+ - Add countInputEffects and countOutputSources to RFlowCodeGen
+ - All values now correctly computed from IR analysis: Values now derived from IR structure instead of being hardcoded
+
+## 10.05 UPDATE
+- Add `buffer`, `maxwait`, `link_left`, `link_right` to `ConnectOp`
+```mlir
+  rflow.connect @ping output(0) -> @pong input(0) : i64 {buffer = 10, maxwait = 100000000}
+```
+
+- Add `platform`, `logging`, `joining_policy`, `interface_tcp/uart/coap/s4noc/custom` to `InstanceOp`
+```mlir
+  rflow.instance @Ping as @ping {platform = "PICO", logging = "INFO"}
+  rflow.instance @Pong as @pong {platform = "RIOT", joining_policy = "TIMER_ALIGNED"}
+```
+
+## 07.05 
 
 - Properties:
   docs: http://micro-lf.org/documentation/annotations/
