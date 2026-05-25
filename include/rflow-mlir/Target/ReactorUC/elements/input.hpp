@@ -6,12 +6,11 @@
 #define RFLOW_MLIR_INPUT_HPP
 
 #include "../element_interface.hpp"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
+#include "../util/c_conversion.hpp"
 #include "rflow-code-gen/elements/federate_instance.hpp"
+#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
+
 #include <iostream>
-
-#include "../util/c_types.hpp"
-
 
 class CodeGenInput : public CodeGenElementInterface  {
 private:
@@ -33,7 +32,7 @@ public:
         observers_size_ = 0; //TODO:
         data_type_ = to_c_type(input_op_.getValue().getType());
         num_conns_out_ = 0; //TODO:
-        port_width_ = 0; //TODO:
+        port_width_ = 1; //TODO:
     };
 
     auto generate_struct(llvm::raw_ostream& stream) -> code_gen_status final;

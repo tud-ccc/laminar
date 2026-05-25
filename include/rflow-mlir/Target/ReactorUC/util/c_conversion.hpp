@@ -24,5 +24,7 @@ static std::string to_c_type(mlir::Type type)
     return "void";
 }
 
+static bool convertRFlowToEmitC(mlir::Region &region, mlir::OpBuilder &builder);
+static auto convert_to_c(mlir::Region &sourceRegion, mlir::MLIRContext *ctx, llvm::raw_ostream& os) -> code_gen_status;
 
 #endif // RFLOW_MLIR_C_TYPES_HPP
