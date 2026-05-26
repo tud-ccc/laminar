@@ -23,6 +23,7 @@ static std::string toCType(mlir::Type type)
     if (type.isInteger(16)) return "int16_t";
     if (type.isInteger(32)) return "int32_t";
     if (type.isInteger(64)) return "int64_t";
+    if (type.isIndex())     return "size_t";
     if (type.isF32())       return "float";
     if (type.isF64())       return "double";
     if (auto inp = dyn_cast<InputType>(type))
