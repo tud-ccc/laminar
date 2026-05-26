@@ -91,7 +91,10 @@ static void emitReactorHeader(ReactorOp reactor, llvm::raw_ostream &os)
                 actions[i].getResult(), reactor);
             os << "LF_DEFINE_ACTION_STRUCT_VOID(" << name << ", "
                << actions[i].getSymName()
-               << ", LogicalAction, " << effects << ", 1, 0, 1);\n";
+               << ", LogicalAction, " << effects << ", "
+               << analysis::countActionSources(actions[i].getResult(), reactor)
+               << ", 0, "
+               << actions[i].getMaxPendingEvents().value_or(1) << ");\n";
         }
         os << "\n";
     }
@@ -99,7 +102,15 @@ static void emitReactorHeader(ReactorOp reactor, llvm::raw_ostream &os)
     // Startup struct
     if (hasStartup) {
         os << "// Startup struct\n";
-        os << "LF_DEFINE_STARTUP_STRUCT(" << name << ", 1, 0);\n\n";
+        // Count reactions triggered by startup
+        unsigned startupEffects = 0;
+        for (auto &op : reactor.getBody().front()) {
+            auto reaction = dyn_cast<ReactionOp>(&op);
+            if (!reaction) continue;
+            for (auto operand : reaction.getOperands())
+                if (isa<TriggerType>(operand.getType())) { startupEffects++; break; }
+        }
+        os << "LF_DEFINE_STARTUP_STRUCT(" << name << ", " << startupEffects << ", 0);\n\n";
     }
 
     // Input port structs
@@ -259,7 +270,10 @@ static void emitReactorSource(ReactorOp reactor, llvm::raw_ostream &os)
                 action.getResult(), reactor);
             os << "LF_DEFINE_ACTION_CTOR_VOID(" << name << ", "
                << action.getSymName()
-               << ", LogicalAction, " << effects << ", 1, 0, 1);\n";
+               << ", LogicalAction, " << effects << ", "
+               << analysis::countActionSources(action.getResult(), reactor)
+               << ", 0, "
+               << action.getMaxPendingEvents().value_or(1) << ");\n";
         }
         os << "\n";
     }
@@ -270,12 +284,17 @@ static void emitReactorSource(ReactorOp reactor, llvm::raw_ostream &os)
     os << "// Port CTORs\n";
     for (unsigned i = 0; i < inputTypes.size(); ++i) {
         auto portName = mlir::cast<StringAttr>(inputNames[i]).getValue();
+        auto inputVal = reactor.getBody().getArgument(i);
+        unsigned effects = analysis::countInputEffects(inputVal, reactor);
         os << "LF_DEFINE_INPUT_CTOR(" << name << ", " << portName
-           << ", 1, 0, " << toCType(inputTypes[i]) << ", 0);\n";
+           << ", " << effects << ", 0, " << toCType(inputTypes[i]) << ", 0);\n";
     }
     for (unsigned i = 0; i < outputTypes.size(); ++i) {
         auto portName = mlir::cast<StringAttr>(outputNames[i]).getValue();
-        os << "LF_DEFINE_OUTPUT_CTOR(" << name << ", " << portName << ", 1);\n";
+        auto outputVal = reactor.getBody().getArgument(inputTypes.size() + i);
+        unsigned sources = analysis::countOutputSources(outputVal, reactor);
+        os << "LF_DEFINE_OUTPUT_CTOR(" << name << ", " << portName
+           << ", " << sources << ");\n";
     }
     os << "\n";
 
@@ -319,9 +338,12 @@ static void emitReactorSource(ReactorOp reactor, llvm::raw_ostream &os)
     }
 
     // Initialize actions
-    for (auto action : actions)
+    for (auto action : actions) {
+        int64_t minDelay   = action.getMinDelay().value_or(0);
+        int64_t minSpacing = action.getMinSpacing().value_or(0);
         os << "  LF_INITIALIZE_ACTION(" << name << ", "
-           << action.getSymName() << ", 0, 0);\n";
+           << action.getSymName() << ", " << minDelay << ", " << minSpacing << ");\n";
+    }
 
     // Initialize startup
     if (hasStartup)
@@ -669,19 +691,27 @@ static void emitLFStart(DeploymentOp deployment,
 {
     std::string name = "Reactor_" + deployment.getSymName().str();
 
-    // Count total reactions and max pending events
+    // Count total reactions and max pending events across all instances
     unsigned totalReactions = 0;
-    unsigned maxPendingEvents = 1;
-    moduleOp->walk([&](ReactorOp reactor) {
-        for (auto &op : reactor.getBody().front()) {
-            if (isa<ReactionOp>(&op)) totalReactions++;
-            if (auto action = dyn_cast<ActionOp>(&op)) {
+    unsigned totalEvents = 0;
+    for (auto &op : deployment.getBody().front()) {
+        auto inst = dyn_cast<InstanceOp>(&op);
+        if (!inst) continue;
+        auto* reactorOp = mlir::SymbolTable::lookupSymbolIn(
+            moduleOp, inst.getReactorTypeAttr());
+        auto reactor = dyn_cast_or_null<ReactorOp>(reactorOp);
+        if (!reactor) continue;
+        for (auto &bodyOp : reactor.getBody().front()) {
+            if (isa<ReactionOp>(&bodyOp)) totalReactions++;
+            if (auto action = dyn_cast<ActionOp>(&bodyOp)) {
                 if (auto mpe = action.getMaxPendingEvents())
-                    maxPendingEvents = std::max(
-                        maxPendingEvents, (unsigned)(*mpe));
+                    totalEvents += static_cast<unsigned>(*mpe);
+                else
+                    totalEvents += 1;
             }
+            if (isa<StartupOp>(&bodyOp)) totalEvents++;
         }
-    });
+    }
 
     // Get deployment attributes
     bool fast      = deployment.getFast().value_or(false);
@@ -690,8 +720,8 @@ static void emitLFStart(DeploymentOp deployment,
     if (auto t = deployment.getTimeout())
         timeout = std::to_string(*t);
 
-    unsigned numEvents = maxPendingEvents * 4;
-    unsigned numReactions = totalReactions * 2;
+    unsigned numEvents = totalEvents;
+    unsigned numReactions = totalReactions;
 
     os << "#include \"reactor-uc/reactor-uc.h\"\n";
     os << "#include \"reactor-uc/schedulers/dynamic/scheduler.h\"\n";

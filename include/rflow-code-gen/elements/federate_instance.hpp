@@ -78,6 +78,12 @@ unsigned countInstanceInputSources(llvm::StringRef instanceName,
 /// @param reactor The enclosing reactor to search within.
 /// @return Number of reactions triggered by this action.
 unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor);
+
+/// @brief Count how many reactions schedule a given action value.
+/// @param actionVal The SSA value representing the action.
+/// @param reactor The enclosing reactor to search within.
+/// @return Number of reactions that schedule this action.
+unsigned countActionSources(mlir::Value actionVal, ReactorOp reactor);
                                    
 } // namespace analysis
 } // namespace rflow

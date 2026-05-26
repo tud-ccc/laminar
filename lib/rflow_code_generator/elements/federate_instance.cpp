@@ -148,6 +148,19 @@ unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor)
     return count;
 }
 
+unsigned countActionSources(mlir::Value actionVal, ReactorOp reactor)
+{
+    unsigned count = 0;
+    for (auto &op : reactor.getBody().front()) {
+        auto reaction = dyn_cast<ReactionOp>(&op);
+        if (!reaction) continue;
+        reaction.getBody().walk([&](ScheduleOp schedule) {
+            if (schedule.getAction() == actionVal) count++;
+        });
+    }
+    return count;
+}
+
 } // namespace analysis
 } // namespace rflow
 } // namespace mlir
