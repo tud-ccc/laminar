@@ -8,9 +8,13 @@
 #include "../element_interface.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 
+#include <filesystem>
+
 class CodeGenReactor : public CodeGenElementInterface  {
 private:
     mlir::rflow::ReactorOp reactor_op_;
+    mlir::ModuleOp module_op_;
+    std::filesystem::path base_path_;
 
     std::string reactor_name_;
 
@@ -21,22 +25,29 @@ private:
     std::vector<mlir::rflow::StateOp> states_;
     std::vector<mlir::rflow::ReactionOp> reactions_;
     std::vector<mlir::rflow::StartupOp> startups_;
+    std::vector<mlir::rflow::InstanceOp> instances_;
+    std::vector<mlir::rflow::ConnectOp> connect_ops_;
 
 public:
-    CodeGenReactor(mlir::rflow::ReactorOp reactor_op) : reactor_op_(reactor_op) {
+    CodeGenReactor(mlir::rflow::ReactorOp reactor_op, mlir::ModuleOp module_op,
+        const std::filesystem::path &base_path) : reactor_op_(reactor_op), module_op_(module_op), base_path_(base_path) {
         reactor_name_ = reactor_op_.getName();
         this->analyze();
+        this->create_folder();
     };
 
     auto analyze() -> code_gen_status;
+    auto create_folder() -> code_gen_status;
+
     auto generate_struct(llvm::raw_ostream& stream) -> code_gen_status final;
     auto generate_constructor(llvm::raw_ostream& stream) -> code_gen_status final;
     auto generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status final;
     auto generate_initialization(llvm::raw_ostream& stream) -> code_gen_status final;
     auto generate_constructor_declaration(llvm::raw_ostream& stream) -> code_gen_status;
 
-    auto generate_header_file(llvm::raw_ostream& stream) -> code_gen_status;
-    auto generate_c_file(llvm::raw_ostream& stream) -> code_gen_status;
+    auto generate_header_file() -> code_gen_status;
+    auto generate_c_file() -> code_gen_status;
+    auto generate_children() -> code_gen_status;
 };
 
 

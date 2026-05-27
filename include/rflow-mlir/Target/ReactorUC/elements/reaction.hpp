@@ -25,6 +25,7 @@ class CodeGenReaction : public CodeGenElementInterface  {
     } ReactionInput;
 private:
     mlir::rflow::ReactionOp reaction_op_;
+    mlir::ModuleOp module_op_;
     std::string reactor_name_;
     std::string reaction_name_;
     std::size_t effect_size_;
@@ -36,7 +37,7 @@ private:
     auto convert_to_c(mlir::Region& region, mlir::MLIRContext *ctx, llvm::raw_ostream& stream) -> code_gen_status;
 
 public:
-    CodeGenReaction(mlir::rflow::ReactionOp reaction_op) : reaction_op_(reaction_op) {
+    CodeGenReaction(mlir::rflow::ReactionOp reaction_op, mlir::ModuleOp module_op) : reaction_op_(reaction_op), module_op_(module_op) {
         auto parent_reactor = reaction_op_.getParentOp<mlir::rflow::ReactorOp>();
         reactor_name_ = parent_reactor.getName().str();
         reaction_name_ = reaction_op_.getName().str();

@@ -14,13 +14,14 @@
 class CodeGenStartup : public CodeGenElementInterface  {
 private:
     mlir::rflow::ActionOp startup_op_;
+    mlir::ModuleOp module_op_;
     std::string reactor_name_;
     std::size_t effect_size_;
     std::size_t observers_size_;
 
 public:
-    CodeGenStartup(mlir::rflow::StartupOp startup_op)
-            : startup_op_(startup_op)
+    CodeGenStartup(mlir::rflow::StartupOp startup_op, mlir::ModuleOp module_op)
+            : startup_op_(startup_op), module_op_(module_op)
     {
         auto parent_reactor = startup_op_.getParentOp<mlir::rflow::ReactorOp>();
         reactor_name_ = parent_reactor.getName().str();

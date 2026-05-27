@@ -81,10 +81,18 @@ rflow.reactor @Pong
     }
 }
 
-rflow.deployment @name {
+rflow.reactor @PingPong
+  inputs()
+  outputs()
+{
     rflow.instance @Ping as @ping
     rflow.instance @Pong as @pong
     rflow.connect @ping output(0) -> @pong input(0) : index
     rflow.connect @pong output(0) -> @ping input(0) : index
     rflow.connect @ping output(1) -> @pong input(1)  : i1
+
+}
+
+rflow.deployment @my_deployment {
+    rflow.instance @PingPong as @ping_pong
 }

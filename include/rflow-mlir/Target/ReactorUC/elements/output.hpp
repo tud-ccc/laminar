@@ -15,6 +15,7 @@
 class CodeGenOutput : public CodeGenElementInterface  {
 private:
     mlir::rflow::OutputOp output_op_;
+    mlir::ModuleOp module_op_;
     std::string reactor_name_;
     std::string output_name_;
     std::size_t sources_size_;
@@ -22,7 +23,7 @@ private:
     std::size_t port_width_;
 
 public:
-    CodeGenOutput(mlir::rflow::OutputOp output_op) : output_op_(output_op) {
+    CodeGenOutput(mlir::rflow::OutputOp output_op, mlir::ModuleOp module_op) : output_op_(output_op), module_op_(module_op) {
         mlir::rflow::ReactorOp parent_reactor = output_op_->getParentOfType<mlir::rflow::ReactorOp>();
         reactor_name_ = parent_reactor.getName().str();
         output_name_ = "TODO"; //TODO: currently strange IR syntax

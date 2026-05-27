@@ -15,13 +15,14 @@
 class CodeGenState : public CodeGenElementInterface  {
 private:
     mlir::rflow::StateOp state_op_;
+    mlir::ModuleOp module_op_;
 
     std::string state_name_;
     std::string data_type_;
     std::optional<std::string> initial_value_;
 
 public:
-    CodeGenState(mlir::rflow::StateOp state_op) : state_op_(state_op)
+    CodeGenState(mlir::rflow::StateOp state_op, mlir::ModuleOp module_op) : state_op_(state_op), module_op_(module_op)
     {
         state_name_ = state_op_.getSymName().str();
         data_type_ = to_c_type(state_op_.getStateType());

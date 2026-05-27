@@ -15,6 +15,7 @@
 class CodeGenInput : public CodeGenElementInterface  {
 private:
     mlir::rflow::InputOp input_op_;
+    mlir::ModuleOp module_op_;
     std::string reactor_name_;
     std::string input_name_;
     std::size_t effect_size_;
@@ -24,7 +25,7 @@ private:
     std::size_t port_width_;
 
 public:
-    CodeGenInput(mlir::rflow::InputOp input_op) : input_op_(input_op) {
+    CodeGenInput(mlir::rflow::InputOp input_op, mlir::ModuleOp module_op) : input_op_(input_op), module_op_(module_op) {
         mlir::rflow::ReactorOp parent_reactor = input_op_->getParentOfType<mlir::rflow::ReactorOp>();
         reactor_name_ = parent_reactor.getName().str();
         input_name_ = input_op_->getName().getStringRef().str();

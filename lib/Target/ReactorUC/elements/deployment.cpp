@@ -2,6 +2,8 @@
 #include "rflow-mlir/Target/ReactorUC/elements/deployment.hpp"
 
 #include "rflow-code-gen/elements/federate_instance.hpp"
+#include "rflow-mlir/Target/ReactorUC/elements/federate.hpp"
+#include "rflow-mlir/Target/ReactorUC/elements/reactor.hpp"
 
 #include <format>
 #include <iostream>
@@ -11,14 +13,36 @@ auto CodeGenDeployment::generate() -> code_gen_status
     std::string contents;
     llvm::raw_string_ostream stream(contents);
 
-    for (auto op : deployment_op_->getOperands()) op.print(stream);
+    deployment_name_ =
+        deployment_op_->getAttrOfType<mlir::StringAttr>("sym_name").str();
 
-    for (auto attr : deployment_op_->getAttrs())
-        stream << attr.getName().str() << ":" << attr.getValue() << "\n";
+    for (auto &region : deployment_op_->getRegions()) {
+        for (auto &block : region.getBlocks()) {
+            for (auto &op : block.getOperations()) {
+                if (auto instance_op =
+                        llvm::dyn_cast<mlir::rflow::InstanceOp>(&op)) {
+                    auto target_reference = instance_op.getReactorTypeAttr();
+                    mlir::SymbolTable symbolTable(module_op_);
+                    mlir::Operation* resolvedOp =
+                        symbolTable.lookup(target_reference.getValue());
 
-    stream << deployment_op_->getAttr("sym_name") << "\n";
+                    if (auto reactor_op =
+                            llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(
+                                resolvedOp)) {
+                        auto federate_generator =
+                            CodeGenFederate(reactor_op, module_op_, base_path_);
+                        federate_generator.generate();
 
-    stream << deployment_op_.getSymName();
+                    } else {
+                    }
+                }
+                if (auto connectOp =
+                        llvm::dyn_cast<mlir::rflow::ConnectOp>(&op)) {
+                    stream << "found connect: " << connectOp.getSourcePort();
+                }
+            }
+        }
+    }
 
     std::cout << contents << std::endl;
 
