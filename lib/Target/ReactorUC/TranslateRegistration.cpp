@@ -2,11 +2,13 @@
 ///
 /// @file
 /// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
-#include "rflow-mlir/Target/ReactorUC/ReactorUC.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
-#include "mlir/Tools/mlir-translate/Translation.h"
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
+#include "mlir/Tools/mlir-translate/Translation.h"
+#include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
+#include "rflow-mlir/Target/ReactorUC/ReactorUC.h"
+
+#include <mlir/Dialect/EmitC/IR/EmitC.h>
 
 namespace mlir {
 namespace rflow {
@@ -23,6 +25,7 @@ void registerEmitReactorUCTranslation()
             registry.insert<RFlowDialect>();
             registry.insert<mlir::arith::ArithDialect>();
             registry.insert<mlir::scf::SCFDialect>();
+            registry.insert<mlir::emitc::EmitCDialect>();
         });
 }
 

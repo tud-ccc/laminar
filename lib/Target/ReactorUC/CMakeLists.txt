@@ -1,11 +1,26 @@
 add_mlir_translation_library(RFlowTargetReactorUC
-    ReactorUC.cpp
+    start_point.cpp
+    code_generator.cpp
+    elements/reactor.cpp
+    elements/action.cpp
+    elements/reaction.cpp
+    elements/input.cpp
+    elements/output.cpp
+    elements/state.cpp
+    elements/startup.cpp
+    elements/deployment.cpp
+    util/c_conversion.cpp
     TranslateRegistration.cpp
 
     LINK_LIBS PUBLIC
     RFlowIR
     RFlowCodeGen
     MLIRTranslateLib
+    MLIREmitCDialect
+
+    # Standard MLIR dependencies
     MLIRIR
     MLIRSupport
+    MLIRControlFlowDialect
 )
+
