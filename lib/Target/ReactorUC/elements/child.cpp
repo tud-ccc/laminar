@@ -17,8 +17,7 @@ CodeGenChild::CodeGenChild(
           bank_width_(bank_width)
 {}
 
-auto CodeGenChild::generate_struct(llvm::raw_ostream &stream)
-    -> code_gen_status
+auto CodeGenChild::generate_struct(llvm::raw_ostream &stream) -> code_gen_status
 {
     stream << std::format(
         "LF_CHILD_REACTOR_INSTANCE(Reactor_{}, {}, {});\n",

@@ -4,11 +4,11 @@
 // Based on https://github.com/lf-lang/reactor-uc/blob/main/benchmarks/src/PingPongUc.lf
 
 rflow.reactor @Ping
-    inputs(%receive: !rflow.input<i64>)
-    outputs(%send: !rflow.output<i64>, %finished: !rflow.output<i1>)
+    inputs(%receive: !rflow.input<index>)
+    outputs(%send: !rflow.output<index>, %finished: !rflow.output<i1>)
 {
-    %count     = rflow.parameter @count : i64 = 1000000 : i64
-    %pingsLeft = rflow.state @pingsLeft: i64 = %count
+    %count     = rflow.parameter @count : index = 1000000 : index
+    %pingsLeft = rflow.state @pingsLeft: index = %count
     %serve     = rflow.action @serve logical : !rflow.action
     %boot = rflow.startup : !rflow.trigger
 
@@ -16,30 +16,30 @@ rflow.reactor @Ping
     %send_val = rflow.reaction @do_send(
         %boot: !rflow.trigger,
         %serve: !rflow.action,
-        %pingsLeft: i64
-    ) -> i64 {
-        %cur  = rflow.load %pingsLeft : i64 -> i64
-        %one  = arith.constant 1 : i64
-        %next = arith.subi %cur, %one : i64
-        rflow.store %next to %pingsLeft : i64 -> i64
-        rflow.yield %cur : i64
+        %pingsLeft: index
+    ) -> index {
+        %cur  = rflow.load %pingsLeft : index -> index
+        %one  = arith.constant 1 : index
+        %next = arith.subi %cur, %one : index
+        rflow.store %next to %pingsLeft : index -> index
+        rflow.yield %cur : index
     }
-    rflow.output %send_val to %send : i64 -> !rflow.output<i64>
+    rflow.output %send_val to %send : index -> !rflow.output<index>
 
     // reaction(receive) -> serve, finished
     %fin_val = rflow.reaction @on_receive(
-        %receive: !rflow.input<i64>,
-        %pingsLeft: i64,
+        %receive: !rflow.input<index>,
+        %pingsLeft: index,
         %serve: !rflow.action,
-        %count: i64
+        %count: index
     ) -> i1 {
-        %v    = rflow.input %receive : !rflow.input<i64> -> i64
-        %zero = arith.constant 0 : i64
-        %gt   = arith.cmpi sgt, %pingsLeft, %zero : i64
+        %v    = rflow.input %receive : !rflow.input<index> -> index
+        %zero = arith.constant 0 : index
+        %gt   = arith.cmpi sgt, %pingsLeft, %zero : index
         scf.if %gt {
             rflow.schedule %serve
         } else {
-            rflow.store %count to %pingsLeft : i64 -> i64
+            rflow.store %count to %pingsLeft : index -> index
         }
         %true     = arith.constant true
         %fin = arith.xori %gt, %true : i1
@@ -49,33 +49,33 @@ rflow.reactor @Ping
 }
 
 rflow.reactor @Pong
-    inputs(%receive: !rflow.input<i64>, %finish: !rflow.input<i1>)
-    outputs(%send: !rflow.output<i64>)
+    inputs(%receive: !rflow.input<index>, %finish: !rflow.input<i1>)
+    outputs(%send: !rflow.output<index>)
 {
-    %expected = rflow.parameter @expected : i64 = 1000000 : i64
+    %expected = rflow.parameter @expected : index = 1000000 : index
 
-    %count = rflow.state @count: i64 = 0
+    %count = rflow.state @count: index = 0
 
     // reaction(receive) -> send
     %send_val = rflow.reaction @on_receive(
-        %receive: !rflow.input<i64>,
-        %count: i64
-    ) -> i64 {
-        %v   = rflow.input %receive : !rflow.input<i64> -> i64
-        %one = arith.constant 1 : i64
-        %new = arith.addi %count, %one : i64
-        rflow.store %new to %count : i64 -> i64
-        rflow.yield %v : i64
+        %receive: !rflow.input<index>,
+        %count: index
+    ) -> index {
+        %v   = rflow.input %receive : !rflow.input<index> -> index
+        %one = arith.constant 1 : index
+        %new = arith.addi %count, %one : index
+        rflow.store %new to %count : index -> index
+        rflow.yield %v : index
     }
-    rflow.output %send_val to %send : i64 -> !rflow.output<i64>
+    rflow.output %send_val to %send : index -> !rflow.output<index>
 
     // reaction(finish)
     rflow.reaction @on_finish(
         %finish: !rflow.input<i1>,
-        %count: i64
+        %count: index
     ) {
-        %zero = arith.constant 0 : i64
-        rflow.store %zero to %count : i64 -> i64
+        %zero = arith.constant 0 : index
+        rflow.store %zero to %count : index -> index
         rflow.print "Success.\00"
         rflow.yield
     }
@@ -84,7 +84,7 @@ rflow.reactor @Pong
 rflow.deployment @name {
     rflow.instance @Ping as @ping
     rflow.instance @Pong as @pong
-    rflow.connect @ping output(0) -> @pong input(0) : i64
-    rflow.connect @pong output(0) -> @ping input(0) : i64
+    rflow.connect @ping output(0) -> @pong input(0) : index
+    rflow.connect @pong output(0) -> @ping input(0) : index
     rflow.connect @ping output(1) -> @pong input(1)  : i1
 }

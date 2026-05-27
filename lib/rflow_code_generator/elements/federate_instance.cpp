@@ -154,16 +154,12 @@ unsigned countActionSources(mlir::Value actionVal, ReactorOp reactor)
     for (auto &op : reactor.getBody().front()) {
         auto reaction = dyn_cast<ReactionOp>(&op);
         if (!reaction) continue;
-        // Walk the reaction body to find ScheduleOp instances that target this action
-        bool found = false;
         reaction.getBody().walk([&](ScheduleOp schedule) {
-            if (schedule.getAction() == actionVal) {
-                found = true;
-            }
+            if (schedule.getAction() == actionVal) count++;
         });
-        if (found) count++;
     }
     return count;
+
 }
 
 unsigned countActionObservers(mlir::Value actionVal, ReactorOp reactor)

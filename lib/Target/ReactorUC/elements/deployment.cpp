@@ -6,17 +6,15 @@
 #include <format>
 #include <iostream>
 
-auto CodeGenDeployment::generate() -> code_gen_status {
+auto CodeGenDeployment::generate() -> code_gen_status
+{
     std::string contents;
     llvm::raw_string_ostream stream(contents);
 
-    for (auto op: deployment_op_->getOperands()) {
-        op.print(stream);
-    }
+    for (auto op : deployment_op_->getOperands()) op.print(stream);
 
-    for (auto attr : deployment_op_->getAttrs()) {
+    for (auto attr : deployment_op_->getAttrs())
         stream << attr.getName().str() << ":" << attr.getValue() << "\n";
-    }
 
     stream << deployment_op_->getAttr("sym_name") << "\n";
 
@@ -26,4 +24,3 @@ auto CodeGenDeployment::generate() -> code_gen_status {
 
     return SUCCESS;
 }
-

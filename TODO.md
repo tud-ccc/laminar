@@ -1,5 +1,15 @@
 # TODO List
 
+## 26.05 UPDATE
+- Map MLIR index type to size_t, update PingPong.mlir to use index type
+- Compute numEvents/numReactions from deployment instances instead of heuristics
+- Add countActionSources to RFlowCodeGen for ACTION_STRUCT/CTOR SourceSize
+- Replace hardcoded MaxPendingEvents=1 with action.getMaxPendingEvents()
+- Compute STARTUP_STRUCT effect count from reactions triggered by startup
+- Use action.getMinDelay/MinSpacing attributes in LF_INITIALIZE_ACTION
+- Use countInputEffects/countOutputSources for INPUT_CTOR/OUTPUT_CTOR
+- Generated PingPong compiles and runs correctly with reactor-uc runtime"
+
 ## 21.05 Tasks
 
 - Check [Reactor-UC's generator](https://github.com/lf-lang/reactor-uc/blob/main/lfc/core/src/main/kotlin/org/lflang/generator/uc/UcPortGenerator.kt) and see how to use **Interface** for code generator.
