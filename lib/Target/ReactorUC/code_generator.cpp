@@ -4,11 +4,7 @@
 
 #include "rflow-mlir/Target/ReactorUC/code_generator.hpp"
 
-#include "rflow-mlir/Target/ReactorUC/elements/federate.hpp"
-
 #include <fstream>
-#include <iostream>
-#include <set>
 
 DeploymentGenerator::DeploymentGenerator(
     const mlir::rflow::DeploymentOp &deployment_op)

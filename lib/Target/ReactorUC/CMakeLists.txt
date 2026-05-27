@@ -1,7 +1,6 @@
 add_mlir_translation_library(RFlowTargetReactorUC
     start_point.cpp
     code_generator.cpp
-    elements/federate.cpp
     elements/reactor.cpp
     elements/action.cpp
     elements/reaction.cpp
@@ -9,6 +8,7 @@ add_mlir_translation_library(RFlowTargetReactorUC
     elements/output.cpp
     elements/state.cpp
     elements/startup.cpp
+    elements/deployment.cpp
     util/c_conversion.cpp
     TranslateRegistration.cpp
 

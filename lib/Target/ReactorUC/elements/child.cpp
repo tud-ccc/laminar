@@ -2,11 +2,11 @@
 // Created by tanneberger on 5/7/26.
 //
 
-#include "rflow-mlir/Target/ReactorUC/elements/federate_instance.hpp"
+#include "rflow-mlir/Target/ReactorUC/elements/child.hpp"
 
 #include <format>
 
-CodeGenFederateInstance::CodeGenFederateInstance(
+CodeGenChild::CodeGenChild(
     const std::string &parent_name,
     const std::string &reactor_type,
     const std::string &instance_name,
@@ -17,7 +17,7 @@ CodeGenFederateInstance::CodeGenFederateInstance(
           bank_width_(bank_width)
 {}
 
-auto CodeGenFederateInstance::generate_struct(llvm::raw_ostream &stream)
+auto CodeGenChild::generate_struct(llvm::raw_ostream &stream)
     -> code_gen_status
 {
     stream << std::format(
@@ -28,7 +28,7 @@ auto CodeGenFederateInstance::generate_struct(llvm::raw_ostream &stream)
     return SUCCESS;
 }
 
-auto CodeGenFederateInstance::generate_constructor(llvm::raw_ostream &stream)
+auto CodeGenChild::generate_constructor(llvm::raw_ostream &stream)
     -> code_gen_status
 {
     // Child reactor constructors are defined in the reactor's own source file
@@ -36,7 +36,7 @@ auto CodeGenFederateInstance::generate_constructor(llvm::raw_ostream &stream)
     return SUCCESS;
 }
 
-auto CodeGenFederateInstance::generate_instantiation(llvm::raw_ostream &stream)
+auto CodeGenChild::generate_instantiation(llvm::raw_ostream &stream)
     -> code_gen_status
 {
     stream << std::format(
@@ -47,7 +47,7 @@ auto CodeGenFederateInstance::generate_instantiation(llvm::raw_ostream &stream)
     return SUCCESS;
 }
 
-auto CodeGenFederateInstance::generate_initialization(llvm::raw_ostream &stream)
+auto CodeGenChild::generate_initialization(llvm::raw_ostream &stream)
     -> code_gen_status
 {
     stream << std::format(
