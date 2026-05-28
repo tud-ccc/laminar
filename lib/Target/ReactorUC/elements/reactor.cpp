@@ -15,9 +15,9 @@
 
 #include "llvm/ADT/TypeSwitch.h"
 #include "llvm/Support/FileSystem.h"
+#include "llvm/Support/FormatVariadic.h"
 #include "llvm/Support/raw_ostream.h"
 
-#include <format>
 #include <ios>
 #include <iostream>
 #include <llvm/IR/Type.h>
@@ -174,12 +174,12 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream &stream)
         assert(status == SUCCESS);
     }
 
-    reactor_struct_os << std::format(
-        "LF_REACTOR_BOOKKEEPING_INSTANCES({}, {}, {});\n",
+    reactor_struct_os << llvm::formatv(
+        "LF_REACTOR_BOOKKEEPING_INSTANCES({0}, {1}, {2});\n",
         num_reactions,
         num_triggers,
         num_children);
-    reactor_struct_os << "}" << std::format(" {} \n", reactor_name_);
+    reactor_struct_os << "}" << llvm::formatv(" {0} \n", reactor_name_);
 
     stream << component_structs;
     stream << "\n";
@@ -199,8 +199,8 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream &stream)
     llvm::raw_string_ostream reactor_constructor_os(reactor_constructor);
     code_gen_status status;
 
-    reactor_constructor_os << std::format(
-        "LF_REACTOR_CTOR_SIGNATURE_WITH_PARAMETERS(Reactor_{} , "
+    reactor_constructor_os << llvm::formatv(
+        "LF_REACTOR_CTOR_SIGNATURE_WITH_PARAMETERS(Reactor_{0} , "
         "OutputExternalCtorArgs *_out_external)",
         reactor_name_) << " {\n";
     reactor_constructor_os << "    LF_REACTOR_CTOR_PREAMBLE();\n";
@@ -312,8 +312,8 @@ auto CodeGenReactor::generate_initialization(llvm::raw_ostream &stream)
 auto CodeGenReactor::generate_constructor_declaration(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_REACTOR_CTOR_SIGNATURE_WITH_PARAMETERS(Reactor_{}, "
+    stream << llvm::formatv(
+        "LF_REACTOR_CTOR_SIGNATURE_WITH_PARAMETERS(Reactor_{0}, "
         "OutputExternalCtorArgs *_out_external );\n",
         reactor_name_);
     return SUCCESS;
@@ -323,7 +323,7 @@ auto CodeGenReactor::generate_header_file() -> code_gen_status
 {
     auto base_path = base_path_;
     auto header_file_path =
-        base_path.append(std::format("{}.h", reactor_name_));
+        base_path.append(llvm::formatv("{0}.h", reactor_name_).str());
 
     std::cout << "Generating: " << header_file_path << "\n";
 
@@ -345,22 +345,24 @@ auto CodeGenReactor::generate_header_file() -> code_gen_status
         capitalized_name.begin(),
         ::toupper);
 
-    header_file << std::format("#ifndef LFC_GEN_{}_H", capitalized_name) << "\n"
-                << std::format("#define LFC_GEN_{}_H", capitalized_name) << "\n"
-                << "#include \"reactor-uc/reactor-uc.h\"\n"
-                << "#include \"_lf_preamble.h\"\n";
+    header_file
+        << llvm::formatv("#ifndef LFC_GEN_{0}_H", capitalized_name) << "\n"
+        << llvm::formatv("#define LFC_GEN_{0}_H", capitalized_name) << "\n"
+        << "#include \"reactor-uc/reactor-uc.h\"\n"
+        << "#include \"_lf_preamble.h\"\n";
     this->generate_struct(header_file);
     header_file << "\n";
     this->generate_constructor_declaration(header_file);
 
-    header_file << std::format("#endif // LFC_GEN_{}_H", capitalized_name);
+    header_file << llvm::formatv("#endif // LFC_GEN_{0}_H", capitalized_name);
 
     return SUCCESS;
 }
 auto CodeGenReactor::generate_c_file() -> code_gen_status
 {
     auto base_path = base_path_;
-    auto c_file_path = base_path.append(std::format("{}.c", reactor_name_));
+    auto c_file_path =
+        base_path.append(llvm::formatv("{0}.c", reactor_name_).str());
 
     std::cout << "Generating: " << c_file_path << "\n";
 
@@ -376,7 +378,7 @@ auto CodeGenReactor::generate_c_file() -> code_gen_status
         llvm::report_fatal_error("Cannot create and open file!");
     }
 
-    c_file << std::format("#include \"TODO/{}.h\"\n", reactor_name_);
+    c_file << llvm::formatv("#include \"TODO/{0}.h\"\n", reactor_name_);
     this->generate_constructor(c_file);
     c_file << "\n";
 

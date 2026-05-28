@@ -5,7 +5,6 @@
 #include "rflow-mlir/Target/ReactorUC/elements/federate.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/reactor.hpp"
 
-#include <format>
 #include <iostream>
 
 auto CodeGenDeployment::generate() -> code_gen_status

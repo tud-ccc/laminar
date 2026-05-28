@@ -12,7 +12,7 @@
 
 #include <iostream>
 
-class CodeGenOutput : public CodeGenElementInterface  {
+class CodeGenOutput : public CodeGenElementInterface {
 private:
     mlir::rflow::OutputOp output_op_;
     mlir::ModuleOp module_op_;
@@ -23,20 +23,28 @@ private:
     std::size_t port_width_;
 
 public:
-    CodeGenOutput(mlir::rflow::OutputOp output_op, mlir::ModuleOp module_op) : output_op_(output_op), module_op_(module_op) {
-        mlir::rflow::ReactorOp parent_reactor = output_op_->getParentOfType<mlir::rflow::ReactorOp>();
+    CodeGenOutput(mlir::rflow::OutputOp output_op, mlir::ModuleOp module_op)
+            : output_op_(output_op),
+              module_op_(module_op)
+    {
+        mlir::rflow::ReactorOp parent_reactor =
+            output_op_->getParentOfType<mlir::rflow::ReactorOp>();
         reactor_name_ = parent_reactor.getName().str();
-        output_name_ = "TODO"; //TODO: currently strange IR syntax
-        sources_size_ = mlir::rflow::analysis::countOutputSources(output_op_.getValue(), parent_reactor);
+        output_name_ = "TODO"; // TODO: currently strange IR syntax
+        sources_size_ = mlir::rflow::analysis::countOutputSources(
+            output_op_.getValue(),
+            parent_reactor);
         data_type_ = to_c_type(output_op_.getValue().getType());
-        port_width_ = 1; //TODO:
+        port_width_ = 1; // TODO:
     };
 
-    auto generate_struct(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_constructor(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_initialization(llvm::raw_ostream& stream) -> code_gen_status final;
+    auto generate_struct(llvm::raw_ostream &stream) -> code_gen_status final;
+    auto generate_constructor(llvm::raw_ostream &stream)
+        -> code_gen_status final;
+    auto generate_instantiation(llvm::raw_ostream &stream)
+        -> code_gen_status final;
+    auto generate_initialization(llvm::raw_ostream &stream)
+        -> code_gen_status final;
 };
-
 
 #endif // RFLOW_MLIR_OUTPUT_HPP

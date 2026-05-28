@@ -19,17 +19,24 @@ class CodeGenInstance : public CodeGenElementInterface {
     std::size_t bank_width_ = 0;
 
 public:
-    CodeGenInstance(mlir::rflow::InstanceOp instance_op, mlir::ModuleOp module_op) : instance_op_(instance_op), module_op_(module_op)
+    CodeGenInstance(
+        mlir::rflow::InstanceOp instance_op,
+        mlir::ModuleOp module_op)
+            : instance_op_(instance_op),
+              module_op_(module_op)
     {
         instance_name_ = instance_op_.getSymName();
         reactor_type_ = instance_op_.getReactorType();
         bank_width_ = 1;
     };
 
-    auto generate_struct(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_constructor(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_initialization(llvm::raw_ostream& stream) -> code_gen_status final;
+    auto generate_struct(llvm::raw_ostream &stream) -> code_gen_status final;
+    auto generate_constructor(llvm::raw_ostream &stream)
+        -> code_gen_status final;
+    auto generate_instantiation(llvm::raw_ostream &stream)
+        -> code_gen_status final;
+    auto generate_initialization(llvm::raw_ostream &stream)
+        -> code_gen_status final;
 };
 
 #endif // RFLOW_MLIR_INSTANCE_HPP

@@ -16,12 +16,17 @@ private:
     std::filesystem::path base_path_;
 
 public:
-    CodeGenFederate(mlir::rflow::ReactorOp reactor_op, mlir::ModuleOp module_op, std::filesystem::path base_path) : reactor_op_(reactor_op), module_op_(module_op), base_path_(std::move(base_path)) {
+    CodeGenFederate(
+        mlir::rflow::ReactorOp reactor_op,
+        mlir::ModuleOp module_op,
+        std::filesystem::path base_path)
+            : reactor_op_(reactor_op),
+              module_op_(module_op),
+              base_path_(std::move(base_path)) {
 
-    };
+              };
 
     auto generate() -> code_gen_status;
 };
-
 
 #endif // RFLOW_MLIR_FEDERATE_HPP

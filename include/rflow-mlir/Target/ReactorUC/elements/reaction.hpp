@@ -6,12 +6,12 @@
 #define RFLOW_MLIR_REACTION_HPP
 
 #include "../element_interface.hpp"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-code-gen/elements/federate_instance.hpp"
+#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 
 #include <iostream>
 
-class CodeGenReaction : public CodeGenElementInterface  {
+class CodeGenReaction : public CodeGenElementInterface {
     typedef enum {
         PORT = 0,
         ACTION = 1,
@@ -23,6 +23,7 @@ class CodeGenReaction : public CodeGenElementInterface  {
         ReactionInputType type;
         std::string name;
     } ReactionInput;
+
 private:
     mlir::rflow::ReactionOp reaction_op_;
     mlir::ModuleOp module_op_;
@@ -34,11 +35,20 @@ private:
     std::vector<ReactionInput> sources_{};
     std::vector<ReactionInput> observers_{};
 
-    auto convert_to_c(mlir::Region& region, mlir::MLIRContext *ctx, llvm::raw_ostream& stream) -> code_gen_status;
+    auto convert_to_c(
+        mlir::Region &region,
+        mlir::MLIRContext* ctx,
+        llvm::raw_ostream &stream) -> code_gen_status;
 
 public:
-    CodeGenReaction(mlir::rflow::ReactionOp reaction_op, mlir::ModuleOp module_op) : reaction_op_(reaction_op), module_op_(module_op) {
-        auto parent_reactor = reaction_op_.getParentOp<mlir::rflow::ReactorOp>();
+    CodeGenReaction(
+        mlir::rflow::ReactionOp reaction_op,
+        mlir::ModuleOp module_op)
+            : reaction_op_(reaction_op),
+              module_op_(module_op)
+    {
+        auto parent_reactor =
+            reaction_op_.getParentOp<mlir::rflow::ReactorOp>();
         reactor_name_ = parent_reactor.getName().str();
         reaction_name_ = reaction_op_.getName().str();
         effect_size_ = mlir::rflow::analysis::countEffects(reaction_op_);
@@ -47,17 +57,22 @@ public:
             auto type = operand.getType();
             std::string name;
 
-            // Get the name: either from block argument names or from defining op's sym_name
+            // Get the name: either from block argument names or from defining
+            // op's sym_name
             if (auto blockArg = mlir::dyn_cast<mlir::BlockArgument>(operand)) {
                 // Block arguments are ports - look up name in reactor's arrays
                 unsigned idx = blockArg.getArgNumber();
                 auto names = parent_reactor.getInputNames();
                 if (idx < names.size()) {
-                    name = mlir::cast<mlir::StringAttr>(names[idx]).getValue().str();
+                    name = mlir::cast<mlir::StringAttr>(names[idx])
+                               .getValue()
+                               .str();
                 }
-            } else if (auto *defOp = operand.getDefiningOp()) {
-                // Try to get sym_name attribute (works for StateOp, ActionOp, ParameterOp)
-                if (auto symName = defOp->getAttrOfType<mlir::StringAttr>("sym_name")) {
+            } else if (auto* defOp = operand.getDefiningOp()) {
+                // Try to get sym_name attribute (works for StateOp, ActionOp,
+                // ParameterOp)
+                if (auto symName =
+                        defOp->getAttrOfType<mlir::StringAttr>("sym_name")) {
                     name = symName.getValue().str();
                 }
             }
@@ -66,7 +81,9 @@ public:
             ReactionInputType input_type = PORT;
             if (mlir::isa<mlir::rflow::ActionType>(type)) {
                 input_type = ACTION;
-            } else if (mlir::isa<mlir::rflow::TimerType, mlir::rflow::TriggerType>(type)) {
+            } else if (mlir::isa<
+                           mlir::rflow::TimerType,
+                           mlir::rflow::TriggerType>(type)) {
                 input_type = TIMER;
             }
 
@@ -74,12 +91,14 @@ public:
         }
     };
 
-    auto generate_struct(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_constructor(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_initialization(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_dependencies(llvm::raw_ostream& stream) -> code_gen_status;
+    auto generate_struct(llvm::raw_ostream &stream) -> code_gen_status final;
+    auto generate_constructor(llvm::raw_ostream &stream)
+        -> code_gen_status final;
+    auto generate_instantiation(llvm::raw_ostream &stream)
+        -> code_gen_status final;
+    auto generate_initialization(llvm::raw_ostream &stream)
+        -> code_gen_status final;
+    auto generate_dependencies(llvm::raw_ostream &stream) -> code_gen_status;
 };
-
 
 #endif // RFLOW_MLIR_REACTION_HPP

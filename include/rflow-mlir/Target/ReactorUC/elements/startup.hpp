@@ -11,7 +11,7 @@
 
 #include <rflow-mlir/Dialect/RFlow/IR/RFlowOps.h>
 
-class CodeGenStartup : public CodeGenElementInterface  {
+class CodeGenStartup : public CodeGenElementInterface {
 private:
     mlir::rflow::ActionOp startup_op_;
     mlir::ModuleOp module_op_;
@@ -21,20 +21,22 @@ private:
 
 public:
     CodeGenStartup(mlir::rflow::StartupOp startup_op, mlir::ModuleOp module_op)
-            : startup_op_(startup_op), module_op_(module_op)
+            : startup_op_(startup_op),
+              module_op_(module_op)
     {
         auto parent_reactor = startup_op_.getParentOp<mlir::rflow::ReactorOp>();
         reactor_name_ = parent_reactor.getName().str();
-        effect_size_ = 0; //TODO:
-        observers_size_ = 0; //TODO:
-
+        effect_size_ = 0;    // TODO:
+        observers_size_ = 0; // TODO:
     };
 
-    auto generate_struct(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_constructor(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_initialization(llvm::raw_ostream& stream) -> code_gen_status final;
+    auto generate_struct(llvm::raw_ostream &stream) -> code_gen_status final;
+    auto generate_constructor(llvm::raw_ostream &stream)
+        -> code_gen_status final;
+    auto generate_instantiation(llvm::raw_ostream &stream)
+        -> code_gen_status final;
+    auto generate_initialization(llvm::raw_ostream &stream)
+        -> code_gen_status final;
 };
-
 
 #endif // RFLOW_MLIR_STARTUP_HPP

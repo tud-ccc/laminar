@@ -7,8 +7,8 @@
 #include "mlir/IR/SymbolTable.h"
 
 #include "llvm/Support/Casting.h"
+#include "llvm/Support/FormatVariadic.h"
 
-#include <format>
 #include <iostream>
 
 auto CodeGenConnect::get_port_name(
@@ -23,9 +23,7 @@ auto CodeGenConnect::get_port_name(
 
     for (auto &op : parent_reactor.getOps()) {
         if (auto instance_op = llvm::dyn_cast<mlir::rflow::InstanceOp>(&op)) {
-            if (instance_op.getSymName() != source_instance) {
-                continue;
-            }
+            if (instance_op.getSymName() != source_instance) continue;
 
             auto target_reference = instance_op.getReactorTypeAttr();
             mlir::SymbolTable symbolTable(module_op_);
@@ -54,9 +52,9 @@ auto CodeGenConnect::get_port_name(
 auto CodeGenConnect::generate_struct(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_DEFINE_LOGICAL_CONNECTION_STRUCT(Reactor_{},  conn_{}_{}_{}, "
-        "{});\n",
+    stream << llvm::formatv(
+        "LF_DEFINE_LOGICAL_CONNECTION_STRUCT(Reactor_{0},  conn_{1}_{2}_{3}, "
+        "{4});\n",
         reactor_name_,
         source_instance_name_,
         source_port_name_,
@@ -68,8 +66,9 @@ auto CodeGenConnect::generate_struct(llvm::raw_ostream &stream)
 auto CodeGenConnect::generate_constructor(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_DEFINE_LOGICAL_CONNECTION_CTOR(Reactor_{}, conn_{}_{}_{}, {});\n",
+    stream << llvm::formatv(
+        "LF_DEFINE_LOGICAL_CONNECTION_CTOR(Reactor_{0}, conn_{1}_{2}_{3}, "
+        "{4});\n",
         reactor_name_,
         source_instance_name_,
         source_port_name_,
@@ -81,8 +80,9 @@ auto CodeGenConnect::generate_constructor(llvm::raw_ostream &stream)
 auto CodeGenConnect::generate_instantiation(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_LOGICAL_CONNECTION_INSTANCE(Reactor_{}, conn_{}_{}_{}, 1, 1);\n",
+    stream << llvm::formatv(
+        "LF_LOGICAL_CONNECTION_INSTANCE(Reactor_{0}, conn_{1}_{2}_{3}, {4}, "
+        "{5});\n",
         reactor_name_,
         source_instance_name_,
         source_port_name_,
@@ -95,8 +95,9 @@ auto CodeGenConnect::generate_instantiation(llvm::raw_ostream &stream)
 auto CodeGenConnect::generate_initialization(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_INITIALIZE_LOGICAL_CONNECTION(Reactor_{}, conn_{}_{}_{}, 1, 1);\n",
+    stream << llvm::formatv(
+        "LF_INITIALIZE_LOGICAL_CONNECTION(Reactor_{0}, conn_{1}_{2}_{3}, {4}, "
+        "{5});\n",
         reactor_name_,
         source_instance_name_,
         source_port_name_,

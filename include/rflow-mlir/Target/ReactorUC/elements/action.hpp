@@ -6,13 +6,13 @@
 #define RFLOW_MLIR_ACTION_HPP
 
 #include "../element_interface.hpp"
-#include "action.hpp"
 #include "../util/time.hpp"
+#include "action.hpp"
 #include "rflow-code-gen/elements/federate_instance.hpp"
 
 #include <rflow-mlir/Dialect/RFlow/IR/RFlowOps.h>
 
-class CodeGenAction : public CodeGenElementInterface  {
+class CodeGenAction : public CodeGenElementInterface {
 private:
     mlir::rflow::ActionOp action_op_;
     mlir::ModuleOp module_op_;
@@ -30,6 +30,7 @@ private:
     auto get_payload_type() const -> std::string;
     auto get_min_spacing() const -> CodeGenTimeValue;
     auto get_min_delay() const -> CodeGenTimeValue;
+
 public:
     CodeGenAction(mlir::rflow::ActionOp action_op, mlir::ModuleOp module_op)
             : action_op_(action_op),
@@ -53,11 +54,13 @@ public:
         payload_type_ = get_payload_type();
     };
 
-    auto generate_struct(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_constructor(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status final;
-    auto generate_initialization(llvm::raw_ostream& stream) -> code_gen_status final;
+    auto generate_struct(llvm::raw_ostream &stream) -> code_gen_status final;
+    auto generate_constructor(llvm::raw_ostream &stream)
+        -> code_gen_status final;
+    auto generate_instantiation(llvm::raw_ostream &stream)
+        -> code_gen_status final;
+    auto generate_initialization(llvm::raw_ostream &stream)
+        -> code_gen_status final;
 };
-
 
 #endif // RFLOW_MLIR_ACTION_HPP

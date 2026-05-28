@@ -7,7 +7,6 @@
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/raw_ostream.h"
 
-#include <format>
 #include <fstream>
 
 auto CodeGenFederate::generate() -> code_gen_status

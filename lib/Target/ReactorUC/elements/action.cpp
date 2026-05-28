@@ -6,7 +6,8 @@
 
 #include "rflow-code-gen/elements/federate_instance.hpp"
 
-#include <format>
+#include "llvm/Support/FormatVariadic.h"
+
 #include <iostream>
 
 auto CodeGenAction::get_max_pending_events() const -> std::size_t
@@ -46,8 +47,9 @@ auto CodeGenAction::get_min_delay() const -> CodeGenTimeValue
 auto CodeGenAction::generate_struct(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_DEFINE_ACTION_STRUCT({}, {}, LOGICAL_ACTION, {}, {}, {}, {})\n",
+    stream << llvm::formatv(
+        "LF_DEFINE_ACTION_STRUCT({0}, {1}, LOGICAL_ACTION, {2}, {3}, {4}, {5}, "
+        "{6})\n",
         reactor_name_,
         action_name_,
         effect_size_,
@@ -62,9 +64,9 @@ auto CodeGenAction::generate_constructor(llvm::raw_ostream &stream)
     -> code_gen_status
 {
 
-    stream << std::format(
-        "LF_DEFINE_ACTION_CTOR({}, {}, LOGICAL_ACTION, ACTION_POLICY_DEFER, "
-        "{}, {}, {}, {}, {})\n",
+    stream << llvm::formatv(
+        "LF_DEFINE_ACTION_CTOR({0}, {1}, LOGICAL_ACTION, ACTION_POLICY_DEFER, "
+        "{2}, {3}, {4}, {5}, {6})\n",
         reactor_name_,
         action_name_,
         effect_size_,
@@ -78,8 +80,8 @@ auto CodeGenAction::generate_constructor(llvm::raw_ostream &stream)
 auto CodeGenAction::generate_instantiation(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_ACTION_INSTANCE({}, {})\n",
+    stream << llvm::formatv(
+        "LF_ACTION_INSTANCE({0}, {1})\n",
         reactor_name_,
         action_name_);
     return SUCCESS;
@@ -88,8 +90,8 @@ auto CodeGenAction::generate_instantiation(llvm::raw_ostream &stream)
 auto CodeGenAction::generate_initialization(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_INITIALIZE_ACTION({}, {}, {}, {})\n",
+    stream << llvm::formatv(
+        "LF_INITIALIZE_ACTION({0}, {1}, {2}, {3})\n",
         reactor_name_,
         action_name_,
         min_spacing_.emit_code(),

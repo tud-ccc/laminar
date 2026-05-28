@@ -4,13 +4,13 @@
 
 #include "rflow-mlir/Target/ReactorUC/elements/output.hpp"
 
-#include <format>
+#include "llvm/Support/FormatVariadic.h"
 
 auto CodeGenOutput::generate_struct(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_DEFINE_OUTPUT_STRUCT({}, {}, {}, {})\n",
+    stream << llvm::formatv(
+        "LF_DEFINE_OUTPUT_STRUCT({0}, {1}, {2}, {3})\n",
         reactor_name_,
         output_name_,
         sources_size_,
@@ -21,8 +21,8 @@ auto CodeGenOutput::generate_struct(llvm::raw_ostream &stream)
 auto CodeGenOutput::generate_constructor(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_DEFINE_OUTPUT_CTOR({}, {}, {})\n",
+    stream << llvm::formatv(
+        "LF_DEFINE_OUTPUT_CTOR({0}, {1}, {2})\n",
         reactor_name_,
         output_name_,
         sources_size_);
@@ -32,8 +32,8 @@ auto CodeGenOutput::generate_constructor(llvm::raw_ostream &stream)
 auto CodeGenOutput::generate_instantiation(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_PORT_INSTANCE({}, {})\n",
+    stream << llvm::formatv(
+        "LF_PORT_INSTANCE({0}, {1}, {2})\n",
         reactor_name_,
         output_name_,
         port_width_);
@@ -43,8 +43,8 @@ auto CodeGenOutput::generate_instantiation(llvm::raw_ostream &stream)
 auto CodeGenOutput::generate_initialization(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_INITIALIZE_PORT({}, {}, {})\n",
+    stream << llvm::formatv(
+        "LF_INITIALIZE_PORT({0}, {1}, {2})\n",
         reactor_name_,
         output_name_,
         port_width_);

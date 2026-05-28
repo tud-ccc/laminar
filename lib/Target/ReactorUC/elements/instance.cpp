@@ -4,13 +4,13 @@
 
 #include "rflow-mlir/Target/ReactorUC/elements/instance.hpp"
 
-#include <format>
+#include "llvm/Support/FormatVariadic.h"
 
 auto CodeGenInstance::generate_struct(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_CHILD_REACTOR_INSTANCE(Reactor_{}, {}, {});\n",
+    stream << llvm::formatv(
+        "LF_CHILD_REACTOR_INSTANCE(Reactor_{0}, {1}, {2});\n",
         reactor_type_,
         instance_name_,
         bank_width_);
@@ -29,8 +29,8 @@ auto CodeGenInstance::generate_constructor(llvm::raw_ostream &stream)
 auto CodeGenInstance::generate_instantiation(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_CHILD_REACTOR_INSTANCE(Reactor_{}, {}, {});\n",
+    stream << llvm::formatv(
+        "LF_CHILD_REACTOR_INSTANCE(Reactor_{0}, {1}, {2});\n",
         reactor_type_,
         instance_name_,
         bank_width_);
@@ -40,8 +40,8 @@ auto CodeGenInstance::generate_instantiation(llvm::raw_ostream &stream)
 auto CodeGenInstance::generate_initialization(llvm::raw_ostream &stream)
     -> code_gen_status
 {
-    stream << std::format(
-        "LF_INITIALIZE_CHILD_REACTOR(Reactor_{}, {}, {});\n",
+    stream << llvm::formatv(
+        "LF_INITIALIZE_CHILD_REACTOR(Reactor_{0}, {1}, {2});\n",
         reactor_type_,
         instance_name_,
         bank_width_);
