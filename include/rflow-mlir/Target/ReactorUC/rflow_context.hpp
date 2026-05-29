@@ -25,6 +25,7 @@ public:
 
               };
 
+    void reset();
     void register_source_file(const std::filesystem::path &source_file);
     void register_header_file(const std::filesystem::path &header_file);
     auto get_module_op() -> mlir::ModuleOp;

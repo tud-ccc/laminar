@@ -19,7 +19,7 @@ public:
     CodeGenMakefile(const std::shared_ptr<RFlowContext> &rflow_context)
             : rflow_context_(rflow_context) {};
 
-    auto generate() -> code_gen_status;
+    auto generate(const std::string &federate_name) -> code_gen_status;
 };
 
 #endif // RFLOW_MLIR_MAKE_HPP

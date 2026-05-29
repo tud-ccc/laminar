@@ -4,6 +4,7 @@
 
 #include "rflow-mlir/Target/ReactorUC/elements/federate.hpp"
 
+#include "rflow-mlir/Target/ReactorUC/elements/cmake.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/make.hpp"
 
 #include "llvm/Support/FileSystem.h"
@@ -22,6 +23,11 @@ auto CodeGenFederate::generate() -> code_gen_status
     reactor_generator.generate_children();
 
     auto makefile_generator = CodeGenMakefile(rflow_context_);
-    makefile_generator.generate();
+    makefile_generator.generate(federate_name_);
+
+    auto cmakefile_generator = CodeGenCMakefile(rflow_context_);
+    cmakefile_generator.generate(federate_name_);
+
+    rflow_context_->reset();
     return SUCCESS;
 }

@@ -13,6 +13,7 @@ add_mlir_translation_library(RFlowTargetReactorUC
     elements/connect.cpp
     elements/federate.cpp
     elements/make.cpp
+    elements/cmake.cpp
     util/c_conversion.cpp
     TranslateRegistration.cpp
 

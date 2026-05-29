@@ -7,6 +7,11 @@
 #include <fstream>
 #include <iostream>
 
+void RFlowContext::reset()
+{
+    source_files_.clear();
+    header_files.clear();
+}
 void RFlowContext::register_source_file(
     const std::filesystem::path &source_file)
 {

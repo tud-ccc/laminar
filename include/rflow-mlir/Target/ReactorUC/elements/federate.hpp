@@ -15,6 +15,7 @@ private:
     mlir::rflow::ReactorOp reactor_op_;
     std::shared_ptr<RFlowContext> rflow_context_;
     std::filesystem::path base_path_;
+    std::string federate_name_;
 
 public:
     CodeGenFederate(
@@ -23,9 +24,10 @@ public:
         std::filesystem::path base_path)
             : reactor_op_(reactor_op),
               rflow_context_(rflow_context),
-              base_path_(std::move(base_path)) {
-
-              };
+              base_path_(std::move(base_path))
+    {
+        federate_name_ = reactor_op_.getSymName();
+    };
 
     auto generate() -> code_gen_status;
 };
