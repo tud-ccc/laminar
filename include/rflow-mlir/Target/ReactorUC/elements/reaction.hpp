@@ -6,7 +6,7 @@
 #define RFLOW_MLIR_REACTION_HPP
 
 #include "../element_interface.hpp"
-#include "rflow-code-gen/elements/federate_instance.hpp"
+#include "rflow-analysis/elements/federate_instance.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 

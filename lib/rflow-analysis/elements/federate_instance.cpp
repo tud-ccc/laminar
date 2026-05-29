@@ -1,7 +1,7 @@
 //
 // Created by tanneberger on 5/7/26.
 //
-#include "rflow-code-gen/elements/federate_instance.hpp"
+#include "rflow-analysis/elements/federate_instance.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
 
