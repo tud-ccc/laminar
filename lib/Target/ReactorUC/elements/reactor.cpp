@@ -85,7 +85,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream &stream)
     reactor_struct_os << "typedef struct {\n";
 
     for (auto instance : instances_) {
-        auto instance_code_gen = CodeGenInstance(instance, module_op_);
+        auto instance_code_gen = CodeGenInstance(instance, rflow_context_);
         status = instance_code_gen.generate_struct(components_structs_os);
         assert(status == SUCCESS);
 
@@ -97,7 +97,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream &stream)
     }
 
     for (auto startup : startups_) {
-        auto startup_code_gen = CodeGenStartup(startup, module_op_);
+        auto startup_code_gen = CodeGenStartup(startup, rflow_context_);
         status = startup_code_gen.generate_struct(components_structs_os);
         assert(status == SUCCESS);
 
@@ -109,7 +109,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream &stream)
     }
 
     for (auto action_op : actions_) {
-        auto action_code_gen = CodeGenAction(action_op, module_op_);
+        auto action_code_gen = CodeGenAction(action_op, rflow_context_);
         status = action_code_gen.generate_struct(components_structs_os);
         assert(status == SUCCESS);
 
@@ -121,7 +121,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream &stream)
     }
 
     for (auto input_op : inputs_) {
-        auto input_code_gen = CodeGenInput(input_op, module_op_);
+        auto input_code_gen = CodeGenInput(input_op, rflow_context_);
         status = input_code_gen.generate_struct(components_structs_os);
         assert(status == SUCCESS);
 
@@ -133,7 +133,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream &stream)
     }
 
     for (auto output_op : outputs_) {
-        auto output_code_gen = CodeGenOutput(output_op, module_op_);
+        auto output_code_gen = CodeGenOutput(output_op, rflow_context_);
         status = output_code_gen.generate_struct(components_structs_os);
         assert(status == SUCCESS);
 
@@ -145,7 +145,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream &stream)
     }
 
     for (auto reaction_op : reactions_) {
-        auto reaction_code_gen = CodeGenReaction(reaction_op, module_op_);
+        auto reaction_code_gen = CodeGenReaction(reaction_op, rflow_context_);
         status = reaction_code_gen.generate_struct(components_structs_os);
         assert(status == SUCCESS);
 
@@ -157,7 +157,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream &stream)
     }
 
     for (auto state_op : states_) {
-        auto state_code_gen = CodeGenState(state_op, module_op_);
+        auto state_code_gen = CodeGenState(state_op, rflow_context_);
 
         reactor_struct_os << "    ";
         status = state_code_gen.generate_initialization(reactor_struct_os);
@@ -165,7 +165,8 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream &stream)
     }
 
     for (auto connection_op : connect_ops_) {
-        auto connection_code_gen = CodeGenConnect(connection_op, module_op_);
+        auto connection_code_gen =
+            CodeGenConnect(connection_op, rflow_context_);
         status = connection_code_gen.generate_struct(components_structs_os);
         assert(status == SUCCESS);
 
@@ -206,7 +207,7 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream &stream)
     reactor_constructor_os << "    LF_REACTOR_CTOR_PREAMBLE();\n";
 
     for (auto instance : instances_) {
-        auto instance_code_gen = CodeGenInstance(instance, module_op_);
+        auto instance_code_gen = CodeGenInstance(instance, rflow_context_);
         status = instance_code_gen.generate_struct(component_constructors_os);
         assert(status == SUCCESS);
 
@@ -217,7 +218,7 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream &stream)
     }
 
     for (auto startup : startups_) {
-        auto startup_code_gen = CodeGenStartup(startup, module_op_);
+        auto startup_code_gen = CodeGenStartup(startup, rflow_context_);
         status = startup_code_gen.generate_struct(component_constructors_os);
         assert(status == SUCCESS);
 
@@ -228,7 +229,7 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream &stream)
     }
 
     for (auto action_op : actions_) {
-        auto action_code_gen = CodeGenAction(action_op, module_op_);
+        auto action_code_gen = CodeGenAction(action_op, rflow_context_);
         status =
             action_code_gen.generate_constructor(component_constructors_os);
         assert(status == SUCCESS);
@@ -240,7 +241,7 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream &stream)
     }
 
     for (auto input_op : inputs_) {
-        auto input_code_gen = CodeGenInput(input_op, module_op_);
+        auto input_code_gen = CodeGenInput(input_op, rflow_context_);
         status = input_code_gen.generate_struct(component_constructors_os);
         assert(status == SUCCESS);
 
@@ -250,7 +251,7 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream &stream)
     }
 
     for (auto output_op : outputs_) {
-        auto output_code_gen = CodeGenOutput(output_op, module_op_);
+        auto output_code_gen = CodeGenOutput(output_op, rflow_context_);
         status = output_code_gen.generate_struct(component_constructors_os);
         assert(status == SUCCESS);
 
@@ -260,7 +261,7 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream &stream)
     }
 
     for (auto reaction_op : reactions_) {
-        auto reaction_code_gen = CodeGenReaction(reaction_op, module_op_);
+        auto reaction_code_gen = CodeGenReaction(reaction_op, rflow_context_);
         status = reaction_code_gen.generate_struct(component_constructors_os);
         assert(status == SUCCESS);
 
@@ -271,14 +272,15 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream &stream)
     }
 
     for (auto state_op : states_) {
-        auto state_code_gen = CodeGenState(state_op, module_op_);
+        auto state_code_gen = CodeGenState(state_op, rflow_context_);
         reactor_constructor_os << "    ";
         status = state_code_gen.generate_instantiation(reactor_constructor_os);
         assert(status == SUCCESS);
     }
 
     for (auto connection_op : connect_ops_) {
-        auto connection_code_gen = CodeGenConnect(connection_op, module_op_);
+        auto connection_code_gen =
+            CodeGenConnect(connection_op, rflow_context_);
         status = connection_code_gen.generate_struct(component_constructors_os);
         assert(status == SUCCESS);
 
@@ -324,7 +326,7 @@ auto CodeGenReactor::generate_header_file() -> code_gen_status
     auto base_path = base_path_;
     auto header_file_path =
         base_path.append(llvm::formatv("{0}.h", reactor_name_).str());
-
+    rflow_context_->register_header_file(header_file_path);
     std::cout << "Generating: " << header_file_path << "\n";
 
     std::error_code ec;
@@ -363,6 +365,7 @@ auto CodeGenReactor::generate_c_file() -> code_gen_status
     auto base_path = base_path_;
     auto c_file_path =
         base_path.append(llvm::formatv("{0}.c", reactor_name_).str());
+    rflow_context_->register_source_file(c_file_path);
 
     std::cout << "Generating: " << c_file_path << "\n";
 
@@ -389,14 +392,14 @@ auto CodeGenReactor::generate_children() -> code_gen_status
 {
     for (auto instance_op : instances_) {
         auto target_reference = instance_op.getReactorTypeAttr();
-        mlir::SymbolTable symbolTable(module_op_);
+        mlir::SymbolTable symbolTable(rflow_context_->get_module_op());
         mlir::Operation* resolvedOp =
             symbolTable.lookup(target_reference.getValue());
 
         if (auto reactor_op =
                 llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp)) {
             auto reactor_generator =
-                CodeGenReactor(reactor_op, module_op_, base_path_);
+                CodeGenReactor(reactor_op, rflow_context_, base_path_);
             reactor_generator.generate_header_file();
             reactor_generator.generate_c_file();
             reactor_generator.generate_children();

@@ -7,14 +7,16 @@
 
 #include "../element_interface.hpp"
 #include "rflow-code-gen/elements/federate_instance.hpp"
+#include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
+#include <memory>
 #include <rflow-mlir/Dialect/RFlow/IR/RFlowOps.h.inc>
 #include <string>
 
 /// Code generator for connections
 class CodeGenConnect : public CodeGenElementInterface {
     mlir::rflow::ConnectOp connect_op_;
-    mlir::ModuleOp module_op_;
+    std::shared_ptr<RFlowContext> rflow_context_;
 
     std::string reactor_name_;
     std::string source_instance_name_;
@@ -23,9 +25,11 @@ class CodeGenConnect : public CodeGenElementInterface {
     std::size_t port_width_;
 
 public:
-    CodeGenConnect(mlir::rflow::ConnectOp connect_op, mlir::ModuleOp module_op)
+    CodeGenConnect(
+        mlir::rflow::ConnectOp connect_op,
+        const std::shared_ptr<RFlowContext> &rflow_context)
             : connect_op_(connect_op),
-              module_op_(module_op)
+              rflow_context_(rflow_context)
     {
         auto parent_reactor =
             connect_op_->getParentOfType<mlir::rflow::ReactorOp>();

@@ -8,21 +8,25 @@
 #include "../element_interface.hpp"
 #include "../util/time.hpp"
 #include "rflow-code-gen/elements/federate_instance.hpp"
+#include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
+#include <memory>
 #include <rflow-mlir/Dialect/RFlow/IR/RFlowOps.h>
 
 class CodeGenStartup : public CodeGenElementInterface {
 private:
     mlir::rflow::ActionOp startup_op_;
-    mlir::ModuleOp module_op_;
+    std::shared_ptr<RFlowContext> rflow_context_;
     std::string reactor_name_;
     std::size_t effect_size_;
     std::size_t observers_size_;
 
 public:
-    CodeGenStartup(mlir::rflow::StartupOp startup_op, mlir::ModuleOp module_op)
+    CodeGenStartup(
+        mlir::rflow::StartupOp startup_op,
+        const std::shared_ptr<RFlowContext> &rflow_context)
             : startup_op_(startup_op),
-              module_op_(module_op)
+              rflow_context_(rflow_context)
     {
         auto parent_reactor = startup_op_.getParentOp<mlir::rflow::ReactorOp>();
         reactor_name_ = parent_reactor.getName().str();

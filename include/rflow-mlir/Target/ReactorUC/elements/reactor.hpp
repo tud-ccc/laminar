@@ -7,13 +7,15 @@
 
 #include "../element_interface.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
+#include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
 #include <filesystem>
+#include <memory>
 
 class CodeGenReactor : public CodeGenElementInterface {
 private:
     mlir::rflow::ReactorOp reactor_op_;
-    mlir::ModuleOp module_op_;
+    std::shared_ptr<RFlowContext> rflow_context_;
     std::filesystem::path base_path_;
 
     std::string reactor_name_;
@@ -31,10 +33,10 @@ private:
 public:
     CodeGenReactor(
         mlir::rflow::ReactorOp reactor_op,
-        mlir::ModuleOp module_op,
+        const std::shared_ptr<RFlowContext> &rflow_context,
         const std::filesystem::path &base_path)
             : reactor_op_(reactor_op),
-              module_op_(module_op),
+              rflow_context_(rflow_context),
               base_path_(base_path)
     {
         reactor_name_ = reactor_op_.getName();

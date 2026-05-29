@@ -21,15 +21,18 @@ auto CodeGenDeployment::generate() -> code_gen_status
                 if (auto instance_op =
                         llvm::dyn_cast<mlir::rflow::InstanceOp>(&op)) {
                     auto target_reference = instance_op.getReactorTypeAttr();
-                    mlir::SymbolTable symbolTable(module_op_);
+                    mlir::SymbolTable symbolTable(
+                        rflow_context_->get_module_op());
                     mlir::Operation* resolvedOp =
                         symbolTable.lookup(target_reference.getValue());
 
                     if (auto reactor_op =
                             llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(
                                 resolvedOp)) {
-                        auto federate_generator =
-                            CodeGenFederate(reactor_op, module_op_, base_path_);
+                        auto federate_generator = CodeGenFederate(
+                            reactor_op,
+                            rflow_context_,
+                            base_path_);
                         federate_generator.generate();
 
                     } else {

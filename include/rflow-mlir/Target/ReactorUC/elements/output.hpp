@@ -9,13 +9,15 @@
 #include "../util/c_conversion.hpp"
 #include "rflow-code-gen/elements/federate_instance.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
+#include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
 #include <iostream>
+#include <memory>
 
 class CodeGenOutput : public CodeGenElementInterface {
 private:
     mlir::rflow::OutputOp output_op_;
-    mlir::ModuleOp module_op_;
+    std::shared_ptr<RFlowContext> rflow_context_;
     std::string reactor_name_;
     std::string output_name_;
     std::size_t sources_size_;
@@ -23,9 +25,11 @@ private:
     std::size_t port_width_;
 
 public:
-    CodeGenOutput(mlir::rflow::OutputOp output_op, mlir::ModuleOp module_op)
+    CodeGenOutput(
+        mlir::rflow::OutputOp output_op,
+        const std::shared_ptr<RFlowContext> &rflow_context)
             : output_op_(output_op),
-              module_op_(module_op)
+              rflow_context_(rflow_context)
     {
         mlir::rflow::ReactorOp parent_reactor =
             output_op_->getParentOfType<mlir::rflow::ReactorOp>();

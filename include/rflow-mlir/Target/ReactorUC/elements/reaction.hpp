@@ -8,8 +8,10 @@
 #include "../element_interface.hpp"
 #include "rflow-code-gen/elements/federate_instance.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
+#include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
 #include <iostream>
+#include <memory>
 
 class CodeGenReaction : public CodeGenElementInterface {
     typedef enum {
@@ -26,7 +28,7 @@ class CodeGenReaction : public CodeGenElementInterface {
 
 private:
     mlir::rflow::ReactionOp reaction_op_;
-    mlir::ModuleOp module_op_;
+    std::shared_ptr<RFlowContext> rflow_context_;
     std::string reactor_name_;
     std::string reaction_name_;
     std::size_t effect_size_;
@@ -43,9 +45,9 @@ private:
 public:
     CodeGenReaction(
         mlir::rflow::ReactionOp reaction_op,
-        mlir::ModuleOp module_op)
+        const std::shared_ptr<RFlowContext> &rflow_context)
             : reaction_op_(reaction_op),
-              module_op_(module_op)
+              rflow_context_(rflow_context)
     {
         auto parent_reactor =
             reaction_op_.getParentOp<mlir::rflow::ReactorOp>();

@@ -8,20 +8,21 @@
 #include "reactor.hpp"
 
 #include <filesystem>
+#include <memory>
 
 class CodeGenFederate {
 private:
     mlir::rflow::ReactorOp reactor_op_;
-    mlir::ModuleOp module_op_;
+    std::shared_ptr<RFlowContext> rflow_context_;
     std::filesystem::path base_path_;
 
 public:
     CodeGenFederate(
         mlir::rflow::ReactorOp reactor_op,
-        mlir::ModuleOp module_op,
+        const std::shared_ptr<RFlowContext> &rflow_context,
         std::filesystem::path base_path)
             : reactor_op_(reactor_op),
-              module_op_(module_op),
+              rflow_context_(rflow_context),
               base_path_(std::move(base_path)) {
 
               };

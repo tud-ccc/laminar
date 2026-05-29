@@ -9,22 +9,27 @@
 #include "../util/c_conversion.hpp"
 #include "rflow-code-gen/elements/federate_instance.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
+#include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
 #include <iostream>
+#include <memory>
+#include <optional>
 
 class CodeGenState : public CodeGenElementInterface {
 private:
     mlir::rflow::StateOp state_op_;
-    mlir::ModuleOp module_op_;
+    std::shared_ptr<RFlowContext> rflow_context_;
 
     std::string state_name_;
     std::string data_type_;
     std::optional<std::string> initial_value_;
 
 public:
-    CodeGenState(mlir::rflow::StateOp state_op, mlir::ModuleOp module_op)
+    CodeGenState(
+        mlir::rflow::StateOp state_op,
+        const std::shared_ptr<RFlowContext> &rflow_context)
             : state_op_(state_op),
-              module_op_(module_op)
+              rflow_context_(rflow_context)
     {
         state_name_ = state_op_.getSymName().str();
         data_type_ = to_c_type(state_op_.getStateType());

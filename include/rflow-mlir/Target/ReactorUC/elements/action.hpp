@@ -9,13 +9,15 @@
 #include "../util/time.hpp"
 #include "action.hpp"
 #include "rflow-code-gen/elements/federate_instance.hpp"
+#include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
+#include <memory>
 #include <rflow-mlir/Dialect/RFlow/IR/RFlowOps.h>
 
 class CodeGenAction : public CodeGenElementInterface {
 private:
     mlir::rflow::ActionOp action_op_;
-    mlir::ModuleOp module_op_;
+    std::shared_ptr<RFlowContext> rflow_context_;
     std::string reactor_name_;
     std::string action_name_;
     std::size_t effect_size_;
@@ -32,9 +34,11 @@ private:
     auto get_min_delay() const -> CodeGenTimeValue;
 
 public:
-    CodeGenAction(mlir::rflow::ActionOp action_op, mlir::ModuleOp module_op)
+    CodeGenAction(
+        mlir::rflow::ActionOp action_op,
+        const std::shared_ptr<RFlowContext> &rflow_context)
             : action_op_(action_op),
-              module_op_(module_op),
+              rflow_context_(rflow_context),
               min_spacing_(get_min_spacing()),
               min_delay_(get_min_delay())
     {

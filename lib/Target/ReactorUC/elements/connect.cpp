@@ -26,7 +26,7 @@ auto CodeGenConnect::get_port_name(
             if (instance_op.getSymName() != source_instance) continue;
 
             auto target_reference = instance_op.getReactorTypeAttr();
-            mlir::SymbolTable symbolTable(module_op_);
+            mlir::SymbolTable symbolTable(rflow_context_->get_module_op());
             mlir::Operation* resolvedOp =
                 symbolTable.lookup(target_reference.getValue());
 
