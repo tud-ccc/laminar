@@ -1,6 +1,10 @@
 # build outputs
 build/
 */build/
+./src-gen
+cmake-build-debug
+.idea
+settings.json
 
 # VS Code
 .vscode/
