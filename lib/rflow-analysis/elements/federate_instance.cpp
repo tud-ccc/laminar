@@ -137,11 +137,13 @@ unsigned countInstanceInputSources(llvm::StringRef instanceName,
 
 unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor)
 {
+    // An action's "effects" = reactions triggered BY this action.
+    // In rflow IR, that means the action appears in a reaction's `triggers` group.
     unsigned count = 0;
     for (auto &op : reactor.getBody().front()) {
         auto reaction = dyn_cast<ReactionOp>(&op);
         if (!reaction) continue;
-        for (auto operand : reaction.getOperands()) {
+        for (auto operand : reaction.getTriggers()) {
             if (operand == actionVal) { count++; break; }
         }
     }
@@ -150,13 +152,15 @@ unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor)
 
 unsigned countActionSources(mlir::Value actionVal, ReactorOp reactor)
 {
+    // An action's "sources" = reactions that SCHEDULE this action.
+    // In rflow IR, that means the action appears in a reaction's `sources` group.
     unsigned count = 0;
     for (auto &op : reactor.getBody().front()) {
         auto reaction = dyn_cast<ReactionOp>(&op);
         if (!reaction) continue;
-        reaction.getBody().walk([&](ScheduleOp schedule) {
-            if (schedule.getAction() == actionVal) count++;
-        });
+        for (auto operand : reaction.getSources()) {
+            if (operand == actionVal) { count++; break; }
+        }
     }
     return count;
 
@@ -171,11 +175,8 @@ unsigned countActionObservers(mlir::Value actionVal, ReactorOp reactor)
     for (auto &op : reactor.getBody().front()) {
         auto reaction = dyn_cast<ReactionOp>(&op);
         if (!reaction) continue;
-        for (auto operand : reaction.getOperands()) {
-            if (operand == actionVal && isa<ActionType>(operand.getType())) {
-                count++;
-                break;
-            }
+        for (auto operand : reaction.getObserves()) {
+            if (operand == actionVal) { count++; break; }
         }
     }
     return count;

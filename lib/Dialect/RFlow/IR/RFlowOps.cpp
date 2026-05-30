@@ -835,44 +835,54 @@ void ReactorOp::print(OpAsmPrinter &p)
 // ReactionOp - Custom Parser/Printer
 //
 // Parses/prints function-like syntax with optional result types and a
-// trailing attribute dict for triggers/sources/effects.
+// trailing attribute dict for triggers/observes/sources.
 //
 //===----------------------------------------------------------------------===//
 
-/// @brief Parses a reaction: `@name(%val0: type, ...) -> type { ... }`
+/// @brief Parses a reaction: `@nametriggers(%boot: !rflow.trigger, %serve: !rflow.action)observes()sources(%pingsLeft: index)-> type { ... }`
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
 /// @return Success if parsed correctly, failure otherwise.
 ParseResult ReactionOp::parse(OpAsmParser &parser, OperationState &result)
 {
     StringAttr nameAttr;
-    SmallVector<OpAsmParser::UnresolvedOperand> operands;
-    SmallVector<Type> operandTypes;
+
+    SmallVector<OpAsmParser::UnresolvedOperand> triggerOps, observeOps, sourceOps;
+    SmallVector<Type> triggerTypes, observeTypes, sourceTypes;
     SmallVector<Type> resultTypes;
 
-    // Parse reaction name: @name
     if (parser.parseSymbolName(
             nameAttr,
             mlir::SymbolTable::getSymbolAttrName(),
             result.attributes))
         return failure();
 
-    // Parse operands with types: (%val0: type0, %val1: type1, ...)
-    if (parser.parseLParen()) return failure();
-    if (failed(parser.parseOptionalRParen())) {
+    
+    auto parseGroup = [&](StringRef keyword,
+                          SmallVectorImpl<OpAsmParser::UnresolvedOperand> &ops,
+                          SmallVectorImpl<Type> &types) -> ParseResult {
+    
+        if (parser.parseKeyword(keyword)) return failure();
+        if (parser.parseLParen()) return failure();
+        
+        if (succeeded(parser.parseOptionalRParen())) return success();
         do {
             OpAsmParser::UnresolvedOperand operand;
             Type operandType;
             if (parser.parseOperand(operand)) return failure();
             if (parser.parseColon()) return failure();
             if (parser.parseType(operandType)) return failure();
-            operands.push_back(operand);
-            operandTypes.push_back(operandType);
+            ops.push_back(operand);
+            types.push_back(operandType);
         } while (succeeded(parser.parseOptionalComma()));
-        if (parser.parseRParen()) return failure();
-    }
+        return parser.parseRParen();
+    };
 
-    // Parse optional results: -> type or -> (type, type, ...)
+    
+    if (parseGroup("triggers", triggerOps, triggerTypes)) return failure();
+    if (parseGroup("observes", observeOps, observeTypes)) return failure();
+    if (parseGroup("sources",  sourceOps,  sourceTypes))  return failure();
+
     if (succeeded(parser.parseOptionalArrow())) {
         if (succeeded(parser.parseOptionalLParen())) {
             if (failed(parser.parseOptionalRParen())) {
@@ -890,19 +900,36 @@ ParseResult ReactionOp::parse(OpAsmParser &parser, OperationState &result)
         }
     }
 
-    // Build function type and resolve operands
+    SmallVector<Type> allTypes;
+    allTypes.append(triggerTypes.begin(), triggerTypes.end());
+    allTypes.append(observeTypes.begin(), observeTypes.end());
+    allTypes.append(sourceTypes.begin(),  sourceTypes.end());
+
     auto funcType =
-        FunctionType::get(parser.getContext(), operandTypes, resultTypes);
+        FunctionType::get(parser.getContext(), allTypes, resultTypes);
     result.addAttribute("function_type", TypeAttr::get(funcType));
     result.addTypes(resultTypes);
 
-    // Resolve operands — these become the op's SSA use edges
-    if (parser.resolveOperands(
-            operands, operandTypes,
+    // triggers->observes->sources
+    if (parser.resolveOperands(triggerOps, triggerTypes,
+            parser.getCurrentLocation(), result.operands))
+        return failure();
+    if (parser.resolveOperands(observeOps, observeTypes,
+            parser.getCurrentLocation(), result.operands))
+        return failure();
+    if (parser.resolveOperands(sourceOps, sourceTypes,
             parser.getCurrentLocation(), result.operands))
         return failure();
 
-    // Parse body region
+    
+    result.addAttribute(
+        "operandSegmentSizes",
+        parser.getBuilder().getDenseI32ArrayAttr(
+            {static_cast<int32_t>(triggerOps.size()),
+             static_cast<int32_t>(observeOps.size()),
+             static_cast<int32_t>(sourceOps.size())}));
+
+    // body region
     auto* body = result.addRegion();
     if (parser.parseRegion(*body, {})) return failure();
     if (body->empty()) body->emplaceBlock();
@@ -917,16 +944,18 @@ void ReactionOp::print(OpAsmPrinter &p)
 {
     p << " @" << getSymName();
 
-    // Print operands if any
-    if (!getOperands().empty()) {
-        p << "(";
-        llvm::interleaveComma(getOperands(), p, [&](Value v) {
+    auto printGroup = [&](StringRef keyword, OperandRange group) {
+        p << " " << keyword << "(";
+        llvm::interleaveComma(group, p, [&](Value v) {
             p.printOperand(v);
+            p << ": " << v.getType();
         });
         p << ")";
-    } else {
-        p << "()";
-    }
+    };
+
+    printGroup("triggers", getTriggers());
+    printGroup("observes", getObserves());
+    printGroup("sources",  getSources());
 
     auto funcType = mlir::cast<FunctionType>(getFunctionType());
     auto resultTypes = funcType.getResults();
@@ -944,7 +973,8 @@ void ReactionOp::print(OpAsmPrinter &p)
     p << " ";
     p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
 
-    SmallVector<StringRef> elidedAttrs = {"sym_name", "function_type"};
+    SmallVector<StringRef> elidedAttrs = {
+        "sym_name", "function_type", "operandSegmentSizes"};
     p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
 }
 

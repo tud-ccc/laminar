@@ -12,7 +12,10 @@ rflow.reactor @Sensor outputs(%out: !rflow.output<i32>) {
     %alert = rflow.action @alert logical {max_pending_events = 20, min_spacing = 1000} : !rflow.action
 
     // startup: initialise state
-    rflow.reaction @on_boot(%boot: !rflow.trigger) {
+    rflow.reaction @on_boot
+        triggers(%boot: !rflow.trigger)
+        observes()
+        sources() {
         %zero = arith.constant 0 : i32
         rflow.store %zero to %count : i32 -> i32
         rflow.print "Sensor started\00"
@@ -20,7 +23,11 @@ rflow.reactor @Sensor outputs(%out: !rflow.output<i32>) {
     }
 
     // tick: reaction produces SSA value
-    %tick_val = rflow.reaction @on_tick(%tick: !rflow.timer) -> i32 {
+    %tick_val = rflow.reaction @on_tick
+        triggers(%tick: !rflow.timer)
+        observes()
+        sources()
+        -> i32 {
         %cur  = rflow.load %count : i32 -> i32
         %one  = arith.constant 1 : i32
         %next = arith.addi %cur, %one : i32
@@ -33,7 +40,10 @@ rflow.reactor @Sensor outputs(%out: !rflow.output<i32>) {
     rflow.output %tick_val to %out : i32 -> !rflow.output<i32>
 
     // shutdown
-    rflow.reaction @on_bye(%bye: !rflow.trigger) {
+    rflow.reaction @on_bye
+        triggers(%bye: !rflow.trigger)
+        observes()
+        sources() {
         %final = rflow.load %count : i32 -> i32
         rflow.print %final : i32
         rflow.request_stop
@@ -45,7 +55,11 @@ rflow.reactor @Monitor inputs(%in: !rflow.input<i32>) outputs(%forwarded: !rflow
     %tick      = rflow.timer(0, 1 sec) : !rflow.timer
     %msg_count = rflow.state @msg_count : i32 = 0
 
-    %fwd_val = rflow.reaction @on_input(%in: !rflow.input<i32>) -> i32 {
+    %fwd_val = rflow.reaction @on_input
+        triggers(%in: !rflow.input<i32>)
+        observes()
+        sources()
+        -> i32 {
         %read = rflow.input %in : !rflow.input<i32> -> i32
         %old  = rflow.load %msg_count : i32 -> i32
         %one  = arith.constant 1 : i32
@@ -60,7 +74,11 @@ rflow.reactor @Monitor inputs(%in: !rflow.input<i32>) outputs(%forwarded: !rflow
     }
     rflow.output %fwd_val to %forwarded : i32 -> !rflow.output<i32>
 
-    %elapsed = rflow.reaction @on_tick(%tick: !rflow.timer) -> i64 {
+    %elapsed = rflow.reaction @on_tick
+        triggers(%tick: !rflow.timer)
+        observes()
+        sources()
+        -> i64 {
         %el        = rflow.time elapsed logical  : i64
         %lt        = rflow.time logical          : i64
         %pt        = rflow.time physical         : i64
