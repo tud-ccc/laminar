@@ -13,20 +13,16 @@
 namespace mlir {
 namespace rflow {
 
-void registerEmitReactorUCTranslation()
-{
-    TranslateFromMLIRRegistration registration(
-        "emit-reactor-uc",
-        "Emit reactor-uc C code from rflow IR",
-        [](mlir::Operation* op, llvm::raw_ostream &output) {
-            return emitReactorUC(op, output);
-        },
-        [](mlir::DialectRegistry &registry) {
-            registry.insert<RFlowDialect>();
-            registry.insert<mlir::arith::ArithDialect>();
-            registry.insert<mlir::scf::SCFDialect>();
-            registry.insert<mlir::emitc::EmitCDialect>();
-        });
+void registerEmitReactorUCTranslation() {
+  TranslateFromMLIRRegistration registration(
+      "emit-reactor-uc", "Emit reactor-uc C code from rflow IR",
+      [](mlir::Operation* op, llvm::raw_ostream& output) { return emitReactorUC(op, output); },
+      [](mlir::DialectRegistry& registry) {
+        registry.insert<RFlowDialect>();
+        registry.insert<mlir::arith::ArithDialect>();
+        registry.insert<mlir::scf::SCFDialect>();
+        registry.insert<mlir::emitc::EmitCDialect>();
+      });
 }
 
 } // namespace rflow

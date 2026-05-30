@@ -47,32 +47,28 @@ unsigned countDownstreams(mlir::Value value, ReactorOp reactor);
 /// @param reactor The reactor type.
 /// @param deployment The deployment containing the connections.
 /// @return Number of upstream connections.
-unsigned countUpstreams(unsigned portIdx, ReactorOp reactor,
-                        DeploymentOp deployment);
+unsigned countUpstreams(unsigned portIdx, ReactorOp reactor, DeploymentOp deployment);
 /// @brief Count how many reactions write to a given output port value.
 /// @param outputPort The SSA value representing the output port.
 /// @param reactor The enclosing reactor to search within.
 /// @return Number of reactions that have this output port as a source.
 unsigned countOutputSources(mlir::Value outputPort, ReactorOp reactor);
 
-/// @brief Count how many connect ops have a given instance's output port as source.
+/// @brief Count how many connect ops have a given instance's output port as
+/// source.
 /// @param instanceName The name of the reactor instance.
 /// @param portIdx The output port index.
 /// @param deployment The deployment containing the connections.
 /// @return Number of downstream connections from this output port.
-unsigned countInstanceOutputConnections(llvm::StringRef instanceName,
-                                        unsigned portIdx,
-                                        DeploymentOp deployment);
+unsigned countInstanceOutputConnections(llvm::StringRef instanceName, unsigned portIdx, DeploymentOp deployment);
 
 /// @brief Count how many connect ops point to a given instance's input port.
 /// @param instanceName The name of the reactor instance.
 /// @param portIdx The input port index.
 /// @param deployment The deployment containing the connections.
 /// @return Number of upstream connections to this input port.
-unsigned countInstanceInputSources(llvm::StringRef instanceName,
-                                   unsigned portIdx,
-                                   DeploymentOp deployment);
-                                      
+unsigned countInstanceInputSources(llvm::StringRef instanceName, unsigned portIdx, DeploymentOp deployment);
+
 /// @brief Count how many reactions are triggered by a given action value.
 /// @param actionVal The SSA value representing the action.
 /// @param reactor The enclosing reactor to search within.
@@ -80,7 +76,8 @@ unsigned countInstanceInputSources(llvm::StringRef instanceName,
 unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor);
 
 /// @brief Count how many reactions can schedule a given action.
-///        Sources are reactions that contain rflow.schedule ops for this action.
+///        Sources are reactions that contain rflow.schedule ops for this
+///        action.
 /// @param actionVal The SSA value representing the action.
 /// @param reactor The enclosing reactor to search within.
 /// @return Number of reactions that schedule this action.
@@ -93,10 +90,10 @@ unsigned countActionSources(mlir::Value actionVal, ReactorOp reactor);
 /// @return Number of reactions that observe this action.
 unsigned countActionObservers(mlir::Value actionVal, ReactorOp reactor);
 
+unsigned countInstances(ReactorOp reactor);
+
 } // namespace analysis
 } // namespace rflow
 } // namespace mlir
-
-
 
 #endif // RFLOW_MLIR_FEDERATE_INSTANCE_HPP

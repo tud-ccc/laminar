@@ -5,6 +5,7 @@
 #include "rflow-mlir/Target/ReactorUC/elements/federate.hpp"
 
 #include "rflow-mlir/Target/ReactorUC/elements/cmake.hpp"
+#include "rflow-mlir/Target/ReactorUC/elements/instance.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/make.hpp"
 
 #include "llvm/Support/FileSystem.h"
@@ -12,22 +13,20 @@
 
 #include <fstream>
 
-auto CodeGenFederate::generate() -> code_gen_status
-{
-    std::filesystem::create_directories(base_path_);
+auto CodeGenFederate::generate() -> code_gen_status {
+  std::cout << base_path_ << std::endl;
+  std::cout << instance_op_.getSymName().str() << std::endl;
+  std::filesystem::create_directories(base_path_);
 
-    auto reactor_generator =
-        CodeGenReactor(reactor_op_, rflow_context_, base_path_);
-    reactor_generator.generate_header_file();
-    reactor_generator.generate_c_file();
-    reactor_generator.generate_children();
+  auto instance_generator = CodeGenInstance(instance_op_, rflow_context_, base_path_);
+  instance_generator.generate_child();
 
-    auto makefile_generator = CodeGenMakefile(rflow_context_);
-    makefile_generator.generate(federate_name_);
+  auto makefile_generator = CodeGenMakefile(rflow_context_);
+  makefile_generator.generate(federate_name_);
 
-    auto cmakefile_generator = CodeGenCMakefile(rflow_context_);
-    cmakefile_generator.generate(federate_name_);
+  auto cmakefile_generator = CodeGenCMakefile(rflow_context_);
+  cmakefile_generator.generate(federate_name_);
 
-    rflow_context_->reset();
-    return SUCCESS;
+  rflow_context_->reset();
+  return SUCCESS;
 }

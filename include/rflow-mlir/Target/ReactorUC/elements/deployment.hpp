@@ -16,24 +16,21 @@
 
 class CodeGenDeployment {
 private:
-    mlir::rflow::ActionOp deployment_op_;
-    std::shared_ptr<RFlowContext> rflow_context_;
-    std::string deployment_name_;
-    std::filesystem::path base_path_;
+  mlir::rflow::ActionOp deployment_op_;
+  std::shared_ptr<RFlowContext> rflow_context_;
+  std::string deployment_name_;
+  std::filesystem::path base_path_;
 
 public:
-    CodeGenDeployment(
-        mlir::rflow::DeploymentOp deployment_op,
-        const std::shared_ptr<RFlowContext> &rflow_context,
-        std::filesystem::path base_path)
-            : deployment_op_(deployment_op),
-              rflow_context_(rflow_context),
-              base_path_(std::move(base_path))
-    {
-        deployment_name_ = deployment_op_.getName().str();
-    };
+  CodeGenDeployment(mlir::rflow::DeploymentOp deployment_op, const std::shared_ptr<RFlowContext>& rflow_context,
+                    std::filesystem::path base_path)
+      : deployment_op_(deployment_op)
+      , rflow_context_(rflow_context)
+      , base_path_(std::move(base_path)) {
+    deployment_name_ = deployment_op_.getName().str();
+  };
 
-    auto generate() -> code_gen_status;
+  auto generate() -> code_gen_status;
 };
 
 #endif // RFLOW_MLIR_DEPLOYMENT_HPP

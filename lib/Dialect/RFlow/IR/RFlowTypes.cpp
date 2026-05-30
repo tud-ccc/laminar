@@ -23,10 +23,9 @@ using namespace mlir::rflow;
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.cpp.inc"
 
 /// @brief Registers all RFlow type definitions with the dialect.
-void RFlowDialect::registerTypes()
-{
-    addTypes<
+void RFlowDialect::registerTypes() {
+  addTypes<
 #define GET_TYPEDEF_LIST
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.cpp.inc"
-        >();
+      >();
 }

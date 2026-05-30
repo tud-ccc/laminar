@@ -14,18 +14,11 @@ using namespace mlir;
 namespace mlir {
 namespace rflow {
 
-void registerDumpReactorsTranslation()
-{
-    TranslateFromMLIRRegistration reg(
-        "dump-reactors",
-        "dump human-readable reactor information",
-        [](Operation* op, raw_ostream &output) {
-            return rflow::dumpReactors(op, output);
-        },
-        [](DialectRegistry &registry) {
-            registry.insert<rflow::RFlowDialect,
-                    mlir::arith::ArithDialect>();
-        });
+void registerDumpReactorsTranslation() {
+  TranslateFromMLIRRegistration reg(
+      "dump-reactors", "dump human-readable reactor information",
+      [](Operation* op, raw_ostream& output) { return rflow::dumpReactors(op, output); },
+      [](DialectRegistry& registry) { registry.insert<rflow::RFlowDialect, mlir::arith::ArithDialect>(); });
 }
 
 } // namespace rflow

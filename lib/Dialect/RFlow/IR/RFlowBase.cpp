@@ -24,9 +24,8 @@ using namespace mlir::rflow;
 
 /// @brief Initialises the RFlow dialect by registering all ops, types,
 ///        and attributes.
-void RFlowDialect::initialize()
-{
-    registerOps();
-    registerTypes();
-    registerAttributes();
+void RFlowDialect::initialize() {
+  registerOps();
+  registerTypes();
+  registerAttributes();
 }

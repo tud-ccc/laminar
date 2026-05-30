@@ -13,13 +13,13 @@
 
 class CodeGenCMakefile {
 private:
-    std::shared_ptr<RFlowContext> rflow_context_;
+  std::shared_ptr<RFlowContext> rflow_context_;
 
 public:
-    CodeGenCMakefile(const std::shared_ptr<RFlowContext> &rflow_context)
-            : rflow_context_(rflow_context) {};
+  CodeGenCMakefile(const std::shared_ptr<RFlowContext>& rflow_context)
+      : rflow_context_(rflow_context) {};
 
-    auto generate(const std::string &federate_name) -> code_gen_status;
+  auto generate(const std::string& federate_name) -> code_gen_status;
 };
 
 #endif // RFLOW_MLIR_CMAKE_HPP

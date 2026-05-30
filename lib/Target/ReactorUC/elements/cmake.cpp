@@ -12,38 +12,30 @@
 #include <iostream>
 #include <llvm/IR/Type.h>
 
-auto CodeGenCMakefile::generate(const std::string &federate_name)
-    -> code_gen_status
-{
-    auto base_path = rflow_context_->get_base_path();
-    auto cmakefile_path =
-        base_path.append(federate_name).append("Include.cmake");
-    std::cout << "Generating: " << cmakefile_path << "\n";
+auto CodeGenCMakefile::generate(const std::string& federate_name) -> code_gen_status {
+  auto base_path = rflow_context_->get_base_path();
+  auto cmakefile_path = base_path.append(federate_name).append("Include.cmake");
+  std::cout << "Generating: " << cmakefile_path << "\n";
 
-    std::error_code ec;
-    llvm::raw_fd_ostream cmakefile(
-        cmakefile_path.string(),
-        ec,
-        llvm::sys::fs::OF_Text);
+  std::error_code ec;
+  llvm::raw_fd_ostream cmakefile(cmakefile_path.string(), ec, llvm::sys::fs::OF_Text);
 
-    if (ec) {
-        llvm::errs() << "Could not open file: " << cmakefile_path
-                     << " with error: " << ec.message() << "\n";
-        llvm::report_fatal_error("Cannot create and open file!");
-    }
+  if (ec) {
+    llvm::errs() << "Could not open file: " << cmakefile_path << " with error: " << ec.message() << "\n";
+    llvm::report_fatal_error("Cannot create and open file!");
+  }
 
-    cmakefile << "set(LFC_GEN_SOURCES\n";
-    for (auto source_path : rflow_context_->get_source_files()) {
-        cmakefile << "    ${CMAKE_CURRENT_LIST_DIR}" << source_path.string()
-                  << "\n";
-    }
-    cmakefile << "    ${CMAKE_CURRENT_LIST_DIR}/lf_start.c\n";
-    cmakefile << ")\n";
-    cmakefile << "set(LFC_GEN_COMPILE_DEFS\n";
-    cmakefile << ")\n";
-    cmakefile << "set(LFC_GEN_MAIN \"${CMAKE_CURRENT_LIST_DIR}/lf_main.c\")\n";
-    cmakefile << "set(RUNTIME_PATH ${CMAKE_CURRENT_LIST_DIR}/reactor-uc)\n";
-    cmakefile << "set(LFC_GEN_INCLUDE_DIRS ${CMAKE_CURRENT_LIST_DIR})\n";
+  cmakefile << "set(LFC_GEN_SOURCES\n";
+  for (auto source_path : rflow_context_->get_source_files()) {
+    cmakefile << "    ${CMAKE_CURRENT_LIST_DIR}" << source_path.string() << "\n";
+  }
+  cmakefile << "    ${CMAKE_CURRENT_LIST_DIR}/lf_start.c\n";
+  cmakefile << ")\n";
+  cmakefile << "set(LFC_GEN_COMPILE_DEFS\n";
+  cmakefile << ")\n";
+  cmakefile << "set(LFC_GEN_MAIN \"${CMAKE_CURRENT_LIST_DIR}/lf_main.c\")\n";
+  cmakefile << "set(RUNTIME_PATH ${CMAKE_CURRENT_LIST_DIR}/reactor-uc)\n";
+  cmakefile << "set(LFC_GEN_INCLUDE_DIRS ${CMAKE_CURRENT_LIST_DIR})\n";
 
-    return SUCCESS;
+  return SUCCESS;
 }
