@@ -10,13 +10,12 @@
 
 using namespace mlir;
 
-int main(int argc, char* argv[])
-{
-    DialectRegistry registry;
-    registerAllDialects(registry);
+int main(int argc, char* argv[]) {
+  DialectRegistry registry;
+  registerAllDialects(registry);
 
-    registry.insert<rflow::RFlowDialect>();
+  registry.insert<rflow::RFlowDialect>();
 
-    // return asMainReturnCode(MlirLspServerMain(argc, argv, registry));
-    return failed(MlirLspServerMain(argc, argv, registry));
+  // return asMainReturnCode(MlirLspServerMain(argc, argv, registry));
+  return failed(MlirLspServerMain(argc, argv, registry));
 }

@@ -11,13 +11,12 @@ namespace mlir {
 
 /// @brief Registers all available rflow dialect translations.
 ///        Currently registers the dump-reactors translation.
-inline void registerAllRFlowTranslations()
-{
-    static bool initOnce = []() {
-        rflow::registerDumpReactorsTranslation();
-        rflow::registerEmitReactorUCTranslation();
-        return true;
-    }();
-    (void)initOnce;
+inline void registerAllRFlowTranslations() {
+  static bool initOnce = []() {
+    rflow::registerDumpReactorsTranslation();
+    rflow::registerEmitReactorUCTranslation();
+    return true;
+  }();
+  (void)initOnce;
 }
 } // namespace mlir

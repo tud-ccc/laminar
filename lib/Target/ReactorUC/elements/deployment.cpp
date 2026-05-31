@@ -1,7 +1,6 @@
 
 #include "rflow-mlir/Target/ReactorUC/elements/deployment.hpp"
 
-#include "rflow-analysis/elements/federate_instance.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/federate.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/reactor.hpp"
 

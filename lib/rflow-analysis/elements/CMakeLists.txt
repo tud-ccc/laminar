@@ -1,6 +1,10 @@
 add_mlir_library(RFlowCodeGen
-    federate_instance.cpp
-
+    action.cpp
+    input.cpp
+    output.cpp
+    reaction.cpp
+    connect.cpp
+    reactor.cpp
     LINK_LIBS PUBLIC
     RFlowIR
     MLIRIR

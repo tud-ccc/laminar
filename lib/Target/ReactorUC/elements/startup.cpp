@@ -4,8 +4,6 @@
 
 #include "rflow-mlir/Target/ReactorUC/elements/startup.hpp"
 
-#include "rflow-analysis/elements/federate_instance.hpp"
-
 #include "llvm/Support/FormatVariadic.h"
 
 #include <iostream>

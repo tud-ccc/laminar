@@ -22,20 +22,18 @@ namespace rflow {
 
 using namespace mlir;
 
-int main(int argc, char* argv[])
-{
-    DialectRegistry registry;
+int main(int argc, char* argv[]) {
+  DialectRegistry registry;
 
-    registerAllDialects(registry);
-    registerAllPasses();
+  registerAllDialects(registry);
+  registerAllPasses();
 
-    // Register rflow-specific passes so they are available on the command line,
-    // e.g. --rflow-dump-reactors, --rflow-reactor-graph, --rflow-dce.
-    rflow::registerRFlowPasses();
+  // Register rflow-specific passes so they are available on the command line,
+  // e.g. --rflow-dump-reactors, --rflow-reactor-graph, --rflow-dce.
+  rflow::registerRFlowPasses();
 
-    registry.insert<rflow::RFlowDialect>();
-    registry.insert<mlir::scf::SCFDialect>();
+  registry.insert<rflow::RFlowDialect>();
+  registry.insert<mlir::scf::SCFDialect>();
 
-    return asMainReturnCode(
-        MlirOptMain(argc, argv, "rflow-mlir optimizer driver\n", registry));
+  return asMainReturnCode(MlirOptMain(argc, argv, "rflow-mlir optimizer driver\n", registry));
 }

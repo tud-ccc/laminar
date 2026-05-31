@@ -7,7 +7,7 @@
 
 #include "../element_interface.hpp"
 #include "../util/c_conversion.hpp"
-#include "rflow-analysis/elements/federate_instance.hpp"
+#include "rflow-analysis/elements/input.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 

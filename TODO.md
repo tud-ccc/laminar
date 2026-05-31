@@ -1,5 +1,32 @@
 # TODO List
+## 31.05 UPDATE
+split rflow-analysis functions into element files:
+- action{hpp/cpp}: countActionEffects/Sources/Observers
+- input{hpp/cpp}: countInputEffects
+- output{hpp/cpp}: countOutputSources
+- reaction{hpp/cpp}: countTriggers/Sources/Effects
+- connect{hpp/cpp}: countDownstreams/Upstreams/InstanceOutputConnections/InstanceInputSources
+- reactor{hpp/cpp}: countInstances
 
+## 30.05 UPDATE
+Add triggers/observes/sources into reactionop
+- triggers: values that cause the reaction to execute (startup, input
+  ports, actions used as triggers)
+- observes: values the reaction reads but is NOT triggered by (the LF
+  'uses' clause; these are the observers of a port/action)
+- sources: values the reaction writes or schedules (output ports,
+  scheduled actions)
+
+  it seems like
+  ```mlir
+  %send_val = rflow.reaction @do_send
+        triggers(%boot: !rflow.trigger, %serve: !rflow.action)
+        observes()
+        sources()
+        -> index {
+       ... 
+    }
+  ```
 ## 26.05 UPDATE
 - Map MLIR index type to size_t, update PingPong.mlir to use index type
 - Compute numEvents/numReactions from deployment instances instead of heuristics
