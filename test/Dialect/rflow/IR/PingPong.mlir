@@ -11,36 +11,34 @@ rflow.reactor @Ping
     %pingsLeft = rflow.state @pingsLeft: index = %count
     %serve     = rflow.action @serve logical : !rflow.action
     %boot = rflow.startup : !rflow.trigger
-    %send_val = rflow.reaction @do_send
+    rflow.reaction @do_send
         triggers(%boot: !rflow.trigger, %serve: !rflow.action)
         observes()
-        sources()
-        -> index {
+        sources(%send: !rflow.output<index>)
+    {
         %cur  = rflow.load %pingsLeft : index -> index
         %one  = arith.constant 1 : index
         %next = arith.subi %cur, %one : index
-        rflow.store %next to %pingsLeft : index -> index
-        rflow.yield %cur : index
+        rflow.store %pingsLeft, %next : index, index
+        rflow.store %send, %cur : !rflow.output<index>, index
     }
-    rflow.output %send_val to %send : index -> !rflow.output<index>
-    %fin_val = rflow.reaction @on_receive
+    rflow.reaction @on_receive
         triggers(%receive: !rflow.input<index>)
         observes()
-        sources(%serve: !rflow.action)
-        -> i1 {
+        sources(%serve: !rflow.action, %finished: !rflow.output<i1>)
+    {
         %v    = rflow.input %receive : !rflow.input<index> -> index
         %zero = arith.constant 0 : index
         %gt   = arith.cmpi sgt, %pingsLeft, %zero : index
         scf.if %gt {
             rflow.schedule %serve
         } else {
-            rflow.store %count to %pingsLeft : index -> index
+            rflow.store %pingsLeft, %count : index, index
         }
-        %true     = arith.constant true
-        %fin = arith.xori %gt, %true : i1
-        rflow.yield %fin : i1
+        %true = arith.constant true
+        %fin  = arith.xori %gt, %true : i1
+        rflow.store %finished, %fin : !rflow.output<i1>, i1
     }
-    rflow.output %fin_val to %finished : i1 -> !rflow.output<i1>
 }
 rflow.reactor @Pong
     inputs(%receive: !rflow.input<index>, %finish: !rflow.input<i1>)
@@ -48,27 +46,25 @@ rflow.reactor @Pong
 {
     %expected = rflow.parameter @expected : index = 1000000 : index
     %count = rflow.state @count: index = 0
-    %send_val = rflow.reaction @on_receive
+    rflow.reaction @on_receive
         triggers(%receive: !rflow.input<index>)
         observes()
-        sources()
-        -> index {
+        sources(%send: !rflow.output<index>)
+    {
         %v   = rflow.input %receive : !rflow.input<index> -> index
         %one = arith.constant 1 : index
         %new = arith.addi %count, %one : index
-        rflow.store %new to %count : index -> index
-        rflow.yield %v : index
+        rflow.store %count, %new : index, index
+        rflow.store %send, %v : !rflow.output<index>, index
     }
-    rflow.output %send_val to %send : index -> !rflow.output<index>
     rflow.reaction @on_finish
         triggers(%finish: !rflow.input<i1>)
         observes()
         sources()
     {
         %zero = arith.constant 0 : index
-        rflow.store %zero to %count : index -> index
+        rflow.store %count, %zero : index, index
         rflow.print "Success.\00"
-        rflow.yield
     }
 }
 rflow.reactor @PingPong

@@ -8,6 +8,10 @@ split rflow-analysis functions into element files:
 - connect{hpp/cpp}: countDownstreams/Upstreams/InstanceOutputConnections/InstanceInputSources
 - reactor{hpp/cpp}: countInstances
 
+remove the rflow.yield and update the rflow.store e.g.(write %cur into output port %send)
+  ```mlir
+    rflow.store %send, %cur : !rflow.output<index>, index
+  ```
 ## 30.05 UPDATE
 Add triggers/observes/sources into reactionop
 - triggers: values that cause the reaction to execute (startup, input

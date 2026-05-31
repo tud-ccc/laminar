@@ -33,14 +33,8 @@ static bool convertRFlowToEmitC(mlir::Region& region, mlir::OpBuilder& builder) 
           })
           .Case<mlir::rflow::StoreOp>([&](mlir::rflow::StoreOp storeOp) {
             // rflow.store %val to %state -> emitc.assign %state = %val
-            builder.create<mlir::emitc::AssignOp>(storeOp.getLoc(), storeOp.getState(), storeOp.getValue());
+            builder.create<mlir::emitc::AssignOp>(storeOp.getLoc(), storeOp.getTarget(), storeOp.getValue());
             opsToErase.push_back(storeOp);
-          })
-          .Case<mlir::rflow::YieldOp>([&](mlir::rflow::YieldOp yieldOp) {
-            // rflow.yield %vals -> emitc.return %vals
-            builder.create<mlir::emitc::ReturnOp>(
-                yieldOp.getLoc(), yieldOp.getOperands().empty() ? mlir::Value() : yieldOp.getOperands().front());
-            opsToErase.push_back(yieldOp);
           })
           .Case<mlir::rflow::InputOp>([&](mlir::rflow::InputOp inputOp) {
             // rflow.input %port -> just use the port value directly

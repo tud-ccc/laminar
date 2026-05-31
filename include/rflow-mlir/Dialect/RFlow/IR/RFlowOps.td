@@ -45,7 +45,6 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
             rflow.trigger @t timer (0, 1 sec)
             %val = rflow.reaction @send() -> i32 {
                 %c = arith.constant 42 : i32
-                rflow.yield %c : i32
             } {triggers = [@t]}
             rflow.output %val to %out : i32 -> !rflow.output<i32>
         }
@@ -377,7 +376,8 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 def RFlow_ReactionOp : RFlow_Op<"reaction", [
     Symbol,
     HasParent<"ReactorOp">,
-    AttrSizedOperandSegments
+    AttrSizedOperandSegments,
+    NoTerminator
 ]> {
     let summary = "A reaction within a reactor";
 
@@ -393,21 +393,18 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
         %t = rflow.timer(0, 1 sec) : !rflow.timer
         %val = rflow.reaction @send(%t: !rflow.timer) -> i32 {
             %c = arith.constant 42 : i32
-            rflow.yield %c : i32
         }
 
         // Reaction triggered by an input port
         rflow.reaction @handle(%in: !rflow.input<i32>) {
             %v = rflow.input %in : !rflow.input<i32> -> i32
             rflow.print %v : i32
-            rflow.yield
         }
 ```
     }];
 
     let arguments = (ins
         SymbolNameAttr:$sym_name,
-        TypeAttr:$function_type,
         Variadic<AnyType>:$triggers,
         Variadic<AnyType>:$observes,
         Variadic<AnyType>:$sources
@@ -523,7 +520,6 @@ def RFlow_SetOp : RFlow_Op<"set", [AllTypesMatch<["port", "value"]>]> {
         rflow.reaction @produce(%port: i32) {
             %c = arith.constant 7 : i32
             rflow.set %port, %c : i32
-            rflow.yield
         } {triggers = [@t], effects = [@out]}
 ```
     }];
@@ -572,23 +568,21 @@ def RFlow_LoadOp : RFlow_Op<"load", []> {
 //===----------------------------------------------------------------------===//
 
 def RFlow_StoreOp : RFlow_Op<"store", []> {
-    let summary = "Store a value to a state variable";
-
+    let summary = "Store a value to a state variable or output port";
     let description = [{
-        Writes an SSA value to a state variable SSA handle.
-
+        Writes an SSA value to a target, which can be either a state
+        variable handle or an output port. The target comes first,
+        followed by the value.
         Example:
 ```mlir
-        rflow.store %new to %state : i32 -> !rflow.state<i32>
+        rflow.store %state, %new : index, index
+        rflow.store %out, %val : !rflow.output<i32>, i32
 ```
     }];
-
-    let arguments = (ins AnyType:$value, AnyType:$state);
-
+    let arguments = (ins AnyType:$target, AnyType:$value);
     let assemblyFormat = [{
-        $value `to` $state `:` type($value) `->` type($state) attr-dict
+        $target `,` $value `:` type($target) `,` type($value) attr-dict
     }];
-
     let hasVerifier = 1;
 }
 
@@ -623,38 +617,6 @@ def RFlow_ScheduleOp : RFlow_Op<"schedule", []> {
 
     let assemblyFormat = [{
         $action (`(` $value^ `:` type($value) `)`)? (`delay` `=` $delay^)? attr-dict
-    }];
-
-    let hasVerifier = 1;
-}
-
-//===----------------------------------------------------------------------===//
-// YieldOp
-//
-// Terminates a reaction body and optionally yields SSA values back to the
-// enclosing ReactorOp as the reaction's results.
-//===----------------------------------------------------------------------===//
-
-def RFlow_YieldOp : RFlow_Op<"yield", [Terminator]> {
-    let summary = "Yield values from a reaction body";
-
-    let description = [{
-        Terminates a reaction region. Operands become the SSA results of
-        the enclosing `rflow.reaction` op, which can then be used at
-        reactor scope.
-
-        Syntax:
-```mlir
-        rflow.yield
-        rflow.yield %val : i32
-        rflow.yield %a, %b : i32, f64
-```
-    }];
-
-    let arguments = (ins Variadic<AnyType>:$operands);
-
-    let assemblyFormat = [{
-        attr-dict ($operands^ `:` type($operands))?
     }];
 
     let hasVerifier = 1;

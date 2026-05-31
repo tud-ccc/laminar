@@ -34,7 +34,11 @@ unsigned countUpstreams(unsigned portIdx, ReactorOp reactor, DeploymentOp deploy
 /// @return Number of downstream connections from this output port.
 unsigned countInstanceOutputConnections(llvm::StringRef instanceName, unsigned portIdx, DeploymentOp deployment);
 
-/// @brief Count connections arriving at a given instance's input port.
+/// @brief Count how many connect ops point to a given instance's input port.
+/// @param instanceName The name of the reactor instance.
+/// @param portIdx The input port index.
+/// @param deployment The deployment containing the connections.
+/// @return Number of upstream connections to this input port.
 unsigned countInstanceInputSources(llvm::StringRef instanceName, unsigned portIdx, DeploymentOp deployment);
 
 } // namespace analysis

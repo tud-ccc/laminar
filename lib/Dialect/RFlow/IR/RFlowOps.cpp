@@ -339,21 +339,6 @@ LogicalResult ReactionOp::verify() {
   if (!reactor)
     return emitOpError("must be inside a reactor");
 
-  // Check block arguments match function type inputs
-  /*auto funcType = mlir::cast<FunctionType>(getFunctionType());
-  auto &entryBlock = getBody().front();*/
-
-  // Arguments can be triggers (!rflow.timer, !rflow.trigger, !rflow.action),
-  // input ports (!rflow.input<T>), or state values (any scalar type).
-  /* for (auto arg : entryBlock.getArguments()) {
-       auto type = arg.getType();
-       if (!isa<TimerType, TriggerType, ActionType, InputType>(type))
-           return emitOpError(
-               "reaction argument must be !rflow.timer, !rflow.trigger, "
-               "!rflow.action, or !rflow.input<T>, got ")
-               << type;
-   }*/
-
   return success();
 }
 
@@ -829,18 +814,17 @@ ParseResult ReactionOp::parse(OpAsmParser& parser, OperationState& result) {
 
   SmallVector<OpAsmParser::UnresolvedOperand> triggerOps, observeOps, sourceOps;
   SmallVector<Type> triggerTypes, observeTypes, sourceTypes;
-  SmallVector<Type> resultTypes;
 
   if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
     return failure();
 
+  // keyword(%v0: t0, %v1: t1, ...)
   auto parseGroup = [&](StringRef keyword, SmallVectorImpl<OpAsmParser::UnresolvedOperand>& ops,
                         SmallVectorImpl<Type>& types) -> ParseResult {
     if (parser.parseKeyword(keyword))
       return failure();
     if (parser.parseLParen())
       return failure();
-
     if (succeeded(parser.parseOptionalRParen()))
       return success();
     do {
@@ -865,36 +849,7 @@ ParseResult ReactionOp::parse(OpAsmParser& parser, OperationState& result) {
   if (parseGroup("sources", sourceOps, sourceTypes))
     return failure();
 
-  if (succeeded(parser.parseOptionalArrow())) {
-    if (succeeded(parser.parseOptionalLParen())) {
-      if (failed(parser.parseOptionalRParen())) {
-        do {
-          Type type;
-          if (parser.parseType(type))
-            return failure();
-          resultTypes.push_back(type);
-        } while (succeeded(parser.parseOptionalComma()));
-        if (parser.parseRParen())
-          return failure();
-      }
-    } else {
-      Type type;
-      if (parser.parseType(type))
-        return failure();
-      resultTypes.push_back(type);
-    }
-  }
-
-  SmallVector<Type> allTypes;
-  allTypes.append(triggerTypes.begin(), triggerTypes.end());
-  allTypes.append(observeTypes.begin(), observeTypes.end());
-  allTypes.append(sourceTypes.begin(), sourceTypes.end());
-
-  auto funcType = FunctionType::get(parser.getContext(), allTypes, resultTypes);
-  result.addAttribute("function_type", TypeAttr::get(funcType));
-  result.addTypes(resultTypes);
-
-  // triggers->observes->sources
+  // triggers -> observes -> sources
   if (parser.resolveOperands(triggerOps, triggerTypes, parser.getCurrentLocation(), result.operands))
     return failure();
   if (parser.resolveOperands(observeOps, observeTypes, parser.getCurrentLocation(), result.operands))
@@ -902,6 +857,7 @@ ParseResult ReactionOp::parse(OpAsmParser& parser, OperationState& result) {
   if (parser.resolveOperands(sourceOps, sourceTypes, parser.getCurrentLocation(), result.operands))
     return failure();
 
+  // AttrSizedOperandSegments
   result.addAttribute("operandSegmentSizes",
                       parser.getBuilder().getDenseI32ArrayAttr({static_cast<int32_t>(triggerOps.size()),
                                                                 static_cast<int32_t>(observeOps.size()),
@@ -937,63 +893,11 @@ void ReactionOp::print(OpAsmPrinter& p) {
   printGroup("observes", getObserves());
   printGroup("sources", getSources());
 
-  auto funcType = mlir::cast<FunctionType>(getFunctionType());
-  auto resultTypes = funcType.getResults();
-  if (!resultTypes.empty()) {
-    p << " -> ";
-    if (resultTypes.size() == 1) {
-      p << resultTypes[0];
-    } else {
-      p << "(";
-      llvm::interleaveComma(resultTypes, p);
-      p << ")";
-    }
-  }
-
   p << " ";
   p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
 
-  SmallVector<StringRef> elidedAttrs = {"sym_name", "function_type", "operandSegmentSizes"};
+  SmallVector<StringRef> elidedAttrs = {"sym_name", "operandSegmentSizes"};
   p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
-}
-
-//===----------------------------------------------------------------------===//
-// YieldOp - Verifier
-//
-// Checks that the yielded value count and types match the enclosing
-// ReactionOp's declared result types.
-//
-//===----------------------------------------------------------------------===//
-
-/// @brief Verifies that the yielded value count and types match the enclosing
-///        reaction's declared result types.
-/// @return Success if counts and types match, failure otherwise.
-LogicalResult YieldOp::verify() {
-  // YieldOp must be inside a ReactionOp
-  auto reaction = getOperation()->getParentOfType<ReactionOp>();
-  if (!reaction)
-    return emitOpError("must be inside a reaction");
-
-  // Get the expected return types from parent ReactionOp's function_type
-  auto funcType = mlir::cast<FunctionType>(reaction.getFunctionType());
-  auto expectedTypes = funcType.getResults();
-  auto operands = getOperands();
-
-  // Check operand count matches
-  if (operands.size() != expectedTypes.size()) {
-    return emitOpError("returns ") << operands.size() << " values but reaction '@" << reaction.getSymName()
-                                   << "' expects " << expectedTypes.size() << " return values";
-  }
-
-  // Check each operand type matches
-  for (unsigned i = 0; i < operands.size(); ++i) {
-    if (operands[i].getType() != expectedTypes[i]) {
-      return emitOpError("return value #") << i << " type mismatch: got " << operands[i].getType() << " but reaction '@"
-                                           << reaction.getSymName() << "' expects " << expectedTypes[i];
-    }
-  }
-
-  return success();
 }
 
 //===----------------------------------------------------------------------===//
@@ -1337,9 +1241,18 @@ LogicalResult LoadOp::verify() {
 /// @brief Verifies that the target operand is a state variable SSA value.
 /// @return Success if the target type is correct, failure otherwise.
 LogicalResult StoreOp::verify() {
-  if (getValue().getType() != getState().getType())
-    return emitOpError("value type '") << getValue().getType() << "' does not match state type '"
-                                       << getState().getType() << "'";
+  auto targetType = getTarget().getType();
+  auto valueType = getValue().getType();
+
+  if (auto outTy = dyn_cast<OutputType>(targetType)) {
+    if (outTy.getElementType() != valueType)
+      return emitOpError("value type '") << valueType << "' does not match output port element type '"
+                                         << outTy.getElementType() << "'";
+    return success();
+  }
+
+  if (targetType != valueType)
+    return emitOpError("value type '") << valueType << "' does not match target type '" << targetType << "'";
   return success();
 }
 

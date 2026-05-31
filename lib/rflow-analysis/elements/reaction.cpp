@@ -22,20 +22,9 @@ unsigned countTriggers(ReactionOp reaction) {
 }
 
 unsigned countSources(ReactionOp reaction) {
-  unsigned count = 0;
-  // Count rflow.output ops in the parent reactor that use this reaction's
-  // results
-  auto reactor = reaction->getParentOfType<ReactorOp>();
-  if (!reactor)
-    return 0;
-  for (auto result : reaction.getResults()) {
-    for (auto* user : result.getUsers())
-      if (isa<OutputOp>(user))
-        count++;
-  }
-  // Also count rflow.schedule uses within the reaction body
-  reaction.getBody().walk([&](ScheduleOp schedule) { count++; });
-  return count;
+  // Sources are the values the reaction writes or schedules: output ports
+  // and scheduled actions, all declared in the reaction's `sources` group.
+  return reaction.getSources().size();
 }
 
 unsigned countEffects(ReactionOp reaction) {
