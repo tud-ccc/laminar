@@ -16,7 +16,7 @@
 
 class CodeGenOutput : public CodeGenElementInterface {
 private:
-  mlir::rflow::OutputOp output_op_;
+  mlir::rflow::ReactorOp::PortInfo port_;
   std::shared_ptr<RFlowContext> rflow_context_;
   std::string reactor_name_;
   std::string output_name_;
@@ -25,14 +25,15 @@ private:
   std::size_t port_width_;
 
 public:
-  CodeGenOutput(mlir::rflow::OutputOp output_op, const std::shared_ptr<RFlowContext>& rflow_context)
-      : output_op_(output_op)
+  CodeGenOutput(mlir::rflow::ReactorOp::PortInfo port, mlir::rflow::ReactorOp parent_reactor,
+                const std::shared_ptr<RFlowContext>& rflow_context)
+      : port_(port)
       , rflow_context_(rflow_context) {
-    mlir::rflow::ReactorOp parent_reactor = output_op_->getParentOfType<mlir::rflow::ReactorOp>();
     reactor_name_ = parent_reactor.getName().str();
-    output_name_ = "TODO"; // TODO: currently strange IR syntax
-    sources_size_ = mlir::rflow::analysis::countOutputSources(output_op_.getValue(), parent_reactor);
-    data_type_ = to_c_type(output_op_.getValue().getType());
+    output_name_ = port.name.str();
+    sources_size_ = mlir::rflow::analysis::countOutputSources(port.arg, parent_reactor);
+    auto outputTy = mlir::cast<mlir::rflow::OutputType>(port.type);
+    data_type_ = to_c_type(outputTy.getElementType());
     port_width_ = 1; // TODO:
   };
 

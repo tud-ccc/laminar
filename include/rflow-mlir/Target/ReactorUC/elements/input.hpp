@@ -16,7 +16,7 @@
 
 class CodeGenInput : public CodeGenElementInterface {
 private:
-  mlir::rflow::InputOp input_op_;
+  mlir::rflow::ReactorOp::PortInfo port_;
   std::shared_ptr<RFlowContext> rflow_context_;
   std::string reactor_name_;
   std::string input_name_;
@@ -27,19 +27,20 @@ private:
   std::size_t port_width_;
 
 public:
-  CodeGenInput(mlir::rflow::InputOp input_op, const std::shared_ptr<RFlowContext>& rflow_context)
-      : input_op_(input_op)
+  CodeGenInput(mlir::rflow::ReactorOp::PortInfo port, mlir::rflow::ReactorOp parent_reactor,
+               const std::shared_ptr<RFlowContext>& rflow_context)
+      : port_(port)
       , rflow_context_(rflow_context) {
-    mlir::rflow::ReactorOp parent_reactor = input_op_->getParentOfType<mlir::rflow::ReactorOp>();
     reactor_name_ = parent_reactor.getName().str();
-    input_name_ = input_op_->getName().getStringRef().str();
-    effect_size_ = mlir::rflow::analysis::countInputEffects(input_op_, parent_reactor);
+    input_name_ = port.name.str();
+    effect_size_ = mlir::rflow::analysis::countInputEffects(port.arg, parent_reactor);
     observers_size_ = 0; // TODO:
-    data_type_ = to_c_type(input_op_.getValue().getType());
+    // Extract the element type `T` from `!rflow.input<T>`.
+    auto inputTy = mlir::cast<mlir::rflow::InputType>(port.type);
+    data_type_ = to_c_type(inputTy.getElementType());
     num_conns_out_ = 0; // TODO:
     port_width_ = 1;    // TODO:
   };
-
   auto generate_struct(llvm::raw_ostream& stream) -> code_gen_status final;
   auto generate_constructor(llvm::raw_ostream& stream) -> code_gen_status final;
   auto generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status final;

@@ -82,6 +82,17 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
         mlir::ArrayRef<mlir::Type> getOutputTypes() {
             return mlir::cast<mlir::FunctionType>(getFunctionType()).getResults();
         }
+
+        /// Information about a single port: its block argument, name, and type.
+        struct PortInfo {
+            mlir::BlockArgument arg;
+            llvm::StringRef name;
+            mlir::Type type;
+        };
+        /// Collect all input ports (block arg + name + type).
+        llvm::SmallVector<PortInfo> getInputPorts();
+        /// Collect all output ports (block arg + name + type).
+        llvm::SmallVector<PortInfo> getOutputPorts();
     }];
 }
 
@@ -197,36 +208,6 @@ def RFlow_InputOp : RFlow_Op<"input", []> {
 
     let assemblyFormat = [{
         $port `:` type($port) `->` type($value) attr-dict
-    }];
-
-    let hasVerifier = 1;
-}
-
-//===----------------------------------------------------------------------===//
-// OutputOp
-//
-// Writes an SSA value to an output port block argument of type
-// `!rflow.output<T>`. This op is used at reactor scope (outside reactions)
-// to route a reaction's result to an output port.
-//===----------------------------------------------------------------------===//
-
-def RFlow_OutputOp : RFlow_Op<"output", []> {
-    let summary = "Write a value to an output port";
-
-    let description = [{
-        Routes an SSA value of type T to an `!rflow.output<T>` block argument,
-        making it available on the reactor's output port.
-
-        Syntax:
-```mlir
-        rflow.output %val to %out : i32 -> !rflow.output<i32>
-```
-    }];
-
-    let arguments = (ins AnyType:$value, AnyType:$port);
-
-    let assemblyFormat = [{
-        $value `to` $port `:` type($value) `->` type($port) attr-dict
     }];
 
     let hasVerifier = 1;

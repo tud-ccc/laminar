@@ -20,8 +20,8 @@ private:
 
   std::string reactor_name_;
 
-  std::vector<mlir::rflow::InputOp> inputs_;
-  std::vector<mlir::rflow::OutputOp> outputs_;
+  std::vector<mlir::rflow::ReactorOp::PortInfo> inputs_;
+  std::vector<mlir::rflow::ReactorOp::PortInfo> outputs_;
   std::vector<mlir::rflow::ActionOp> actions_;
   std::vector<mlir::rflow::TimerOp> timers_;
   std::vector<mlir::rflow::StateOp> states_;

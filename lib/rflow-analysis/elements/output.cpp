@@ -12,16 +12,19 @@ namespace rflow {
 namespace analysis {
 
 unsigned countOutputSources(mlir::Value outputPort, ReactorOp reactor) {
+  // An output port's "sources" = reactions that write to it.
+  // In the store-to-port model, a reaction declares the output port in its
+  // `sources` group and writes it with rflow.store inside the body.
   unsigned count = 0;
   for (auto& op : reactor.getBody().front()) {
-    auto outputOp = dyn_cast<OutputOp>(&op);
-    if (!outputOp)
+    auto reaction = dyn_cast<ReactionOp>(&op);
+    if (!reaction)
       continue;
-    if (outputOp.getPort() == outputPort) {
-      // Check if the value written to this port comes from a reaction
-      auto val = outputOp.getValue();
-      if (val.getDefiningOp() && isa<ReactionOp>(val.getDefiningOp()))
+    for (auto operand : reaction.getSources()) {
+      if (operand == outputPort) {
         count++;
+        break;
+      }
     }
   }
   return count;

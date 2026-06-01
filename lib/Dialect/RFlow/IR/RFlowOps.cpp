@@ -375,6 +375,29 @@ int ReactorOp::getInputIndex(llvm::StringRef name) {
   return -1;
 }
 
+llvm::SmallVector<ReactorOp::PortInfo> ReactorOp::getInputPorts() {
+  llvm::SmallVector<PortInfo> ports;
+  auto& entry = getBody().front();
+  auto names = getInputNames();
+  auto types = getInputTypes();
+  for (unsigned i = 0; i < names.size(); ++i) {
+    ports.push_back({entry.getArgument(i), mlir::cast<StringAttr>(names[i]).getValue(), types[i]});
+  }
+  return ports;
+}
+
+llvm::SmallVector<ReactorOp::PortInfo> ReactorOp::getOutputPorts() {
+  llvm::SmallVector<PortInfo> ports;
+  auto& entry = getBody().front();
+  auto names = getOutputNames();
+  auto types = getOutputTypes();
+  unsigned offset = getInputTypes().size(); // outputs 在 inputs 之后
+  for (unsigned i = 0; i < names.size(); ++i) {
+    ports.push_back({entry.getArgument(offset + i), mlir::cast<StringAttr>(names[i]).getValue(), types[i]});
+  }
+  return ports;
+}
+
 /// @brief Returns the index of an output port by name, or -1 if not found.
 /// @param name The port name to look up.
 /// @return The zero-based index, or -1 if the name is not found.
@@ -1479,28 +1502,6 @@ LogicalResult InputOp::verify() {
   if (portType.getElementType() != getValue().getType())
     return emitOpError("result type ") << getValue().getType() << " does not match port element type "
                                        << portType.getElementType();
-  return success();
-}
-
-//===----------------------------------------------------------------------===//
-// OutputOp - Verifier
-//
-// Checks that the port operand is of !rflow.output<T> type and that the
-// value type matches the element type T.
-//
-//
-//===----------------------------------------------------------------------===//
-
-/// @brief Verifies that the port is of !rflow.output<T> type and that the
-///        value type matches the element type T.
-/// @return Success if types are consistent, failure otherwise.
-LogicalResult OutputOp::verify() {
-  auto portType = dyn_cast<OutputType>(getPort().getType());
-  if (!portType)
-    return emitOpError("port must be of !rflow.output<T> type");
-  if (getValue().getType() != portType.getElementType())
-    return emitOpError("value type ") << getValue().getType() << " does not match port element type "
-                                      << portType.getElementType();
   return success();
 }
 

@@ -22,6 +22,8 @@ static std::string to_c_type(mlir::Type type) {
     return "float";
   if (type.isF64())
     return "double";
+  if (type.isIndex())
+    return "size_t";
   if (auto inp = dyn_cast<mlir::rflow::InputType>(type))
     return to_c_type(inp.getElementType());
   if (auto out = dyn_cast<mlir::rflow::OutputType>(type))

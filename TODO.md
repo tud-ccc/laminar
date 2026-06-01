@@ -1,4 +1,8 @@
 # TODO List
+## 01.06 UPDATE
+- collect ports from the block arguments and remove the OutputOp.
+- to_c_type maps index to size_t
+
 ## 31.05 UPDATE
 split rflow-analysis functions into element files:
 - action{hpp/cpp}: countActionEffects/Sources/Observers
