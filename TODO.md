@@ -6,6 +6,16 @@ implement part of ReactorUC codegen TODOs
 - input：num_conns_out_ via countInputConnectionsOut 
 - connect： number_of_downstreams_ via countInstanceOutputConnections
 
+Remove default_value from ParameterOp and add parameter values to InstanceOp
+Now it seems like
+  ```mlir
+    rflow.instance @Ping as @ping (count = 1000000 : index)
+    rflow.instance @Pong as @pong (expected = 1000000 : index)
+
+    rflow.instance @Sensor  as @sensor (threshold = 100 : i32){platform = "PICO", logging = "INFO"}
+    rflow.instance @Monitor as @monitor {platform = "RIOT", joining_policy = "TIMER_ALIGNED"}
+  ```
+
 ## 01.06 UPDATE
 - collect ports from the block arguments and remove the OutputOp.
 - to_c_type maps index to size_t

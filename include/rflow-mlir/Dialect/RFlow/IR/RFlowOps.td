@@ -168,6 +168,7 @@ def RFlow_InstanceOp : RFlow_Op<"instance", [
     let arguments = (ins
         FlatSymbolRefAttr:$reactor_type,
         SymbolNameAttr:$sym_name,
+        OptionalAttr<DictionaryAttr>:$parameters,
         OptionalAttr<StrAttr>:$platform,
         OptionalAttr<StrAttr>:$logging,
         OptionalAttr<StrAttr>:$joining_policy,
@@ -615,25 +616,23 @@ def RFlow_ParameterOp : RFlow_Op<"parameter", [Symbol]> {
     let summary = "Declare a reactor parameter";
 
     let description = [{
-        Declares a typed, optionally defaulted parameter for the enclosing
-        reactor. Parameters are visible as symbols within the reactor body.
-
+        Declares a typed parameter for the enclosing reactor. Parameters are
+        visible as symbols within the reactor body. Concrete values are
+        supplied when the reactor is instantiated.
         Syntax:
 ```mlir
-        rflow.parameter @limit : i32 = 100 : i32
-        rflow.parameter @name : i32
+        rflow.parameter @limit : i32
 ```
     }];
 
     let arguments = (ins
-        SymbolNameAttr:$sym_name,
-        OptionalAttr<AnyAttr>:$default_value
+        SymbolNameAttr:$sym_name
     );
 
     let results = (outs AnyType:$result);
 
     let assemblyFormat = [{
-        $sym_name `:` type($result) (`=` $default_value^)? attr-dict
+        $sym_name `:` type($result) attr-dict
     }];
 }
 

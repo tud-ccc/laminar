@@ -3,7 +3,7 @@
 // Comprehensive test: every rflow op used in one coherent program.
 
 rflow.reactor @Sensor outputs(%out: !rflow.output<i32>) {
-    rflow.parameter @threshold : i32 = 100 : i32
+    rflow.parameter @threshold : i32
 
     %tick  = rflow.timer(0, 1 sec) : !rflow.timer
     %boot  = rflow.startup          : !rflow.trigger
@@ -81,7 +81,7 @@ rflow.reactor @Monitor inputs(%in: !rflow.input<i32>) outputs(%forwarded: !rflow
 }
 
 rflow.deployment @Main attributes {platform = "NATIVE", fast = true, build_type = "RELEASE"} {
-    rflow.instance @Sensor  as @sensor {platform = "PICO", logging = "INFO"}
+    rflow.instance @Sensor  as @sensor (threshold = 100 : i32){platform = "PICO", logging = "INFO"}
     rflow.instance @Monitor as @monitor {platform = "RIOT", joining_policy = "TIMER_ALIGNED"}
     rflow.connect @sensor output(0) -> @monitor input(0) : i32 {buffer = 10, maxwait = 100000000}
     rflow.connect @sensor output(0) -> @monitor input(0) : i32 after = 500000000

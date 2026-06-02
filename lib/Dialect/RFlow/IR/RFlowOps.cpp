@@ -242,40 +242,63 @@ LogicalResult DeploymentOp::verify() {
 //
 //===----------------------------------------------------------------------===//
 
-/// @brief Parses `@instance_name as @ReactorType`.
+/// @brief Parses `@ReactorType as @instance_name (param = value : type, ...)`.
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
 /// @return Success if parsed correctly, failure otherwise.
 ParseResult InstanceOp::parse(OpAsmParser& parser, OperationState& result) {
   FlatSymbolRefAttr reactorTypeAttr;
   StringAttr nameAttr;
-
   // Parse reactor type: @Sender
   if (parser.parseAttribute(reactorTypeAttr, "reactor_type", result.attributes))
     return failure();
-
   // Parse "as"
   if (parser.parseKeyword("as"))
     return failure();
-
   // Parse instance name: @instance_name
   if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
     return failure();
 
+  // Parse optional parameter list: (name = value : type, ...)
+  if (succeeded(parser.parseOptionalLParen())) {
+    SmallVector<NamedAttribute> params;
+    if (failed(parser.parseOptionalRParen())) {
+      do {
+        std::string paramName;
+        if (parser.parseKeywordOrString(&paramName))
+          return failure();
+        if (parser.parseEqual())
+          return failure();
+        Attribute valueAttr;
+        if (parser.parseAttribute(valueAttr))
+          return failure();
+        params.push_back(NamedAttribute(StringAttr::get(parser.getContext(), paramName), valueAttr));
+      } while (succeeded(parser.parseOptionalComma()));
+      if (parser.parseRParen())
+        return failure();
+    }
+    result.addAttribute("parameters", DictionaryAttr::get(parser.getContext(), params));
+  }
+
   // Parse optional attributes
   if (parser.parseOptionalAttrDict(result.attributes))
     return failure();
-
   return success();
 }
 
-/// @brief Prints `@ReactorType as @instance_name`.
+/// @brief Prints `@ReactorType as @instance_name (param = value : type, ...)`.
 /// @param p The printer to use.
 void InstanceOp::print(OpAsmPrinter& p) {
   p << " @" << getReactorType();
   p << " as @" << getSymName();
-
-  SmallVector<StringRef> elidedAttrs = {"sym_name", "reactor_type"};
+  // Print parameter list if present
+  if (auto params = getParameters()) {
+    p << " (";
+    llvm::interleaveComma(params->getValue(), p,
+                          [&](NamedAttribute attr) { p << attr.getName().getValue() << " = " << attr.getValue(); });
+    p << ")";
+  }
+  SmallVector<StringRef> elidedAttrs = {"sym_name", "reactor_type", "parameters"};
   p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
 }
 
@@ -314,6 +337,42 @@ LogicalResult InstanceOp::verify() {
     static const llvm::SmallVector<llvm::StringRef> validPolicies = {"TIMER_ALIGNED", "IMMEDIATELY"};
     if (!llvm::is_contained(validPolicies, *policy))
       return emitOpError("invalid joining_policy '") << *policy << "'; expected one of: TIMER_ALIGNED, IMMEDIATELY";
+  }
+
+  // Validate parameters against the target reactor's declared parameters.
+  auto moduleOp = (*this)->getParentOfType<ModuleOp>();
+  auto reactorOp = moduleOp.lookupSymbol<ReactorOp>(getReactorType());
+  if (!reactorOp)
+    return emitOpError("references unknown reactor '") << getReactorType() << "'";
+
+  // Collect declared parameters (name -> type).
+  llvm::StringMap<Type> declared;
+  for (auto& op : reactorOp.getBody().front()) {
+    if (auto param = dyn_cast<ParameterOp>(&op))
+      declared[param.getSymName()] = param.getResult().getType();
+  }
+
+  // Gather provided parameters (may be empty if no parens given).
+  llvm::DenseSet<llvm::StringRef> provided;
+  if (auto params = getParameters()) {
+    for (auto attr : params->getValue()) {
+      StringRef pname = attr.getName().getValue();
+      provided.insert(pname);
+      auto it = declared.find(pname);
+      if (it == declared.end())
+        return emitOpError("parameter '") << pname << "' is not declared in reactor '" << getReactorType() << "'";
+      if (auto typedVal = dyn_cast<TypedAttr>(attr.getValue())) {
+        if (typedVal.getType() != it->second)
+          return emitOpError("parameter '")
+                 << pname << "' has type " << typedVal.getType() << " but reactor declares " << it->second;
+      }
+    }
+  }
+
+  // Every declared parameter must be provided (spell out all).
+  for (auto& kv : declared) {
+    if (!provided.contains(kv.first()))
+      return emitOpError("missing value for parameter '") << kv.first() << "'";
   }
 
   return success();

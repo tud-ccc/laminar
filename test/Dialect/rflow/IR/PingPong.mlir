@@ -7,7 +7,7 @@ rflow.reactor @Ping
     inputs(%receive: !rflow.input<index>)
     outputs(%send: !rflow.output<index>, %finished: !rflow.output<i1>)
 {
-    %count     = rflow.parameter @count : index = 1000000 : index
+    %count     = rflow.parameter @count : index
     %pingsLeft = rflow.state @pingsLeft: index = %count
     %serve     = rflow.action @serve logical : !rflow.action
     %boot = rflow.startup : !rflow.trigger
@@ -44,7 +44,7 @@ rflow.reactor @Pong
     inputs(%receive: !rflow.input<index>, %finish: !rflow.input<i1>)
     outputs(%send: !rflow.output<index>)
 {
-    %expected = rflow.parameter @expected : index = 1000000 : index
+    %expected = rflow.parameter @expected : index
     %count = rflow.state @count: index = 0
     rflow.reaction @on_receive
         triggers(%receive: !rflow.input<index>)
@@ -71,8 +71,8 @@ rflow.reactor @PingPong
   inputs()
   outputs()
 {
-    rflow.instance @Ping as @ping
-    rflow.instance @Pong as @pong
+    rflow.instance @Ping as @ping (count = 1000000 : index)
+    rflow.instance @Pong as @pong (expected = 1000000 : index)
     rflow.connect @ping output(0) -> @pong input(0) : index
     rflow.connect @pong output(0) -> @ping input(0) : index
     rflow.connect @ping output(1) -> @pong input(1)  : i1
