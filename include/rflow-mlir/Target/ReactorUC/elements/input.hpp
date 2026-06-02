@@ -10,6 +10,7 @@
 #include "rflow-analysis/elements/input.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
+#include "rflow-analysis/elements/input.hpp"
 
 #include <iostream>
 #include <memory>
@@ -34,12 +35,12 @@ public:
     reactor_name_ = parent_reactor.getName().str();
     input_name_ = port.name.str();
     effect_size_ = mlir::rflow::analysis::countInputEffects(port.arg, parent_reactor);
-    observers_size_ = 0; // TODO:
+    observers_size_ = mlir::rflow::analysis::countInputObservers(port.arg, parent_reactor);
     // Extract the element type `T` from `!rflow.input<T>`.
     auto inputTy = mlir::cast<mlir::rflow::InputType>(port.type);
     data_type_ = to_c_type(inputTy.getElementType());
-    num_conns_out_ = 0; // TODO:
-    port_width_ = 1;    // TODO:
+    num_conns_out_ = mlir::rflow::analysis::countInputConnectionsOut(port.arg, parent_reactor);
+    port_width_ = 1; // TODO:
   };
   auto generate_struct(llvm::raw_ostream& stream) -> code_gen_status final;
   auto generate_constructor(llvm::raw_ostream& stream) -> code_gen_status final;

@@ -32,6 +32,22 @@ unsigned countEffects(ReactionOp reaction) {
   return countTriggers(reaction);
 }
 
+unsigned countStartupEffects(mlir::Value startupVal, ReactorOp reactor) {
+  unsigned count = 0;
+  for (auto& op : reactor.getBody().front()) {
+    auto reaction = dyn_cast<ReactionOp>(&op);
+    if (!reaction)
+      continue;
+    for (auto operand : reaction.getTriggers()) {
+      if (operand == startupVal) {
+        count++;
+        break;
+      }
+    }
+  }
+  return count;
+}
+
 } // namespace analysis
 } // namespace rflow
 } // namespace mlir

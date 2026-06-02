@@ -7,6 +7,7 @@
 
 #include "../element_interface.hpp"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
+#include "rflow-analysis/elements/connect.hpp"
 
 #include <memory>
 #include <rflow-mlir/Dialect/RFlow/IR/RFlowOps.h.inc>
@@ -35,7 +36,8 @@ public:
     std::string destInst = connect_op_.getDestInstance().str(); // "@pong"
     // uint64_t destPort = connect_op_.getDestPort();              // 0
 
-    number_of_downstreams_ = 1; // TODO:
+    number_of_downstreams_ = mlir::rflow::analysis::countInstanceOutputConnections(
+        source_instance_name_, sourcePortIndex, parent_reactor.getBody().front());
     port_width_ = 1;
 
     source_port_name_ = get_port_name(source_instance_name_, sourcePortIndex, false);

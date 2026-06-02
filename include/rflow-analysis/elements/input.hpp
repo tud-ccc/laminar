@@ -19,6 +19,17 @@ namespace analysis {
 /// @return Number of reactions that have this input port as a trigger operand.
 unsigned countInputEffects(mlir::Value inputPort, ReactorOp reactor);
 
+/// @brief Count how many reactions observe a given input port without being
+///        triggered by it (the port appears in a reaction's `observes` group).
+unsigned countInputObservers(mlir::Value inputPort, ReactorOp reactor);
+
+/// @brief Count how many connections forward this input port to a child
+///        instance (the port is the "self" source of a connection).
+/// @param inputPort The SSA value (block argument) of the input port.
+/// @param reactor The enclosing reactor.
+/// @return Number of outgoing connections from this input port.
+unsigned countInputConnectionsOut(mlir::Value inputPort, ReactorOp reactor);
+
 } // namespace analysis
 } // namespace rflow
 } // namespace mlir

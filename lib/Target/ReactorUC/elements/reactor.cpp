@@ -320,7 +320,7 @@ auto CodeGenReactor::generate_c_file() -> code_gen_status {
     llvm::report_fatal_error("Cannot create and open file!");
   }
 
-  c_file << llvm::formatv("#include \"TODO/{0}.h\"\n", reactor_name_);
+  c_file << llvm::formatv("#include \"{0}.h\"\n", reactor_name_);
   this->generate_constructor(c_file);
   c_file << "\n";
 

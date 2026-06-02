@@ -41,9 +41,9 @@ unsigned countUpstreams(unsigned portIdx, ReactorOp reactor, DeploymentOp deploy
   return count;
 }
 
-unsigned countInstanceOutputConnections(llvm::StringRef instanceName, unsigned portIdx, DeploymentOp deployment) {
+unsigned countInstanceOutputConnections(llvm::StringRef instanceName, unsigned portIdx, mlir::Block& container) {
   unsigned count = 0;
-  for (auto& op : deployment.getBody().front()) {
+  for (auto& op : container) {
     auto conn = dyn_cast<ConnectOp>(&op);
     if (!conn)
       continue;

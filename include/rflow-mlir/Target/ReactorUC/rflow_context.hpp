@@ -19,9 +19,9 @@ private:
 public:
   explicit RFlowContext(mlir::ModuleOp& module_op, std::filesystem::path base_path)
       : module_op_(module_op)
-      , base_path_(std::move(base_path)){
+      , base_path_(std::move(base_path)) {
 
-        };
+      };
 
   void reset();
   void register_source_file(const std::filesystem::path& source_file);

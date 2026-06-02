@@ -1,4 +1,11 @@
 # TODO List
+## 02.06 UPDATE
+implement part of ReactorUC codegen TODOs
+- startup：effect_size_ via countStartupEffects 
+- input：observers_size_ via countInputObservers 
+- input：num_conns_out_ via countInputConnectionsOut 
+- connect： number_of_downstreams_ via countInstanceOutputConnections
+
 ## 01.06 UPDATE
 - collect ports from the block arguments and remove the OutputOp.
 - to_c_type maps index to size_t

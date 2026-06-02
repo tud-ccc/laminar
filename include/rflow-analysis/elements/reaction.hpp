@@ -31,6 +31,10 @@ unsigned countSources(ReactionOp reaction);
 /// @return Number of effect operands.
 unsigned countEffects(ReactionOp reaction);
 
+/// @brief Count how many reactions are triggered by a given startup/trigger
+///        value (the value appears in a reaction's `triggers` group).
+unsigned countStartupEffects(mlir::Value startupVal, ReactorOp reactor);
+
 } // namespace analysis
 } // namespace rflow
 } // namespace mlir
