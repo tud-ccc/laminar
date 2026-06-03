@@ -1,0 +1,18 @@
+[package]
+name = "lf_parser"
+version = "0.1.0"
+edition = "2021"
+
+[profile.release.package."*"]
+debug = true          # useful for profiling release builds
+opt-level = 0 
+[dependencies]
+miette     = { version = "7", features = ["fancy"] }
+pest       = { version = "2", features = ["miette-error"] }
+clap = { version = "4.6.1", features = ["derive"] }
+pest_derive = "2.0"
+thiserror  = "2"
+pest-ast = "0.3.6"
+from-pest = "0.3.4"
+melior-macro = "0.20.0"
+melior = "0.27.0"
