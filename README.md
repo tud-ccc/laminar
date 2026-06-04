@@ -12,7 +12,7 @@ reactor dataflow graph descriptions down to target-specific output.
 ## Prerequisites
 
 Built and tested against
-[`llvm-21.1.8`](https://github.com/llvm/llvm-project/tree/llvmorg-21.1.8).
+[`llvm-22.1.7`](https://github.com/llvm/llvm-project/tree/llvmorg-22.1.7).
 
 **Toolchain**
 
