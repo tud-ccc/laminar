@@ -1,6 +1,7 @@
 # TODO List
 ## 05.06 UPDATE
 removed Symbol trait from ActionOp, StateOp and ParameterOp
+remove unused ops (AssertOp/LogOp/PresentOp/CastOp)
 
 ## 02.06 UPDATE
 implement part of ReactorUC codegen TODOs

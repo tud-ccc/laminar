@@ -15,7 +15,7 @@
 
 class CodeGenDeployment {
 private:
-  mlir::rflow::ActionOp deployment_op_;
+  mlir::rflow::DeploymentOp deployment_op_;
   std::shared_ptr<RFlowContext> rflow_context_;
   std::string deployment_name_;
   std::filesystem::path base_path_;

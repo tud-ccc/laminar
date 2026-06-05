@@ -29,7 +29,6 @@ rflow.reactor @Sensor outputs(%out: !rflow.output<i32>) {
         %cur  = rflow.load %count : i32 -> i32
         %one  = arith.constant 1 : i32
         %next = arith.addi %cur, %one : i32
-        %f = rflow.cast %next : i32 to f64
         rflow.store %count, %next : i32, i32
         rflow.schedule %alert(%next : i32) delay = 1000000000
         rflow.store %out, %next : !rflow.output<i32>, i32
@@ -42,7 +41,6 @@ rflow.reactor @Sensor outputs(%out: !rflow.output<i32>) {
         sources() {
         %final = rflow.load %count : i32 -> i32
         rflow.print %final : i32
-        rflow.request_stop
     }
 }
 
@@ -59,11 +57,8 @@ rflow.reactor @Monitor inputs(%in: !rflow.input<i32>) outputs(%forwarded: !rflow
         %one  = arith.constant 1 : i32
         %new  = arith.addi %old, %one : i32
         rflow.store %msg_count, %new : i32, i32
-        rflow.log "info" "received temperature" %read : i32
         %zero = arith.constant 0 : i32
         %cond = arith.cmpi sge, %read, %zero : i32
-        rflow.assert %cond, "temperature must be non-negative"
-        %has_in = rflow.present %read : i32 -> i1
         rflow.store %forwarded, %read : !rflow.output<i32>, i32
     }
 
