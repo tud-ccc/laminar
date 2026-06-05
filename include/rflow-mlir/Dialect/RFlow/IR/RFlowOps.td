@@ -408,7 +408,6 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
 //===----------------------------------------------------------------------===//
 
 def RFlow_StateOp : RFlow_Op<"state", [
-    Symbol,
     HasParent<"ReactorOp">
 ]> {
     let summary = "A state variable within a reactor";
@@ -447,7 +446,6 @@ def RFlow_StateOp : RFlow_Op<"state", [
 //===----------------------------------------------------------------------===//
 
 def RFlow_ActionOp : RFlow_Op<"action", [
-    Symbol,
     HasParent<"ReactorOp">
 ]> {
     let summary = "An action that can be scheduled";
@@ -612,7 +610,7 @@ def RFlow_ScheduleOp : RFlow_Op<"schedule", []> {
 // overridden at instantiation time in future lowering passes.
 //===----------------------------------------------------------------------===//
 
-def RFlow_ParameterOp : RFlow_Op<"parameter", [Symbol]> {
+def RFlow_ParameterOp : RFlow_Op<"parameter", []> {
     let summary = "Declare a reactor parameter";
 
     let description = [{

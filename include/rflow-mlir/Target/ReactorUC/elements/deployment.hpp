@@ -26,7 +26,7 @@ public:
       : deployment_op_(deployment_op)
       , rflow_context_(rflow_context)
       , base_path_(std::move(base_path)) {
-    deployment_name_ = deployment_op_.getName().str();
+    deployment_name_ = deployment_op_.getSymName().str();
   };
 
   auto generate() -> code_gen_status;
