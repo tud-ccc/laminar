@@ -481,39 +481,6 @@ def RFlow_ActionOp : RFlow_Op<"action", [
 }
 
 //===----------------------------------------------------------------------===//
-// SetOp
-//
-// Writes a value to an output port that is passed as a block argument
-// into a reaction body via the `effects` list. Unlike `rflow.output`,
-// which operates at reactor scope, `rflow.set` operates inside a reaction.
-//===----------------------------------------------------------------------===//
-
-def RFlow_SetOp : RFlow_Op<"set", [AllTypesMatch<["port", "value"]>]> {
-    let summary = "Set the value of an output port inside a reaction";
-
-    let description = [{
-        Writes a value to an output port block argument passed into the
-        reaction via the `effects` attribute list.
-
-        Example:
-```mlir
-        rflow.reaction @produce(%port: i32) {
-            %c = arith.constant 7 : i32
-            rflow.set %port, %c : i32
-        } {triggers = [@t], effects = [@out]}
-```
-    }];
-
-    let arguments = (ins AnyType:$port, AnyType:$value);
-
-    let assemblyFormat = [{
-        $port `,` $value `:` type($value) attr-dict
-    }];
-
-    let hasVerifier = 1;
-}
-
-//===----------------------------------------------------------------------===//
 // LoadOp
 //
 // Reads the current value of a state variable passed as an SSA value.
@@ -668,38 +635,6 @@ def RFlow_TimeOp : RFlow_Op<"time", []> {
 
     let hasCustomAssemblyFormat = 1;
 }
-
-//===----------------------------------------------------------------------===//
-// PrintOp
-//
-// Prints one or more SSA values to stdout for debugging. An optional
-// format string may be supplied.
-//===----------------------------------------------------------------------===//
-
-def RFlow_PrintOp : RFlow_Op<"print", []> {
-    let summary = "Print one or more values for debugging";
-
-    let description = [{
-        Prints the given SSA values to standard output. An optional format
-        string controls the output layout.
-
-        Syntax:
-```mlir
-        rflow.print %val : i32
-        rflow.print "count = {}" %val : i32
-```
-    }];
-
-    let arguments = (ins
-        Variadic<AnyType>:$values,
-        OptionalAttr<StrAttr>:$format
-    );
-
-    let assemblyFormat = [{
-        ($format^)? ($values^ `:` type($values))? attr-dict
-    }];
-}
-
 
 #endif// RFLOW_OPS
  

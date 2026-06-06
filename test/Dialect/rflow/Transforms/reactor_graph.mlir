@@ -19,7 +19,6 @@ rflow.reactor @Receiver inputs(%in: !rflow.input<i32>) {
         observes()
         sources() {
         %v = rflow.input %in : !rflow.input<i32> -> i32
-        rflow.print %v : i32
     }
 }
 

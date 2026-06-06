@@ -64,7 +64,6 @@ rflow.reactor @Pong
     {
         %zero = arith.constant 0 : index
         rflow.store %count, %zero : index, index
-        rflow.print "Success.\00"
     }
 }
 rflow.reactor @PingPong

@@ -18,7 +18,6 @@ rflow.reactor @Sensor outputs(%out: !rflow.output<i32>) {
         sources() {
         %zero = arith.constant 0 : i32
         rflow.store %count, %zero : i32, i32
-        rflow.print "Sensor started\00"
     }
 
     // tick: writes count, schedules alert, writes out
@@ -40,7 +39,6 @@ rflow.reactor @Sensor outputs(%out: !rflow.output<i32>) {
         observes()
         sources() {
         %final = rflow.load %count : i32 -> i32
-        rflow.print %final : i32
     }
 }
 
@@ -71,7 +69,6 @@ rflow.reactor @Monitor inputs(%in: !rflow.input<i32>) outputs(%forwarded: !rflow
         %pt        = rflow.time physical         : i64
         %ep        = rflow.time elapsed physical : i64
         %t, %micro = rflow.time tag              : i64, i32
-        rflow.print %lt, %pt : i64, i64
     }
 }
 

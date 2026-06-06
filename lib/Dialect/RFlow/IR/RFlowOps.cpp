@@ -1407,27 +1407,6 @@ void TimeOp::print(OpAsmPrinter& p) {
 }
 
 //===----------------------------------------------------------------------===//
-// SetOp - Verifier
-//
-// Checks that the port and value types match, and that the op is used
-// inside a reaction body.
-//
-//
-//===----------------------------------------------------------------------===//
-
-/// @brief Verifies that rflow.set is used inside a reaction body.
-/// @return Success if the op is inside a ReactionOp, failure otherwise.
-LogicalResult SetOp::verify() {
-  // SetOp must be inside a ReactionOp (you can only set ports inside
-  // reactions)
-  auto reaction = getOperation()->getParentOfType<ReactionOp>();
-  if (!reaction)
-    return emitOpError("'rflow.set' can only be used inside a reaction body");
-
-  return success();
-}
-
-//===----------------------------------------------------------------------===//
 // InputOp - Verifier
 //
 // Checks that the port operand is of !rflow.input<T> type and that the
