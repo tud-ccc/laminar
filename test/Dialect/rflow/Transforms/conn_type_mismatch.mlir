@@ -19,7 +19,7 @@ rflow.reactor @FloatConsumer inputs(%in: !rflow.input<f64>) {
         triggers(%in: !rflow.input<f64>)
         observes()
         sources() {
-        %v = rflow.input %in : !rflow.input<f64> -> f64
+        %v = rflow.load %in : !rflow.input<f64> -> f64
     }
 }
 

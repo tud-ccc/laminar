@@ -27,7 +27,7 @@ rflow.reactor @Ping
         observes()
         sources(%serve: !rflow.action, %finished: !rflow.output<i1>)
     {
-        %v    = rflow.input %receive : !rflow.input<index> -> index
+        %v    = rflow.load %receive : !rflow.input<index> -> index
         %zero = arith.constant 0 : index
         %gt   = arith.cmpi sgt, %pingsLeft, %zero : index
         scf.if %gt {
@@ -51,7 +51,7 @@ rflow.reactor @Pong
         observes()
         sources(%send: !rflow.output<index>)
     {
-        %v   = rflow.input %receive : !rflow.input<index> -> index
+        %v   = rflow.load %receive : !rflow.input<index> -> index
         %one = arith.constant 1 : index
         %new = arith.addi %count, %one : index
         rflow.store %count, %new : index, index

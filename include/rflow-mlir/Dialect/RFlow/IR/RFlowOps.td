@@ -183,36 +183,6 @@ def RFlow_InstanceOp : RFlow_Op<"instance", [
     let hasVerifier = 1;
 }
 
-//===----------------------------------------------------------------------===//
-// InputOp
-//
-// Reads the value carried by an input port block argument of type
-// `!rflow.input<T>`, unwrapping it to the element type T.
-// This op is used inside reaction bodies to consume incoming port values.
-//===----------------------------------------------------------------------===//
-
-def RFlow_InputOp : RFlow_Op<"input", []> {
-    let summary = "Read a value from an input port";
-
-    let description = [{
-        Unwraps the value carried by an `!rflow.input<T>` block argument,
-        producing an SSA value of type T.
-
-        Syntax:
-```mlir
-        %val = rflow.input %in : !rflow.input<i32> -> i32
-```
-    }];
-
-    let arguments = (ins AnyType:$port);
-    let results = (outs AnyType:$value);
-
-    let assemblyFormat = [{
-        $port `:` type($port) `->` type($value) attr-dict
-    }];
-
-    let hasVerifier = 1;
-}
 
 //===----------------------------------------------------------------------===//
 // ConnectionOp

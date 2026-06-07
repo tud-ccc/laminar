@@ -1298,17 +1298,25 @@ LogicalResult ScheduleOp::verify() {
 //===----------------------------------------------------------------------===//
 // LoadOp - Verifier
 //
-// Checks that the referenced symbol is a state variable or action in the
-// enclosing reactor, and that the result type matches.
+// Checks that the operand is a state variable or an input port, and that
+// the result type matches (unwrapping !rflow.input<T> when reading a port).
 //
 //===----------------------------------------------------------------------===//
 
-/// @brief Verifies that the operand is a state variable SSA value.
+/// @brief Verifies that the load reads a state variable or an input port,
+///        and that the result type matches.
 /// @return Success if the operand type is correct, failure otherwise.
 LogicalResult LoadOp::verify() {
-  if (getResult().getType() != getState().getType())
-    return emitOpError("result type '") << getResult().getType() << "' does not match state type '"
-                                        << getState().getType() << "'";
+  auto sourceType = getState().getType();
+  if (auto portType = dyn_cast<InputType>(sourceType)) {
+    if (portType.getElementType() != getResult().getType())
+      return emitOpError("result type ") << getResult().getType() << " does not match input port element type "
+                                         << portType.getElementType();
+    return success();
+  }
+  if (getResult().getType() != sourceType)
+    return emitOpError("result type '") << getResult().getType() << "' does not match state type '" << sourceType
+                                        << "'";
   return success();
 }
 
@@ -1404,28 +1412,6 @@ void TimeOp::print(OpAsmPrinter& p) {
     p << ", " << getMicrostep().getType();
   SmallVector<StringRef> elidedAttrs = {"kind"};
   p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
-}
-
-//===----------------------------------------------------------------------===//
-// InputOp - Verifier
-//
-// Checks that the port operand is of !rflow.input<T> type and that the
-// result type matches the element type T.
-//
-//
-//===----------------------------------------------------------------------===//
-
-/// @brief Verifies that the port is of !rflow.input<T> type and that the
-///        result type matches the element type T.
-/// @return Success if types are consistent, failure otherwise.
-LogicalResult InputOp::verify() {
-  auto portType = dyn_cast<InputType>(getPort().getType());
-  if (!portType)
-    return emitOpError("operand must be of !rflow.input<T> type");
-  if (portType.getElementType() != getValue().getType())
-    return emitOpError("result type ") << getValue().getType() << " does not match port element type "
-                                       << portType.getElementType();
-  return success();
 }
 
 //===----------------------------------------------------------------------===//

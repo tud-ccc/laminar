@@ -50,7 +50,7 @@ rflow.reactor @Monitor inputs(%in: !rflow.input<i32>) outputs(%forwarded: !rflow
         triggers(%in: !rflow.input<i32>)
         observes()
         sources(%forwarded: !rflow.output<i32>) {
-        %read = rflow.input %in : !rflow.input<i32> -> i32
+        %read = rflow.load %in : !rflow.input<i32> -> i32
         %old  = rflow.load %msg_count : i32 -> i32
         %one  = arith.constant 1 : i32
         %new  = arith.addi %old, %one : i32

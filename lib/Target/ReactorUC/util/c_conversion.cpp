@@ -36,11 +36,6 @@ static bool convertRFlowToEmitC(mlir::Region& region, mlir::OpBuilder& builder) 
             builder.create<mlir::emitc::AssignOp>(storeOp.getLoc(), storeOp.getTarget(), storeOp.getValue());
             opsToErase.push_back(storeOp);
           })
-          .Case<mlir::rflow::InputOp>([&](mlir::rflow::InputOp inputOp) {
-            // rflow.input %port -> just use the port value directly
-            inputOp.getResult().replaceAllUsesWith(inputOp.getPort());
-            opsToErase.push_back(inputOp);
-          })
           .Default([](mlir::Operation*) {
             // Keep other operations (arith, scf, etc.) as-is
           });

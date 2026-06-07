@@ -19,7 +19,7 @@ rflow.reactor @Receiver inputs(%in: !rflow.input<i32>) {
         triggers(%in: !rflow.input<i32>)
         observes()
         sources() {
-        %v = rflow.input %in : !rflow.input<i32> -> i32
+        %v = rflow.load %in : !rflow.input<i32> -> i32
     }
 }
 
@@ -28,7 +28,7 @@ rflow.reactor @Filter inputs(%in: !rflow.input<i32>) outputs(%out: !rflow.output
         triggers(%in: !rflow.input<i32>)
         observes()
         sources(%out: !rflow.output<i32>) {
-        %v = rflow.input %in : !rflow.input<i32> -> i32
+        %v = rflow.load %in : !rflow.input<i32> -> i32
         rflow.store %out, %v : !rflow.output<i32>, i32
     }
 }
