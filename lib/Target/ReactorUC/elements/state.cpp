@@ -18,7 +18,7 @@ auto CodeGenState::generate_instantiation(llvm::raw_ostream& stream) -> code_gen
 auto CodeGenState::generate_initialization(llvm::raw_ostream& stream) -> code_gen_status {
   if (initial_value_.has_value()) {
 
-    stream << llvm::formatv("this->{0} = {1}\n", state_name_, initial_value_.value());
+    stream << llvm::formatv("this->{0} = {1};\n", state_name_, initial_value_.value());
   }
   return SUCCESS;
 }

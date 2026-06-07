@@ -1,0 +1,44 @@
+//
+// Created by tanneberger on 5/4/26.
+//
+
+#ifndef RFLOW_MLIR_PARAMETER_HPP
+#define RFLOW_MLIR_PARAMETER_HPP
+
+#include <iostream>
+#include "../element_interface.hpp"
+#include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
+#include "rflow-mlir/Target/ReactorUC/util/c_conversion.hpp"
+
+#include <memory>
+#include <rflow-mlir/Dialect/RFlow/IR/RFlowOps.h>
+
+class CodeGenParameter : public CodeGenElementInterface {
+private:
+  mlir::rflow::ParameterOp parameter_op_;
+  mlir::Attribute value_;
+  std::shared_ptr<RFlowContext> rflow_context_;
+
+  std::string state_name_;
+  std::string data_type_;
+  std::string value_string_;
+
+public:
+  CodeGenParameter(mlir::rflow::ParameterOp parameter_op, const std::shared_ptr<RFlowContext>& rflow_context,
+                   mlir::Attribute value)
+      : parameter_op_(parameter_op)
+      , rflow_context_(rflow_context)
+      , value_(value) {
+    state_name_ = parameter_op_.getSymName().str();
+
+    this->analyze();
+  };
+
+  auto analyze() -> code_gen_status;
+  auto generate_struct(llvm::raw_ostream& stream) -> code_gen_status final;
+  auto generate_constructor(llvm::raw_ostream& stream) -> code_gen_status final;
+  auto generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status final;
+  auto generate_initialization(llvm::raw_ostream& stream) -> code_gen_status final;
+};
+
+#endif // RFLOW_MLIR_PARAMETER_HPP

@@ -15,8 +15,10 @@
 class CodeGenReactor : public CodeGenElementInterface {
 private:
   mlir::rflow::ReactorOp reactor_op_;
+  mlir::rflow::InstanceOp instance_op_;
   std::shared_ptr<RFlowContext> rflow_context_;
   std::filesystem::path base_path_;
+  std::map<std::string, mlir::Attribute> parameter_definitions_;
 
   std::string reactor_name_;
 
@@ -29,11 +31,13 @@ private:
   std::vector<mlir::rflow::StartupOp> startups_;
   std::vector<mlir::rflow::InstanceOp> instances_;
   std::vector<mlir::rflow::ConnectOp> connect_ops_;
+  std::vector<mlir::rflow::ParameterOp> parameter_ops_;
 
 public:
-  CodeGenReactor(mlir::rflow::ReactorOp reactor_op, const std::shared_ptr<RFlowContext>& rflow_context,
-                 const std::filesystem::path& base_path)
+  CodeGenReactor(mlir::rflow::ReactorOp reactor_op, mlir::rflow::InstanceOp instance_op,
+                 const std::shared_ptr<RFlowContext>& rflow_context, const std::filesystem::path& base_path)
       : reactor_op_(reactor_op)
+      , instance_op_(instance_op)
       , rflow_context_(rflow_context)
       , base_path_(base_path) {
     reactor_name_ = reactor_op_.getName();

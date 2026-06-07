@@ -49,7 +49,7 @@ auto CodeGenInstance::generate_child() -> code_gen_status {
       std::filesystem::create_directories(base_path);
     }
 
-    auto reactor_generator = CodeGenReactor(reactor_op, rflow_context_, base_path);
+    auto reactor_generator = CodeGenReactor(reactor_op, instance_op_, rflow_context_, base_path);
     reactor_generator.generate_header_file();
     reactor_generator.generate_c_file();
     reactor_generator.generate_children();

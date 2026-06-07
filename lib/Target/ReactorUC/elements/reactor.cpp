@@ -9,6 +9,7 @@
 #include "rflow-mlir/Target/ReactorUC/elements/input.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/instance.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/output.hpp"
+#include "rflow-mlir/Target/ReactorUC/elements/parameter.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/reaction.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/startup.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/state.hpp"
@@ -31,16 +32,17 @@ auto CodeGenReactor::analyze() -> code_gen_status {
         .Case<mlir::rflow::StartupOp>([&](mlir::rflow::StartupOp startup_op) { startups_.push_back(startup_op); })
         .Case<mlir::rflow::InstanceOp>([&](mlir::rflow::InstanceOp instance_op) { instances_.push_back(instance_op); })
         .Case<mlir::rflow::ConnectOp>([&](mlir::rflow::ConnectOp connect_op) { connect_ops_.push_back(connect_op); })
+        .Case<mlir::rflow::ParameterOp>(
+            [&](mlir::rflow::ParameterOp parameter_op) { parameter_ops_.push_back(parameter_op); })
         .Default([&](mlir::Operation* op) {
           std::cerr << "Unhandled OP: " << op->getName().getStringRef().str() << std::endl;
         });
   }
-
-  for (auto& port : reactor_op_.getInputPorts())
-    inputs_.push_back(port);
-
-  for (auto& port : reactor_op_.getOutputPorts())
-    outputs_.push_back(port);
+  if (instance_op_.getParameters().has_value()) {
+    for (auto parameter : instance_op_.getParametersAttr()) {
+      parameter_definitions_[parameter.getName().str()] = parameter.getValue();
+    }
+  }
 
   return SUCCESS;
 }
@@ -75,7 +77,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> code_gen_stat
     assert(status == SUCCESS);
 
     reactor_struct_os << "    ";
-    status = startup_code_gen.generate_initialization(reactor_struct_os);
+    status = startup_code_gen.generate_instantiation(reactor_struct_os);
     assert(status == SUCCESS);
 
     num_triggers++;
@@ -87,7 +89,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> code_gen_stat
     assert(status == SUCCESS);
 
     reactor_struct_os << "    ";
-    status = action_code_gen.generate_initialization(reactor_struct_os);
+    status = action_code_gen.generate_instantiation(reactor_struct_os);
     assert(status == SUCCESS);
 
     num_triggers++;
@@ -99,7 +101,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> code_gen_stat
     assert(status == SUCCESS);
 
     reactor_struct_os << "    ";
-    status = input_code_gen.generate_initialization(reactor_struct_os);
+    status = input_code_gen.generate_instantiation(reactor_struct_os);
     assert(status == SUCCESS);
 
     num_triggers++;
@@ -111,7 +113,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> code_gen_stat
     assert(status == SUCCESS);
 
     reactor_struct_os << "    ";
-    status = output_code_gen.generate_initialization(reactor_struct_os);
+    status = output_code_gen.generate_instantiation(reactor_struct_os);
     assert(status == SUCCESS);
 
     num_triggers++;
@@ -123,7 +125,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> code_gen_stat
     assert(status == SUCCESS);
 
     reactor_struct_os << "    ";
-    status = reaction_code_gen.generate_initialization(reactor_struct_os);
+    status = reaction_code_gen.generate_instantiation(reactor_struct_os);
     assert(status == SUCCESS);
 
     num_reactions++;
@@ -133,7 +135,20 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> code_gen_stat
     auto state_code_gen = CodeGenState(state_op, rflow_context_);
 
     reactor_struct_os << "    ";
-    status = state_code_gen.generate_initialization(reactor_struct_os);
+    status = state_code_gen.generate_instantiation(reactor_struct_os);
+    assert(status == SUCCESS);
+  }
+
+  for (auto parameter_op : parameter_ops_) {
+    auto name = parameter_op.getSymName().str();
+    if (!parameter_definitions_.contains(name)) {
+      std::cerr << "Unknown parameter name: " << name << std::endl;
+      std::exit(1);
+    }
+    auto value = parameter_definitions_.at(name);
+    auto parameter_code_gen = CodeGenParameter(parameter_op, rflow_context_, value);
+    reactor_struct_os << "    ";
+    status = parameter_code_gen.generate_instantiation(reactor_struct_os);
     assert(status == SUCCESS);
   }
 
@@ -143,7 +158,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> code_gen_stat
     assert(status == SUCCESS);
 
     reactor_struct_os << "    ";
-    status = connection_code_gen.generate_initialization(reactor_struct_os);
+    status = connection_code_gen.generate_instantiation(reactor_struct_os);
     assert(status == SUCCESS);
   }
 
@@ -175,7 +190,7 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> code_gen
 
   for (auto instance : instances_) {
     auto instance_code_gen = CodeGenInstance(instance, rflow_context_, base_path_);
-    status = instance_code_gen.generate_struct(component_constructors_os);
+    status = instance_code_gen.generate_constructor(component_constructors_os);
     assert(status == SUCCESS);
 
     reactor_constructor_os << "    ";
@@ -185,7 +200,7 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> code_gen
 
   for (auto startup : startups_) {
     auto startup_code_gen = CodeGenStartup(startup, rflow_context_);
-    status = startup_code_gen.generate_struct(component_constructors_os);
+    status = startup_code_gen.generate_constructor(component_constructors_os);
     assert(status == SUCCESS);
 
     reactor_constructor_os << "    ";
@@ -205,27 +220,27 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> code_gen
 
   for (auto input_op : inputs_) {
     auto input_code_gen = CodeGenInput(input_op, reactor_op_, rflow_context_);
-    status = input_code_gen.generate_struct(component_constructors_os);
+    status = input_code_gen.generate_constructor(component_constructors_os);
     assert(status == SUCCESS);
 
     reactor_constructor_os << "    ";
-    status = input_code_gen.generate_instantiation(reactor_constructor_os);
+    status = input_code_gen.generate_initialization(reactor_constructor_os);
     assert(status == SUCCESS);
   }
 
   for (auto output_op : outputs_) {
     auto output_code_gen = CodeGenOutput(output_op, reactor_op_, rflow_context_);
-    status = output_code_gen.generate_struct(component_constructors_os);
+    status = output_code_gen.generate_constructor(component_constructors_os);
     assert(status == SUCCESS);
 
     reactor_constructor_os << "    ";
-    status = output_code_gen.generate_instantiation(reactor_constructor_os);
+    status = output_code_gen.generate_initialization(reactor_constructor_os);
     assert(status == SUCCESS);
   }
 
   for (auto reaction_op : reactions_) {
     auto reaction_code_gen = CodeGenReaction(reaction_op, rflow_context_);
-    status = reaction_code_gen.generate_struct(component_constructors_os);
+    status = reaction_code_gen.generate_constructor(component_constructors_os);
     assert(status == SUCCESS);
 
     reactor_constructor_os << "    ";
@@ -236,13 +251,26 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> code_gen
   for (auto state_op : states_) {
     auto state_code_gen = CodeGenState(state_op, rflow_context_);
     reactor_constructor_os << "    ";
-    status = state_code_gen.generate_instantiation(reactor_constructor_os);
+    status = state_code_gen.generate_initialization(reactor_constructor_os);
+    assert(status == SUCCESS);
+  }
+
+  for (auto parameter_op : parameter_ops_) {
+    auto name = parameter_op.getSymName().str();
+    if (!parameter_definitions_.contains(name)) {
+      std::cerr << "Unknown parameter name: " << name << std::endl;
+      std::exit(1);
+    }
+    auto value = parameter_definitions_.at(name);
+    auto parameter_code_gen = CodeGenParameter(parameter_op, rflow_context_, value);
+    reactor_constructor_os << "    ";
+    status = parameter_code_gen.generate_initialization(reactor_constructor_os);
     assert(status == SUCCESS);
   }
 
   for (auto connection_op : connect_ops_) {
     auto connection_code_gen = CodeGenConnect(connection_op, rflow_context_);
-    status = connection_code_gen.generate_struct(component_constructors_os);
+    status = connection_code_gen.generate_constructor(component_constructors_os);
     assert(status == SUCCESS);
 
     reactor_constructor_os << "    ";
@@ -320,7 +348,7 @@ auto CodeGenReactor::generate_c_file() -> code_gen_status {
     llvm::report_fatal_error("Cannot create and open file!");
   }
 
-  c_file << llvm::formatv("#include \"{0}.h\"\n", reactor_name_);
+  c_file << llvm::formatv("#include \"TODO/{0}.h\"\n", reactor_name_);
   this->generate_constructor(c_file);
   c_file << "\n";
 
