@@ -5,7 +5,7 @@
 #ifndef RFLOW_MLIR_FEDERATE_HPP
 #define RFLOW_MLIR_FEDERATE_HPP
 
-#include "reactor.hpp"
+#include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
 #include <filesystem>
 #include <memory>

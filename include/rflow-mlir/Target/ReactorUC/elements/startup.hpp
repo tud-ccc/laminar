@@ -10,8 +10,9 @@
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 #include "rflow-analysis/elements/reaction.hpp"
 
-#include <memory>
 #include <rflow-mlir/Dialect/RFlow/IR/RFlowOps.h>
+
+#include <memory>
 
 class CodeGenStartup : public CodeGenElementInterface {
 private:

@@ -5,7 +5,6 @@
 #ifndef RFLOW_MLIR_PARAMETER_HPP
 #define RFLOW_MLIR_PARAMETER_HPP
 
-#include <iostream>
 #include "../element_interface.hpp"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 #include "rflow-mlir/Target/ReactorUC/util/c_conversion.hpp"

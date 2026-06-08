@@ -5,9 +5,10 @@
 #ifndef RFLOW_MLIR_TIME_HPP
 #define RFLOW_MLIR_TIME_HPP
 
-#include <format>
-#include <rflow-mlir/Dialect/RFlow/IR/RFlowAttributes.h.inc>
+#include <rflow-mlir/Dialect/RFlow/IR/RFlowAttributes.h>
+
 #include <string>
+#include <format>
 
 class CodeGenTimeUnit {
 private:

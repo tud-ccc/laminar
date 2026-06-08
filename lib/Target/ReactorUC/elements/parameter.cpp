@@ -27,7 +27,7 @@ auto CodeGenParameter::analyze() -> mlir::LogicalResult {
       .Case<mlir::BoolAttr>([this](mlir::BoolAttr boolAttr) { data_type_ = "bool"; })
       .Default([this](mlir::Attribute unknownAttr) {
         // data_type_ = to_c_type(boolAttr.getType());
-        std::cout << "It's an unhandled attribute type.\n";
+        parameter_op_.emitWarning("unhandled parameter attribute type");
       });
 
   return mlir::success();

@@ -15,13 +15,12 @@
 #include "rflow-mlir/Target/ReactorUC/elements/state.hpp"
 
 #include "llvm/ADT/TypeSwitch.h"
+#include "llvm/Support/Debug.h"
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/FormatVariadic.h"
 #include "llvm/Support/raw_ostream.h"
 
-#include <ios>
-#include <iostream>
-#include <llvm/IR/Type.h>
+#define DEBUG_TYPE "rflow-codegen"
 
 auto CodeGenReactor::analyze() -> mlir::LogicalResult {
   for (auto& operation : reactor_op_.getOps()) {
@@ -35,7 +34,7 @@ auto CodeGenReactor::analyze() -> mlir::LogicalResult {
         .Case<mlir::rflow::ParameterOp>(
             [&](mlir::rflow::ParameterOp parameter_op) { parameter_ops_.push_back(parameter_op); })
         .Default([&](mlir::Operation* op) {
-          std::cerr << "Unhandled OP: " << op->getName().getStringRef().str() << std::endl;
+          op->emitWarning("unhandled op in reactor body: '") << op->getName().getStringRef() << "'";
         });
   }
   if (instance_op_.getParameters().has_value()) {
@@ -279,14 +278,13 @@ auto CodeGenReactor::generate_header_file() -> mlir::LogicalResult {
   auto base_path = base_path_;
   auto header_file_path = base_path.append(llvm::formatv("{0}.h", instance_op_.getSymName()).str());
   rflow_context_->register_header_file(header_file_path);
-  std::cout << "Generating: " << header_file_path << "\n";
+  LLVM_DEBUG(llvm::dbgs() << "Generating: " << header_file_path.string() << "\n");
 
   std::error_code ec;
   llvm::raw_fd_ostream header_file(header_file_path.string(), ec, llvm::sys::fs::OF_Text);
 
   if (ec) {
-    reactor_op_.emitError("cannot create output file '")
-        << header_file_path.string() << "': " << ec.message();
+    reactor_op_.emitError("cannot create output file '") << header_file_path.string() << "': " << ec.message();
     return mlir::failure();
   }
 
@@ -317,14 +315,13 @@ auto CodeGenReactor::generate_c_file() -> mlir::LogicalResult {
   auto c_file_path = base_path.append(llvm::formatv("{0}.c", instance_op_.getSymName()).str());
   rflow_context_->register_source_file(c_file_path);
 
-  std::cout << "Generating: " << c_file_path << "\n";
+  LLVM_DEBUG(llvm::dbgs() << "Generating: " << c_file_path.string() << "\n");
 
   std::error_code ec;
   llvm::raw_fd_ostream c_file(c_file_path.string(), ec, llvm::sys::fs::OF_Text);
 
   if (ec) {
-    reactor_op_.emitError("cannot create output file '")
-        << c_file_path.string() << "': " << ec.message();
+    reactor_op_.emitError("cannot create output file '") << c_file_path.string() << "': " << ec.message();
     return mlir::failure();
   }
 

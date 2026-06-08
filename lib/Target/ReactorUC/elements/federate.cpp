@@ -9,15 +9,16 @@
 #include "rflow-mlir/Target/ReactorUC/elements/instance.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/make.hpp"
 
-#include "llvm/Support/FormatVariadic.h"
+#include "llvm/Support/Debug.h"
 #include "llvm/Support/FileSystem.h"
+#include "llvm/Support/FormatVariadic.h"
 #include "llvm/Support/raw_ostream.h"
 
-#include <fstream>
+#define DEBUG_TYPE "rflow-codegen"
 
 auto CodeGenFederate::generate() -> mlir::LogicalResult {
-  std::cout << base_path_ << std::endl;
-  std::cout << instance_op_.getSymName().str() << std::endl;
+  LLVM_DEBUG(llvm::dbgs() << "Generating federate '" << instance_op_.getSymName() << "' at " << base_path_.string()
+                          << "\n");
   std::filesystem::create_directories(base_path_);
 
   auto instance_generator = CodeGenInstance(instance_op_, rflow_context_, base_path_);
@@ -39,14 +40,13 @@ auto CodeGenFederate::generate() -> mlir::LogicalResult {
 auto CodeGenFederate::generate_lf_start_c() -> mlir::LogicalResult {
   auto base_path = base_path_;
   auto lf_start_path = base_path.append("lf_start.c");
-  std::cout << "Generating: " << lf_start_path << "\n";
+  LLVM_DEBUG(llvm::dbgs() << "Generating: " << lf_start_path.string() << "\n");
 
   std::error_code ec;
   llvm::raw_fd_ostream lf_start_file(lf_start_path.string(), ec, llvm::sys::fs::OF_Text);
 
   if (ec) {
-    instance_op_.emitError("cannot create output file '")
-        << lf_start_path.string() << "': " << ec.message();
+    instance_op_.emitError("cannot create output file '") << lf_start_path.string() << "': " << ec.message();
     return mlir::failure();
   }
 
@@ -88,14 +88,13 @@ auto CodeGenFederate::generate_lf_start_c() -> mlir::LogicalResult {
 auto CodeGenFederate::generate_lf_start_h() -> mlir::LogicalResult {
   auto base_path = base_path_;
   auto lf_start_path = base_path.append("lf_start.h");
-  std::cout << "Generating: " << lf_start_path << "\n";
+  LLVM_DEBUG(llvm::dbgs() << "Generating: " << lf_start_path.string() << "\n");
 
   std::error_code ec;
   llvm::raw_fd_ostream lf_start_file(lf_start_path.string(), ec, llvm::sys::fs::OF_Text);
 
   if (ec) {
-    instance_op_.emitError("cannot create output file '")
-        << lf_start_path.string() << "': " << ec.message();
+    instance_op_.emitError("cannot create output file '") << lf_start_path.string() << "': " << ec.message();
     return mlir::failure();
   }
 

@@ -5,10 +5,8 @@
 #ifndef RFLOW_MLIR_CMAKE_HPP
 #define RFLOW_MLIR_CMAKE_HPP
 
-#include "../element_interface.hpp"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
-#include <iostream>
 #include <memory>
 
 class CodeGenCMakefile {

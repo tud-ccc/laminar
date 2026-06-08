@@ -4,13 +4,12 @@
 
 #include "rflow-mlir/Target/ReactorUC/elements/cmake.hpp"
 
-#include "llvm/ADT/TypeSwitch.h"
+#include "llvm/Support/Debug.h"
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/FormatVariadic.h"
 #include "llvm/Support/raw_ostream.h"
 
-#include <iostream>
-#include <llvm/IR/Type.h>
+#define DEBUG_TYPE "reactor-uc-codegen"
 
 auto CodeGenCMakefile::generate(const std::string& federate_name) -> mlir::LogicalResult {
   auto base_path = rflow_context_->get_deployment_path();
@@ -18,14 +17,13 @@ auto CodeGenCMakefile::generate(const std::string& federate_name) -> mlir::Logic
   auto cmakefile_path = base_path;
   cmakefile_path.append("Include.cmake");
 
-  std::cout << "Generating: " << cmakefile_path << "\n";
+  LLVM_DEBUG(llvm::dbgs() << "Generating: " << cmakefile_path.string() << "\n");
 
   std::error_code ec;
   llvm::raw_fd_ostream cmakefile(cmakefile_path.string(), ec, llvm::sys::fs::OF_Text);
 
   if (ec) {
-    llvm::errs() << "error: cannot create output file '" << cmakefile_path.string()
-                 << "': " << ec.message() << "\n";
+    llvm::errs() << "error: cannot create output file '" << cmakefile_path.string() << "': " << ec.message() << "\n";
     return mlir::failure();
   }
 

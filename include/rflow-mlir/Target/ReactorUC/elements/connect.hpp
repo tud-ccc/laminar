@@ -5,7 +5,7 @@
 #ifndef RFLOW_MLIR_CONNECT_HPP
 #define RFLOW_MLIR_CONNECT_HPP
 
-#include "../element_interface.hpp"
+#include "rflow-mlir/Target/ReactorUC/element_interface.hpp"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 #include "rflow-analysis/elements/connect.hpp"
 

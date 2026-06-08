@@ -1,10 +1,12 @@
 
 #include "rflow-mlir/Target/ReactorUC/elements/deployment.hpp"
-
 #include "rflow-mlir/Target/ReactorUC/elements/federate.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/reactor.hpp"
 
-#include <iostream>
+#include "llvm/Support/Debug.h"
+#include "llvm/Support/raw_ostream.h"
+
+#define DEBUG_TYPE "rflow-codegen"
 
 auto CodeGenDeployment::generate() -> mlir::LogicalResult {
   std::string contents;
@@ -25,7 +27,7 @@ auto CodeGenDeployment::generate() -> mlir::LogicalResult {
     stream << "found connect: " << connect_op.getSourcePort();
   }
 
-  std::cout << contents << std::endl;
+  LLVM_DEBUG(llvm::dbgs() << contents << "\n");
 
   return mlir::success();
 }

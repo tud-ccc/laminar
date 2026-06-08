@@ -5,12 +5,12 @@
 #ifndef RFLOW_MLIR_DEPLOYMENT_HPP
 #define RFLOW_MLIR_DEPLOYMENT_HPP
 
-#include "../element_interface.hpp"
-#include "../util/time.hpp"
+#include "rflow-mlir/Target/ReactorUC/util/time.hpp"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
-#include <filesystem>
 #include <rflow-mlir/Dialect/RFlow/IR/RFlowOps.h>
+
+#include <filesystem>
 #include <utility>
 
 class CodeGenDeployment {

@@ -49,7 +49,8 @@ static bool convertRFlowToEmitC(mlir::Region& region, mlir::OpBuilder& builder) 
   return true;
 }
 
-static auto convert_to_c(mlir::Region& sourceRegion, mlir::MLIRContext* ctx, llvm::raw_ostream& os) -> mlir::LogicalResult {
+static auto convert_to_c(mlir::Region& sourceRegion, mlir::MLIRContext* ctx, llvm::raw_ostream& os)
+    -> mlir::LogicalResult {
   // Load required dialects into the context
   ctx->loadDialect<mlir::emitc::EmitCDialect>();
   ctx->loadDialect<mlir::arith::ArithDialect>();

@@ -4,9 +4,9 @@
 #include "mlir/Support/LogicalResult.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
 
-#define RETURN_IF_FAILED(expr)          \
-  if (mlir::failed(expr))  \
-    return mlir::failure()
+#define RETURN_IF_FAILED(expr)                                                                                         \
+  if (mlir::failed(expr))                                                                                              \
+  return mlir::failure()
 
 class CodeGenElementInterface {
 public:

@@ -5,12 +5,12 @@
 #ifndef RFLOW_MLIR_INPUT_HPP
 #define RFLOW_MLIR_INPUT_HPP
 
-#include "../element_interface.hpp"
-#include "../util/c_conversion.hpp"
-#include "rflow-analysis/elements/input.hpp"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
+#include "rflow-mlir/Target/ReactorUC/element_interface.hpp"
+#include "rflow-mlir/Target/ReactorUC/util/c_conversion.hpp"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 #include "rflow-analysis/elements/input.hpp"
+
+#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 
 #include <iostream>
 #include <memory>

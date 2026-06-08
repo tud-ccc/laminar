@@ -60,8 +60,7 @@ auto CodeGenInstance::generate_child() -> mlir::LogicalResult {
 
   auto reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp);
   if (!reactor_op) {
-    instance_op_.emitError("cannot resolve reactor type '")
-        << target_reference.getValue() << "'";
+    instance_op_.emitError("cannot resolve reactor type '") << target_reference.getValue() << "'";
     return mlir::failure();
   }
 

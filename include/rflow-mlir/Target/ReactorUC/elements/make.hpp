@@ -8,7 +8,6 @@
 #include "../element_interface.hpp"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
-#include <iostream>
 #include <memory>
 
 class CodeGenMakefile {

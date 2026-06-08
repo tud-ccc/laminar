@@ -11,7 +11,6 @@
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
-#include <iostream>
 #include <memory>
 
 class CodeGenOutput : public CodeGenElementInterface {
