@@ -29,6 +29,8 @@ public:
   };
 
   auto generate() -> code_gen_status;
+  auto generate_lf_start_c() -> code_gen_status;
+  auto generate_lf_start_h() -> code_gen_status;
 };
 
 #endif // RFLOW_MLIR_FEDERATE_HPP
