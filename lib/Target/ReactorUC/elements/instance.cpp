@@ -33,6 +33,27 @@ auto CodeGenInstance::generate_initialization(llvm::raw_ostream& stream) -> code
   return SUCCESS;
 }
 
+auto CodeGenInstance::needs_folders() noexcept -> bool {
+  auto target_reference = instance_op_.getReactorTypeAttr();
+  mlir::SymbolTable symbolTable(rflow_context_->get_module_op());
+  mlir::Operation* resolvedOp = symbolTable.lookup(target_reference.getValue());
+
+  if (auto reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp)) {
+    return mlir::rflow::analysis::countInstances(reactor_op) > 0;
+  } else {
+    return false;
+  }
+}
+auto CodeGenInstance::generate_include(llvm::raw_ostream& stream) -> code_gen_status {
+  if (needs_folders()) {
+    stream << llvm::formatv("#include \"./{0}/{1}.h\"\n", instance_name_, instance_name_);
+  } else {
+    stream << llvm::formatv("#include \"./{0}.h\"\n", instance_name_);
+  }
+
+  return SUCCESS;
+}
+
 auto CodeGenInstance::generate_child() -> code_gen_status {
   auto target_reference = instance_op_.getReactorTypeAttr();
   mlir::SymbolTable symbolTable(rflow_context_->get_module_op());

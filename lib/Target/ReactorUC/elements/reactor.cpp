@@ -164,7 +164,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> code_gen_stat
 
   reactor_struct_os << llvm::formatv("LF_REACTOR_BOOKKEEPING_INSTANCES({0}, {1}, {2});\n", num_reactions, num_triggers,
                                      num_children);
-  reactor_struct_os << "}" << llvm::formatv(" {0} \n", reactor_name_);
+  reactor_struct_os << "}" << llvm::formatv(" Reactor_{0} \n", reactor_name_);
 
   stream << component_structs;
   stream << "\n";
@@ -313,7 +313,7 @@ auto CodeGenReactor::generate_constructor_declaration(llvm::raw_ostream& stream)
 
 auto CodeGenReactor::generate_header_file() -> code_gen_status {
   auto base_path = base_path_;
-  auto header_file_path = base_path.append(llvm::formatv("{0}.h", reactor_name_).str());
+  auto header_file_path = base_path.append(llvm::formatv("{0}.h", instance_op_.getSymName()).str());
   rflow_context_->register_header_file(header_file_path);
   std::cout << "Generating: " << header_file_path << "\n";
 
@@ -332,6 +332,12 @@ auto CodeGenReactor::generate_header_file() -> code_gen_status {
               << llvm::formatv("#define LFC_GEN_{0}_H", capitalized_name) << "\n"
               << "#include \"reactor-uc/reactor-uc.h\"\n"
               << "#include \"_lf_preamble.h\"\n";
+
+  for (auto instance_op : instances_) {
+    auto code_gen_instance = CodeGenInstance(instance_op, rflow_context_, base_path_);
+    code_gen_instance.generate_include(header_file);
+  }
+
   this->generate_struct(header_file);
   header_file << "\n";
   this->generate_constructor_declaration(header_file);
@@ -342,7 +348,7 @@ auto CodeGenReactor::generate_header_file() -> code_gen_status {
 }
 auto CodeGenReactor::generate_c_file() -> code_gen_status {
   auto base_path = base_path_;
-  auto c_file_path = base_path.append(llvm::formatv("{0}.c", reactor_name_).str());
+  auto c_file_path = base_path.append(llvm::formatv("{0}.c", instance_op_.getSymName()).str());
   rflow_context_->register_source_file(c_file_path);
 
   std::cout << "Generating: " << c_file_path << "\n";
@@ -355,7 +361,8 @@ auto CodeGenReactor::generate_c_file() -> code_gen_status {
     llvm::report_fatal_error("Cannot create and open file!");
   }
 
-  c_file << llvm::formatv("#include \"TODO/{0}.h\"\n", reactor_name_);
+  c_file << llvm::formatv("#include \"./{0}.h\"\n", instance_op_.getSymName());
+
   this->generate_constructor(c_file);
   c_file << "\n";
 

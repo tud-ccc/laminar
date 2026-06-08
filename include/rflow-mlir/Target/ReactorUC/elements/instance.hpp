@@ -38,6 +38,8 @@ public:
   auto generate_initialization(llvm::raw_ostream& stream) -> code_gen_status final;
 
   auto create_folder() -> code_gen_status;
+  auto needs_folders() noexcept -> bool;
+  auto generate_include(llvm::raw_ostream& stream) -> code_gen_status;
   auto generate_child() -> code_gen_status;
 };
 
