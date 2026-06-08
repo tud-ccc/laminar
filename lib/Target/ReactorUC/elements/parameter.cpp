@@ -14,10 +14,10 @@ auto CodeGenParameter::analyze() -> code_gen_status {
   llvm::raw_string_ostream os(temporary_string);
   value_.print(os);
 
-  size_t colonPos = temporary_string.find(':');
-  if (colonPos != std::string::npos) {
-    value_string_ = temporary_string.substr(0, colonPos);
-    std::string typeStr = temporary_string.substr(colonPos + 1);
+  size_t colon_position = temporary_string.find(':');
+  if (colon_position != std::string::npos) {
+    value_string_ = temporary_string.substr(0, colon_position - 1);
+    // std::string typeStr = temporary_string.substr(colonPos + 1);
   }
 
   llvm::TypeSwitch<mlir::Attribute>(value_)

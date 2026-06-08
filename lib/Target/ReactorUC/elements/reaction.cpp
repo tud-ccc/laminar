@@ -92,4 +92,6 @@ auto CodeGenReaction::generate_dependencies(llvm::raw_ostream& stream) -> code_g
       break;
     }
   }
+
+  return SUCCESS;
 }

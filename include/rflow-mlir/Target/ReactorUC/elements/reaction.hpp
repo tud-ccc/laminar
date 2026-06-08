@@ -32,8 +32,6 @@ private:
   std::vector<ReactionInput> sources_{};
   std::vector<ReactionInput> observers_{};
 
-  auto convert_to_c(mlir::Region& region, mlir::MLIRContext* ctx, llvm::raw_ostream& stream) -> code_gen_status;
-
 public:
   CodeGenReaction(mlir::rflow::ReactionOp reaction_op, const std::shared_ptr<RFlowContext>& rflow_context)
       : reaction_op_(reaction_op)
@@ -43,36 +41,51 @@ public:
     reaction_name_ = reaction_op_.getName().str();
     effect_size_ = mlir::rflow::analysis::countEffects(reaction_op_);
 
-    for (auto operand : reaction_op_.getOperands()) {
+    auto input_names = parent_reactor.getInputNames();
+    auto output_names = parent_reactor.getOutputNames();
+    std::size_t number_of_inputs = input_names.size();
+    std::size_t number_of_outputs = output_names.size();
+
+    auto resolve_operand = [&](mlir::Value operand) -> ReactionInput {
       auto type = operand.getType();
       std::string name;
-
-      // Get the name: either from block argument names or from defining
-      // op's sym_name
-      if (auto blockArg = mlir::dyn_cast<mlir::BlockArgument>(operand)) {
-        // Block arguments are ports - look up name in reactor's arrays
-        unsigned idx = blockArg.getArgNumber();
-        auto names = parent_reactor.getInputNames();
-        if (idx < names.size()) {
-          name = mlir::cast<mlir::StringAttr>(names[idx]).getValue().str();
-        }
-      } else if (auto* defOp = operand.getDefiningOp()) {
-        // Try to get sym_name attribute (works for StateOp, ActionOp,
-        // ParameterOp)
-        if (auto symName = defOp->getAttrOfType<mlir::StringAttr>("sym_name")) {
-          name = symName.getValue().str();
-        }
-      }
-
-      // Determine input type from the MLIR type
       ReactionInputType input_type = PORT;
-      if (mlir::isa<mlir::rflow::ActionType>(type)) {
-        input_type = ACTION;
-      } else if (mlir::isa<mlir::rflow::TimerType, mlir::rflow::TriggerType>(type)) {
-        input_type = TIMER;
+
+      if (const auto block_arg = mlir::dyn_cast<mlir::BlockArgument>(operand)) {
+        if (const std::size_t index = block_arg.getArgNumber(); index < number_of_inputs) {
+          name = mlir::cast<mlir::StringAttr>(input_names[index]).getValue().str();
+        } else if (const std::size_t output_index = index - number_of_inputs; output_index < number_of_outputs) {
+          name = mlir::cast<mlir::StringAttr>(output_names[output_index]).getValue().str();
+        } else {
+          assert(false);
+        }
+      } else if (auto* definition_op = operand.getDefiningOp()) {
+        if (mlir::isa<mlir::rflow::StartupOp>(definition_op)) {
+          input_type = STARTUP;
+          name = "startup";
+        } else if (const auto sym_name = definition_op->getAttrOfType<mlir::StringAttr>("sym_name")) {
+          name = sym_name.getValue().str();
+        }
       }
 
-      triggers_.push_back(ReactionInput{input_type, name});
+      if (input_type == PORT) {
+        if (mlir::isa<mlir::rflow::ActionType>(type))
+          input_type = ACTION;
+        else if (mlir::isa<mlir::rflow::TimerType>(type))
+          input_type = TIMER;
+      }
+
+      return ReactionInput{input_type, name};
+    };
+
+    for (const auto operand : reaction_op_.getTriggers()) {
+      triggers_.push_back(resolve_operand(operand));
+    }
+    for (const auto operand : reaction_op_.getObserves()) {
+      observers_.push_back(resolve_operand(operand));
+    }
+    for (const auto operand : reaction_op_.getSources()) {
+      sources_.push_back(resolve_operand(operand));
     }
   };
 

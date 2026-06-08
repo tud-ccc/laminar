@@ -278,6 +278,13 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> code_gen
     assert(status == SUCCESS);
   }
 
+  for (auto reaction_op : reactions_) {
+    auto reaction_code_gen = CodeGenReaction(reaction_op, rflow_context_);
+    // reactor_constructor_os << "    ";
+    status = reaction_code_gen.generate_dependencies(reactor_constructor_os);
+    assert(status == SUCCESS);
+  }
+
   reactor_constructor_os << "}\n";
 
   stream << component_constructors;
