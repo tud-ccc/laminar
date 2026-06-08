@@ -15,8 +15,8 @@
 class CodeGenParameter : public CodeGenElementInterface {
 private:
   mlir::rflow::ParameterOp parameter_op_;
-  mlir::Attribute value_;
   std::shared_ptr<RFlowContext> rflow_context_;
+  mlir::Attribute value_;
 
   std::string state_name_;
   std::string data_type_;
@@ -30,7 +30,7 @@ public:
       , value_(value) {
     state_name_ = parameter_op_.getSymName().str();
 
-    this->analyze();
+    mlir::failed(this->analyze());
   };
 
   auto analyze() -> mlir::LogicalResult;

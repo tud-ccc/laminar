@@ -30,8 +30,8 @@ auto CodeGenMakefile::generate(const std::string& federate_name) -> mlir::Logica
   makefile << "LFC_GEN_SOURCES = \\\n";
   for (auto source_path : rflow_context_->get_source_files())
     makefile << "    " << source_path.string() << " \\\n";
-  makefile << llvm::formatv("    {0}/lf_start.c\n",
-                            std::filesystem::relative(base_path.string(), rflow_context_->get_home_path()).string());
+
+  makefile << "    ./lf_start.c\n";
   makefile << "LFC_GEN_COMPILE_DEFS = \\\n";
   makefile << "RUNTIME_PATH = $(CURDIR)/reactor-uc";
 

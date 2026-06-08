@@ -9,7 +9,7 @@
 #include "llvm/Support/FormatVariadic.h"
 #include "llvm/Support/raw_ostream.h"
 
-#define DEBUG_TYPE "reactor-uc-codegen"
+#define DEBUG_TYPE "rflow-codegen"
 
 auto CodeGenCMakefile::generate(const std::string& federate_name) -> mlir::LogicalResult {
   auto base_path = rflow_context_->get_deployment_path();
@@ -31,9 +31,7 @@ auto CodeGenCMakefile::generate(const std::string& federate_name) -> mlir::Logic
   for (auto source_path : rflow_context_->get_source_files()) {
     cmakefile << "    ${CMAKE_CURRENT_LIST_DIR}/" << source_path.string() << "\n";
   }
-  cmakefile << "    ${CMAKE_CURRENT_LIST_DIR}/"
-            << std::filesystem::relative(base_path.string(), rflow_context_->get_home_path()).string()
-            << "/lf_start.c\n";
+  cmakefile << "    ${CMAKE_CURRENT_LIST_DIR}/lf_start.c\n";
   cmakefile << ")\n";
   cmakefile << "set(LFC_GEN_COMPILE_DEFS\n";
   cmakefile << ")\n";

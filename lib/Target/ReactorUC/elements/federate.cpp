@@ -6,6 +6,7 @@
 
 #include "rflow-analysis/elements/instance.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/cmake.hpp"
+#include "rflow-mlir/Target/ReactorUC/elements/entry_point.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/instance.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/make.hpp"
 
@@ -24,14 +25,18 @@ auto CodeGenFederate::generate() -> mlir::LogicalResult {
   auto instance_generator = CodeGenInstance(instance_op_, rflow_context_, base_path_);
   RETURN_IF_FAILED(instance_generator.generate_child());
 
+  RETURN_IF_FAILED(generate_lf_start_h());
+  RETURN_IF_FAILED(generate_lf_start_c());
+
   auto makefile_generator = CodeGenMakefile(rflow_context_);
   RETURN_IF_FAILED(makefile_generator.generate(federate_name_));
 
   auto cmakefile_generator = CodeGenCMakefile(rflow_context_);
   RETURN_IF_FAILED(cmakefile_generator.generate(federate_name_));
 
-  RETURN_IF_FAILED(generate_lf_start_h());
-  RETURN_IF_FAILED(generate_lf_start_c());
+  auto entry_point = CodeGenEntryPoint(instance_op_, rflow_context_, base_path_);
+  RETURN_IF_FAILED(entry_point.generate_cmakelists());
+  RETURN_IF_FAILED(entry_point.generate_lf_main());
 
   rflow_context_->reset();
   return mlir::success();

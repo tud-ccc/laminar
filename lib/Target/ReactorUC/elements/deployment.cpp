@@ -12,13 +12,16 @@ auto CodeGenDeployment::generate() -> mlir::LogicalResult {
   std::string contents;
   llvm::raw_string_ostream stream(contents);
 
+  auto base_path = base_path_;
+  base_path.append(deployment_name_);
+
   for (auto instance_op : instance_ops_) {
     auto target_reference = instance_op.getReactorTypeAttr();
     mlir::SymbolTable symbolTable(rflow_context_->get_module_op());
     mlir::Operation* resolvedOp = symbolTable.lookup(target_reference.getValue());
 
     if (const auto reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp)) {
-      auto federate_generator = CodeGenFederate(instance_op, reactor_op, rflow_context_, base_path_);
+      auto federate_generator = CodeGenFederate(instance_op, reactor_op, rflow_context_, base_path);
       RETURN_IF_FAILED(federate_generator.generate());
     }
   }

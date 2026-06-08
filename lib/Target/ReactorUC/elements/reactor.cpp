@@ -56,6 +56,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> mlir::Logical
   std::size_t num_reactions = 0, num_triggers = 0, num_children = 0;
 
   reactor_struct_os << "typedef struct {\n";
+  reactor_struct_os << "    Reactor super;\n";
 
   for (auto instance : instances_) {
     auto instance_code_gen = CodeGenInstance(instance, rflow_context_, base_path_);
@@ -146,7 +147,7 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> mlir::Logical
 
   reactor_struct_os << llvm::formatv("LF_REACTOR_BOOKKEEPING_INSTANCES({0}, {1}, {2});\n", num_reactions, num_triggers,
                                      num_children);
-  reactor_struct_os << "}" << llvm::formatv(" Reactor_{0} \n", reactor_name_);
+  reactor_struct_os << "}" << llvm::formatv(" Reactor_{0};\n", reactor_name_);
 
   stream << component_structs;
   stream << "\n";
@@ -293,8 +294,8 @@ auto CodeGenReactor::generate_header_file() -> mlir::LogicalResult {
 
   header_file << llvm::formatv("#ifndef LFC_GEN_{0}_H", capitalized_name) << "\n"
               << llvm::formatv("#define LFC_GEN_{0}_H", capitalized_name) << "\n"
-              << "#include \"reactor-uc/reactor-uc.h\"\n"
-              << "#include \"_lf_preamble.h\"\n";
+              << "#include \"reactor-uc/reactor-uc.h\"\n";
+  //<< "#include \"_lf_preamble.h\"\n";
 
   for (auto instance_op : instances_) {
     auto code_gen_instance = CodeGenInstance(instance_op, rflow_context_, base_path_);
