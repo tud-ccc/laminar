@@ -34,30 +34,30 @@ auto CodeGenAction::get_min_delay() const -> CodeGenTimeValue {
   return CodeGenTimeValue("MSEC", 0);
 }
 
-auto CodeGenAction::generate_struct(llvm::raw_ostream& stream) -> code_gen_status {
+auto CodeGenAction::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   stream << llvm::formatv("LF_DEFINE_ACTION_STRUCT({0}, {1}, LOGICAL_ACTION, {2}, {3}, {4}, {5}, "
                           "{6});\n",
                           reactor_name_, action_name_, effect_size_, sources_size_, observers_size_,
                           max_pending_events_, payload_type_);
-  return SUCCESS;
+  return mlir::success();
 }
 
-auto CodeGenAction::generate_constructor(llvm::raw_ostream& stream) -> code_gen_status {
+auto CodeGenAction::generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult {
 
   stream << llvm::formatv("LF_DEFINE_ACTION_CTOR({0}, {1}, LOGICAL_ACTION, ACTION_POLICY_DEFER, "
                           "{2}, {3}, {4}, {5}, {6});\n",
                           reactor_name_, action_name_, effect_size_, sources_size_, observers_size_,
                           max_pending_events_, payload_type_);
-  return SUCCESS;
+  return mlir::success();
 }
 
-auto CodeGenAction::generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status {
+auto CodeGenAction::generate_instantiation(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   stream << llvm::formatv("LF_ACTION_INSTANCE({0}, {1});\n", reactor_name_, action_name_);
-  return SUCCESS;
+  return mlir::success();
 }
 
-auto CodeGenAction::generate_initialization(llvm::raw_ostream& stream) -> code_gen_status {
+auto CodeGenAction::generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   stream << llvm::formatv("LF_INITIALIZE_ACTION({0}, {1}, {2}, {3});\n", reactor_name_, action_name_,
                           min_spacing_.emit_code(), min_delay_.emit_code());
-  return SUCCESS;
+  return mlir::success();
 }

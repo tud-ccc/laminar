@@ -34,11 +34,11 @@ public:
     this->analyze();
   };
 
-  auto analyze() -> code_gen_status;
-  auto generate_struct(llvm::raw_ostream& stream) -> code_gen_status final;
-  auto generate_constructor(llvm::raw_ostream& stream) -> code_gen_status final;
-  auto generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status final;
-  auto generate_initialization(llvm::raw_ostream& stream) -> code_gen_status final;
+  auto analyze() -> mlir::LogicalResult;
+  auto generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
+  auto generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
+  auto generate_instantiation(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
+  auto generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
 };
 
 #endif // RFLOW_MLIR_PARAMETER_HPP

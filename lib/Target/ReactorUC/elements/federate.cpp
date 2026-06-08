@@ -15,28 +15,28 @@
 
 #include <fstream>
 
-auto CodeGenFederate::generate() -> code_gen_status {
+auto CodeGenFederate::generate() -> mlir::LogicalResult {
   std::cout << base_path_ << std::endl;
   std::cout << instance_op_.getSymName().str() << std::endl;
   std::filesystem::create_directories(base_path_);
 
   auto instance_generator = CodeGenInstance(instance_op_, rflow_context_, base_path_);
-  instance_generator.generate_child();
+  RETURN_IF_FAILED(instance_generator.generate_child());
 
   auto makefile_generator = CodeGenMakefile(rflow_context_);
-  makefile_generator.generate(federate_name_);
+  RETURN_IF_FAILED(makefile_generator.generate(federate_name_));
 
   auto cmakefile_generator = CodeGenCMakefile(rflow_context_);
-  cmakefile_generator.generate(federate_name_);
+  RETURN_IF_FAILED(cmakefile_generator.generate(federate_name_));
 
-  generate_lf_start_h();
-  generate_lf_start_c();
+  RETURN_IF_FAILED(generate_lf_start_h());
+  RETURN_IF_FAILED(generate_lf_start_c());
 
   rflow_context_->reset();
-  return SUCCESS;
+  return mlir::success();
 }
 
-auto CodeGenFederate::generate_lf_start_c() -> code_gen_status {
+auto CodeGenFederate::generate_lf_start_c() -> mlir::LogicalResult {
   auto base_path = base_path_;
   auto lf_start_path = base_path.append("lf_start.c");
   std::cout << "Generating: " << lf_start_path << "\n";
@@ -45,8 +45,9 @@ auto CodeGenFederate::generate_lf_start_c() -> code_gen_status {
   llvm::raw_fd_ostream lf_start_file(lf_start_path.string(), ec, llvm::sys::fs::OF_Text);
 
   if (ec) {
-    llvm::errs() << "Could not open file: " << lf_start_path << " with error: " << ec.message() << "\n";
-    llvm::report_fatal_error("Cannot create and open file!");
+    instance_op_.emitError("cannot create output file '")
+        << lf_start_path.string() << "': " << ec.message();
+    return mlir::failure();
   }
 
   auto number_of_reactions =
@@ -82,9 +83,9 @@ auto CodeGenFederate::generate_lf_start_c() -> code_gen_status {
   lf_start_file << "  lf_exit();\n";
   lf_start_file << "}\n";
 
-  return SUCCESS;
+  return mlir::success();
 }
-auto CodeGenFederate::generate_lf_start_h() -> code_gen_status {
+auto CodeGenFederate::generate_lf_start_h() -> mlir::LogicalResult {
   auto base_path = base_path_;
   auto lf_start_path = base_path.append("lf_start.h");
   std::cout << "Generating: " << lf_start_path << "\n";
@@ -93,8 +94,9 @@ auto CodeGenFederate::generate_lf_start_h() -> code_gen_status {
   llvm::raw_fd_ostream lf_start_file(lf_start_path.string(), ec, llvm::sys::fs::OF_Text);
 
   if (ec) {
-    llvm::errs() << "Could not open file: " << lf_start_path << " with error: " << ec.message() << "\n";
-    llvm::report_fatal_error("Cannot create and open file!");
+    instance_op_.emitError("cannot create output file '")
+        << lf_start_path.string() << "': " << ec.message();
+    return mlir::failure();
   }
 
   lf_start_file << "#ifndef REACTOR_UC_LF_MAIN_H\n";
@@ -102,5 +104,5 @@ auto CodeGenFederate::generate_lf_start_h() -> code_gen_status {
   lf_start_file << "void lf_start(void);\n";
   lf_start_file << "#endif //REACTOR_UC_LF_MAIN_H";
 
-  return SUCCESS;
+  return mlir::success();
 }

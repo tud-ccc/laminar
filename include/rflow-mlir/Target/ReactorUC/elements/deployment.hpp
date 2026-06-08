@@ -45,7 +45,7 @@ public:
   };
 
   auto is_federated() const -> bool { return instance_ops_.size() > 1; }
-  auto generate() -> code_gen_status;
+  auto generate() -> mlir::LogicalResult;
 };
 
 #endif // RFLOW_MLIR_DEPLOYMENT_HPP

@@ -29,9 +29,9 @@ public:
     base_path_.append(federate_name_);
   };
 
-  auto generate() -> code_gen_status;
-  auto generate_lf_start_c() -> code_gen_status;
-  auto generate_lf_start_h() -> code_gen_status;
+  auto generate() -> mlir::LogicalResult;
+  auto generate_lf_start_c() -> mlir::LogicalResult;
+  auto generate_lf_start_h() -> mlir::LogicalResult;
 };
 
 #endif // RFLOW_MLIR_FEDERATE_HPP

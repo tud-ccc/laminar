@@ -9,7 +9,7 @@
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/raw_ostream.h"
 
-auto CodeGenParameter::analyze() -> code_gen_status {
+auto CodeGenParameter::analyze() -> mlir::LogicalResult {
   std::string temporary_string;
   llvm::raw_string_ostream os(temporary_string);
   value_.print(os);
@@ -30,24 +30,24 @@ auto CodeGenParameter::analyze() -> code_gen_status {
         std::cout << "It's an unhandled attribute type.\n";
       });
 
-  return SUCCESS;
+  return mlir::success();
 }
-auto CodeGenParameter::generate_struct(llvm::raw_ostream& stream) -> code_gen_status {
+auto CodeGenParameter::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   (void)stream;
-  return SUCCESS;
+  return mlir::success();
 }
 
-auto CodeGenParameter::generate_constructor(llvm::raw_ostream& stream) -> code_gen_status {
+auto CodeGenParameter::generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   (void)stream;
-  return SUCCESS;
+  return mlir::success();
 }
 
-auto CodeGenParameter::generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status {
+auto CodeGenParameter::generate_instantiation(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   stream << llvm::formatv("{0} {1};\n", data_type_, state_name_);
-  return SUCCESS;
+  return mlir::success();
 }
 
-auto CodeGenParameter::generate_initialization(llvm::raw_ostream& stream) -> code_gen_status {
+auto CodeGenParameter::generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   stream << llvm::formatv("this->{0} = {1};\n", state_name_, value_string_);
-  return SUCCESS;
+  return mlir::success();
 }

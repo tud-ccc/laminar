@@ -89,11 +89,11 @@ public:
     }
   };
 
-  auto generate_struct(llvm::raw_ostream& stream) -> code_gen_status final;
-  auto generate_constructor(llvm::raw_ostream& stream) -> code_gen_status final;
-  auto generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status final;
-  auto generate_initialization(llvm::raw_ostream& stream) -> code_gen_status final;
-  auto generate_dependencies(llvm::raw_ostream& stream) -> code_gen_status;
+  auto generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
+  auto generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
+  auto generate_instantiation(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
+  auto generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
+  auto generate_dependencies(llvm::raw_ostream& stream) -> mlir::LogicalResult;
 };
 
 #endif // RFLOW_MLIR_REACTION_HPP

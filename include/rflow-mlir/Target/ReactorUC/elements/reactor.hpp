@@ -44,17 +44,17 @@ public:
     this->analyze();
   };
 
-  auto analyze() -> code_gen_status;
+  auto analyze() -> mlir::LogicalResult;
 
-  auto generate_struct(llvm::raw_ostream& stream) -> code_gen_status final;
-  auto generate_constructor(llvm::raw_ostream& stream) -> code_gen_status final;
-  auto generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status final;
-  auto generate_initialization(llvm::raw_ostream& stream) -> code_gen_status final;
-  auto generate_constructor_declaration(llvm::raw_ostream& stream) -> code_gen_status;
+  auto generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
+  auto generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
+  auto generate_instantiation(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
+  auto generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
+  auto generate_constructor_declaration(llvm::raw_ostream& stream) -> mlir::LogicalResult;
 
-  auto generate_header_file() -> code_gen_status;
-  auto generate_c_file() -> code_gen_status;
-  auto generate_children() -> code_gen_status;
+  auto generate_header_file() -> mlir::LogicalResult;
+  auto generate_c_file() -> mlir::LogicalResult;
+  auto generate_children() -> mlir::LogicalResult;
 };
 
 #endif // RFLOW_MLIR_REACTOR_HPP

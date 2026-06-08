@@ -32,15 +32,15 @@ public:
     bank_width_ = 1;
   };
 
-  auto generate_struct(llvm::raw_ostream& stream) -> code_gen_status final;
-  auto generate_constructor(llvm::raw_ostream& stream) -> code_gen_status final;
-  auto generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status final;
-  auto generate_initialization(llvm::raw_ostream& stream) -> code_gen_status final;
+  auto generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
+  auto generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
+  auto generate_instantiation(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
+  auto generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
 
-  auto create_folder() -> code_gen_status;
+  auto create_folder() -> mlir::LogicalResult;
   auto needs_folders() noexcept -> bool;
-  auto generate_include(llvm::raw_ostream& stream) -> code_gen_status;
-  auto generate_child() -> code_gen_status;
+  auto generate_include(llvm::raw_ostream& stream) -> mlir::LogicalResult;
+  auto generate_child() -> mlir::LogicalResult;
 };
 
 #endif // RFLOW_MLIR_INSTANCE_HPP

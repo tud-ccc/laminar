@@ -49,7 +49,7 @@ static bool convertRFlowToEmitC(mlir::Region& region, mlir::OpBuilder& builder) 
   return true;
 }
 
-static auto convert_to_c(mlir::Region& sourceRegion, mlir::MLIRContext* ctx, llvm::raw_ostream& os) -> code_gen_status {
+static auto convert_to_c(mlir::Region& sourceRegion, mlir::MLIRContext* ctx, llvm::raw_ostream& os) -> mlir::LogicalResult {
   // Load required dialects into the context
   ctx->loadDialect<mlir::emitc::EmitCDialect>();
   ctx->loadDialect<mlir::arith::ArithDialect>();
@@ -71,11 +71,11 @@ static auto convert_to_c(mlir::Region& sourceRegion, mlir::MLIRContext* ctx, llv
 
   // 4. Convert RFlow operations to EmitC equivalents
   if (!convertRFlowToEmitC(funcOp.getRegion(), builder))
-    return FAILED;
+    return mlir::failure();
 
   // 5. Translate the Module to C++ string
   if (mlir::failed(mlir::emitc::translateToCpp(tempModule, os)))
-    return FAILED;
+    return mlir::failure();
 
-  return SUCCESS;
+  return mlir::success();
 }

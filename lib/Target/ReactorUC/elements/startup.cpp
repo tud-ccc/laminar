@@ -8,23 +8,23 @@
 
 #include <iostream>
 
-auto CodeGenStartup::generate_struct(llvm::raw_ostream& stream) -> code_gen_status {
+auto CodeGenStartup::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   stream << llvm::formatv("LF_DEFINE_STARTUP_STRUCT({0}, {1}, {2});\n", reactor_name_, effect_size_, observers_size_);
-  return SUCCESS;
+  return mlir::success();
 }
 
-auto CodeGenStartup::generate_constructor(llvm::raw_ostream& stream) -> code_gen_status {
+auto CodeGenStartup::generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult {
 
   stream << llvm::formatv("LF_DEFINE_STARTUP_CTOR({0});\n", reactor_name_);
-  return SUCCESS;
+  return mlir::success();
 }
 
-auto CodeGenStartup::generate_instantiation(llvm::raw_ostream& stream) -> code_gen_status {
+auto CodeGenStartup::generate_instantiation(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   stream << llvm::formatv("LF_STARTUP_INSTANCE({0});\n", reactor_name_);
-  return SUCCESS;
+  return mlir::success();
 }
 
-auto CodeGenStartup::generate_initialization(llvm::raw_ostream& stream) -> code_gen_status {
+auto CodeGenStartup::generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   stream << llvm::formatv("LF_INITIALIZE_STARTUP({0});\n", reactor_name_);
-  return SUCCESS;
+  return mlir::success();
 }

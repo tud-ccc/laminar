@@ -6,7 +6,7 @@
 
 #include <iostream>
 
-auto CodeGenDeployment::generate() -> code_gen_status {
+auto CodeGenDeployment::generate() -> mlir::LogicalResult {
   std::string contents;
   llvm::raw_string_ostream stream(contents);
 
@@ -17,7 +17,7 @@ auto CodeGenDeployment::generate() -> code_gen_status {
 
     if (const auto reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp)) {
       auto federate_generator = CodeGenFederate(instance_op, reactor_op, rflow_context_, base_path_);
-      federate_generator.generate();
+      RETURN_IF_FAILED(federate_generator.generate());
     }
   }
 
@@ -27,5 +27,5 @@ auto CodeGenDeployment::generate() -> code_gen_status {
 
   std::cout << contents << std::endl;
 
-  return SUCCESS;
+  return mlir::success();
 }

@@ -12,7 +12,7 @@
 #include <iostream>
 #include <llvm/IR/Type.h>
 
-auto CodeGenMakefile::generate(const std::string& federate_name) -> code_gen_status {
+auto CodeGenMakefile::generate(const std::string& federate_name) -> mlir::LogicalResult {
   auto base_path = rflow_context_->get_deployment_path();
   base_path.append(federate_name);
   auto makefile_path = base_path;
@@ -24,8 +24,9 @@ auto CodeGenMakefile::generate(const std::string& federate_name) -> code_gen_sta
   llvm::raw_fd_ostream makefile(makefile_path.string(), ec, llvm::sys::fs::OF_Text);
 
   if (ec) {
-    llvm::errs() << "Could not open file: " << makefile_path << " with error: " << ec.message() << "\n";
-    llvm::report_fatal_error("Cannot create and open file!");
+    llvm::errs() << "error: cannot create output file '" << makefile_path.string()
+                 << "': " << ec.message() << "\n";
+    return mlir::failure();
   }
   makefile << "# Makefile generated for Connections\n";
   makefile << "LFC_GEN_SOURCES = \\\n";
@@ -36,5 +37,5 @@ auto CodeGenMakefile::generate(const std::string& federate_name) -> code_gen_sta
   makefile << "LFC_GEN_COMPILE_DEFS = \\\n";
   makefile << "RUNTIME_PATH = $(CURDIR)/reactor-uc";
 
-  return SUCCESS;
+  return mlir::success();
 }
