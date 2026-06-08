@@ -10,7 +10,6 @@
 #include "rflow-analysis/elements/connect.hpp"
 
 #include <memory>
-#include <rflow-mlir/Dialect/RFlow/IR/RFlowOps.h.inc>
 #include <string>
 
 /// Code generator for connections

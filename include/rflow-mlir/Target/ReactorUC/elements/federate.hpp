@@ -26,6 +26,7 @@ public:
       , rflow_context_(rflow_context)
       , base_path_(std::move(base_path)) {
     federate_name_ = instance_op_.getSymName();
+    base_path_.append(federate_name_);
   };
 
   auto generate() -> code_gen_status;

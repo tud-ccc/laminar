@@ -13,8 +13,11 @@
 #include <llvm/IR/Type.h>
 
 auto CodeGenCMakefile::generate(const std::string& federate_name) -> code_gen_status {
-  auto base_path = rflow_context_->get_base_path();
-  auto cmakefile_path = base_path.append(federate_name).append("Include.cmake");
+  auto base_path = rflow_context_->get_deployment_path();
+  base_path.append(federate_name);
+  auto cmakefile_path = base_path;
+  cmakefile_path.append("Include.cmake");
+
   std::cout << "Generating: " << cmakefile_path << "\n";
 
   std::error_code ec;
@@ -27,9 +30,11 @@ auto CodeGenCMakefile::generate(const std::string& federate_name) -> code_gen_st
 
   cmakefile << "set(LFC_GEN_SOURCES\n";
   for (auto source_path : rflow_context_->get_source_files()) {
-    cmakefile << "    ${CMAKE_CURRENT_LIST_DIR}" << source_path.string() << "\n";
+    cmakefile << "    ${CMAKE_CURRENT_LIST_DIR}/" << source_path.string() << "\n";
   }
-  cmakefile << "    ${CMAKE_CURRENT_LIST_DIR}/lf_start.c\n";
+  cmakefile << "    ${CMAKE_CURRENT_LIST_DIR}/"
+            << std::filesystem::relative(base_path.string(), rflow_context_->get_home_path()).string()
+            << "/lf_start.c\n";
   cmakefile << ")\n";
   cmakefile << "set(LFC_GEN_COMPILE_DEFS\n";
   cmakefile << ")\n";

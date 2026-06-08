@@ -44,13 +44,13 @@ unsigned countContainedEvents(InstanceOp instance_op, const ModuleOp& module_op)
       if (auto action_op = llvm::dyn_cast_or_null<mlir::rflow::ActionOp>(operation)) {
         count += action_op.getMaxPendingEvents().value_or(10);
       }
-      if (auto timer_op = llvm::dyn_cast_or_null<mlir::rflow::TimerOp>(operation)) {
+      if (auto _ = llvm::dyn_cast_or_null<mlir::rflow::TimerOp>(operation)) {
         count += 1;
       }
       if (auto connect_op = llvm::dyn_cast_or_null<mlir::rflow::ConnectOp>(operation)) {
         count += connect_op.getBuffer().value_or(10);
       }
-      if (auto startup_op = llvm::dyn_cast_or_null<mlir::rflow::StartupOp>(operation)) {
+      if (auto _ = llvm::dyn_cast_or_null<mlir::rflow::StartupOp>(operation)) {
         count += 1;
       }
     }

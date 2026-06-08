@@ -14,21 +14,28 @@ private:
 
   std::vector<std::filesystem::path> source_files_;
   std::vector<std::filesystem::path> header_files;
-  std::filesystem::path base_path_;
+  std::filesystem::path deployment_path_;
+  std::filesystem::path source_gen_folder_;
+  std::filesystem::path home_path_;
   bool is_federated_;
 
 public:
-  explicit RFlowContext(mlir::ModuleOp& module_op, std::filesystem::path base_path)
+  explicit RFlowContext(mlir::ModuleOp& module_op, std::filesystem::path deployment_path,
+                        std::filesystem::path home_path)
       : module_op_(module_op)
-      , base_path_(std::move(base_path)) {
-
-      };
+      , deployment_path_(std::move(deployment_path))
+      , home_path_(std::move(home_path)) {
+    source_gen_folder_ = home_path_;
+    source_gen_folder_.append("src-gen");
+  };
 
   void reset();
   void register_source_file(const std::filesystem::path& source_file);
   void register_header_file(const std::filesystem::path& header_file);
   auto get_module_op() -> mlir::ModuleOp;
-  auto get_base_path() -> std::filesystem::path;
+  auto get_deployment_path() -> std::filesystem::path;
+  auto get_src_gen_path() -> std::filesystem::path;
+  auto get_home_path() -> std::filesystem::path;
   auto get_source_files() -> std::vector<std::filesystem::path>;
 
   [[nodiscard]] auto is_federated() const noexcept -> bool { return is_federated_; }

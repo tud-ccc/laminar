@@ -29,9 +29,8 @@ auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size
       if (auto reactorOp = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp)) {
         if (is_output) {
           return llvm::dyn_cast<mlir::StringAttr>(reactorOp.getInputNames()[index]).str();
-        } else {
-          return llvm::dyn_cast<mlir::StringAttr>(reactorOp.getOutputNames()[index]).str();
         }
+        return llvm::dyn_cast<mlir::StringAttr>(reactorOp.getOutputNames()[index]).str();
       }
 
       llvm::report_fatal_error("Could not find Type");

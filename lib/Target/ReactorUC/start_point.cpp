@@ -22,8 +22,12 @@ mlir::LogicalResult emitReactorUC(mlir::Operation* op, llvm::raw_ostream& output
 
   moduleOp->walk([&](mlir::rflow::DeploymentOp deployment) {
     auto deployment_name = deployment.getSymName().str();
-    auto source_gen_folder = std::filesystem::current_path().append("src-gen").append(deployment_name);
-    auto rflow_context = std::make_shared<RFlowContext>(moduleOp, source_gen_folder);
+
+    auto home_path = std::filesystem::current_path();
+    auto source_gen_folder = std::filesystem::current_path().append("src-gen");
+    auto deployment_folder = source_gen_folder;
+    deployment_folder.append(deployment_name);
+    auto rflow_context = std::make_shared<RFlowContext>(moduleOp, deployment_folder, home_path);
     auto deployment_generator = CodeGenDeployment(deployment, rflow_context, source_gen_folder);
     rflow_context->set_is_federated(deployment_generator.is_federated());
     deployment_generator.generate();

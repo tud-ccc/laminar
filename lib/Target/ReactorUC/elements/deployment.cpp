@@ -15,11 +15,9 @@ auto CodeGenDeployment::generate() -> code_gen_status {
     mlir::SymbolTable symbolTable(rflow_context_->get_module_op());
     mlir::Operation* resolvedOp = symbolTable.lookup(target_reference.getValue());
 
-    if (auto reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp)) {
+    if (const auto reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp)) {
       auto federate_generator = CodeGenFederate(instance_op, reactor_op, rflow_context_, base_path_);
       federate_generator.generate();
-
-    } else {
     }
   }
 

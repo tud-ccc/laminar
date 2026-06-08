@@ -13,8 +13,11 @@
 #include <llvm/IR/Type.h>
 
 auto CodeGenMakefile::generate(const std::string& federate_name) -> code_gen_status {
-  auto base_path = rflow_context_->get_base_path();
-  auto makefile_path = base_path.append(federate_name).append("Makefile");
+  auto base_path = rflow_context_->get_deployment_path();
+  base_path.append(federate_name);
+  auto makefile_path = base_path;
+  makefile_path.append("Makefile");
+
   std::cout << "Generating: " << makefile_path << "\n";
 
   std::error_code ec;
@@ -28,7 +31,8 @@ auto CodeGenMakefile::generate(const std::string& federate_name) -> code_gen_sta
   makefile << "LFC_GEN_SOURCES = \\\n";
   for (auto source_path : rflow_context_->get_source_files())
     makefile << "    " << source_path.string() << " \\\n";
-  makefile << "    lf_start.c\n";
+  makefile << llvm::formatv("    {0}/lf_start.c\n",
+                            std::filesystem::relative(base_path.string(), rflow_context_->get_home_path()).string());
   makefile << "LFC_GEN_COMPILE_DEFS = \\\n";
   makefile << "RUNTIME_PATH = $(CURDIR)/reactor-uc";
 

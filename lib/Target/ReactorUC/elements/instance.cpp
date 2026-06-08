@@ -15,8 +15,7 @@ auto CodeGenInstance::generate_struct(llvm::raw_ostream& stream) -> code_gen_sta
 }
 
 auto CodeGenInstance::generate_constructor(llvm::raw_ostream& stream) -> code_gen_status {
-  // Instance reactor constructors are defined in the reactor's own source
-  // file
+  // Instance reactor constructors are defined in the reactor's own source file
   stream << "";
   return SUCCESS;
 }
@@ -74,7 +73,6 @@ auto CodeGenInstance::generate_child() -> code_gen_status {
     reactor_generator.generate_header_file();
     reactor_generator.generate_c_file();
     reactor_generator.generate_children();
-  } else {
   }
 
   return SUCCESS;
