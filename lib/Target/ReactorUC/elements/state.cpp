@@ -18,7 +18,7 @@ auto CodeGenState::generate_instantiation(llvm::raw_ostream& stream) -> mlir::Lo
 auto CodeGenState::generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   if (initial_value_.has_value()) {
 
-    stream << llvm::formatv("this->{0} = {1};\n", state_name_, initial_value_.value());
+    stream << llvm::formatv("self->{0} = {1};\n", state_name_, initial_value_.value());
   }
   return mlir::success();
 }

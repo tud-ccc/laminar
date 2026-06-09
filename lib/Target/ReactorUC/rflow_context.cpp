@@ -24,10 +24,10 @@ auto RFlowContext::get_deployment_path() -> std::filesystem::path { return deplo
 auto RFlowContext::get_src_gen_path() -> std::filesystem::path { return source_gen_folder_; }
 auto RFlowContext::get_home_path() -> std::filesystem::path { return home_path_; }
 
-auto RFlowContext::get_source_files() -> std::vector<std::filesystem::path> {
+auto RFlowContext::get_source_files(const std::filesystem::path& base_path) -> std::vector<std::filesystem::path> {
   std::vector<std::filesystem::path> relative_source_files;
   for (const auto& source : source_files_) {
-    relative_source_files.push_back(std::filesystem::relative(source, deployment_path_));
+    relative_source_files.push_back(std::filesystem::relative(source, base_path));
   }
   return relative_source_files;
 }

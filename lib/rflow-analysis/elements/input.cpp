@@ -17,7 +17,7 @@ unsigned countInputEffects(mlir::Value inputPort, ReactorOp reactor) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    for (auto operand : reaction.getTriggers()) {
+    for (auto operand : reaction.getSources()) {
       if (operand == inputPort && isa<InputType>(operand.getType())) {
         count++;
         break;

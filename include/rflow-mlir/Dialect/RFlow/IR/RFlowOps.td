@@ -317,8 +317,8 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 // ReactionOp
 //
 // Defines a named reaction inside a reactor. A reaction is triggered by a
-// list of triggers (timers, actions, or input ports) and may optionally
-// declare source ports it reads and effect ports or actions it writes.
+// list of sources (timers, actions, or input ports), effects it produces and
+// triggers that it can observe and read, but is not triggered by them.
 //
 // The reaction body is a region that may capture block arguments of the
 // enclosing reactor (input/output ports, etc.). Results of the ReactionOp
@@ -357,9 +357,9 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
 
     let arguments = (ins
         SymbolNameAttr:$sym_name,
-        Variadic<AnyType>:$triggers,
+        Variadic<AnyType>:$sources,
         Variadic<AnyType>:$observes,
-        Variadic<AnyType>:$sources
+        Variadic<AnyType>:$effects
     );
 
     let results = (outs Variadic<AnyType>:$outputs);

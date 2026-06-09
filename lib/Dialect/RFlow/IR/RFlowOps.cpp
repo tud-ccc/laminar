@@ -971,7 +971,7 @@ void ReactionOp::print(OpAsmPrinter& p) {
     p << ")";
   };
 
-  printGroup("triggers", getTriggers());
+  printGroup("effects", getEffects());
   printGroup("observes", getObserves());
   printGroup("sources", getSources());
 

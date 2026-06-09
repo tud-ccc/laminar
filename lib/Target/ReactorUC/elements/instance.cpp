@@ -8,11 +8,7 @@
 
 #include "llvm/Support/FormatVariadic.h"
 
-auto CodeGenInstance::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-  stream << llvm::formatv("LF_CHILD_REACTOR_INSTANCE(Reactor_{0}, {1}, {2});\n", reactor_type_, instance_name_,
-                          bank_width_);
-  return mlir::success();
-}
+auto CodeGenInstance::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult { return mlir::success(); }
 
 auto CodeGenInstance::generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   // Instance reactor constructors are defined in the reactor's own source file
@@ -27,8 +23,8 @@ auto CodeGenInstance::generate_instantiation(llvm::raw_ostream& stream) -> mlir:
 }
 
 auto CodeGenInstance::generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-  stream << llvm::formatv("LF_INITIALIZE_CHILD_REACTOR(Reactor_{0}, {1}, {2});\n", reactor_type_, instance_name_,
-                          bank_width_);
+  // stream << llvm::formatv("LF_INITIALIZE_CHILD_REACTOR(Reactor_{0}, {1}, {2})\n", reactor_type_, instance_name_,
+  //                         bank_width_);
   return mlir::success();
 }
 

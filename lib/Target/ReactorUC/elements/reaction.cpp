@@ -16,12 +16,13 @@ auto CodeGenReaction::generate_struct(llvm::raw_ostream& stream) -> mlir::Logica
   // auto status = this->convert_to_c(reaction_op_.getRegion(),
   // reaction_op_.getContext(), stream); assert(status == SUCCESS);
 
-  stream << llvm::formatv("LF_DEFINE_REACTION_STRUCT({0}, {1}, {2});\n", reactor_name_, reaction_name_, effect_size_);
+  stream << llvm::formatv("LF_DEFINE_REACTION_STRUCT(Reactor_{0}, {1}, {2});\n", reactor_name_, reaction_name_,
+                          effect_size_);
   return mlir::success();
 }
 
 auto CodeGenReaction::generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-  stream << llvm::formatv("LF_DEFINE_REACTION_BODY(Reactor_{0}, {1});\n", reactor_name_, reaction_name_) << " {\n";
+  stream << llvm::formatv("LF_DEFINE_REACTION_BODY(Reactor_{0}, {1})", reactor_name_, reaction_name_) << "{\n";
   stream << "    " << llvm::formatv("LF_SCOPE_SELF(Reactor_{0});\n", reactor_name_);
   stream << "    LF_SCOPE_ENV();\n";
 
@@ -37,25 +38,25 @@ auto CodeGenReaction::generate_constructor(llvm::raw_ostream& stream) -> mlir::L
       stream << llvm::formatv("    LF_SCOPE_TIMER({0}, {1});\n", reactor_name_, input.name);
       break;
     case STARTUP:
-      stream << llvm::formatv("    LF_SCOPE_STARTUP({0}, {1});\n", reactor_name_, input.name);
+      stream << llvm::formatv("    LF_SCOPE_STARTUP({0});\n", reactor_name_);
       break;
     }
   }
 
   stream << "    // Start of the user code\n}\n";
 
-  stream << llvm::formatv("LF_DEFINE_REACTION_CTOR({0}, {1}, 0, NULL, NULL);\n", reactor_name_, reaction_name_);
+  stream << llvm::formatv("LF_DEFINE_REACTION_CTOR(Reactor_{0}, {1}, 0, NULL, NULL);\n", reactor_name_, reaction_name_);
   return mlir::success();
 }
 
 auto CodeGenReaction::generate_instantiation(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-  stream << llvm::formatv("LF_REACTION_INSTANCE({0}, {1});\n", reactor_name_, reaction_name_);
+  stream << llvm::formatv("LF_REACTION_INSTANCE(Reactor_{0}, {1});\n", reactor_name_, reaction_name_);
 
   return mlir::success();
 }
 
 auto CodeGenReaction::generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-  stream << llvm::formatv("LF_INITIALIZE_REACTION({0}, {1}, NEVER);\n", reactor_name_, reaction_name_);
+  stream << llvm::formatv("LF_INITIALIZE_REACTION(Reactor_{0}, {1}, NEVER);\n", reactor_name_, reaction_name_);
   return mlir::success();
 }
 

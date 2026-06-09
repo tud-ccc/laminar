@@ -48,6 +48,6 @@ auto CodeGenParameter::generate_instantiation(llvm::raw_ostream& stream) -> mlir
 }
 
 auto CodeGenParameter::generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-  stream << llvm::formatv("this->{0} = {1};\n", state_name_, value_string_);
+  stream << llvm::formatv("self->{0} = {1};\n", state_name_, value_string_);
   return mlir::success();
 }

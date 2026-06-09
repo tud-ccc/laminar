@@ -28,7 +28,7 @@ auto CodeGenMakefile::generate(const std::string& federate_name) -> mlir::Logica
   }
   makefile << "# Makefile generated for Connections\n";
   makefile << "LFC_GEN_SOURCES = \\\n";
-  for (auto source_path : rflow_context_->get_source_files())
+  for (auto source_path : rflow_context_->get_source_files(base_path))
     makefile << "    " << source_path.string() << " \\\n";
 
   makefile << "    ./lf_start.c\n";

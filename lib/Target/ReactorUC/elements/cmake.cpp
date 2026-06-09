@@ -28,7 +28,7 @@ auto CodeGenCMakefile::generate(const std::string& federate_name) -> mlir::Logic
   }
 
   cmakefile << "set(LFC_GEN_SOURCES\n";
-  for (auto source_path : rflow_context_->get_source_files()) {
+  for (auto source_path : rflow_context_->get_source_files(base_path)) {
     cmakefile << "    ${CMAKE_CURRENT_LIST_DIR}/" << source_path.string() << "\n";
   }
   cmakefile << "    ${CMAKE_CURRENT_LIST_DIR}/lf_start.c\n";

@@ -169,6 +169,7 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> mlir::Lo
                                           reactor_name_)
                          << " {\n";
   reactor_constructor_os << "    LF_REACTOR_CTOR_PREAMBLE();\n";
+  reactor_constructor_os << llvm::formatv("    LF_REACTOR_CTOR(Reactor_{});\n", reactor_name_);
 
   for (auto instance : instances_) {
     auto instance_code_gen = CodeGenInstance(instance, rflow_context_, base_path_);

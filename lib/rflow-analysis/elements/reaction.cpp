@@ -38,7 +38,7 @@ unsigned countStartupEffects(mlir::Value startupVal, ReactorOp reactor) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    for (auto operand : reaction.getTriggers()) {
+    for (auto operand : reaction.getSources()) {
       if (operand == startupVal) {
         count++;
         break;

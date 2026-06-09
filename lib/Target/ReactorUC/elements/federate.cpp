@@ -62,7 +62,7 @@ auto CodeGenFederate::generate_lf_start_c() -> mlir::LogicalResult {
   lf_start_file << "#include \"reactor-uc/reactor-uc.h\"\n";
   lf_start_file << "#include \"reactor-uc/schedulers/dynamic/scheduler.h\"\n";
   lf_start_file << llvm::formatv("#include \"{0}/{1}.h\"\n", federate_name_, federate_name_);
-  lf_start_file << llvm::formatv("static Reactor_{0} main_reactor;\n", federate_name_);
+  lf_start_file << llvm::formatv("static Reactor_{0} main_reactor;\n", reactor_op_.getSymName());
   lf_start_file << "static Environment lf_environment;\n";
   lf_start_file << "Environment *_lf_environment = &lf_environment;\n";
   lf_start_file << "// Define queues used by scheduler\n";
@@ -82,7 +82,8 @@ auto CodeGenFederate::generate_lf_start_c() -> mlir::LogicalResult {
   lf_start_file << llvm::formatv("  DynamicScheduler_ctor(&_scheduler, _lf_environment, &Main_EventQueue.super, "
                                  "&Main_SystemEventQueue.super, &Main_ReactionQueue.super, MSEC(100), false);\n");
   lf_start_file << llvm::formatv("  Environment_ctor(&lf_environment, (Reactor *)&main_reactor, scheduler, false);\n");
-  lf_start_file << "  Reactor_Connections_ctor(&main_reactor, NULL, _lf_environment );\n";
+  lf_start_file << llvm::formatv("  Reactor_{}_ctor(&main_reactor, NULL, _lf_environment, NULL);\n",
+                                 reactor_op_.getSymName());
   lf_start_file << "  _lf_environment->assemble(_lf_environment);\n";
   lf_start_file << "  _lf_environment->start(_lf_environment);\n";
   lf_start_file << "  lf_exit();\n";

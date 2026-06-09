@@ -19,7 +19,7 @@ unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    for (auto operand : reaction.getTriggers()) {
+    for (auto operand : reaction.getSources()) {
       if (operand == actionVal) {
         count++;
         break;

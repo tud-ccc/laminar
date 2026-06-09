@@ -4,6 +4,7 @@
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 
 #include <filesystem>
+#include <iostream>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -27,6 +28,10 @@ public:
       , home_path_(std::move(home_path)) {
     source_gen_folder_ = home_path_;
     source_gen_folder_.append("src-gen");
+
+    std::cout << home_path_ << std::endl;
+    std::cout << source_gen_folder_ << std::endl;
+    std::cout << deployment_path_ << std::endl;
   };
 
   void reset();
@@ -36,7 +41,7 @@ public:
   auto get_deployment_path() -> std::filesystem::path;
   auto get_src_gen_path() -> std::filesystem::path;
   auto get_home_path() -> std::filesystem::path;
-  auto get_source_files() -> std::vector<std::filesystem::path>;
+  auto get_source_files(const std::filesystem::path& base_path) -> std::vector<std::filesystem::path>;
 
   [[nodiscard]] auto is_federated() const noexcept -> bool { return is_federated_; }
   void set_is_federated(bool is_federated) noexcept { is_federated_ = is_federated; }
