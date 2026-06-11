@@ -5,6 +5,7 @@ build/
 cmake-build-debug
 .idea
 settings.json
+parser/target
 
 # VS Code
 .vscode/
