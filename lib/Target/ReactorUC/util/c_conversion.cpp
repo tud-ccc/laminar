@@ -33,7 +33,7 @@ static bool convertRFlowToEmitC(mlir::Region& region, mlir::OpBuilder& builder) 
           })
           .Case<mlir::rflow::StoreOp>([&](mlir::rflow::StoreOp storeOp) {
             // rflow.store %val to %state -> emitc.assign %state = %val
-            builder.create<mlir::emitc::AssignOp>(storeOp.getLoc(), storeOp.getTarget(), storeOp.getValue());
+            mlir::emitc::AssignOp::create(builder, storeOp.getLoc(), storeOp.getTarget(), storeOp.getValue());
             opsToErase.push_back(storeOp);
           })
           .Default([](mlir::Operation*) {
@@ -49,8 +49,8 @@ static bool convertRFlowToEmitC(mlir::Region& region, mlir::OpBuilder& builder) 
   return true;
 }
 
-static auto convert_to_c(mlir::Region& sourceRegion, mlir::MLIRContext* ctx, llvm::raw_ostream& os)
-    -> mlir::LogicalResult {
+static auto convert_to_c(mlir::Region& sourceRegion, mlir::MLIRContext* ctx,
+                         llvm::raw_ostream& os) -> mlir::LogicalResult {
   // Load required dialects into the context
   ctx->loadDialect<mlir::emitc::EmitCDialect>();
   ctx->loadDialect<mlir::arith::ArithDialect>();
@@ -64,7 +64,7 @@ static auto convert_to_c(mlir::Region& sourceRegion, mlir::MLIRContext* ctx, llv
   auto funcType =
       builder.getFunctionType(sourceRegion.getArgumentTypes(), sourceRegion.front().getTerminator()->getOperandTypes());
 
-  auto funcOp = builder.create<mlir::emitc::FuncOp>(builder.getUnknownLoc(), "generated_func", funcType);
+  auto funcOp = mlir::emitc::FuncOp::create(builder, builder.getUnknownLoc(), "generated_func", funcType);
 
   // 3. Clone the source region into the EmitC function
   mlir::IRMapping mapper;
