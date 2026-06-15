@@ -1,4 +1,23 @@
 # TODO List
+## 15.06 UPDATE
+- Introduce an inline rflow.preamble operation for target-specific preamble code.
+  
+  `PreambleEmit` enum attribute to select whether the code should be emitted
+  to the generated header or source file.
+
+  This prototype supports `module-level` preambles for file/global code and
+  `reactor-level` preambles nested inside rflow.reactor. 
+
+It seems like
+```mlir
+rflow.preamble emit = source "static int test2 = 32;\0A"
+
+rflow.reactor @WithPreamble {
+    rflow.preamble emit = header "static int test = 42;\0A"
+}
+
+```
+
 ## 07.06 UPDATE
 Merge InputOp into LoadOp
 

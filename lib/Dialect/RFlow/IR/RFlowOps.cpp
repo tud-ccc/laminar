@@ -236,6 +236,20 @@ LogicalResult DeploymentOp::verify() {
 }
 
 //===----------------------------------------------------------------------===//
+// PreambleOp - Verifier
+//===----------------------------------------------------------------------===//
+
+/// @brief Verifies the preamble scope.
+/// @return Success if the preamble can be emitted by a supported parent.
+LogicalResult PreambleOp::verify() {
+  Operation* parent = getOperation()->getParentOp();
+  if (!isa<ModuleOp>(parent) && !isa<ReactorOp>(parent))
+    return emitOpError("must be at module scope or inside a reactor");
+
+  return success();
+}
+
+//===----------------------------------------------------------------------===//
 // InstanceOp - Custom Parser/Printer
 //
 // Parses/prints reactor instantiation with the `@name of @Type` syntax.

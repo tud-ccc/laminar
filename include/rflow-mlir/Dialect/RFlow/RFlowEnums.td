@@ -86,4 +86,18 @@ def RFlow_TimeQueryKindAttr : I32EnumAttr<"TimeQueryKind",
     let cppNamespace = "::mlir::rflow";
 }
 
+//===----------------------------------------------------------------------===//
+// PreambleEmit
+//
+// Selects which generated file receives a preamble snippet.
+//===----------------------------------------------------------------------===//
+
+def RFlow_PreambleEmitAttr : I32EnumAttr<"PreambleEmit",
+        "Selects the generated file for preamble emission", [
+    I32EnumAttrCase<"Header", 0, "header">,
+    I32EnumAttrCase<"Source", 1, "source">
+]> {
+    let cppNamespace = "::mlir::rflow";
+}
+
 #endif // RFLOW_ENUMS_TD

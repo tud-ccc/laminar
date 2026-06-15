@@ -142,6 +142,44 @@ def RFlow_DeploymentOp : RFlow_Op<"deployment", [
 }
 
 //===----------------------------------------------------------------------===//
+// PreambleOp
+//
+// Target-specific preamble code emitted before generated reactor code.
+// A module-level preamble models file/global LF preambles; a preamble nested
+// inside a ReactorOp models reactor-local preambles.
+//===----------------------------------------------------------------------===//
+
+def RFlow_PreambleOp : RFlow_Op<"preamble", []> {
+    let summary = "Target-specific preamble code";
+
+    let description = [{
+        Declares a target-specific code snippet that should be emitted before
+        generated code. The parent operation determines the preamble scope:
+        module-level preambles are global/file preambles, while preambles
+        nested inside a reactor are reactor-level preambles.
+
+        Syntax:
+```mlir
+        rflow.preamble emit = source "static int test2 = 32;\0A"
+        rflow.reactor @Example {
+          rflow.preamble emit = source "static int test = 42;\0A"
+        }
+```
+    }];
+
+    let arguments = (ins
+        RFlow_PreambleEmitAttr:$emit,
+        StrAttr:$code
+    );
+
+    let assemblyFormat = [{
+        `emit` `=` $emit $code attr-dict
+    }];
+
+    let hasVerifier = 1;
+}
+
+//===----------------------------------------------------------------------===//
 // InstanceOp
 //
 // Instantiates a named reactor inside another reactor body.
