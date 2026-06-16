@@ -156,11 +156,13 @@ def RFlow_PreambleOp : RFlow_Op<"preamble", []> {
         Declares a target-specific code snippet that should be emitted before
         generated code. The parent operation determines the preamble scope:
         module-level preambles are global/file preambles, while preambles
-        nested inside a reactor are reactor-level preambles.
+        nested inside a reactor are reactor-level preambles. The optional
+        origin attribute can record the source file or generated unit that
+        the preamble came from.
 
         Syntax:
 ```mlir
-        rflow.preamble emit = source "static int test2 = 32;\0A"
+        rflow.preamble emit = source "static int test2 = 32;\0A" {origin = "Preamble2.lf"}
         rflow.reactor @Example {
           rflow.preamble emit = source "static int test = 42;\0A"
         }
@@ -169,7 +171,8 @@ def RFlow_PreambleOp : RFlow_Op<"preamble", []> {
 
     let arguments = (ins
         RFlow_PreambleEmitAttr:$emit,
-        StrAttr:$code
+        StrAttr:$code,
+        OptionalAttr<StrAttr>:$origin
     );
 
     let assemblyFormat = [{
