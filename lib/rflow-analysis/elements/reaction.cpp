@@ -11,25 +11,14 @@ namespace mlir {
 namespace rflow {
 namespace analysis {
 
-unsigned countTriggers(ReactionOp reaction) {
-  unsigned count = 0;
-  for (auto operand : reaction.getOperands()) {
-    auto type = operand.getType();
-    if (isa<InputType>(type) || isa<TimerType>(type) || isa<ActionType>(type) || isa<TriggerType>(type))
-      count++;
-  }
-  return count;
-}
-
 unsigned countSources(ReactionOp reaction) {
-  // Sources are the values the reaction writes or schedules: output ports
-  // and scheduled actions, all declared in the reaction's `sources` group.
+  // Sources are the values that trigger this reaction.
   return reaction.getSources().size();
 }
 
 unsigned countEffects(ReactionOp reaction) {
-  // Effects are the same as triggers in this model
-  return countTriggers(reaction);
+  // Effects are the values this reaction produces or triggers.
+  return reaction.getEffects().size();
 }
 
 unsigned countStartupEffects(mlir::Value startupVal, ReactorOp reactor) {

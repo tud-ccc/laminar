@@ -12,9 +12,9 @@ rflow.reactor @Ping
     %serve     = rflow.action @serve logical : !rflow.action
     %boot = rflow.startup : !rflow.trigger
     rflow.reaction @do_send
-        triggers(%boot: !rflow.trigger, %serve: !rflow.action)
+        sources(%boot: !rflow.trigger, %serve: !rflow.action)
         observes()
-        sources(%send: !rflow.output<index>)
+        effects(%send: !rflow.output<index>)
     {
         %cur  = rflow.load %pingsLeft : index -> index
         %one  = arith.constant 1 : index
@@ -23,9 +23,9 @@ rflow.reactor @Ping
         rflow.store %send, %cur : !rflow.output<index>, index
     }
     rflow.reaction @on_receive
-        triggers(%receive: !rflow.input<index>)
+        sources(%receive: !rflow.input<index>)
         observes()
-        sources(%serve: !rflow.action, %finished: !rflow.output<i1>)
+        effects(%serve: !rflow.action, %finished: !rflow.output<i1>)
     {
         %v    = rflow.load %receive : !rflow.input<index> -> index
         %zero = arith.constant 0 : index
@@ -47,9 +47,9 @@ rflow.reactor @Pong
     %expected = rflow.parameter @expected : index
     %count = rflow.state @count: index = 0
     rflow.reaction @on_receive
-        triggers(%receive: !rflow.input<index>)
+        sources(%receive: !rflow.input<index>)
         observes()
-        sources(%send: !rflow.output<index>)
+        effects(%send: !rflow.output<index>)
     {
         %v   = rflow.load %receive : !rflow.input<index> -> index
         %one = arith.constant 1 : index
@@ -58,9 +58,9 @@ rflow.reactor @Pong
         rflow.store %send, %v : !rflow.output<index>, index
     }
     rflow.reaction @on_finish
-        triggers(%finish: !rflow.input<i1>)
+        sources(%finish: !rflow.input<i1>)
         observes()
-        sources()
+        effects()
     {
         %zero = arith.constant 0 : index
         rflow.store %count, %zero : index, index

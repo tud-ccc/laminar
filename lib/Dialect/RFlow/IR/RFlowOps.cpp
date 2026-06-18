@@ -895,21 +895,20 @@ void ReactorOp::print(OpAsmPrinter& p) {
 //===----------------------------------------------------------------------===//
 // ReactionOp - Custom Parser/Printer
 //
-// Parses/prints function-like syntax with optional result types and a
-// trailing attribute dict for triggers/observes/sources.
+// Parses/prints a reaction with explicit sources/observes/effects groups.
 //
 //===----------------------------------------------------------------------===//
 
-/// @brief Parses a reaction: `@nametriggers(%boot: !rflow.trigger, %serve:
-/// !rflow.action)observes()sources(%pingsLeft: index)-> type { ... }`
+/// @brief Parses a reaction: `@name sources(%boot: !rflow.trigger, %serve:
+/// !rflow.action) observes() effects(%out: !rflow.output<i32>) { ... }`
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
 /// @return Success if parsed correctly, failure otherwise.
 ParseResult ReactionOp::parse(OpAsmParser& parser, OperationState& result) {
   StringAttr nameAttr;
 
-  SmallVector<OpAsmParser::UnresolvedOperand> triggerOps, observeOps, sourceOps;
-  SmallVector<Type> triggerTypes, observeTypes, sourceTypes;
+  SmallVector<OpAsmParser::UnresolvedOperand> sourceOps, observeOps, effectOps;
+  SmallVector<Type> sourceTypes, observeTypes, effectTypes;
 
   if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
     return failure();
@@ -938,26 +937,26 @@ ParseResult ReactionOp::parse(OpAsmParser& parser, OperationState& result) {
     return parser.parseRParen();
   };
 
-  if (parseGroup("triggers", triggerOps, triggerTypes))
+  if (parseGroup("sources", sourceOps, sourceTypes))
     return failure();
   if (parseGroup("observes", observeOps, observeTypes))
     return failure();
-  if (parseGroup("sources", sourceOps, sourceTypes))
+  if (parseGroup("effects", effectOps, effectTypes))
     return failure();
 
-  // triggers -> observes -> sources
-  if (parser.resolveOperands(triggerOps, triggerTypes, parser.getCurrentLocation(), result.operands))
+  // sources -> observes -> effects
+  if (parser.resolveOperands(sourceOps, sourceTypes, parser.getCurrentLocation(), result.operands))
     return failure();
   if (parser.resolveOperands(observeOps, observeTypes, parser.getCurrentLocation(), result.operands))
     return failure();
-  if (parser.resolveOperands(sourceOps, sourceTypes, parser.getCurrentLocation(), result.operands))
+  if (parser.resolveOperands(effectOps, effectTypes, parser.getCurrentLocation(), result.operands))
     return failure();
 
   // AttrSizedOperandSegments
   result.addAttribute("operandSegmentSizes",
-                      parser.getBuilder().getDenseI32ArrayAttr({static_cast<int32_t>(triggerOps.size()),
+                      parser.getBuilder().getDenseI32ArrayAttr({static_cast<int32_t>(sourceOps.size()),
                                                                 static_cast<int32_t>(observeOps.size()),
-                                                                static_cast<int32_t>(sourceOps.size())}));
+                                                                static_cast<int32_t>(effectOps.size())}));
 
   // body region
   auto* body = result.addRegion();
@@ -985,9 +984,9 @@ void ReactionOp::print(OpAsmPrinter& p) {
     p << ")";
   };
 
-  printGroup("effects", getEffects());
-  printGroup("observes", getObserves());
   printGroup("sources", getSources());
+  printGroup("observes", getObserves());
+  printGroup("effects", getEffects());
 
   p << " ";
   p.printRegion(getBody(), /*printEntryBlockArgs=*/false);

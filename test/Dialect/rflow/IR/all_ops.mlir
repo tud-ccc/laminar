@@ -13,18 +13,18 @@ rflow.reactor @Sensor outputs(%out: !rflow.output<i32>) {
 
     // startup: initialise state
     rflow.reaction @on_boot
-        triggers(%boot: !rflow.trigger)
+        sources(%boot: !rflow.trigger)
         observes()
-        sources() {
+        effects() {
         %zero = arith.constant 0 : i32
         rflow.store %count, %zero : i32, i32
     }
 
     // tick: writes count, schedules alert, writes out
     rflow.reaction @on_tick
-        triggers(%tick: !rflow.timer)
+        sources(%tick: !rflow.timer)
         observes()
-        sources(%alert: !rflow.action, %out: !rflow.output<i32>) {
+        effects(%alert: !rflow.action, %out: !rflow.output<i32>) {
         %cur  = rflow.load %count : i32 -> i32
         %one  = arith.constant 1 : i32
         %next = arith.addi %cur, %one : i32
@@ -35,9 +35,9 @@ rflow.reactor @Sensor outputs(%out: !rflow.output<i32>) {
 
     // shutdown
     rflow.reaction @on_bye
-        triggers(%bye: !rflow.trigger)
+        sources(%bye: !rflow.trigger)
         observes()
-        sources() {
+        effects() {
         %final = rflow.load %count : i32 -> i32
     }
 }
@@ -47,9 +47,9 @@ rflow.reactor @Monitor inputs(%in: !rflow.input<i32>) outputs(%forwarded: !rflow
     %msg_count = rflow.state @msg_count : i32 = 0
 
     rflow.reaction @on_input
-        triggers(%in: !rflow.input<i32>)
+        sources(%in: !rflow.input<i32>)
         observes()
-        sources(%forwarded: !rflow.output<i32>) {
+        effects(%forwarded: !rflow.output<i32>) {
         %read = rflow.load %in : !rflow.input<i32> -> i32
         %old  = rflow.load %msg_count : i32 -> i32
         %one  = arith.constant 1 : i32
@@ -61,9 +61,9 @@ rflow.reactor @Monitor inputs(%in: !rflow.input<i32>) outputs(%forwarded: !rflow
     }
 
     rflow.reaction @on_tick
-        triggers(%tick: !rflow.timer)
+        sources(%tick: !rflow.timer)
         observes()
-        sources() {
+        effects() {
         %el        = rflow.time elapsed logical  : i64
         %lt        = rflow.time logical          : i64
         %pt        = rflow.time physical         : i64

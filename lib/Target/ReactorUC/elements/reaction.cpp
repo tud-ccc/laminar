@@ -42,10 +42,10 @@ auto CodeGenReaction::generate_constructor(llvm::raw_ostream& stream) -> mlir::L
       break;
     }
   };
-  for (auto effect : triggers_) {
+  for (auto effect : sources_) {
     generate_scope_string(effect);
   }
-  for (auto effect : sources_) {
+  for (auto effect : effects_) {
     generate_scope_string(effect);
   }
   for (auto effect : observers_) {
@@ -71,7 +71,7 @@ auto CodeGenReaction::generate_initialization(llvm::raw_ostream& stream) -> mlir
 
 auto CodeGenReaction::generate_dependencies(llvm::raw_ostream& stream) -> mlir::LogicalResult {
 
-  for (auto input : triggers_) {
+  for (auto input : sources_) {
     switch (input.type) {
     case PORT:
       stream << llvm::formatv("    LF_PORT_REGISTER_EFFECT(self->{0}, self->{1}, 1);\n", input.name, reaction_name_);
@@ -88,7 +88,7 @@ auto CodeGenReaction::generate_dependencies(llvm::raw_ostream& stream) -> mlir::
     }
   }
 
-  for (auto output : sources_) {
+  for (auto output : effects_) {
     switch (output.type) {
     case PORT:
       stream << llvm::formatv("    LF_PORT_REGISTER_SOURCE(self->{0}, self->{1}, 1);\n", output.name, reaction_name_);

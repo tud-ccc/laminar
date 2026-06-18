@@ -1,4 +1,13 @@
 # TODO List
+## 18.06 UPDATE
+- Align reaction source/effect/observe terminology
+
+  Update the reaction terminology to match the intended model:
+
+  - sources are the values that trigger a reaction
+  - observes are values that can be read without triggering the reaction
+  - effects are values produced or triggered by the reaction
+
 ## 16.06 UPDATE
 - Add optional origin attribute to rflow.preamble
 

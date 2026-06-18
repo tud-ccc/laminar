@@ -5,9 +5,9 @@
 
 rflow.reactor @A inputs(%in: !rflow.input<i32>) outputs(%out: !rflow.output<i32>) {
     rflow.reaction @forward
-        triggers(%in: !rflow.input<i32>)
+        sources(%in: !rflow.input<i32>)
         observes()
-        sources(%out: !rflow.output<i32>) {
+        effects(%out: !rflow.output<i32>) {
         %v = rflow.load %in : !rflow.input<i32> -> i32
         rflow.store %out, %v : !rflow.output<i32>, i32
     }

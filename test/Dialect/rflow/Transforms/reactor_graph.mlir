@@ -5,9 +5,9 @@
 rflow.reactor @Sender outputs(%out: !rflow.output<i32>) {
     %t   = rflow.timer @t (0, 1 sec) : !rflow.timer
     rflow.reaction @send
-        triggers(%t: !rflow.timer)
+        sources(%t: !rflow.timer)
         observes()
-        sources(%out: !rflow.output<i32>) {
+        effects(%out: !rflow.output<i32>) {
         %c = arith.constant 42 : i32
         rflow.store %out, %c : !rflow.output<i32>, i32
     }
@@ -15,18 +15,18 @@ rflow.reactor @Sender outputs(%out: !rflow.output<i32>) {
 
 rflow.reactor @Receiver inputs(%in: !rflow.input<i32>) {
     rflow.reaction @handle
-        triggers(%in: !rflow.input<i32>)
+        sources(%in: !rflow.input<i32>)
         observes()
-        sources() {
+        effects() {
         %v = rflow.load %in : !rflow.input<i32> -> i32
     }
 }
 
 rflow.reactor @Filter inputs(%in: !rflow.input<i32>) outputs(%out: !rflow.output<i32>) {
     rflow.reaction @process
-        triggers(%in: !rflow.input<i32>)
+        sources(%in: !rflow.input<i32>)
         observes()
-        sources(%out: !rflow.output<i32>) {
+        effects(%out: !rflow.output<i32>) {
         %v = rflow.load %in : !rflow.input<i32> -> i32
         rflow.store %out, %v : !rflow.output<i32>, i32
     }
