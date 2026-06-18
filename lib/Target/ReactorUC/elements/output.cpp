@@ -23,6 +23,6 @@ auto CodeGenOutput::generate_instantiation(llvm::raw_ostream& stream) -> mlir::L
 }
 
 auto CodeGenOutput::generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-  stream << llvm::formatv("LF_INITIALIZE_PORT({0}, {1}, {2});\n", reactor_name_, output_name_, port_width_);
+  stream << llvm::formatv("LF_INITIALIZE_OUTPUT({0}, {1}, {2}, _{1}_external);\n", reactor_name_, output_name_, port_width_);
   return mlir::success();
 }

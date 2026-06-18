@@ -52,6 +52,7 @@ public:
   auto generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
   auto generate_constructor_declaration(llvm::raw_ostream& stream) -> mlir::LogicalResult;
 
+  auto generate_constructor_signature(llvm::raw_ostream& stream) -> mlir::LogicalResult;
   auto generate_header_file() -> mlir::LogicalResult;
   auto generate_c_file() -> mlir::LogicalResult;
   auto generate_children() -> mlir::LogicalResult;

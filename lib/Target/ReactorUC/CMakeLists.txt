@@ -8,6 +8,7 @@ add_mlir_translation_library(RFlowTargetReactorUC
     elements/output.cpp
     elements/state.cpp
     elements/startup.cpp
+    elements/timer.cpp
     elements/deployment.cpp
     elements/instance.cpp
     elements/connect.cpp

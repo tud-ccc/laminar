@@ -1077,11 +1077,15 @@ static void printTimeValue(OpAsmPrinter& p, int64_t value, TimeUnit unit) {
 // TimerOp - Custom Parser/Printer
 //===----------------------------------------------------------------------===//
 
-/// @brief Parses a timer declaration: `(offset, period)`.
+/// @brief Parses a timer declaration: `@name (offset, period)`.
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
 /// @return Success if the timer was parsed correctly, failure otherwise.
 ParseResult TimerOp::parse(OpAsmParser& parser, OperationState& result) {
+  StringAttr nameAttr;
+  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
+    return failure();
+
   if (parser.parseLParen())
     return failure();
 
@@ -1116,16 +1120,17 @@ ParseResult TimerOp::parse(OpAsmParser& parser, OperationState& result) {
   return success();
 }
 
-/// @brief Prints a timer declaration: `(offset, period)`.
+/// @brief Prints a timer declaration: `@name (offset, period)`.
 /// @param p The printer to use.
 void TimerOp::print(OpAsmPrinter& p) {
+  p << " @" << getSymName();
   p << "(";
   printTimeValue(p, getOffset(), getOffsetUnit());
   p << ", ";
   printTimeValue(p, getPeriod(), getPeriodUnit());
   p << ")";
 
-  SmallVector<StringRef> elidedAttrs = {"offset", "period", "offset_unit", "period_unit"};
+  SmallVector<StringRef> elidedAttrs = {"sym_name", "offset", "period", "offset_unit", "period_unit"};
   p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
   p << " : " << getResult().getType();
 }

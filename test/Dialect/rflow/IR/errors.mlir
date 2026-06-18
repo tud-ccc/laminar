@@ -3,7 +3,7 @@
 // TEST: TimerOp — negative offset.
 rflow.reactor @TestTimerNeg inputs(%in: !rflow.input<i32>) {
     // expected-error @below {{timer offset cannot be negative}}
-    %t = rflow.timer(-1, 1 sec) : !rflow.timer
+    %t = rflow.timer @t (-1, 1 sec) : !rflow.timer
 }
 
 // TEST: DeploymentOp — instantiated reactor type does not exist.

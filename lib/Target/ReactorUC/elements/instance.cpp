@@ -6,6 +6,7 @@
 
 #include "rflow-mlir/Target/ReactorUC/elements/reactor.hpp"
 
+#include "mlir/IR/SymbolTable.h"
 #include "llvm/Support/FormatVariadic.h"
 
 auto CodeGenInstance::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult { return mlir::success(); }
@@ -23,8 +24,29 @@ auto CodeGenInstance::generate_instantiation(llvm::raw_ostream& stream) -> mlir:
 }
 
 auto CodeGenInstance::generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-  // stream << llvm::formatv("LF_INITIALIZE_CHILD_REACTOR(Reactor_{0}, {1}, {2})\n", reactor_type_, instance_name_,
-  //                         bank_width_);
+  mlir::SymbolTable symbol_table(rflow_context_->get_module_op());
+  auto* resolved = symbol_table.lookup(reactor_type_);
+  auto reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolved);
+  if (!reactor_op) {
+    instance_op_.emitError("cannot resolve reactor type '") << reactor_type_ << "'";
+    return mlir::failure();
+  }
+
+  auto out_ports = reactor_op.getOutputPorts();
+  auto in_ports = reactor_op.getInputPorts();
+
+  for (auto& out : out_ports)
+    stream << llvm::formatv("LF_DEFINE_CHILD_OUTPUT_ARGS({0}, {1}, {2}, 1);\n", instance_name_, out.name.str(), bank_width_);
+  for (auto& in : in_ports)
+    stream << llvm::formatv("LF_DEFINE_CHILD_INPUT_ARGS({0}, {1}, {2}, 1);\n", instance_name_, in.name.str(), bank_width_);
+
+  stream << llvm::formatv("LF_INITIALIZE_CHILD_REACTOR_WITH_PARAMETERS(Reactor_{0}, {1}, {2}", reactor_type_, instance_name_, bank_width_);
+  for (auto& out : out_ports)
+    stream << llvm::formatv(", _{0}_{1}_args[i]", instance_name_, out.name.str());
+  for (auto& in : in_ports)
+    stream << llvm::formatv(", _{0}_{1}_args[i]", instance_name_, in.name.str());
+  stream << ")\n";
+
   return mlir::success();
 }
 

@@ -5,7 +5,7 @@
 rflow.reactor @Sensor outputs(%out: !rflow.output<i32>) {
     rflow.parameter @threshold : i32
 
-    %tick  = rflow.timer(0, 1 sec) : !rflow.timer
+    %tick  = rflow.timer @tick (0, 1 sec) : !rflow.timer
     %boot  = rflow.startup          : !rflow.trigger
     %bye   = rflow.shutdown         : !rflow.trigger
     %count = rflow.state @count: i32 = 0
@@ -43,7 +43,7 @@ rflow.reactor @Sensor outputs(%out: !rflow.output<i32>) {
 }
 
 rflow.reactor @Monitor inputs(%in: !rflow.input<i32>) outputs(%forwarded: !rflow.output<i32>) {
-    %tick      = rflow.timer(0, 1 sec) : !rflow.timer
+    %tick      = rflow.timer @tick (0, 1 sec) : !rflow.timer
     %msg_count = rflow.state @msg_count : i32 = 0
 
     rflow.reaction @on_input

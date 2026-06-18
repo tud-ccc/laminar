@@ -1,7 +1,8 @@
 
 #include "rflow-mlir/Target/ReactorUC/elements/deployment.hpp"
+
+#include "rflow-mlir/Target/ReactorUC/element_interface.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/federate.hpp"
-#include "rflow-mlir/Target/ReactorUC/elements/reactor.hpp"
 
 #include "llvm/Support/Debug.h"
 #include "llvm/Support/raw_ostream.h"
@@ -11,7 +12,6 @@
 auto CodeGenDeployment::generate() -> mlir::LogicalResult {
   std::string contents;
   llvm::raw_string_ostream stream(contents);
-
   auto base_path = base_path_;
   base_path.append(deployment_name_);
 

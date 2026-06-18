@@ -14,6 +14,8 @@ project(rflow-mlir
     LANGUAGES   C CXX
 )
 
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 # Set global language standard to C++20.
 set(CMAKE_CXX_STANDARD 20 CACHE STRING "C++ standard to conform to")
 

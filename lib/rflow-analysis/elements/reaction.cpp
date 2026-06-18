@@ -48,6 +48,38 @@ unsigned countStartupEffects(mlir::Value startupVal, ReactorOp reactor) {
   return count;
 }
 
+unsigned countTimerEffects(mlir::Value timerVal, ReactorOp reactor) {
+  unsigned count = 0;
+  for (auto& op : reactor.getBody().front()) {
+    auto reaction = dyn_cast<ReactionOp>(&op);
+    if (!reaction)
+      continue;
+    for (auto operand : reaction.getSources()) {
+      if (operand == timerVal) {
+        count++;
+        break;
+      }
+    }
+  }
+  return count;
+}
+
+unsigned countTimerObservers(mlir::Value timerVal, ReactorOp reactor) {
+  unsigned count = 0;
+  for (auto& op : reactor.getBody().front()) {
+    auto reaction = dyn_cast<ReactionOp>(&op);
+    if (!reaction)
+      continue;
+    for (auto operand : reaction.getObserves()) {
+      if (operand == timerVal) {
+        count++;
+        break;
+      }
+    }
+  }
+  return count;
+}
+
 } // namespace analysis
 } // namespace rflow
 } // namespace mlir

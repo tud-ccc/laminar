@@ -58,10 +58,10 @@ auto CodeGenEntryPoint::generate_cmakelists() -> mlir::LogicalResult {
   cmakelists_file << "        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}\n";
   cmakelists_file << "        OPTIONAL\n";
   cmakelists_file << ")\n";
-  cmakelists_file << "add_compile_definitions(\"LF_LOG_LEVEL_ALL=LF_LOG_LEVEL_INFO\")\n";
+  cmakelists_file << "add_compile_definitions(\"LF_LOG_LEVEL_ALL=LF_LOG_LEVEL_DEBUG\")\n";
   cmakelists_file << "add_compile_definitions(${LFC_GEN_COMPILE_DEFS})\n";
   cmakelists_file << "add_subdirectory(${RUNTIME_PATH})\n";
-  cmakelists_file << "target_link_libraries(${LF_MAIN_TARGET} PRIVATE reactor-uc )\n";
+  cmakelists_file << "target_link_libraries(${LF_MAIN_TARGET} PRIVATE reactor-uc)\n";
   cmakelists_file << "target_include_directories(${LF_MAIN_TARGET} PRIVATE ${SOURCE_FOLDER})\n";
   cmakelists_file << "target_include_directories(${LF_MAIN_TARGET} PRIVATE ${LFC_GEN_INCLUDE_DIRS})\n";
 
