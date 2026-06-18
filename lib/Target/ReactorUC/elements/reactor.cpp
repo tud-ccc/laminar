@@ -5,6 +5,7 @@
 #include "rflow-mlir/Target/ReactorUC/elements/reactor.hpp"
 
 #include "rflow-mlir/Target/ReactorUC/elements/action.hpp"
+#include "rflow-mlir/Target/ReactorUC/elements/timer.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/connect.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/input.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/instance.hpp"
@@ -14,6 +15,7 @@
 #include "rflow-mlir/Target/ReactorUC/elements/startup.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/state.hpp"
 
+#include "mlir/IR/SymbolTable.h"
 #include "llvm/ADT/TypeSwitch.h"
 #include "llvm/Support/Debug.h"
 #include "llvm/Support/FileSystem.h"
@@ -23,9 +25,16 @@
 #define DEBUG_TYPE "rflow-codegen"
 
 auto CodeGenReactor::analyze() -> mlir::LogicalResult {
+  // Ports are block arguments, not ops — collect them directly from the reactor.
+  auto inPorts = reactor_op_.getInputPorts();
+  inputs_ = std::vector<mlir::rflow::ReactorOp::PortInfo>(inPorts.begin(), inPorts.end());
+  auto outPorts = reactor_op_.getOutputPorts();
+  outputs_ = std::vector<mlir::rflow::ReactorOp::PortInfo>(outPorts.begin(), outPorts.end());
+
   for (auto& operation : reactor_op_.getOps()) {
     llvm::TypeSwitch<mlir::Operation*>(&operation)
         .Case<mlir::rflow::ActionOp>([&](mlir::rflow::ActionOp action_op) { actions_.push_back(action_op); })
+        .Case<mlir::rflow::TimerOp>([&](mlir::rflow::TimerOp timer_op) { timers_.push_back(timer_op); })
         .Case<mlir::rflow::ReactionOp>([&](mlir::rflow::ReactionOp reaction_op) { reactions_.push_back(reaction_op); })
         .Case<mlir::rflow::StateOp>([&](mlir::rflow::StateOp state_op) { states_.push_back(state_op); })
         .Case<mlir::rflow::StartupOp>([&](mlir::rflow::StartupOp startup_op) { startups_.push_back(startup_op); })
@@ -63,7 +72,28 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> mlir::Logical
     RETURN_IF_FAILED(instance_code_gen.generate_struct(components_structs_os));
 
     reactor_struct_os << "    ";
-    RETURN_IF_FAILED(instance_code_gen.generate_initialization(reactor_struct_os));
+    RETURN_IF_FAILED(instance_code_gen.generate_instantiation(reactor_struct_os));
+
+    // Emit port bookkeeping macros required by LF_DEFINE_CHILD_OUTPUT_ARGS / LF_DEFINE_CHILD_INPUT_ARGS
+    {
+      mlir::SymbolTable symbol_table(rflow_context_->get_module_op());
+      auto* resolved = symbol_table.lookup(instance.getReactorTypeAttr().getValue());
+      if (auto child_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolved)) {
+        auto inst_name = instance.getSymName().str();
+        auto& parent_block = reactor_op_.getBody().front();
+        auto out_ports = child_op.getOutputPorts();
+        for (unsigned i = 0; i < out_ports.size(); ++i) {
+          auto pname = out_ports[i].name.str();
+          unsigned nc = mlir::rflow::analysis::countInstanceOutputConnections(inst_name, i, parent_block);
+          reactor_struct_os << llvm::formatv("    LF_CHILD_OUTPUT_CONNECTIONS({0}, {1}, 1, 1, {2});\n", inst_name, pname, nc);
+          reactor_struct_os << llvm::formatv("    LF_CHILD_OUTPUT_EFFECTS({0}, {1}, 1, 1, 0);\n", inst_name, pname);
+          reactor_struct_os << llvm::formatv("    LF_CHILD_OUTPUT_OBSERVERS({0}, {1}, 1, 1, 0);\n", inst_name, pname);
+        }
+        for (auto& in_port : child_op.getInputPorts()) {
+          reactor_struct_os << llvm::formatv("    LF_CHILD_INPUT_SOURCES({0}, {1}, 1, 1, 0);\n", inst_name, in_port.name.str());
+        }
+      }
+    }
 
     num_children++;
   }
@@ -74,6 +104,16 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> mlir::Logical
 
     reactor_struct_os << "    ";
     RETURN_IF_FAILED(startup_code_gen.generate_instantiation(reactor_struct_os));
+
+    num_triggers++;
+  }
+
+  for (auto timer_op : timers_) {
+    auto timer_code_gen = CodeGenTimer(timer_op, rflow_context_);
+    RETURN_IF_FAILED(timer_code_gen.generate_struct(components_structs_os));
+
+    reactor_struct_os << "    ";
+    RETURN_IF_FAILED(timer_code_gen.generate_instantiation(reactor_struct_os));
 
     num_triggers++;
   }
@@ -156,6 +196,21 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> mlir::Logical
   return mlir::success();
 }
 
+auto CodeGenReactor::generate_constructor_signature(llvm::raw_ostream& stream) -> mlir::LogicalResult {
+  if (outputs_.empty() && inputs_.empty()) {
+    stream << llvm::formatv("LF_REACTOR_CTOR_SIGNATURE(Reactor_{0})", reactor_name_) << " {\n";
+  } else {
+    stream << llvm::formatv("LF_REACTOR_CTOR_SIGNATURE_WITH_PARAMETERS(Reactor_{0}", reactor_name_);
+    for (auto& out : outputs_)
+      stream << llvm::formatv(", OutputExternalCtorArgs *_{0}_external", out.name.str());
+    for (auto& in : inputs_)
+      stream << llvm::formatv(", InputExternalCtorArgs *_{0}_external", in.name.str());
+    stream << ") {\n";
+  }
+
+  return mlir::success();
+}
+
 auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult {
 
   std::string component_constructors, reactor_constructor;
@@ -164,10 +219,7 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> mlir::Lo
   llvm::raw_string_ostream component_constructors_os(component_constructors);
   llvm::raw_string_ostream reactor_constructor_os(reactor_constructor);
 
-  reactor_constructor_os << llvm::formatv("LF_REACTOR_CTOR_SIGNATURE_WITH_PARAMETERS(Reactor_{0} , "
-                                          "OutputExternalCtorArgs *_out_external)",
-                                          reactor_name_)
-                         << " {\n";
+  RETURN_IF_FAILED(generate_constructor_signature(reactor_constructor_os));
   reactor_constructor_os << "    LF_REACTOR_CTOR_PREAMBLE();\n";
   reactor_constructor_os << llvm::formatv("    LF_REACTOR_CTOR(Reactor_{});\n", reactor_name_);
 
@@ -185,6 +237,14 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> mlir::Lo
 
     reactor_constructor_os << "    ";
     RETURN_IF_FAILED(startup_code_gen.generate_initialization(reactor_constructor_os));
+  }
+
+  for (auto timer_op : timers_) {
+    auto timer_code_gen = CodeGenTimer(timer_op, rflow_context_);
+    RETURN_IF_FAILED(timer_code_gen.generate_constructor(component_constructors_os));
+
+    reactor_constructor_os << "    ";
+    RETURN_IF_FAILED(timer_code_gen.generate_initialization(reactor_constructor_os));
   }
 
   for (auto action_op : actions_) {
@@ -216,7 +276,7 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> mlir::Lo
     RETURN_IF_FAILED(reaction_code_gen.generate_constructor(component_constructors_os));
 
     reactor_constructor_os << "    ";
-    RETURN_IF_FAILED(reaction_code_gen.generate_instantiation(reactor_constructor_os));
+    RETURN_IF_FAILED(reaction_code_gen.generate_initialization(reactor_constructor_os));
   }
 
   for (auto state_op : states_) {
@@ -270,9 +330,16 @@ auto CodeGenReactor::generate_initialization(llvm::raw_ostream& stream) -> mlir:
 }
 
 auto CodeGenReactor::generate_constructor_declaration(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-  stream << llvm::formatv("LF_REACTOR_CTOR_SIGNATURE_WITH_PARAMETERS(Reactor_{0}, "
-                          "OutputExternalCtorArgs *_out_external );\n",
-                          reactor_name_);
+  if (outputs_.empty() && inputs_.empty()) {
+    stream << llvm::formatv("LF_REACTOR_CTOR_SIGNATURE(Reactor_{0});\n", reactor_name_);
+  } else {
+    stream << llvm::formatv("LF_REACTOR_CTOR_SIGNATURE_WITH_PARAMETERS(Reactor_{0}", reactor_name_);
+    for (auto& out : outputs_)
+      stream << llvm::formatv(", OutputExternalCtorArgs *_{0}_external", out.name.str());
+    for (auto& in : inputs_)
+      stream << llvm::formatv(", InputExternalCtorArgs *_{0}_external", in.name.str());
+    stream << ");\n";
+  }
   return mlir::success();
 }
 

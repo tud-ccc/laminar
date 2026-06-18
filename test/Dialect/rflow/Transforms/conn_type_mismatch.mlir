@@ -4,7 +4,7 @@
 // Type checking is not enforced at the dialect level currently.
 
 rflow.reactor @IntProducer outputs(%out: !rflow.output<i32>) {
-    %t   = rflow.timer(0, 1 sec) : !rflow.timer
+    %t   = rflow.timer @t (0, 1 sec) : !rflow.timer
     rflow.reaction @send
         triggers(%t: !rflow.timer)
         observes()

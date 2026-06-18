@@ -6,8 +6,6 @@
 
 #include "llvm/Support/FormatVariadic.h"
 
-#include <iostream>
-
 auto CodeGenAction::get_max_pending_events() const -> std::size_t {
   if (action_op_->hasAttr("max_pending_events")) {
     return action_op_->getAttrOfType<mlir::IntegerAttr>("max_pending_events").getInt();
@@ -43,7 +41,6 @@ auto CodeGenAction::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalR
 }
 
 auto CodeGenAction::generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-
   stream << llvm::formatv("LF_DEFINE_ACTION_CTOR({0}, {1}, LogicalAction, ACTION_POLICY_DEFER, "
                           "{2}, {3}, {4}, {5}, {6});\n",
                           reactor_name_, action_name_, effect_size_, sources_size_, observers_size_,

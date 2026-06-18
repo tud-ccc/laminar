@@ -35,6 +35,12 @@ unsigned countEffects(ReactionOp reaction);
 ///        value (the value appears in a reaction's `triggers` group).
 unsigned countStartupEffects(mlir::Value startupVal, ReactorOp reactor);
 
+/// @brief Count how many reactions are triggered by a given timer value.
+unsigned countTimerEffects(mlir::Value timerVal, ReactorOp reactor);
+
+/// @brief Count how many reactions observe (but are not triggered by) a timer.
+unsigned countTimerObservers(mlir::Value timerVal, ReactorOp reactor);
+
 } // namespace analysis
 } // namespace rflow
 } // namespace mlir

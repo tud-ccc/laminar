@@ -327,7 +327,8 @@ def RFlow_ShutdownOp : RFlow_Op<"shutdown", [
 //===----------------------------------------------------------------------===//
 
 def RFlow_TimerOp : RFlow_Op<"timer", [
-    HasParent<"ReactorOp">
+    HasParent<"ReactorOp">,
+    Symbol
 ]> {
     let summary = "A periodic timer trigger";
 
@@ -338,11 +339,12 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 
         Syntax:
 ```mlir
-        %t = rflow.timer(0, 1 sec) : !rflow.timer
+        %t = rflow.timer @t (0, 1 sec) : !rflow.timer
 ```
     }];
 
     let arguments = (ins
+        SymbolNameAttr:$sym_name,
         I64Attr:$offset,
         I64Attr:$period,
         RFlow_TimeUnitAttr:$offset_unit,

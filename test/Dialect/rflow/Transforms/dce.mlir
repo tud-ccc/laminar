@@ -2,7 +2,7 @@
 
 // This reactor is never instantiated and has ports -> should be REMOVED
 rflow.reactor @Unused inputs(%in: !rflow.input<i32>) outputs(%out: !rflow.output<i32>) {
-    %t   = rflow.timer(0, 1 sec) : !rflow.timer
+    %t   = rflow.timer @t (0, 1 sec) : !rflow.timer
     rflow.reaction @noop
         triggers(%t: !rflow.timer, %in: !rflow.input<i32>)
         observes()

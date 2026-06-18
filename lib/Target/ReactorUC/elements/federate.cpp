@@ -82,7 +82,7 @@ auto CodeGenFederate::generate_lf_start_c() -> mlir::LogicalResult {
   lf_start_file << llvm::formatv("  DynamicScheduler_ctor(&_scheduler, _lf_environment, &Main_EventQueue.super, "
                                  "&Main_SystemEventQueue.super, &Main_ReactionQueue.super, MSEC(100), false);\n");
   lf_start_file << llvm::formatv("  Environment_ctor(&lf_environment, (Reactor *)&main_reactor, scheduler, false);\n");
-  lf_start_file << llvm::formatv("  Reactor_{}_ctor(&main_reactor, NULL, _lf_environment, NULL);\n",
+  lf_start_file << llvm::formatv("  Reactor_{}_ctor(&main_reactor, NULL, _lf_environment);\n",
                                  reactor_op_.getSymName());
   lf_start_file << "  _lf_environment->assemble(_lf_environment);\n";
   lf_start_file << "  _lf_environment->start(_lf_environment);\n";

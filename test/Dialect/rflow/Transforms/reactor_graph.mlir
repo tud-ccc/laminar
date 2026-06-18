@@ -3,7 +3,7 @@
 // Test for ReactorGraphPass - prints reactor instance topology
 
 rflow.reactor @Sender outputs(%out: !rflow.output<i32>) {
-    %t   = rflow.timer(0, 1 sec) : !rflow.timer
+    %t   = rflow.timer @t (0, 1 sec) : !rflow.timer
     rflow.reaction @send
         triggers(%t: !rflow.timer)
         observes()
