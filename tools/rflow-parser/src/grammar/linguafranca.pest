@@ -1,0 +1,419 @@
+/**
+ * Grammar for Lingua Franca.
+ * A note of caution: extending this grammar with productions that introduce
+ * new terminals (i.e., anything written between quotes), will require those
+ * terminals to also be added to the Token production at the bottom of this
+ * file. Failing to do so will cause a parse error whenever a terminal not
+ * listed in the Token production is featured in a segment of target-language
+ * code (e.g., a reaction body).
+ * @author{Marten Lohstroh <marten@berkeley.edu>}
+ * @author{Edward A. Lee <eal@berkeley.edu>}
+ */
+
+
+/**
+ * Top-level AST node.
+ */
+model = {
+    SOI
+    ~ target_decl
+    ~ import_decl*
+    ~ preamble*
+    ~ reactor+
+    ~ EOI
+}
+
+/////////// Top level elements
+
+/**
+ * Import declaration.
+ */
+import_decl = {
+    "import"
+    ~ imported_reactor ~ ("," ~ imported_reactor)*
+    ~ "from"
+    ~ import_decl_path
+    ~ ";"?
+}
+
+import_decl_path = { (string_lit | "<" ~ path ~ ">") }
+imported_reactor = { identifier ~ ("as" ~ identifier)? }
+
+
+/**
+ * Declaration of a reactor class.
+ */
+reactor = {
+    attribute*
+    ~ reactor_modifier*
+    ~ "reactor"
+    ~ identifier?
+    ~ type_parms?
+    ~ reactor_params?
+    ~ "{"
+    ~ reactor_body_item*
+    ~ "}"
+}
+
+// 'federated'/'main'
+//reactor_modifier = { "federated" | "main" }
+reactor_modifier = { "deployment" }
+
+type_parms = { "<" ~ type_parm ~ ("," ~ type_parm)* ~ ">" }
+type_parm  = { code | type_expr }
+type_expr  = { identifier+ }
+
+reactor_params = { "(" ~ (parameter ~ ("," ~ parameter)*)? ~ ")" }
+
+reactor_body_item = {
+    preamble
+  | reaction
+  | state_var
+  | method
+  | input_port
+  | output_port
+  | timer
+  | action
+  | reaction
+  | instantiation
+  | connection
+}
+/**
+ * Specification of the target language. Target properties can be specified in
+ * YAML format to pass on configuration details to the runtime environment.
+ */
+target_decl = { "target" ~ identifier ~ ";"? }
+
+/////////// Statements
+
+/**
+ * Declaration of a state variable. Types are optional, but may be required
+ * during validation (depending on the target language). Initialization is also
+ * optional. A state variable can be initialized by assigning a `Expression` or list
+ * of these. Note that a `Expression` may also be a reference to a parameter.
+ * The following checks must be carried out during validation:
+ *  - if the list of initialization expressions has more than one element in it, a
+ *  type must be specified;
+ *  - if the `time` type is specified, there can only be a single initialization
+ *  element, which has to denote a time or a reference to a parameter that
+ *  denotes a time; and
+ *  - if the `time` type is specified, either a proper time interval and unit
+ *  must be given, or a literal or code that denotes zero.
+ */
+state_var = {
+    attribute*
+    ~ state_var_reset?
+    ~ "state"
+    ~ identifier
+    ~ (":" ~ type_ref)?
+    ~ initializer?
+    ~ ";"?
+}
+
+state_var_reset = { "reset" }
+
+// An initializer expression. Used for state vars, parameters and parameter assignments.
+initializer = {
+    ("=" ~ expression)
+}
+
+method = {
+    method_const?
+    ~ "method"
+    ~ identifier
+    ~ "(" ~ (method_argument ~ ("," ~ method_argument)*)? ~ ")"
+    ~ (":" ~ type_ref)?
+    ~ code
+    ~ ";"?
+}
+method_const = { "const" }
+method_argument = { identifier ~ (":" ~ type_ref)? }
+
+input_port = {
+    attribute*
+    ~ input_port_mutable?
+    ~ "input"
+    ~ width_spec?
+    ~ identifier
+    ~ (":" ~ type_ref)?
+    ~ ";"?
+}
+
+input_port_mutable = { "mutable" }
+
+output_port = {
+    attribute*
+    ~ "output"
+    ~ width_spec?
+    ~ identifier
+    ~ (":" ~ type_ref)?
+    ~ ";"?
+}
+// Timing specification for a timer: (offset, period)
+// Can be empty, which means (0,0) = (NOW, ONCE).
+// E.g. (0) or (NOW) or (NOW, ONCE) or (100, 1000)
+// The latter means fire with period 1000, offset 100.
+timer = {
+    attribute*
+    ~ "timer"
+    ~ identifier
+    ~ ("(" ~ expression ~ "," ~ expression ~ ")")?
+    ~ ";"?
+}
+
+
+// Action that has either a physical or logical origin.
+//
+// If the origin is logical, the minDelay is a minimum logical delay
+// after the logical time at which schedule() is called that the
+// action will occur. If the origin is physical, then the
+// minDelay is a minimum logical delay after the physical time
+// at which schedule() is called that the action will occur.
+//
+// For all actions, minSpacing is the minimum difference between
+// the tags of two subsequently scheduled events.
+action = {
+    attribute*
+    ~ action_origin?
+    ~ "action"
+    ~ identifier
+    ~ ("(" ~ expression ~ ("," ~ expression ~ ("," ~ string_lit)?)? ~ ")")?
+    ~ (":" ~ type_ref)?
+    ~ ";"?
+}
+
+reaction = {
+    attribute*
+    ~ ("reaction" | "mutation")
+    ~ identifier?
+    ~ "(" ~ (trigger_ref ~ ("," ~ trigger_ref)*)? ~ ")"
+    ~ ("=>" ~ var_ref ~ ("," ~ var_ref)*)?
+    ~ ("->" ~ var_ref ~ ("," ~ var_ref)*)?
+    ~ code?
+    ~ tardy?
+    ~ deadline?
+    ~ ";"?
+}
+
+trigger_ref = { builtin_trigger_ref | var_ref }
+
+builtin_trigger_ref = { builtin_trigger }
+
+deadline = { "deadline" ~ "(" ~ expression ~ ")" ~ code }
+
+tardy = { "tardy" ~ code }
+
+preamble = { visibility? ~ "preamble" ~ code }
+
+instantiation = {
+    attribute*
+    ~ identifier
+    ~ "="
+    ~ "new"
+    ~ width_spec?
+    ~ identifier                                 // reactor class reference
+    ~ ("<" ~ type_ref ~ ("," ~ type_ref)* ~ ">")?
+    ~ "("
+    ~ (assignment ~ ("," ~ assignment)*)?
+    ~ ")"
+    ~ ";"?
+}
+
+connection = {
+    attribute*
+    ~ connection_lhs
+    ~ ("->" | physical_port)
+    ~ var_ref ~ ("," ~ var_ref)*
+    ~ ("after" ~ expression)?
+    ~ ";"?
+}
+physical_port = { "~>"}
+
+connection_lhs = {
+    ("(" ~ var_ref ~ ("," ~ var_ref)* ~ ")" ~ connection_lhs_plus?)
+  | (var_ref ~ ("," ~ var_ref)*)
+}
+
+connection_lhs_plus = { "+" }
+
+/////////// Attributes
+attribute = { "@" ~ identifier ~ ("(" ~ (attr_parm ~ ("," ~ attr_parm)* ~ ","?)? ~ ")")? }
+
+attr_parm = { (identifier ~ "=")? ~ attr_parm_val }
+attr_parm_val = { (identifier ~ "=")? ~ (time_val | literal ) }
+
+/////////// For target parameters
+//TODO: Currently Not used. So not considered for now. To be checked if needed later.
+
+///////// Pieces
+var_ref = {
+    interleaved_var_ref
+  | dotted_var_ref
+  | simple_var_ref
+}
+
+simple_var_ref     = { identifier ~ ("as" ~ identifier)? }
+dotted_var_ref     = { identifier ~ "." ~ identifier ~ ("as" ~ identifier)? } // resolving identifiers in semantic pass, refer below for identifiers expansion
+interleaved_var_ref = {
+    "interleaved" ~ "("
+    ~ ( (identifier ~ "." ~ identifier) | identifier)
+    ~ ")"
+    ~ ("as" ~ identifier)?
+} // resolving identifiers in semantic pass, refer below for identifiers expansion
+
+//VarRef:
+//    (variable=[Variable] | container=[Instantiation] '.' variable=[Variable]
+//    | interleaved?='interleaved' '(' (variable=[Variable] | container=[Instantiation] '.' variable=[Variable]) ')') ('as' (alias=ID))?
+
+
+assignment = { identifier ~ initializer } // Parameter identifier resolved in semantic Pass
+/**
+ * Parameter declaration with optional type and mandatory initialization.
+ */
+parameter = {
+    attribute*
+    ~ identifier
+    ~ (":" ~ type_ref)?
+    ~ initializer?
+}
+
+expression = {
+    code_expr
+  | time_val
+  | parameter_reference
+  | literal_expr
+}
+
+literal_expr        = { literal }
+code_expr           = { code }
+
+parameter_reference = { identifier }   // resolved in semantic pass
+
+time_val = { forever | never | time_val_variable }
+time_val_variable = { integer ~ time_unit }
+// time_unit is any identifier; validation happens in a semantic pass
+
+port = { input_port | output_port }
+
+type_ref = {
+    time_type
+  | generic_type
+  | code
+}
+
+// The keyword 'time' used as a type
+time_type = { "time" }
+
+generic_type = {
+    dotted_name
+    ~ ("<" ~ type_ref ~ ("," ~ type_ref)* ~ ">")?
+    ~ "*"*
+    ~ c_style_array_spec?
+}
+c_style_array_spec = { "[" ~ ("]" | (integer ~ "]")) }
+
+width_spec = { "[" ~ ("]" | (width_term ~ ("+" ~ width_term)*)) ~ "]" }
+
+width_term = {
+    ("widthof(" ~ var_ref ~ ")")
+  | code
+  | integer
+  | identifier    // parameter reference; resolved in semantic pass
+}
+
+dotted_name = { identifier ~ (("." | "::") ~ identifier)* }
+
+forever   = { "forever" }
+
+never     = { "never" }
+
+literal = { string_lit | char_lit | signed_float | signed_int | boolean }
+/////////// Elementary components
+
+/////////// Lexical grammar
+//// Terminals must be mutually exclusive. They are used by the lexer before parsing.
+
+//// Note that the rest of the grammar implicitly defines
+//// keywords for every string literal, eg 'reaction'.
+WHITESPACE = _{ " " | "\t" | "\r" | "\n" }
+
+COMMENT = _{
+    block_comment
+  | line_comment
+}
+
+line_comment    = _{ ("//" | "#") ~ (!"\n" ~ ANY)* ~ ("\r\n" | "\n" | EOI) }
+block_comment   = _{ "/*" ~ (!"*/" ~ ANY)* ~ "*/" }
+
+boolean   = { TRUE | FALSE }
+TRUE      = { "true" | "True" }
+FALSE     = { "false" | "False" }
+
+identifier = @{ (ASCII_ALPHA | "_") ~ (ASCII_ALPHANUMERIC | "_")* }
+
+integer          = @{ ASCII_DIGIT+ }
+neg_int          = @{ "-" ~ ASCII_DIGIT+ }
+float_exp_suffix = @{ ASCII_DIGIT+ ~ ("e" | "E") ~ ("+" | "-")? ~ ASCII_DIGIT+ }
+
+
+string_lit = @{
+    "\"\"\"" ~ (!"\"\"\"" ~ ANY)* ~ "\"\"\""
+  | "\"" ~ (("\\" ~ ANY) | (!("\"" | "\t" | "\r" | "\n") ~ ANY))* ~ "\""
+}
+
+// Character literal: single character between single quotes
+char_lit = @{
+    "'" ~ ((&"\\" ~ ANY) | (!("'" | "\t" | "\r" | "\n") ~ ANY)) ~ "'"
+}
+
+kebab      = { (identifier | "physical") ~ ("-" ~ identifier)* }
+
+ipv4_addr  = { integer ~ "." ~ integer ~ "." ~ integer ~ "." ~ integer }
+
+// NOTE: This rule is too permissive by design.
+// Further checking is done during validation.
+// IPV6 with truncation.
+ipv6_addr = {
+    "::"
+  | ("::" ~ (ipv6_seg ~ ":")* ~ ipv6_seg)
+  | ((ipv6_seg ~ (":" | "::"))+  ~ ipv6_seg?)
+  // Link-local with zone index  fe80::7:8%eth0
+  | (identifier ~ "::" ~ ipv6_seg ~ (":" ~ ipv6_seg)* ~ "%" ~ (integer | identifier)+)
+  // IPv4-mapped / translated
+  | ("::" ~ ipv4_addr)
+  | ("::" ~ identifier ~ ":" ~ (integer ~ ":")? ~ ipv4_addr)
+  // IPv4-Embedded
+  | (((ipv6_seg ~ (":" ~ ipv6_seg)* ~ "::") | (ipv6_seg ~ (":" ~ ipv6_seg)*) ~ ":") ~ ipv4_addr)
+}
+
+ipv6_seg = { (integer | (integer? ~ identifier)) }
+
+
+signed_int   = @{ neg_int | integer }
+signed_float = @{ (signed_int | "-")? ~ "." ~ (float_exp_suffix | integer) }
+
+// FIXME: What if the code needs to contain '=}'?
+// Just escaping with \ is not a good idea because then every \ has to be escaped \\.
+// Perhaps the string EQUALS_BRACE could become '=}'?
+code = { "{=" ~ body ~ "=}" }
+body = @{ (!("=}") ~ ANY)* }
+
+fs_name = @{ ( identifier | "." | "_" | "-")+ }
+
+// Absolute or relative directory path in Windows, Linux, or MacOS.
+path = {
+    (fs_name ~ ":\\")? ~ ("\\" | "/")? ~ fs_name ~ (("\\" | "/") ~ fs_name)*
+}
+
+action_origin = { "logical" | "physical" }
+/////////// Enums
+
+visibility = { "private" | "public" }
+
+builtin_trigger     = { "startup" | "shutdown" | "reset" }
+
+// Note: time units are not keywords, otherwise it would reserve
+// a lot of useful identifiers (like 's' or 'd').
+// The validator ensures the unit is valid.
+time_unit = { identifier }
+
