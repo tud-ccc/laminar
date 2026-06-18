@@ -36,7 +36,6 @@ public:
     input_name_ = port.name.str();
     effect_size_ = mlir::rflow::analysis::countInputEffects(port.arg, parent_reactor);
     observers_size_ = mlir::rflow::analysis::countInputObservers(port.arg, parent_reactor);
-    // Extract the element type `T` from `!rflow.input<T>`.
     auto inputTy = mlir::cast<mlir::rflow::InputType>(port.type);
     data_type_ = to_c_type(inputTy.getElementType());
     num_conns_out_ = mlir::rflow::analysis::countInputConnectionsOut(port.arg, parent_reactor);
