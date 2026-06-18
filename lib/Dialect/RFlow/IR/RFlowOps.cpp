@@ -937,15 +937,15 @@ ParseResult ReactionOp::parse(OpAsmParser& parser, OperationState& result) {
     return parser.parseRParen();
   };
 
-  if (parseGroup("sources", sourceOps, sourceTypes))
+  if (parseGroup("sources", triggerOps, triggerTypes))
     return failure();
   if (parseGroup("observes", observeOps, observeTypes))
     return failure();
-  if (parseGroup("effects", effectOps, effectTypes))
+  if (parseGroup("effects", sourceOps, sourceTypes))
     return failure();
 
   // sources -> observes -> effects
-  if (parser.resolveOperands(sourceOps, sourceTypes, parser.getCurrentLocation(), result.operands))
+  if (parser.resolveOperands(triggerOps, triggerTypes, parser.getCurrentLocation(), result.operands))
     return failure();
   if (parser.resolveOperands(observeOps, observeTypes, parser.getCurrentLocation(), result.operands))
     return failure();

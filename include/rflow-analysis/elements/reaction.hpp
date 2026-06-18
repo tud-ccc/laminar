@@ -35,6 +35,13 @@ unsigned countTimerEffects(mlir::Value timerVal, ReactorOp reactor);
 /// @brief Count how many reactions observe (but are not triggered by) a timer.
 unsigned countTimerObservers(mlir::Value timerVal, ReactorOp reactor);
 
+/// @brief Count how many reactions are declared before the given reaction
+///        inside its parent reactor. This is the reaction's priority index.
+/// @param reaction The reaction to compute the index for.
+/// @param reactor The enclosing reactor to search within.
+/// @return Zero-based index of the reaction among its siblings.
+unsigned countPrecedingReactions(ReactionOp reaction, ReactorOp reactor);
+
 } // namespace analysis
 } // namespace rflow
 } // namespace mlir

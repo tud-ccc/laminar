@@ -12,10 +12,6 @@
 #include <string>
 
 auto CodeGenReaction::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-
-  // auto status = this->convert_to_c(reaction_op_.getRegion(),
-  // reaction_op_.getContext(), stream); assert(status == SUCCESS);
-
   stream << llvm::formatv("LF_DEFINE_REACTION_STRUCT(Reactor_{0}, {1}, {2});\n", reactor_name_, reaction_name_,
                           effect_size_);
   return mlir::success();
@@ -42,7 +38,7 @@ auto CodeGenReaction::generate_constructor(llvm::raw_ostream& stream) -> mlir::L
       break;
     }
   };
-  for (auto effect : sources_) {
+  for (auto effect : effects_) {
     generate_scope_string(effect);
   }
   for (auto effect : effects_) {
@@ -54,7 +50,8 @@ auto CodeGenReaction::generate_constructor(llvm::raw_ostream& stream) -> mlir::L
 
   stream << "    // Start of the user code\n}\n";
 
-  stream << llvm::formatv("LF_DEFINE_REACTION_CTOR(Reactor_{0}, {1}, 0, NULL, NULL);\n", reactor_name_, reaction_name_);
+  stream << llvm::formatv("LF_DEFINE_REACTION_CTOR(Reactor_{0}, {1}, {2}, NULL, NULL);\n", reactor_name_,
+                          reaction_name_, priority_);
   return mlir::success();
 }
 
@@ -70,8 +67,8 @@ auto CodeGenReaction::generate_initialization(llvm::raw_ostream& stream) -> mlir
 }
 
 auto CodeGenReaction::generate_dependencies(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-
-  for (auto input : sources_) {
+  // sources_: what triggers this reaction — register reaction as an effect of each trigger
+  for (auto& input : sources_) {
     switch (input.type) {
     case PORT:
       stream << llvm::formatv("    LF_PORT_REGISTER_EFFECT(self->{0}, self->{1}, 1);\n", input.name, reaction_name_);
@@ -83,12 +80,13 @@ auto CodeGenReaction::generate_dependencies(llvm::raw_ostream& stream) -> mlir::
       stream << llvm::formatv("    LF_TIMER_REGISTER_EFFECT(self->{0}, self->{1});\n", input.name, reaction_name_);
       break;
     case STARTUP:
-      stream << llvm::formatv("    LF_STARTUP_REGISTER_EFFECT(self->{0}, self->{1});\n", input.name, reaction_name_);
+      stream << llvm::formatv("    LF_STARTUP_REGISTER_EFFECT(self->{0});\n", reaction_name_);
       break;
     }
   }
 
-  for (auto output : effects_) {
+  // effects_: what this reaction writes to — register reaction as a source of each output
+  for (auto& output : effects_) {
     switch (output.type) {
     case PORT:
       stream << llvm::formatv("    LF_PORT_REGISTER_SOURCE(self->{0}, self->{1}, 1);\n", output.name, reaction_name_);
@@ -96,9 +94,27 @@ auto CodeGenReaction::generate_dependencies(llvm::raw_ostream& stream) -> mlir::
     case ACTION:
       stream << llvm::formatv("    LF_ACTION_REGISTER_SOURCE(self->{0}, self->{1});\n", output.name, reaction_name_);
       break;
+    default:
+      break;
+    }
+  }
+
+  // observers_: what this reaction reads without being triggered — register as observer
+  for (auto& observer : observers_) {
+    switch (observer.type) {
+    case PORT:
+      stream << llvm::formatv("    LF_PORT_REGISTER_OBSERVER(self->{0}, self->{1}, 1);\n", observer.name,
+                              reaction_name_);
+      break;
+    case ACTION:
+      stream << llvm::formatv("    LF_ACTION_REGISTER_OBSERVER(self->{0}, self->{1});\n", observer.name,
+                              reaction_name_);
+      break;
     case TIMER:
+      stream << llvm::formatv("    LF_TIMER_REGISTER_OBSERVER(self->{0}, self->{1});\n", observer.name, reaction_name_);
       break;
     case STARTUP:
+      stream << llvm::formatv("    LF_STARTUP_REGISTER_OBSERVER(self->{0});\n", reaction_name_);
       break;
     }
   }

@@ -85,12 +85,14 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> mlir::Logical
         for (unsigned i = 0; i < out_ports.size(); ++i) {
           auto pname = out_ports[i].name.str();
           unsigned nc = mlir::rflow::analysis::countInstanceOutputConnections(inst_name, i, parent_block);
-          reactor_struct_os << llvm::formatv("    LF_CHILD_OUTPUT_CONNECTIONS({0}, {1}, 1, 1, {2});\n", inst_name, pname, nc);
+          reactor_struct_os << llvm::formatv("    LF_CHILD_OUTPUT_CONNECTIONS({0}, {1}, 1, 1, {2});\n", inst_name,
+                                             pname, nc);
           reactor_struct_os << llvm::formatv("    LF_CHILD_OUTPUT_EFFECTS({0}, {1}, 1, 1, 0);\n", inst_name, pname);
           reactor_struct_os << llvm::formatv("    LF_CHILD_OUTPUT_OBSERVERS({0}, {1}, 1, 1, 0);\n", inst_name, pname);
         }
         for (auto& in_port : child_op.getInputPorts()) {
-          reactor_struct_os << llvm::formatv("    LF_CHILD_INPUT_SOURCES({0}, {1}, 1, 1, 0);\n", inst_name, in_port.name.str());
+          reactor_struct_os << llvm::formatv("    LF_CHILD_INPUT_SOURCES({0}, {1}, 1, 1, 0);\n", inst_name,
+                                             in_port.name.str());
         }
       }
     }

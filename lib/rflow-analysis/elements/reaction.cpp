@@ -69,6 +69,17 @@ unsigned countTimerObservers(mlir::Value timerVal, ReactorOp reactor) {
   return count;
 }
 
+unsigned countPrecedingReactions(ReactionOp reaction, ReactorOp reactor) {
+  unsigned count = 0;
+  for (auto& op : reactor.getBody().front()) {
+    if (&op == reaction.getOperation())
+      break;
+    if (isa<ReactionOp>(&op))
+      count++;
+  }
+  return count;
+}
+
 } // namespace analysis
 } // namespace rflow
 } // namespace mlir

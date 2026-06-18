@@ -29,6 +29,7 @@ private:
   std::string reactor_name_;
   std::string reaction_name_;
   std::size_t effect_size_;
+  std::size_t priority_;
 
   std::vector<ReactionInput> sources_{};
   std::vector<ReactionInput> effects_{};
@@ -98,7 +99,6 @@ public:
     auto parent_reactor = reaction_op_.getParentOp<mlir::rflow::ReactorOp>();
     reactor_name_ = parent_reactor.getName().str();
     reaction_name_ = reaction_op_.getName().str();
-    effect_size_ = mlir::rflow::analysis::countEffects(reaction_op_);
 
     const auto sources = reaction_op_.getSources();
     for (auto source : sources) {
@@ -112,6 +112,9 @@ public:
     for (auto observer : observers) {
       observers_.push_back(extractReactionInput(observer));
     }
+
+    effect_size_ = effects_.size();
+    priority_ = mlir::rflow::analysis::countPrecedingReactions(reaction_op_, parent_reactor);
   };
 
   auto generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
