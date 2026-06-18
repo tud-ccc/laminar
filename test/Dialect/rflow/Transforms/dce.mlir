@@ -4,9 +4,9 @@
 rflow.reactor @Unused inputs(%in: !rflow.input<i32>) outputs(%out: !rflow.output<i32>) {
     %t   = rflow.timer @t (0, 1 sec) : !rflow.timer
     rflow.reaction @noop
-        triggers(%t: !rflow.timer, %in: !rflow.input<i32>)
+        sources(%t: !rflow.timer, %in: !rflow.input<i32>)
         observes()
-        sources(%out: !rflow.output<i32>) {
+        effects(%out: !rflow.output<i32>) {
         %v = rflow.load %in : !rflow.input<i32> -> i32
         rflow.store %out, %v : !rflow.output<i32>, i32
     }
@@ -14,15 +14,15 @@ rflow.reactor @Unused inputs(%in: !rflow.input<i32>) outputs(%out: !rflow.output
 
 // This reactor IS instantiated -> should be KEPT
 rflow.reactor @Sender outputs(%out: !rflow.output<i32>) {
-    %t       = rflow.timer(0, 1 sec) : !rflow.timer
+    %t       = rflow.timer @t (0, 1 sec) : !rflow.timer
     %counter = rflow.state @counter : i32 = 0
     %unused  = rflow.state @unused : i32 = 99
     %action  = rflow.action @action logical : !rflow.action
 
     rflow.reaction @send
-        triggers(%t: !rflow.timer)
+        sources(%t: !rflow.timer)
         observes()
-        sources(%out: !rflow.output<i32>) {
+        effects(%out: !rflow.output<i32>) {
         %v   = rflow.load %counter : i32 -> i32
         %c   = arith.constant 1 : i32
         %nxt = arith.addi %v, %c : i32

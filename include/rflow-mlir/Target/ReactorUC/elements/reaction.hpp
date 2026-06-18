@@ -30,15 +30,16 @@ private:
   std::string reaction_name_;
   std::size_t effect_size_;
 
-  std::vector<ReactionInput> triggers_{};
   std::vector<ReactionInput> sources_{};
+  std::vector<ReactionInput> effects_{};
   std::vector<ReactionInput> observers_{};
 
   ReactionInput extractReactionInput(mlir::Value value) {
     ReactionInput input;
 
     if (auto* defOp = value.getDefiningOp()) {
-      // Timer: carries sym_name just like ActionOp
+      // Timer: carries a sym_name attribute for generated C names, but is not
+      // an MLIR symbol.
       if (auto timerOp = llvm::dyn_cast<mlir::rflow::TimerOp>(defOp)) {
         input.name = timerOp.getSymName().str();
         input.type = TIMER;
@@ -105,7 +106,7 @@ public:
     }
     auto effects = reaction_op_.getEffects();
     for (auto effect : effects) {
-      triggers_.push_back(extractReactionInput(effect));
+      effects_.push_back(extractReactionInput(effect));
     }
     auto observers = reaction_op_.getObserves();
     for (auto observer : observers) {

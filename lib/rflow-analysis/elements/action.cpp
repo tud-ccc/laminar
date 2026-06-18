@@ -12,8 +12,8 @@ namespace rflow {
 namespace analysis {
 
 unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor) {
-  // An action's "effects" = reactions triggered BY this action.
-  // The action appears in a reaction's `triggers` group.
+  // An action's effects are reactions triggered by this action.
+  // The action appears in a reaction's `sources` group.
   unsigned count = 0;
   for (auto& op : reactor.getBody().front()) {
     auto reaction = dyn_cast<ReactionOp>(&op);
@@ -30,14 +30,16 @@ unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor) {
 }
 
 unsigned countActionSources(mlir::Value actionVal, ReactorOp reactor) {
-  // An action's "sources" = reactions that SCHEDULE this action.
-  // The action appears in a reaction's `sources` group.
+  // An action's sources are reactions that schedule this action.
+  // This is a component-level source relation, not the reaction's `sources`
+  // operand group.
+  // The action appears in a reaction's `effects` group.
   unsigned count = 0;
   for (auto& op : reactor.getBody().front()) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    for (auto operand : reaction.getSources()) {
+    for (auto operand : reaction.getEffects()) {
       if (operand == actionVal) {
         count++;
         break;

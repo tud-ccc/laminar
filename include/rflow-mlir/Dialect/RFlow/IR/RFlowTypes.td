@@ -58,15 +58,17 @@ def RFlow_InputType : RFlow_Type<"Input", []> {
     let description = [{
         Marks a reactor block argument as a typed input port. The element
         type T is the type of the value carried by the port. Reactions
-        receive the port as a block argument and unwrap it with `rflow.input`.
+        receive the port as a block argument and read it with `rflow.load`.
 
         Example:
 ```mlir
         rflow.reactor @Receiver(%in: !rflow.input<i32>) {
-            rflow.reaction @handle(%port: !rflow.input<i32>) {
-                %v = rflow.input %port : !rflow.input<i32> -> i32
-                rflow.yield
-            } {triggers = [@in]}
+            rflow.reaction @handle
+                sources(%in: !rflow.input<i32>)
+                observes()
+                effects() {
+                %v = rflow.load %in : !rflow.input<i32> -> i32
+            }
         }
 ```
     }];
@@ -90,17 +92,19 @@ def RFlow_OutputType : RFlow_Type<"Output", []> {
 
     let description = [{
         Marks a reactor block argument as a typed output port. The element
-        type T is the type of the value emitted on the port. After a reaction
-        produces a result, it is routed to the port with `rflow.output`.
+        type T is the type of the value emitted on the port. Reactions write
+        output ports with `rflow.store`.
 
         Example:
 ```mlir
         rflow.reactor @Sender() -> (%out: !rflow.output<i32>) {
-            %val = rflow.reaction @send() -> i32 {
+            rflow.reaction @send
+                sources()
+                observes()
+                effects(%out: !rflow.output<i32>) {
                 %c = arith.constant 42 : i32
-                rflow.yield %c : i32
-            } {triggers = [@t]}
-            rflow.output %val to %out : i32 -> !rflow.output<i32>
+                rflow.store %out, %c : !rflow.output<i32>, i32
+            }
         }
 ```
     }];
@@ -123,7 +127,7 @@ def RFlow_TimerType : RFlow_Type<"Timer", []> {
 
         Example:
 ```mlir
-        %t = rflow.timer(0, 1 sec) : !rflow.timer
+        %t = rflow.timer @t (0, 1 sec) : !rflow.timer
 ```
     }];
 }

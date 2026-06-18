@@ -20,15 +20,16 @@ namespace analysis {
 unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor);
 
 /// @brief Count how many reactions can schedule a given action.
-///        Sources are reactions that contain rflow.schedule ops for this
-///        action.
+///        Here, "sources" means source reactions for the action, not the
+///        reaction's `sources` operand group. These reactions declare the
+///        action in their `effects` group.
 /// @param actionVal The SSA value representing the action.
 /// @param reactor The enclosing reactor to search within.
 /// @return Number of reactions that schedule this action.
 unsigned countActionSources(mlir::Value actionVal, ReactorOp reactor);
 
 /// @brief Count how many reactions observe a given action value.
-///        Observers are reactions triggered by the action (same as effects).
+///        Observers read the action without being triggered by it.
 /// @param actionVal The SSA value representing the action.
 /// @param reactor The enclosing reactor to search within.
 /// @return Number of reactions that observe this action.

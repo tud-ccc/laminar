@@ -42,11 +42,14 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
         Example:
 ```mlir
         rflow.reactor @Sender() -> (%out: !rflow.output<i32>) {
-            rflow.trigger @t timer (0, 1 sec)
-            %val = rflow.reaction @send() -> i32 {
+            %t = rflow.timer @t (0, 1 sec) : !rflow.timer
+            rflow.reaction @send
+                sources(%t: !rflow.timer)
+                observes()
+                effects(%out: !rflow.output<i32>) {
                 %c = arith.constant 42 : i32
-            } {triggers = [@t]}
-            rflow.output %val to %out : i32 -> !rflow.output<i32>
+                rflow.store %out, %c : !rflow.output<i32>, i32
+            }
         }
 ```
     }];
@@ -327,8 +330,7 @@ def RFlow_ShutdownOp : RFlow_Op<"shutdown", [
 //===----------------------------------------------------------------------===//
 
 def RFlow_TimerOp : RFlow_Op<"timer", [
-    HasParent<"ReactorOp">,
-    Symbol
+    HasParent<"ReactorOp">
 ]> {
     let summary = "A periodic timer trigger";
 
@@ -360,9 +362,9 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 //===----------------------------------------------------------------------===//
 // ReactionOp
 //
-// Defines a named reaction inside a reactor. A reaction is triggered by a
-// list of sources (timers, actions, or input ports), effects it produces and
-// triggers that it can observe and read, but is not triggered by them.
+// Defines a named reaction inside a reactor. A reaction has sources that
+// trigger it, observes values it may read without being triggered by them, and
+// effects that it produces or triggers.
 //
 // The reaction body is a region that may capture block arguments of the
 // enclosing reactor (input/output ports, etc.). Results of the ReactionOp
@@ -378,23 +380,28 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
     let summary = "A reaction within a reactor";
 
     let description = [{
-        Defines a reaction triggered by timers, actions, or input ports.
-        Triggers are passed directly as SSA arguments. The reaction body
-        is terminated by `rflow.yield`. If the reaction produces values,
-        they become SSA results usable at reactor scope.
+        Defines a reaction with explicit sources, observes, and effects.
+        Sources trigger the reaction. Observes can be read by the reaction
+        without triggering it. Effects are values produced or triggered by the
+        reaction.
 
         Syntax:
 ```mlir
-        // Reaction triggered by a timer, producing an SSA value
-        %t = rflow.timer(0, 1 sec) : !rflow.timer
-        %val = rflow.reaction @send(%t: !rflow.timer) -> i32 {
+        // Reaction triggered by a timer and writing an output.
+        %t = rflow.timer @t (0, 1 sec) : !rflow.timer
+        rflow.reaction @send
+            sources(%t: !rflow.timer)
+            observes()
+            effects(%out: !rflow.output<i32>) {
             %c = arith.constant 42 : i32
         }
 
         // Reaction triggered by an input port
-        rflow.reaction @handle(%in: !rflow.input<i32>) {
+        rflow.reaction @handle
+            sources(%in: !rflow.input<i32>)
+            observes()
+            effects() {
             %v = rflow.input %in : !rflow.input<i32> -> i32
-            rflow.print %v : i32
         }
 ```
     }];
