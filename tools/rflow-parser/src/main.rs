@@ -30,6 +30,7 @@ struct LfParser;
 mod ast;
 mod validation;
 mod ir;
+use melior::ir::operation::OperationLike;
 
 fn main() {
     if let Err(e) = run() {
@@ -59,7 +60,9 @@ fn run() -> miette::Result<()> {
     let errors = validate(&ast);
     let context = ir::get_context();
     let module = ir::model_to_mlir(&ast,&context);
-    println!("{}",module.as_operation());
+
+    let flags = melior::ir::operation::OperationPrintingFlags::new().enable_debug_info(true, /* pretty_form */ false);
+    println!("{}", module.as_operation().to_string_with_flags(flags).unwrap());
     eprintln!("[2/2] Success ✓ ...");
     Ok(())
 }

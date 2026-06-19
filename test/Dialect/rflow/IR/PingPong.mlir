@@ -2,9 +2,8 @@
 //
 // PingPong benchmark modeled in rflow IR.
 // Based on https://github.com/lf-lang/reactor-uc/blob/main/benchmarks/src/PingPongUc.lf
-
 "rflow.reactor"() ({
-    ^bb0(%receive: !rflow.input<index>, %send: !rflow.output<index>, %finished: !rflow.output<i1>):
+    ^bb0(%arg0: !rflow.input<index> loc("receive"), %arg1: !rflow.output<index> loc("send"), %arg2: !rflow.output<i1> loc("finished")):
         %count     = rflow.parameter @count : index
         %pingsLeft = rflow.state @pingsLeft: index = %count
         %serve     = rflow.action @serve logical : !rflow.action
@@ -12,20 +11,20 @@
         rflow.reaction @do_send
             triggers(%boot: !rflow.trigger, %serve: !rflow.action)
             observes()
-            sources(%send: !rflow.output<index>)
+            sources(%arg1: !rflow.output<index>)
         {
             %cur  = rflow.load %pingsLeft : index -> index
             %one  = arith.constant 1 : index
             %next = arith.subi %cur, %one : index
             rflow.store %pingsLeft, %next : index, index
-            rflow.store %send, %cur : !rflow.output<index>, index
+            rflow.store %arg1, %cur : !rflow.output<index>, index
         }
         rflow.reaction @on_receive
-            triggers(%receive: !rflow.input<index>)
+            triggers(%arg0: !rflow.input<index>)
             observes()
-            sources(%serve: !rflow.action, %finished: !rflow.output<i1>)
+            sources(%serve: !rflow.action, %arg2: !rflow.output<i1>)
         {
-            %v    = rflow.load %receive : !rflow.input<index> -> index
+            %v    = rflow.load %arg0 : !rflow.input<index> -> index
             %zero = arith.constant 0 : index
             %gt   = arith.cmpi sgt, %pingsLeft, %zero : index
             scf.if %gt {
@@ -35,7 +34,7 @@
             }
             %true = arith.constant true
             %fin  = arith.xori %gt, %true : i1
-            rflow.store %finished, %fin : !rflow.output<i1>, i1
+            rflow.store %arg2, %fin : !rflow.output<i1>, i1
         }
 }) {function_type = (!rflow.input<index>) -> (!rflow.output<index>, !rflow.output<i1>), input_names = ["receive"], output_names = ["send", "finished"], sym_name = "Ping"} : () -> ()
 

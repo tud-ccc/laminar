@@ -26,6 +26,7 @@ melior::dialect! {
     include_directories: ["../../include/rflow-mlir/Dialect/RFlow/IR/","../../include/"],
     include_directory_env_vars: ["LLVM_INCLUDE_DIR"],
 }
+
 use crate::ir::rflow::ReactorOperation;
 
 pub fn get_context() -> Context {
@@ -71,71 +72,65 @@ fn emit_reactor<'i>(ctx: &'i Context, reactor: &Reactor<'i>) -> ReactorOperation
     let loc = Location::unknown(ctx);
     let name = reactor.name.as_ref().map(|id| id.value).unwrap_or("");
 
-    let mut input_names: Vec<&str> = vec![];
-    let mut input_types: Vec<String> = vec![];
-    let mut output_names: Vec<&str> = vec![];
-    let mut output_types: Vec<String> = vec![];
+    let mut input_types: Vec<Type<'i>> = vec![];
+    let mut output_types: Vec<Type<'i>> = vec![];
+    let mut input_locs: Vec<Location<'i>> = vec![];
+    let mut output_locs: Vec<Location<'i>> = vec![];
+    let mut input_name_attrs: Vec<Attribute<'i>> = vec![];
+    let mut output_name_attrs: Vec<Attribute<'i>> = vec![];
 
     for item in &reactor.body {
         match item {
             ReactorBodyItem::InputPort(p) => {
-                input_names.push(p.name.value);
-                input_types.push(format!(
-                    "!rflow.input<{}>",
-                    type_ref_to_mlir(p.type_ref.as_ref())
-                ));
+                input_types.push(
+                    Type::parse(
+                        ctx,
+                        &format!("!rflow.input<{}>", type_ref_to_mlir(p.type_ref.as_ref())),
+                    )
+                    .expect("valid rflow.input type syntax"),
+                );
+                input_locs.push(Location::name(ctx, p.name.value, Location::unknown(ctx)));
+                input_name_attrs.push(StringAttribute::new(ctx, p.name.value).into());
             }
             ReactorBodyItem::OutputPort(p) => {
-                output_names.push(p.name.value);
-                output_types.push(format!(
-                    "!rflow.output<{}>",
-                    type_ref_to_mlir(p.type_ref.as_ref())
-                ));
+                output_types.push(
+                    Type::parse(
+                        ctx,
+                        &format!("!rflow.output<{}>", type_ref_to_mlir(p.type_ref.as_ref())),
+                    )
+                    .expect("valid rflow.output type syntax"),
+                );
+                output_locs.push(Location::name(ctx, p.name.value, Location::unknown(ctx)));
+                output_name_attrs.push(StringAttribute::new(ctx, p.name.value).into());
             }
             _ => {}
         }
     }
 
-    let input_mlir_types: Vec<Type<'i>> = input_types
-        .iter()
-        .map(|s| Type::parse(ctx, s).expect("valid rflow.input type syntax"))
-        .collect();
+    let input_names_attr = ArrayAttribute::new(ctx, &input_name_attrs);
+    let output_names_attr = ArrayAttribute::new(ctx, &output_name_attrs);
 
-    let output_mlir_types: Vec<Type<'i>> = output_types
-        .iter()
-        .map(|s| Type::parse(ctx, s).expect("valid rflow.output type syntax"))
-        .collect();
-    let input_names_attrs: Vec<Attribute<'i>> = input_names
-        .iter()
-        .map(|n| StringAttribute::new(ctx, n).into())
-        .collect();
-    let input_names_attr: ArrayAttribute<'i> = ArrayAttribute::new(ctx, &input_names_attrs).into();
-
-    let output_names_attrs: Vec<Attribute<'i>> = output_names
-        .iter()
-        .map(|n| StringAttribute::new(ctx, n).into())
-        .collect();
-    let output_names_attr: ArrayAttribute<'i> =
-        ArrayAttribute::new(ctx, &output_names_attrs).into();
     // FunctionType::new takes inputs and results as &[Type].
-    let function_type = FunctionType::new(ctx, &input_mlir_types, &output_mlir_types);
+    let function_type = FunctionType::new(ctx, &input_types, &output_types);
 
-    //let mut builder = OperationBuilder::new(name.as_str(), loc);
+    // Block args = inputs concatenated with outputs, each with its own NamedLocation
+    // carrying the port name, in the same order as the names below.
+    let block_arg_types: Vec<(Type<'i>, Location<'i>)> = input_types
+        .iter()
+        .copied()
+        .zip(input_locs.iter().copied())
+        .chain(
+            output_types
+                .iter()
+                .copied()
+                .zip(output_locs.iter().copied()),
+        )
+        .collect();
 
     let region = Region::new();
-    let region1 = Region::new();
-    let block = Block::new(&[]);
-    let typeattr = Type::index(&ctx);
-    let r#type = IntegerType::new(&ctx, 64).into();
-    let attributes = [
-        IntegerAttribute::new(r#type, 1).into(),
-        IntegerAttribute::new(r#type, 2).into(),
-        IntegerAttribute::new(r#type, 3).into(),
-    ];
-
-    let arrayattribute = ArrayAttribute::new(&ctx, &attributes);
+    let block = Block::new(&block_arg_types);
+    
     let function_type_attr: TypeAttribute = TypeAttribute::new(function_type.into()).into();
-    //block.append_operation(dede.into());
 
     for item in &reactor.body {
         match item {
@@ -184,8 +179,6 @@ fn emit_reactor<'i>(ctx: &'i Context, reactor: &Reactor<'i>) -> ReactorOperation
         output_names_attr,
         loc,
     )
-    //builder = builder.add_regions([region]);
-    //builder.build().expect("rflow.reactor build failed")
 }
 
 fn emit_parameter<'i>(ctx: &'i Context, param: &Parameter<'i>) -> Operation<'i> {
