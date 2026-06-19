@@ -7,6 +7,7 @@
 
 #include "../element_interface.hpp"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
+#include "rflow-analysis/elements/connect.hpp"
 #include "rflow-analysis/elements/reactor.hpp"
 
 #include <memory>
@@ -21,16 +22,13 @@ class CodeGenInstance : public CodeGenElementInterface {
   std::filesystem::path base_path_;
   std::size_t bank_width_ = 0;
 
+  // Cached result of resolving the child reactor type via the module symbol table.
+  // Null/invalid when the type cannot be resolved (error reported at that point).
+  mlir::rflow::ReactorOp resolved_reactor_op_;
+
 public:
   CodeGenInstance(mlir::rflow::InstanceOp instance_op, const std::shared_ptr<RFlowContext>& rflow_context,
-                  const std::filesystem::path& base_path)
-      : instance_op_(instance_op)
-      , rflow_context_(rflow_context)
-      , base_path_(base_path) {
-    instance_name_ = instance_op_.getSymName();
-    reactor_type_ = instance_op_.getReactorType();
-    bank_width_ = 1;
-  };
+                  const std::filesystem::path& base_path);
 
   auto generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
   auto generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult final;

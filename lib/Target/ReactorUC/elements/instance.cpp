@@ -9,31 +9,63 @@
 #include "mlir/IR/SymbolTable.h"
 #include "llvm/Support/FormatVariadic.h"
 
-auto CodeGenInstance::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult { return mlir::success(); }
+CodeGenInstance::CodeGenInstance(mlir::rflow::InstanceOp instance_op,
+                                 const std::shared_ptr<RFlowContext>& rflow_context,
+                                 const std::filesystem::path& base_path)
+    : instance_op_(instance_op)
+    , rflow_context_(rflow_context)
+    , base_path_(base_path) {
+  instance_name_ = instance_op_.getSymName();
+  reactor_type_ = instance_op_.getReactorType();
+  bank_width_ = 1;
+
+  mlir::SymbolTable symbol_table(rflow_context_->get_module_op());
+  resolved_reactor_op_ = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(symbol_table.lookup(reactor_type_));
+}
+
+auto CodeGenInstance::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult {
+  (void)stream;
+  return mlir::success();
+}
 
 auto CodeGenInstance::generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-  // Instance reactor constructors are defined in the reactor's own source file
-  stream << "";
+  (void)stream;
   return mlir::success();
 }
 
 auto CodeGenInstance::generate_instantiation(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   stream << llvm::formatv("LF_CHILD_REACTOR_INSTANCE(Reactor_{0}, {1}, {2});\n", reactor_type_, instance_name_,
                           bank_width_);
+
+  if (!resolved_reactor_op_)
+    return mlir::success();
+
+  auto parent_reactor = instance_op_->getParentOfType<mlir::rflow::ReactorOp>();
+  auto& parent_block = parent_reactor.getBody().front();
+
+  auto out_ports = resolved_reactor_op_.getOutputPorts();
+  for (unsigned i = 0; i < out_ports.size(); ++i) {
+    auto pname = out_ports[i].name.str();
+    unsigned nc = mlir::rflow::analysis::countInstanceOutputConnections(instance_name_, i, parent_block);
+    stream << llvm::formatv("LF_CHILD_OUTPUT_CONNECTIONS({0}, {1}, 1, 1, {2});\n", instance_name_, pname, nc);
+    stream << llvm::formatv("LF_CHILD_OUTPUT_EFFECTS({0}, {1}, 1, 1, 0);\n", instance_name_, pname);
+    stream << llvm::formatv("LF_CHILD_OUTPUT_OBSERVERS({0}, {1}, 1, 1, 0);\n", instance_name_, pname);
+  }
+  for (auto& in_port : resolved_reactor_op_.getInputPorts()) {
+    stream << llvm::formatv("LF_CHILD_INPUT_SOURCES({0}, {1}, 1, 1, 0);\n", instance_name_, in_port.name.str());
+  }
+
   return mlir::success();
 }
 
 auto CodeGenInstance::generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-  mlir::SymbolTable symbol_table(rflow_context_->get_module_op());
-  auto* resolved = symbol_table.lookup(reactor_type_);
-  auto reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolved);
-  if (!reactor_op) {
+  if (!resolved_reactor_op_) {
     instance_op_.emitError("cannot resolve reactor type '") << reactor_type_ << "'";
     return mlir::failure();
   }
 
-  auto out_ports = reactor_op.getOutputPorts();
-  auto in_ports = reactor_op.getInputPorts();
+  auto out_ports = resolved_reactor_op_.getOutputPorts();
+  auto in_ports = resolved_reactor_op_.getInputPorts();
 
   for (auto& out : out_ports)
     stream << llvm::formatv("LF_DEFINE_CHILD_OUTPUT_ARGS({0}, {1}, {2}, 1);\n", instance_name_, out.name.str(),
@@ -54,46 +86,33 @@ auto CodeGenInstance::generate_initialization(llvm::raw_ostream& stream) -> mlir
 }
 
 auto CodeGenInstance::needs_folders() noexcept -> bool {
-  auto target_reference = instance_op_.getReactorTypeAttr();
-  mlir::SymbolTable symbolTable(rflow_context_->get_module_op());
-  mlir::Operation* resolvedOp = symbolTable.lookup(target_reference.getValue());
-
-  if (auto reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp)) {
-    return mlir::rflow::analysis::countInstances(reactor_op) > 0;
-  } else {
+  if (!resolved_reactor_op_)
     return false;
-  }
+  return mlir::rflow::analysis::countInstances(resolved_reactor_op_) > 0;
 }
+
 auto CodeGenInstance::generate_include(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   if (needs_folders()) {
     stream << llvm::formatv("#include \"./{0}/{1}.h\"\n", instance_name_, instance_name_);
   } else {
     stream << llvm::formatv("#include \"./{0}.h\"\n", instance_name_);
   }
-
   return mlir::success();
 }
 
 auto CodeGenInstance::generate_child() -> mlir::LogicalResult {
-  auto target_reference = instance_op_.getReactorTypeAttr();
-  mlir::SymbolTable symbolTable(rflow_context_->get_module_op());
-  mlir::Operation* resolvedOp = symbolTable.lookup(target_reference.getValue());
-
-  auto reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp);
-  if (!reactor_op) {
-    instance_op_.emitError("cannot resolve reactor type '") << target_reference.getValue() << "'";
+  if (!resolved_reactor_op_) {
+    instance_op_.emitError("cannot resolve reactor type '") << reactor_type_ << "'";
     return mlir::failure();
   }
 
-  std::size_t number_of_child_instances = mlir::rflow::analysis::countInstances(reactor_op);
   auto base_path = base_path_;
-
-  if (number_of_child_instances > 0) {
+  if (mlir::rflow::analysis::countInstances(resolved_reactor_op_) > 0) {
     base_path.append(instance_op_.getSymName().str());
     std::filesystem::create_directories(base_path);
   }
 
-  auto reactor_generator = CodeGenReactor(reactor_op, instance_op_, rflow_context_, base_path);
+  auto reactor_generator = CodeGenReactor(resolved_reactor_op_, instance_op_, rflow_context_, base_path);
   RETURN_IF_FAILED(reactor_generator.generate_header_file());
   RETURN_IF_FAILED(reactor_generator.generate_c_file());
   RETURN_IF_FAILED(reactor_generator.generate_children());

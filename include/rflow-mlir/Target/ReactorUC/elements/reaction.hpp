@@ -121,7 +121,7 @@ public:
   auto generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
   auto generate_instantiation(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
   auto generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
-  auto generate_dependencies(llvm::raw_ostream& stream) -> mlir::LogicalResult;
+  auto generate_dependencies(llvm::raw_ostream& stream) -> mlir::LogicalResult override;
 };
 
 #endif // RFLOW_MLIR_REACTION_HPP
