@@ -53,7 +53,7 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
 
     let arguments = (ins
         SymbolNameAttr:$sym_name,
-        TypeAttr:$function_type,
+        TypeAttrOf<FunctionType>:$function_type,
         ArrayAttr:$input_names,
         ArrayAttr:$output_names,
         UnitAttr:$is_main,
@@ -67,6 +67,7 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
     let hasCanonicalizer = 1;
 
     let extraClassDeclaration = [{
+
         /// Get the index of an input port by name, returns -1 if not found.
         int getInputIndex(llvm::StringRef name);
 

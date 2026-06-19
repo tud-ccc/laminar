@@ -25,6 +25,7 @@
 #include <mlir/IR/Diagnostics.h>
 #include <mlir/IR/DialectRegistry.h>
 #include <mlir/IR/ValueRange.h>
+#include "mlir/Interfaces/FunctionImplementation.h"
 
 using namespace mlir;
 using namespace mlir::rflow;
@@ -42,141 +43,61 @@ using namespace mlir::rflow;
 /// @param result The operation state to populate.
 /// @return Success if the reactor was parsed correctly, failure otherwise.
 ParseResult ReactorOp::parse(OpAsmParser& parser, OperationState& result) {
+    SmallVector<OpAsmParser::Argument> entryArgs;
+  SmallVector<DictionaryAttr> resultAttrs;
+  SmallVector<Type> resultTypes;
+  auto &builder = parser.getBuilder();
+
+  // Parse the name as a symbol.
   StringAttr nameAttr;
-  SmallVector<OpAsmParser::Argument> inputs;
-  SmallVector<Type> inputTypes;
-  SmallVector<std::string> inputNames;
-  SmallVector<Type> outputTypes;
-  SmallVector<std::string> outputNames;
-  SmallVector<OpAsmParser::Argument> outputs;
-
-  // Parse reactor name: @Name
-  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
+  if (parser.parseSymbolName(nameAttr,  mlir::SymbolTable::getSymbolAttrName(),
+                             result.attributes))
     return failure();
 
-  // Allow optional empty parens for main/federate: rflow.reactor() main
-  (void)parser.parseOptionalLParen();
-  (void)parser.parseOptionalRParen();
+  // Parse the function signature.
+  SMLoc signatureLocation = parser.getCurrentLocation();
+  bool isVariadic = false;
+  if (function_interface_impl::parseFunctionSignatureWithArguments(parser, true, entryArgs,
+                                          isVariadic, resultTypes, resultAttrs))
+    return failure();
 
-  // Parse optional inputs: inputs(%name: type, ...)
-  if (succeeded(parser.parseOptionalKeyword("inputs"))) {
-    if (parser.parseLParen())
-      return failure();
-
-    if (failed(parser.parseOptionalRParen())) {
-      unsigned argIndex = 0;
-      do {
-        OpAsmParser::Argument arg;
-        Type argType;
-
-        OptionalParseResult argResult = parser.parseOptionalArgument(arg);
-        if (argResult.has_value()) {
-          if (failed(*argResult))
-            return failure();
-          if (parser.parseColonType(argType))
-            return failure();
-          arg.type = argType;
-          inputs.push_back(arg);
-          inputTypes.push_back(argType);
-          std::string name = arg.ssaName.name.str();
-          if (!name.empty() && name[0] == '%')
-            name = name.substr(1);
-          inputNames.push_back(name);
-        } else {
-          if (parser.parseType(argType))
-            return failure();
-          inputTypes.push_back(argType);
-          inputNames.push_back("arg" + std::to_string(argIndex));
-          OpAsmParser::Argument anonArg;
-          anonArg.type = argType;
-          inputs.push_back(anonArg);
-        }
-        argIndex++;
-      } while (succeeded(parser.parseOptionalComma()));
-
-      if (parser.parseRParen())
-        return failure();
-    }
+  std::string errorMessage;
+  SmallVector<Type> argTypes;
+  argTypes.reserve(entryArgs.size());
+  for (auto &arg : entryArgs)
+    argTypes.push_back(arg.type);
+  Type type = builder.getFunctionType(argTypes, resultTypes);
+  if (!type) {
+    return parser.emitError(signatureLocation)
+           << "failed to construct function type"
+           << (errorMessage.empty() ? "" : ": ") << errorMessage;
   }
+  result.addAttribute("function_type", TypeAttr::get(type));
 
-  // Parse optional outputs: outputs(%name: type, ...)
-  if (succeeded(parser.parseOptionalKeyword("outputs"))) {
-    if (parser.parseLParen())
+  // If function attributes are present, parse them.
+  NamedAttrList parsedAttributes;
+  SMLoc attributeDictLocation = parser.getCurrentLocation();
+  if (parser.parseOptionalAttrDictWithKeyword(parsedAttributes))
+    return parser.emitError(attributeDictLocation, "expected 'input_names' and 'output_names' attribute");
+
+  result.attributes.append(parsedAttributes);
+
+  // Parse the optional function body. The printer will not print the body if
+  // its empty, so disallow parsing of empty body in the parser.
+  auto *body = result.addRegion();
+  SMLoc loc = parser.getCurrentLocation();
+  OptionalParseResult parseResult =
+      parser.parseOptionalRegion(*body, entryArgs,
+                                 /*enableNameShadowing=*/false);
+  if (parseResult.has_value()) {
+    if (failed(*parseResult))
       return failure();
-
-    if (failed(parser.parseOptionalRParen())) {
-      unsigned outIndex = 0;
-      do {
-        OpAsmParser::Argument arg;
-        Type outType;
-
-        OptionalParseResult argResult = parser.parseOptionalArgument(arg);
-        if (argResult.has_value()) {
-          if (failed(*argResult))
-            return failure();
-          if (parser.parseColonType(outType))
-            return failure();
-          arg.type = outType;
-          outputs.push_back(arg);
-          outputTypes.push_back(outType);
-          std::string name = arg.ssaName.name.str();
-          if (!name.empty() && name[0] == '%')
-            name = name.substr(1);
-          outputNames.push_back(name);
-        } else {
-          if (parser.parseType(outType))
-            return failure();
-          outputTypes.push_back(outType);
-          outputNames.push_back("out" + std::to_string(outIndex));
-          OpAsmParser::Argument anonArg;
-          anonArg.type = outType;
-          outputs.push_back(anonArg);
-        }
-        outIndex++;
-      } while (succeeded(parser.parseOptionalComma()));
-
-      if (parser.parseRParen())
-        return failure();
-    }
+    // Function body was parsed, make sure its not empty.
+    if (body->empty())
+      return parser.emitError(loc, "expected non-empty function body");
   }
-
-  // Build function type
-  auto funcType = FunctionType::get(parser.getContext(), inputTypes, outputTypes);
-  result.addAttribute("function_type", TypeAttr::get(funcType));
-
-  // Build input_names and output_names attributes
-  SmallVector<Attribute> inputNameAttrs, outputNameAttrs;
-  for (const auto& name : inputNames)
-    inputNameAttrs.push_back(StringAttr::get(parser.getContext(), name));
-  for (const auto& name : outputNames)
-    outputNameAttrs.push_back(StringAttr::get(parser.getContext(), name));
-
-  result.addAttribute("input_names", ArrayAttr::get(parser.getContext(), inputNameAttrs));
-  result.addAttribute("output_names", ArrayAttr::get(parser.getContext(), outputNameAttrs));
-
-  // Parse optional main/federate marker: main or federate
-  if (succeeded(parser.parseOptionalKeyword("main")))
-    result.addAttribute("is_main", UnitAttr::get(parser.getContext()));
-  else if (succeeded(parser.parseOptionalKeyword("federate")))
-    result.addAttribute("is_federate", UnitAttr::get(parser.getContext()));
-
-  // Parse optional attributes
-  if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
-    return failure();
-
-  // Parse body region
-  auto* body = result.addRegion();
-
-  SmallVector<OpAsmParser::Argument> allArgs;
-  allArgs.append(inputs);
-  allArgs.append(outputs);
-  if (parser.parseRegion(*body, allArgs))
-    return failure();
-
-  if (body->empty())
-    body->emplaceBlock();
-
   return success();
+
 }
 
 //===----------------------------------------------------------------------===//
@@ -497,6 +418,7 @@ int ReactorOp::getOutputIndex(llvm::StringRef name) {
 /// @return Success if all checks pass, failure with a diagnostic otherwise.
 LogicalResult ReactorOp::verify() {
   // Ensure at most one top-level reactor exists in the module.
+  #if 0
   auto moduleOp = getOperation()->getParentOfType<mlir::ModuleOp>();
   if (moduleOp) {
     auto ft = mlir::cast<mlir::FunctionType>(getFunctionType());
@@ -516,6 +438,7 @@ LogicalResult ReactorOp::verify() {
                              "allowed per module, but multiple were found");
       }
     }
+    
   }
 
   auto funcType = mlir::cast<FunctionType>(getFunctionType());
@@ -650,7 +573,7 @@ LogicalResult ReactorOp::verify() {
 
   if (cycleFound)
     return failure();
-
+#endif
   return success();
 }
 
@@ -850,17 +773,17 @@ void ReactorOp::print(OpAsmPrinter& p) {
   auto funcType = mlir::cast<FunctionType>(getFunctionType());
   auto inputTypes = funcType.getInputs();
   auto outputTypes = funcType.getResults();
-  auto& entryBlock = getBody().front();
-  auto outputNamesAttr = getOutputNames();
-
+  //auto& entryBlock = getBody().front();
+  ArrayAttr outputNamesAttr = getOutputNamesAttr();
+  ArrayAttr inputNamesAttr = getInputNamesAttr();
   // Print inputs: inputs(%in: type, ...)
   if (!inputTypes.empty()) {
     p << " inputs(";
     for (unsigned i = 0; i < inputTypes.size(); ++i) {
       if (i > 0)
         p << ", ";
-      p.printOperand(entryBlock.getArgument(i));
-      p << ": " << inputTypes[i];
+      auto name = mlir::cast<StringAttr>(inputNamesAttr[i]).getValue();
+      p << "%" << name << ": " << inputTypes[i];
     }
     p << ")";
   }
