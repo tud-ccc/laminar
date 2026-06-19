@@ -22,8 +22,9 @@ use crate::ast::{
 
 melior::dialect! {
     name: "rflow",
-    files: ["../../include/rflow-mlir/Dialect/RFlow/IR/RFlowBase.td","../../include/rflow-mlir/Dialect/RFlow/IR/RFlowAttributes.td","../../include/rflow-mlir/Dialect/RFlow/IR/RFlowTypes.td","../../include/rflow-mlir/Dialect/RFlow/IR/RFlowOps.td","../../include/rflow-mlir/Dialect/RFlow/RFlowEnums.td"],
-    include_directories: ["../../include/rflow-mlir/Dialect/RFlow/IR/","/home/tauseef/Documents/compiler/llvm/llvm_22_1_0_rc3/install/include/","../../include/"]
+    files: ["../../include/rflow-mlir/Dialect/RFlow/IR/RFlowOps.td"],
+    include_directories: ["../../include/rflow-mlir/Dialect/RFlow/IR/","../../include/"],
+    include_directory_env_vars: ["LLVM_INCLUDE_DIR"],
 }
 use crate::ir::rflow::ReactorOperation;
 
