@@ -9,8 +9,21 @@
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
+#include "action.hpp"
+#include "connect.hpp"
+#include "input.hpp"
+#include "instance.hpp"
+#include "output.hpp"
+#include "parameter.hpp"
+#include "reaction.hpp"
+#include "startup.hpp"
+#include "state.hpp"
+#include "timer.hpp"
+
 #include <filesystem>
+#include <map>
 #include <memory>
+#include <vector>
 
 class CodeGenReactor : public CodeGenElementInterface {
 private:
@@ -18,20 +31,20 @@ private:
   mlir::rflow::InstanceOp instance_op_;
   std::shared_ptr<RFlowContext> rflow_context_;
   std::filesystem::path base_path_;
-  std::map<std::string, mlir::Attribute> parameter_definitions_;
 
   std::string reactor_name_;
 
-  std::vector<mlir::rflow::ReactorOp::PortInfo> inputs_;
-  std::vector<mlir::rflow::ReactorOp::PortInfo> outputs_;
-  std::vector<mlir::rflow::ActionOp> actions_;
-  std::vector<mlir::rflow::TimerOp> timers_;
-  std::vector<mlir::rflow::StateOp> states_;
-  std::vector<mlir::rflow::ReactionOp> reactions_;
-  std::vector<mlir::rflow::StartupOp> startups_;
-  std::vector<mlir::rflow::InstanceOp> instances_;
-  std::vector<mlir::rflow::ConnectOp> connect_ops_;
-  std::vector<mlir::rflow::ParameterOp> parameter_ops_;
+  // Element generators — created once during analyze(), reused across all phases.
+  std::vector<std::unique_ptr<CodeGenInstance>> instance_generators_;
+  std::vector<std::unique_ptr<CodeGenStartup>> startup_generators_;
+  std::vector<std::unique_ptr<CodeGenTimer>> timer_generators_;
+  std::vector<std::unique_ptr<CodeGenAction>> action_generators_;
+  std::vector<std::unique_ptr<CodeGenInput>> input_generators_;
+  std::vector<std::unique_ptr<CodeGenOutput>> output_generators_;
+  std::vector<std::unique_ptr<CodeGenReaction>> reaction_generators_;
+  std::vector<std::unique_ptr<CodeGenState>> state_generators_;
+  std::vector<std::unique_ptr<CodeGenParameter>> parameter_generators_;
+  std::vector<std::unique_ptr<CodeGenConnect>> connect_generators_;
 
 public:
   CodeGenReactor(mlir::rflow::ReactorOp reactor_op, mlir::rflow::InstanceOp instance_op,

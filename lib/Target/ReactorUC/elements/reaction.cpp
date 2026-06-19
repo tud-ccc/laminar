@@ -41,7 +41,7 @@ auto CodeGenReaction::generate_constructor(llvm::raw_ostream& stream) -> mlir::L
   for (auto effect : effects_) {
     generate_scope_string(effect);
   }
-  for (auto effect : effects_) {
+  for (auto effect : sources_) {
     generate_scope_string(effect);
   }
   for (auto effect : observers_) {
