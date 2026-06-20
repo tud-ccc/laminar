@@ -148,38 +148,61 @@ def RFlow_DeploymentOp : RFlow_Op<"deployment", [
 // PreambleOp
 //
 // Target-specific preamble code emitted before generated reactor code.
-// A module-level preamble models file/global LF preambles; a preamble nested
-// inside a ReactorOp models reactor-local preambles.
+// Preambles can be named module-level definitions or unnamed reactor-local
+// inline snippets. Reactors can reference named module-level preambles with
+// preamble_include operations.
 //===----------------------------------------------------------------------===//
 
 def RFlow_PreambleOp : RFlow_Op<"preamble", []> {
     let summary = "Target-specific preamble code";
 
     let description = [{
-        Declares a target-specific code snippet that should be emitted before
-        generated code. The parent operation determines the preamble scope:
-        module-level preambles are global/file preambles, while preambles
-        nested inside a reactor are reactor-level preambles. The optional
-        origin attribute can record the source file or generated unit that
-        the preamble came from.
+        Declares a target-specific code snippet. At module scope, preambles are
+        named definitions that can be included by reactors. Inside a reactor,
+        preambles are unnamed inline snippets local to that reactor.
 
         Syntax:
 ```mlir
-        rflow.preamble emit = source "static int test2 = 32;\0A" {origin = "Preamble2.lf"}
+        rflow.preamble @Shared emit = header "typedef int shared_type;\0A"
         rflow.reactor @Example {
-          rflow.preamble emit = source "static int test = 42;\0A"
+          rflow.preamble_include @Shared
+          rflow.preamble emit = source "static int local_helper;\0A"
         }
 ```
     }];
 
     let arguments = (ins
+        OptionalAttr<SymbolNameAttr>:$sym_name,
         RFlow_PreambleEmitAttr:$emit,
-        StrAttr:$code,
-        OptionalAttr<StrAttr>:$origin
+        StrAttr:$code
+    );
+
+    let hasCustomAssemblyFormat = 1;
+    let hasVerifier = 1;
+}
+
+def RFlow_PreambleIncludeOp : RFlow_Op<"preamble_include", [
+    HasParent<"ReactorOp">
+]> {
+    let summary = "Include a named preamble in a reactor";
+
+    let description = [{
+        References a named module-level preamble from inside a reactor. This
+        makes the reactor-to-preamble relationship explicit without copying
+        the raw target code string.
+
+        Syntax:
+```mlir
+        rflow.preamble_include @Shared
+```
+    }];
+
+    let arguments = (ins
+        SymbolRefAttr:$preamble
     );
 
     let assemblyFormat = [{
-        `emit` `=` $emit $code attr-dict
+        $preamble attr-dict
     }];
 
     let hasVerifier = 1;

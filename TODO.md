@@ -1,12 +1,27 @@
 # TODO List
-## 18.06 UPDATE
-- Align reaction source/effect/observe terminology
+## 19.06 UPDATE
+- Update `rflow.preamble` to a named definition plus include model.
 
-  Update the reaction terminology to match the intended model:
+  ```mlir
+  rflow.preamble @Shared emit = header "typedef int shared_type;\0A"
 
-  - sources are the values that trigger a reaction
-  - observes are values that can be read without triggering the reaction
-  - effects are values produced or triggered by the reaction
+  rflow.reactor @Ping {
+      rflow.preamble_include @Shared
+      rflow.preamble emit = source "static int local_helper;\0A"
+  }
+
+  rflow.reactor @Pong inputs(%in: !rflow.input<i32>) {
+      rflow.preamble_include @Shared
+  }
+  ```
+
+  Current rules:
+
+  - `rflow.preamble @Name ...` is a module-level named definition
+  - `rflow.preamble_include @Name` is used inside a reactor to reference it
+  - `rflow.preamble emit = ...` inside a reactor is a reactor-local inline preamble
+  - the same preamble can be included by multiple reactors
+
 
 ## 16.06 UPDATE
 - Add optional origin attribute to rflow.preamble

@@ -12,6 +12,7 @@
 #include "mlir/IR/OpImplementation.h"
 #include "mlir/IR/Operation.h"
 #include "mlir/IR/PatternMatch.h"
+#include "mlir/IR/SymbolTable.h"
 #include "mlir/IR/TypeUtilities.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
@@ -239,12 +240,111 @@ LogicalResult DeploymentOp::verify() {
 // PreambleOp - Verifier
 //===----------------------------------------------------------------------===//
 
-/// @brief Verifies the preamble scope.
-/// @return Success if the preamble can be emitted by a supported parent.
+/// @brief Parses a preamble with an optional symbol name.
+/// @return Success if parsed correctly.
+ParseResult PreambleOp::parse(OpAsmParser& parser, OperationState& result) {
+  StringAttr symNameAttr;
+  PreambleEmitAttr emitAttr;
+  StringAttr codeAttr;
+
+  if (succeeded(parser.parseOptionalSymbolName(symNameAttr)))
+    result.getOrAddProperties<PreambleOp::Properties>().sym_name = symNameAttr;
+
+  if (parser.parseKeyword("emit") || parser.parseEqual())
+    return failure();
+
+  {
+    StringRef attrStr;
+    NamedAttrList attrStorage;
+    auto loc = parser.getCurrentLocation();
+    if (parser.parseOptionalKeyword(&attrStr, {"header", "source"})) {
+      StringAttr attrVal;
+      OptionalParseResult parseResult =
+          parser.parseOptionalAttribute(attrVal, parser.getBuilder().getNoneType(), "emit", attrStorage);
+      if (parseResult.has_value()) {
+        if (failed(*parseResult))
+          return failure();
+        attrStr = attrVal.getValue();
+      } else {
+        return parser.emitError(loc, "expected string or keyword containing one of the following enum values for "
+                                     "attribute 'emit' [header, source]");
+      }
+    }
+    if (!attrStr.empty()) {
+      auto attrOptional = symbolizePreambleEmit(attrStr);
+      if (!attrOptional)
+        return parser.emitError(loc, "invalid emit attribute specification: \"") << attrStr << '"';
+
+      emitAttr = PreambleEmitAttr::get(parser.getBuilder().getContext(), *attrOptional);
+      result.getOrAddProperties<PreambleOp::Properties>().emit = emitAttr;
+    }
+  }
+
+  if (parser.parseCustomAttributeWithFallback(codeAttr, parser.getBuilder().getType<NoneType>()))
+    return failure();
+  if (codeAttr)
+    result.getOrAddProperties<PreambleOp::Properties>().code = codeAttr;
+
+  auto loc = parser.getCurrentLocation();
+  if (parser.parseOptionalAttrDict(result.attributes))
+    return failure();
+  if (failed(verifyInherentAttrs(result.name, result.attributes, [&]() {
+        return parser.emitError(loc) << "'" << result.name.getStringRef() << "' op ";
+      })))
+    return failure();
+
+  return success();
+}
+
+/// @brief Prints a preamble with an optional symbol name.
+/// @param printer The printer to use.
+void PreambleOp::print(OpAsmPrinter& printer) {
+  if (auto symName = getSymNameAttr()) {
+    printer << ' ';
+    printer.printSymbolName(symName.getValue());
+  }
+
+  printer << " emit = " << stringifyPreambleEmit(getEmit()) << ' ';
+  printer.printAttributeWithoutType(getCodeAttr());
+
+  SmallVector<StringRef, 3> elidedAttrs = {"sym_name", "emit", "code"};
+  printer.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
+}
+
+/// @brief Verifies named module-level and unnamed reactor-level preambles.
+/// @return Success if the preamble has the correct scope and naming.
 LogicalResult PreambleOp::verify() {
   Operation* parent = getOperation()->getParentOp();
   if (!isa<ModuleOp>(parent) && !isa<ReactorOp>(parent))
     return emitOpError("must be at module scope or inside a reactor");
+
+  if (isa<ModuleOp>(parent) && !getSymNameAttr())
+    return emitOpError("at module scope requires a symbol name");
+  if (isa<ReactorOp>(parent) && getSymNameAttr())
+    return emitOpError("inside a reactor must not specify a symbol name");
+
+  return success();
+}
+
+/// @brief Verifies that the included preamble exists and names a PreambleOp.
+/// @return Success if the referenced preamble can be resolved.
+LogicalResult PreambleIncludeOp::verify() {
+  auto module = getOperation()->getParentOfType<ModuleOp>();
+  PreambleOp preambleOp;
+  module.walk([&](PreambleOp candidate) {
+    if (candidate->getParentOp() == module && candidate.getSymNameAttr() &&
+        candidate.getSymNameAttr().getValue() == getPreamble().getRootReference()) {
+      preambleOp = candidate;
+      return WalkResult::interrupt();
+    }
+    return WalkResult::advance();
+  });
+
+  if (!preambleOp) {
+    if (SymbolTable::lookupSymbolIn(module, getPreamble()))
+      return emitOpError("reference '") << getPreamble() << "' is not a preamble";
+    return emitOpError("references unknown preamble '") << getPreamble() << "'";
+  }
 
   return success();
 }
