@@ -1,12 +1,12 @@
 // RUN: rflow-opt --split-input-file --verify-diagnostics %s
 
-// expected-error @below {{at module scope requires a symbol name}}
+// expected-error @below {{expected valid '@'-identifier for symbol name}}
 rflow.preamble emit = source "static int missing_name;\0A"
 
 // -----
 
 rflow.reactor @BadLocalDefinition {
-  // expected-error @below {{inside a reactor must not specify a symbol name}}
+  // expected-error @below {{must be at module scope}}
   rflow.preamble @Local emit = source "static int local;\0A"
 }
 

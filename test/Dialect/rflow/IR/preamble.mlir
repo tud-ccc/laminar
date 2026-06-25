@@ -1,22 +1,20 @@
 // RUN: rflow-opt %s | FileCheck %s
 
-// CHECK: rflow.preamble @Shared emit = header "typedef int shared_type;\0A"
-rflow.preamble @Shared emit = header "typedef int shared_type;\0A"
+// CHECK: rflow.preamble @FilePreamble emit = source "static int test2 = 32;\0A"
+rflow.preamble @FilePreamble emit = source "static int test2 = 32;\0A"
 
-// CHECK: rflow.preamble @LocalHelper emit = source "static int helper;\0A"
-rflow.preamble @LocalHelper emit = source "static int helper;\0A"
+// CHECK: rflow.preamble @ReactorPreamble emit = source "static int test = 42;\0A"
+rflow.preamble @ReactorPreamble emit = source "static int test = 42;\0A"
 
 rflow.reactor @WithPreamble {
-    // CHECK: rflow.preamble_include @Shared
-    rflow.preamble_include @Shared
-    // CHECK: rflow.preamble_include @LocalHelper
-    rflow.preamble_include @LocalHelper
-    // CHECK: rflow.preamble emit = source "static int local_helper;\0A"
-    rflow.preamble emit = source "static int local_helper;\0A"
+    // CHECK: rflow.preamble_include @FilePreamble
+    rflow.preamble_include @FilePreamble
+    // CHECK: rflow.preamble_include @ReactorPreamble
+    rflow.preamble_include @ReactorPreamble
 }
 
 // CHECK: rflow.reactor @OtherPreambleTarget inputs(%in: !rflow.input<i32>)
 rflow.reactor @OtherPreambleTarget inputs(%in: !rflow.input<i32>) {
-    // CHECK: rflow.preamble_include @Shared
-    rflow.preamble_include @Shared
+    // CHECK: rflow.preamble_include @FilePreamble
+    rflow.preamble_include @FilePreamble
 }

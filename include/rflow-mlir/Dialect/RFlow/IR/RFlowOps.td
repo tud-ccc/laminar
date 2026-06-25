@@ -148,36 +148,37 @@ def RFlow_DeploymentOp : RFlow_Op<"deployment", [
 // PreambleOp
 //
 // Target-specific preamble code emitted before generated reactor code.
-// Preambles can be named module-level definitions or unnamed reactor-local
-// inline snippets. Reactors can reference named module-level preambles with
+// Preambles are named module-level declarations. Reactors reference them with
 // preamble_include operations.
 //===----------------------------------------------------------------------===//
 
-def RFlow_PreambleOp : RFlow_Op<"preamble", []> {
+def RFlow_PreambleOp : RFlow_Op<"preamble", [Symbol]> {
     let summary = "Target-specific preamble code";
 
     let description = [{
-        Declares a target-specific code snippet. At module scope, preambles are
-        named definitions that can be included by reactors. Inside a reactor,
-        preambles are unnamed inline snippets local to that reactor.
+        Declares a named target-specific code snippet that can be included by
+        reactors. Preambles are declared at module scope and referenced from
+        reactors with preamble_include.
 
         Syntax:
 ```mlir
         rflow.preamble @Shared emit = header "typedef int shared_type;\0A"
         rflow.reactor @Example {
           rflow.preamble_include @Shared
-          rflow.preamble emit = source "static int local_helper;\0A"
         }
 ```
     }];
 
     let arguments = (ins
-        OptionalAttr<SymbolNameAttr>:$sym_name,
+        SymbolNameAttr:$sym_name,
         RFlow_PreambleEmitAttr:$emit,
         StrAttr:$code
     );
 
-    let hasCustomAssemblyFormat = 1;
+    let assemblyFormat = [{
+        $sym_name `emit` `=` $emit $code attr-dict
+    }];
+
     let hasVerifier = 1;
 }
 

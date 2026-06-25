@@ -1,17 +1,21 @@
 # TODO List
+## 25.06 UPDATE
+- remove inline preamble
+
 ## 19.06 UPDATE
 - Update `rflow.preamble` to a named definition plus include model.
 
   ```mlir
-  rflow.preamble @Shared emit = header "typedef int shared_type;\0A"
+  rflow.preamble @FilePreamble emit = source "static int test2 = 32;\0A"
+  rflow.preamble @ReactorPreamble emit = source "static int test = 42;\0A"
 
   rflow.reactor @Ping {
-      rflow.preamble_include @Shared
-      rflow.preamble emit = source "static int local_helper;\0A"
+      rflow.preamble_include @FilePreamble
+      rflow.preamble_include @ReactorPreamble
   }
 
   rflow.reactor @Pong inputs(%in: !rflow.input<i32>) {
-      rflow.preamble_include @Shared
+      rflow.preamble_include @FilePreamble
   }
   ```
 
@@ -19,7 +23,6 @@
 
   - `rflow.preamble @Name ...` is a module-level named definition
   - `rflow.preamble_include @Name` is used inside a reactor to reference it
-  - `rflow.preamble emit = ...` inside a reactor is a reactor-local inline preamble
   - the same preamble can be included by multiple reactors
 
 
