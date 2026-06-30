@@ -26,7 +26,8 @@ public:
   CodeGenState(mlir::rflow::StateOp state_op, const std::shared_ptr<RFlowContext>& rflow_context)
       : state_op_(state_op)
       , rflow_context_(rflow_context) {
-    state_name_ = state_op_.getSymName().str();
+
+    state_name_ = mlir::dyn_cast<mlir::NameLoc>(state_op_.getLoc()).getName().str();
     data_type_ = to_c_type(state_op_.getStateType());
 
     if (state_op_->hasAttr("initial_value")) {

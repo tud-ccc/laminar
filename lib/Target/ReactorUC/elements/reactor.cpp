@@ -55,7 +55,7 @@ auto CodeGenReactor::analyze() -> mlir::LogicalResult {
   }
 
   for (auto& param_op : param_ops) {
-    auto name = param_op.getSymName().str();
+    auto name = mlir::dyn_cast<mlir::NameLoc>(param_op.getLoc()).getName().str();
     if (!parameter_definitions.contains(name)) {
       param_op.emitError("unknown parameter '") << name << "' has no definition at instantiation site";
       return mlir::failure();
@@ -263,7 +263,7 @@ auto CodeGenReactor::generate_constructor_declaration(llvm::raw_ostream& stream)
 
 auto CodeGenReactor::generate_header_file() -> mlir::LogicalResult {
   auto base_path = base_path_;
-  auto header_file_path = base_path.append(llvm::formatv("{0}.h", instance_op_.getSymName()).str());
+  auto header_file_path = base_path.append(llvm::formatv("{0}.h", instance_name_).str());
   rflow_context_->register_header_file(header_file_path);
   LLVM_DEBUG(llvm::dbgs() << "Generating: " << header_file_path.string() << "\n");
 
@@ -296,7 +296,7 @@ auto CodeGenReactor::generate_header_file() -> mlir::LogicalResult {
 
 auto CodeGenReactor::generate_c_file() -> mlir::LogicalResult {
   auto base_path = base_path_;
-  auto c_file_path = base_path.append(llvm::formatv("{0}.c", instance_op_.getSymName()).str());
+  auto c_file_path = base_path.append(llvm::formatv("{0}.c", instance_name_).str());
   rflow_context_->register_source_file(c_file_path);
 
   LLVM_DEBUG(llvm::dbgs() << "Generating: " << c_file_path.string() << "\n");
@@ -309,7 +309,7 @@ auto CodeGenReactor::generate_c_file() -> mlir::LogicalResult {
     return mlir::failure();
   }
 
-  c_file << llvm::formatv("#include \"./{0}.h\"\n", instance_op_.getSymName());
+  c_file << llvm::formatv("#include \"./{0}.h\"\n", instance_name_);
 
   RETURN_IF_FAILED(this->generate_constructor(c_file));
   c_file << "\n";

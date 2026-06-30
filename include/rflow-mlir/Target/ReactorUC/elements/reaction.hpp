@@ -42,13 +42,13 @@ private:
       // Timer: carries a sym_name attribute for generated C names, but is not
       // an MLIR symbol.
       if (auto timerOp = llvm::dyn_cast<mlir::rflow::TimerOp>(defOp)) {
-        input.name = timerOp.getSymName().str();
+        input.name = mlir::dyn_cast<mlir::NameLoc>(timerOp.getLoc()).getName().str();
         input.type = TIMER;
         return input;
       }
       // Action: sym_name attribute holds the declared name
       if (auto actionOp = llvm::dyn_cast<mlir::rflow::ActionOp>(defOp)) {
-        input.name = actionOp.getSymName().str();
+        input.name = mlir::dyn_cast<mlir::NameLoc>(actionOp.getLoc()).getName().str();
         input.type = ACTION;
         return input;
       }
@@ -97,8 +97,9 @@ public:
       : reaction_op_(reaction_op)
       , rflow_context_(rflow_context) {
     auto parent_reactor = reaction_op_.getParentOp<mlir::rflow::ReactorOp>();
-    reactor_name_ = parent_reactor.getName().str();
-    reaction_name_ = reaction_op_.getName().str();
+
+    reactor_name_ = mlir::dyn_cast<mlir::NameLoc>(parent_reactor.getLoc()).getName().str();
+    reaction_name_ = mlir::dyn_cast<mlir::NameLoc>(reaction_op_.getLoc()).getName().str();
 
     const auto sources = reaction_op_.getSources();
     for (auto source : sources) {

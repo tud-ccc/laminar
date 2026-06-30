@@ -41,7 +41,7 @@ public:
       , min_delay_(get_min_delay()) {
     auto parent_reactor = action_op_.getParentOp<mlir::rflow::ReactorOp>();
     reactor_name_ = parent_reactor.getName().str();
-    action_name_ = action_op_.getSymName().str();
+    action_name_ = mlir::dyn_cast<mlir::NameLoc>(action_op_.getLoc()).getName().str();
     effect_size_ = mlir::rflow::analysis::countActionEffects(action_op_.getResult(), parent_reactor);
     sources_size_ = mlir::rflow::analysis::countActionSources(action_op_.getResult(), parent_reactor);
     observers_size_ = mlir::rflow::analysis::countActionObservers(action_op_.getResult(), parent_reactor);

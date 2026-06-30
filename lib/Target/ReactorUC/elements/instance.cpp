@@ -15,7 +15,7 @@ CodeGenInstance::CodeGenInstance(mlir::rflow::InstanceOp instance_op,
     : instance_op_(instance_op)
     , rflow_context_(rflow_context)
     , base_path_(base_path) {
-  instance_name_ = instance_op_.getSymName();
+  instance_name_ = mlir::dyn_cast<mlir::NameLoc>(instance_op_.getLoc()).getName().str();
   reactor_type_ = instance_op_.getReactorType();
   bank_width_ = 1;
 
@@ -108,7 +108,7 @@ auto CodeGenInstance::generate_child() -> mlir::LogicalResult {
 
   auto base_path = base_path_;
   if (mlir::rflow::analysis::countInstances(resolved_reactor_op_) > 0) {
-    base_path.append(instance_op_.getSymName().str());
+    base_path.append(instance_name_);
     std::filesystem::create_directories(base_path);
   }
 
