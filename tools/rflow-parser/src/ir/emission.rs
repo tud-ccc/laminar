@@ -1,15 +1,16 @@
 use crate::ast::{
-    Action, ActionOrigin, Connection, Expression, Identifier as AstIdent, ImportDecl, InputPort,
-    Instantiation, Model, OutputPort, Parameter, Preamble, Reaction, Reactor, ReactorBodyItem,
-    ReactorModifier, StateVar, TimeVal, Timer, TypeRef, VarRef,
+    Action, ActionOrigin, Connection, Expression, Identifier as AstIdent, ImportDecl, Initializer,
+    InputPort, Instantiation, Literal, Model, OutputPort, Parameter, Preamble, Reaction, Reactor,
+    ReactorBodyItem, ReactorModifier, StateVar, TimeVal, Timer, TypeRef, VarRef,
 };
 
 use melior::{
-    dialect::{arith, DialectRegistry},
+    dialect::{arith, llvm, DialectRegistry},
     ir::{
         attribute::{
-            ArrayAttribute, Attribute, DenseI32ArrayAttribute, FlatSymbolRefAttribute,
-            IntegerAttribute, StringAttribute, TypeAttribute,
+            ArrayAttribute, Attribute, BoolAttribute, DenseI32ArrayAttribute,
+            FlatSymbolRefAttribute, FloatAttribute, IntegerAttribute, StringAttribute,
+            TypeAttribute,
         },
         operation::OperationBuilder,
         r#type::{FunctionType, IntegerType, MemRefType},
@@ -97,39 +98,18 @@ impl<'a> EmitMLIR for Reactor<'a> {
         let block = Block::new(&block_arg_types);
 
         let function_type_attr: TypeAttribute = TypeAttribute::new(function_type.into()).into();
-        /*
+
         for item in &self.body {
             match item {
-                ReactorBodyItem::InputPort(_) | ReactorBodyItem::OutputPort(_) => {}
-                ReactorBodyItem::Timer(t) => {
-                    let op = emit_timer(ctx, t);
-                    block.append_operation(op);
-                }
                 ReactorBodyItem::StateVar(s) => {
-                    let op = emit_state_var(ctx, s);
-                    block.append_operation(op);
-                }
-                ReactorBodyItem::Action(a) => {
-                    let op = emit_action(ctx, a);
-                    block.append_operation(op);
-                }
-                ReactorBodyItem::Reaction(r) => {
-                    let op = emit_reaction(ctx, r);
-                    block.append_operation(op);
-                }
-                ReactorBodyItem::Instantiation(inst) => {
-                    let op = emit_instantiation(ctx, inst);
-                    block.append_operation(op);
-                }
-                ReactorBodyItem::Connection(c) => {
-                    let op = emit_connection(ctx, c);
+                    let op = s.emit_mlir(ctx, Some(&block));
                     block.append_operation(op);
                 }
                 _ => {}
             }
         }
 
-        if let Some(params) = &self.params {
+        /*if let Some(params) = &self.params {
             for p in &params.params {
                 let op = emit_parameter(ctx, p);
                 block.append_operation(op);
@@ -152,30 +132,80 @@ impl<'a> EmitMLIR for Reactor<'a> {
 impl<'a> EmitMLIR for StateVar<'a> {
     fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
         let loc = Location::unknown(ctx);
-        let ty = type_ref_to_mlir(self.type_ref.as_ref());
-        let init = self
-            .initializer
-            .as_ref()
-            .map(|i| initializer_to_str(i))
-            .unwrap_or_default();
+        let i32_type = IntegerType::new(ctx, 64).into();
+        let op = llvm::poison(i32_type, loc);
+        let res_type = Type::parse(ctx, type_ref_to_mlir(self.type_ref.as_ref()).as_str())
+            .expect("invalid type found for state");
+        use crate::ast::{Expression::*, Literal::*, TimeVal::*};
 
-        OperationBuilder::new("rflow.state", loc)
-            .add_attributes(&[
-                (
-                    Identifier::new(ctx, "sym_name"),
-                    StringAttribute::new(ctx, self.name.value).into(),
-                ),
-                (
-                    Identifier::new(ctx, "type"),
-                    StringAttribute::new(ctx, &ty).into(),
-                ),
-                (
-                    Identifier::new(ctx, "init"),
-                    StringAttribute::new(ctx, &init).into(),
-                ),
-            ])
-            .build()
-            .expect("rflow.state build failed")
+        match &self.initializer {
+            Some(s) => {
+                let expression_value = match &s.expr {
+                    Literal(le) => {
+                        let literal_value = match &le.literal {
+                            Int(i) => arith::constant(
+                                ctx,
+                                IntegerAttribute::new(IntegerType::new(ctx, 64).into(), i.value)
+                                    .into(),
+                                loc,
+                            ),
+                            Float(f) => arith::constant(
+                                ctx,
+                                FloatAttribute::new(ctx, Type::float64(ctx), f.value).into(),
+                                loc,
+                            ),
+                            Bool(b) => {
+                                arith::constant(ctx, BoolAttribute::new(ctx, b.value).into(), loc)
+                            }
+                            Str(s) => arith::constant(
+                                ctx,
+                                StringAttribute::new(ctx, s.span.as_str()).into(),
+                                loc,
+                            ),
+                            Char(c) => arith::constant(
+                                ctx,
+                                StringAttribute::new(ctx, c.span.as_str()).into(),
+                                loc,
+                            ),
+                        };
+                        block
+                            .expect("statevar : block required to be passed for emit_mlir")
+                            .append_operation(literal_value)
+                            .result(0)
+                            .unwrap()
+                            .into()
+                    }
+                    Time(tv) => panic!("Time is Unhandled for State Variables"),
+                    Code(c) => panic!("Code is Unhandled for State Variables"),
+                    ParamRef(pr) => panic!("References are unhandled for State Variables"),
+                };
+                rflow::state(
+                    &ctx,
+                    Type::parse(ctx, type_ref_to_mlir(self.type_ref.as_ref()).as_str())
+                        .expect("valid rflow.output type syntax"),
+                    expression_value,
+                    Location::name(ctx, self.name.value, Location::unknown(ctx)),
+                )
+                .into()
+            }
+            None => {
+                let op = llvm::poison(res_type, loc);
+                let inserted_op = block
+                    .expect("statevar : block required to be passed for emit_mlir")
+                    .append_operation(op)
+                    .result(0)
+                    .unwrap()
+                    .into();
+                rflow::state(
+                    &ctx,
+                    Type::parse(ctx, type_ref_to_mlir(self.type_ref.as_ref()).as_str())
+                        .expect("valid rflow.output type syntax"),
+                    inserted_op,
+                    Location::name(ctx, self.name.value, Location::unknown(ctx)),
+                )
+                .into()
+            }
+        }
     }
 }
 
@@ -243,13 +273,6 @@ fn time_val_to_str(tv: &TimeVal<'_>) -> String {
         Forever(f) => f.value.to_string(),
         Never(n) => n.value.to_string(),
         Duration(d) => format!("{} {}", d.value.value, d.unit.name.value),
-    }
-}
-
-fn initializer_to_str(init: &crate::ast::Initializer<'_>) -> String {
-    use crate::ast::Initializer::*;
-    match init {
-        Assign(e) => expression_to_str(e),
     }
 }
 

@@ -189,9 +189,7 @@ impl<'i> AstValidator {
     }
 
     fn walk_initializer(&mut self, node: &Initializer<'i>) {
-        match node {
-            Initializer::Assign(e) => self.visit_expression(e),
-        }
+        self.visit_expression(&node.expr);
     }
 
     fn walk_method(&mut self, node: &Method<'i>) {

@@ -197,8 +197,8 @@ pub struct Reset<'i> {
 /// initializer = { ("=" ~ expression) }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::initializer))]
-pub enum Initializer<'i> {
-    Assign(Expression<'i>),
+pub struct Initializer<'i> {
+    pub expr: Expression<'i>,
 }
 
 // ============================================================================

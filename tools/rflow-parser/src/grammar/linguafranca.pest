@@ -284,13 +284,13 @@ expression = {
   | literal_expr
 }
 
-literal_expr        = { literal }
+literal_expr        = ${ literal }
 code_expr           = { code }
 
-parameter_reference = { identifier }   // resolved in semantic pass
+parameter_reference = ${ identifier }   // resolved in semantic pass
 
 time_val = { forever | never | time_val_variable }
-time_val_variable = { integer ~ time_unit }
+time_val_variable = ${ integer ~ time_unit }
 // time_unit is any identifier; validation happens in a semantic pass
 
 port = { input_port | output_port }
@@ -327,7 +327,7 @@ forever   = { "forever" }
 
 never     = { "never" }
 
-literal = { string_lit | char_lit | signed_float | signed_int | boolean }
+literal = ${ string_lit | char_lit | signed_float | signed_int | boolean }
 /////////// Elementary components
 
 /////////// Lexical grammar
@@ -395,7 +395,7 @@ signed_float = @{ (signed_int | "-")? ~ "." ~ (float_exp_suffix | integer) }
 // FIXME: What if the code needs to contain '=}'?
 // Just escaping with \ is not a good idea because then every \ has to be escaped \\.
 // Perhaps the string EQUALS_BRACE could become '=}'?
-code = { "{=" ~ body ~ "=}" }
+code = ${ "{=" ~ body ~ "=}" }
 body = @{ (!("=}") ~ ANY)* }
 
 fs_name = @{ ( identifier | "." | "_" | "-")+ }
