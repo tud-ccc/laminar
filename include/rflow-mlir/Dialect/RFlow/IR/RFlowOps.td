@@ -341,12 +341,11 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 
         Syntax:
 ```mlir
-        %t = rflow.timer @t (0, 1 sec) : !rflow.timer
+        %t = rflow.timer (0, 1 sec) : !rflow.timer loc("t")
 ```
     }];
 
     let arguments = (ins
-        SymbolNameAttr:$sym_name,
         I64Attr:$offset,
         I64Attr:$period,
         RFlow_TimeUnitAttr:$offset_unit,
@@ -607,19 +606,17 @@ def RFlow_ParameterOp : RFlow_Op<"parameter", [ ]> {
         supplied when the reactor is instantiated.
         Syntax:
 ```mlir
-        rflow.parameter @limit : i32
+        %limit = rflow.parameter : i32 loc("limit")
 ```
     }];
 
     let arguments = (ins
-        SymbolNameAttr:$sym_name
+        OptionalAttr<AnyAttr>:$init
     );
 
     let results = (outs AnyType:$result);
 
-    let assemblyFormat = [{
-        $sym_name `:` type($result) attr-dict
-    }];
+    let hasCustomAssemblyFormat = 1;
 }
 
 //===----------------------------------------------------------------------===//

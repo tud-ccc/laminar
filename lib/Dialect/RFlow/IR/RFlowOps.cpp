@@ -17,6 +17,7 @@
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
 #include "rflow-mlir/Dialect/RFlow/RFlowEnums.h"
 
+#include "llvm/ADT/StringExtras.h"
 #include "llvm/ADT/StringMap.h"
 
 #include <functional>
@@ -29,6 +30,31 @@
 
 using namespace mlir;
 using namespace mlir::rflow;
+
+static StringAttr getNameFromLoc(Location loc) {
+  if (auto nameLoc = dyn_cast<NameLoc>(loc))
+    return nameLoc.getName();
+  return {};
+}
+
+static ParseResult parseOptionalLoc(OpAsmParser& parser, OperationState& result) {
+  std::optional<Location> parsedLoc;
+  if (parser.parseOptionalLocationSpecifier(parsedLoc))
+    return failure();
+  if (parsedLoc)
+    result.location = *parsedLoc;
+  return success();
+}
+
+static void printLocName(OpAsmPrinter& p, Location loc) {
+  auto name = getNameFromLoc(loc);
+  if (!name)
+    return;
+
+  p << " loc(\"";
+  llvm::printEscapedString(name.getValue(), p.getStream());
+  p << "\")";
+}
 
 //===----------------------------------------------------------------------===//
 // ReactorOp - Custom Parser/Printer
@@ -283,8 +309,12 @@ LogicalResult InstanceOp::verify() {
   // Collect declared parameters (name -> type).
   llvm::StringMap<Type> declared;
   for (auto& op : reactorOp.getBody().front()) {
-    if (auto param = dyn_cast<ParameterOp>(&op))
-      declared[param.getSymName()] = param.getResult().getType();
+    if (auto param = dyn_cast<ParameterOp>(&op)) {
+      auto name = getNameFromLoc(param.getLoc());
+      if (!name)
+        return param.emitOpError("requires a NameLoc because parameters are named by loc");
+      declared[name.getValue()] = param.getResult().getType();
+    }
   }
 
   // Gather provided parameters (may be empty if no parens given).
@@ -996,18 +1026,70 @@ static void printTimeValue(OpAsmPrinter& p, int64_t value, TimeUnit unit) {
 }
 
 //===----------------------------------------------------------------------===//
+// ParameterOp - Custom Parser/Printer
+//===----------------------------------------------------------------------===//
+
+/// @brief Parses a parameter declaration: `[init] : type loc("name")`.
+/// @param parser The currently used parser.
+/// @param result The operation state to populate.
+/// @return Success if the parameter was parsed correctly, failure otherwise.
+ParseResult ParameterOp::parse(OpAsmParser& parser, OperationState& result) {
+  std::optional<int64_t> initValue;
+  int64_t parsedInit = 0;
+  OptionalParseResult initResult = parser.parseOptionalInteger(parsedInit);
+  if (initResult.has_value()) {
+    if (failed(*initResult))
+      return failure();
+    initValue = parsedInit;
+  }
+
+  if (parser.parseColon())
+    return failure();
+
+  Type resultType;
+  if (parser.parseType(resultType))
+    return failure();
+
+  result.addTypes(resultType);
+  if (initValue) {
+    auto intType = dyn_cast<IntegerType>(resultType);
+    if (!intType && !resultType.isIndex())
+      return parser.emitError(parser.getCurrentLocation(), "integer parameter init requires integer or index type");
+    result.addAttribute("init", parser.getBuilder().getIntegerAttr(resultType, *initValue));
+  }
+
+  if (parser.parseOptionalAttrDict(result.attributes))
+    return failure();
+
+  return parseOptionalLoc(parser, result);
+}
+
+/// @brief Prints a parameter declaration using the loc-based name.
+/// @param p The printer to use.
+void ParameterOp::print(OpAsmPrinter& p) {
+  if (auto init = getInit()) {
+    p << " ";
+    if (auto intInit = dyn_cast<IntegerAttr>(init))
+      p << intInit.getValue();
+    else
+      p << init;
+  }
+
+  SmallVector<StringRef> elidedAttrs = {"init"};
+  p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
+  p << " : " << getResult().getType();
+  printLocName(p, getLoc());
+}
+
+//===----------------------------------------------------------------------===//
 // TimerOp - Custom Parser/Printer
 //===----------------------------------------------------------------------===//
 
-/// @brief Parses a timer declaration: `@name (offset, period)`.
+/// @brief Parses a timer declaration: `(offset, period) : !rflow.timer loc("name")`.
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
 /// @return Success if the timer was parsed correctly, failure otherwise.
 ParseResult TimerOp::parse(OpAsmParser& parser, OperationState& result) {
-  StringAttr nameAttr;
-  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
-    return failure();
-
   if (parser.parseLParen())
     return failure();
 
@@ -1039,22 +1121,22 @@ ParseResult TimerOp::parse(OpAsmParser& parser, OperationState& result) {
     return failure();
   result.addTypes(resultType);
 
-  return success();
+  return parseOptionalLoc(parser, result);
 }
 
-/// @brief Prints a timer declaration: `@name (offset, period)`.
+/// @brief Prints a timer declaration using the loc-based name.
 /// @param p The printer to use.
 void TimerOp::print(OpAsmPrinter& p) {
-  p << " @" << getSymName();
   p << "(";
   printTimeValue(p, getOffset(), getOffsetUnit());
   p << ", ";
   printTimeValue(p, getPeriod(), getPeriodUnit());
   p << ")";
 
-  SmallVector<StringRef> elidedAttrs = {"sym_name", "offset", "period", "offset_unit", "period_unit"};
+  SmallVector<StringRef> elidedAttrs = {"offset", "period", "offset_unit", "period_unit"};
   p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
   p << " : " << getResult().getType();
+  printLocName(p, getLoc());
 }
 
 //===----------------------------------------------------------------------===//
