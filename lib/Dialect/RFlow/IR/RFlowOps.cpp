@@ -69,34 +69,32 @@ static void printLocName(OpAsmPrinter& p, Location loc) {
 /// @param result The operation state to populate.
 /// @return Success if the reactor was parsed correctly, failure otherwise.
 ParseResult ReactorOp::parse(OpAsmParser& parser, OperationState& result) {
-    SmallVector<OpAsmParser::Argument> entryArgs;
+  SmallVector<OpAsmParser::Argument> entryArgs;
   SmallVector<DictionaryAttr> resultAttrs;
   SmallVector<Type> resultTypes;
-  auto &builder = parser.getBuilder();
+  auto& builder = parser.getBuilder();
 
   // Parse the name as a symbol.
   StringAttr nameAttr;
-  if (parser.parseSymbolName(nameAttr,  mlir::SymbolTable::getSymbolAttrName(),
-                             result.attributes))
+  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
     return failure();
 
   // Parse the function signature.
   SMLoc signatureLocation = parser.getCurrentLocation();
   bool isVariadic = false;
-  if (function_interface_impl::parseFunctionSignatureWithArguments(parser, true, entryArgs,
-                                          isVariadic, resultTypes, resultAttrs))
+  if (function_interface_impl::parseFunctionSignatureWithArguments(parser, true, entryArgs, isVariadic, resultTypes,
+                                                                   resultAttrs))
     return failure();
 
   std::string errorMessage;
   SmallVector<Type> argTypes;
   argTypes.reserve(entryArgs.size());
-  for (auto &arg : entryArgs)
+  for (auto& arg : entryArgs)
     argTypes.push_back(arg.type);
   Type type = builder.getFunctionType(argTypes, resultTypes);
   if (!type) {
     return parser.emitError(signatureLocation)
-           << "failed to construct function type"
-           << (errorMessage.empty() ? "" : ": ") << errorMessage;
+           << "failed to construct function type" << (errorMessage.empty() ? "" : ": ") << errorMessage;
   }
   result.addAttribute("function_type", TypeAttr::get(type));
 
@@ -110,11 +108,10 @@ ParseResult ReactorOp::parse(OpAsmParser& parser, OperationState& result) {
 
   // Parse the optional function body. The printer will not print the body if
   // its empty, so disallow parsing of empty body in the parser.
-  auto *body = result.addRegion();
+  auto* body = result.addRegion();
   SMLoc loc = parser.getCurrentLocation();
-  OptionalParseResult parseResult =
-      parser.parseOptionalRegion(*body, entryArgs,
-                                 /*enableNameShadowing=*/false);
+  OptionalParseResult parseResult = parser.parseOptionalRegion(*body, entryArgs,
+                                                               /*enableNameShadowing=*/false);
   if (parseResult.has_value()) {
     if (failed(*parseResult))
       return failure();
@@ -123,7 +120,6 @@ ParseResult ReactorOp::parse(OpAsmParser& parser, OperationState& result) {
       return parser.emitError(loc, "expected non-empty function body");
   }
   return success();
-
 }
 
 //===----------------------------------------------------------------------===//
@@ -147,7 +143,7 @@ ParseResult DeploymentOp::parse(OpAsmParser& parser, OperationState& result) {
   if (body->empty())
     body->emplaceBlock();
 
-  return success();
+  return parseOptionalLoc(parser, result);
 }
 
 /// @brief Prints a deployment definition.
@@ -157,11 +153,17 @@ void DeploymentOp::print(OpAsmPrinter& p) {
   p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
   p << " ";
   p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
+
+  printLocName(p, getLoc());
 }
 
 /// @brief Verifies that all instantiated reactor types exist in the module.
 /// @return Success if all reactor types resolve, failure otherwise.
 LogicalResult DeploymentOp::verify() {
+  if (!getNameFromLoc(getLoc())) {
+    return emitOpError("requires a NameLoc on deployment");
+  }
+
   auto moduleOp = getOperation()->getParentOfType<mlir::ModuleOp>();
   if (!moduleOp)
     return emitOpError("must be inside a module");
@@ -447,8 +449,8 @@ int ReactorOp::getOutputIndex(llvm::StringRef name) {
 ///        at most one startup and one shutdown trigger exist per reactor.
 /// @return Success if all checks pass, failure with a diagnostic otherwise.
 LogicalResult ReactorOp::verify() {
-  // Ensure at most one top-level reactor exists in the module.
-  #if 0
+// Ensure at most one top-level reactor exists in the module.
+#if 0
   auto moduleOp = getOperation()->getParentOfType<mlir::ModuleOp>();
   if (moduleOp) {
     auto ft = mlir::cast<mlir::FunctionType>(getFunctionType());
@@ -803,7 +805,7 @@ void ReactorOp::print(OpAsmPrinter& p) {
   auto funcType = mlir::cast<FunctionType>(getFunctionType());
   auto inputTypes = funcType.getInputs();
   auto outputTypes = funcType.getResults();
-  //auto& entryBlock = getBody().front();
+  // auto& entryBlock = getBody().front();
   ArrayAttr outputNamesAttr = getOutputNamesAttr();
   ArrayAttr inputNamesAttr = getInputNamesAttr();
   // Print inputs: inputs(%in: type, ...)
