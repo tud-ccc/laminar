@@ -316,7 +316,7 @@ pub struct Reaction<'i> {
     pub attributes: Vec<Attribute<'i>>,
     pub name: Option<Identifier<'i>>,
     pub triggers: Vec<TriggerRef<'i>>,
-    pub sources: Vec<VarRef<'i>>,                 // after "=>"
+    pub sources: Vec<VarRef<'i>>, // after "=>"
     pub effects: Vec<VarRef<'i>>, // after "->"
     pub body: Option<Code<'i>>,
     pub tardy: Option<Tardy<'i>>,
