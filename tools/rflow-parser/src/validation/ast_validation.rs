@@ -1,5 +1,4 @@
 use crate::ast::*;
-use melior_macro::*;
 #[derive(Debug, Clone)]
 pub struct ValidationError {
     pub message: String,
