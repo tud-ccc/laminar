@@ -11,18 +11,37 @@ namespace mlir {
 namespace rflow {
 namespace analysis {
 
+static llvm::StringRef getValueName(mlir::Value value) {
+  auto blockArg = dyn_cast<mlir::BlockArgument>(value);
+  if (!blockArg)
+    return {};
+  auto* parentOp = blockArg.getOwner()->getParentOp();
+  auto reactor = dyn_cast<ReactorOp>(parentOp);
+  if (!reactor)
+    return {};
+  unsigned argIndex = blockArg.getArgNumber();
+  auto inputNames = reactor.getInputNames();
+  if (argIndex < inputNames.size())
+    return cast<StringAttr>(inputNames[argIndex]).getValue();
+  return {};
+}
+
+static bool containsName(ArrayAttr names, llvm::StringRef name) {
+  return llvm::any_of(names, [&](Attribute attr) {
+    auto stringAttr = dyn_cast<StringAttr>(attr);
+    return stringAttr && stringAttr.getValue() == name;
+  });
+}
+
 unsigned countInputEffects(mlir::Value inputPort, ReactorOp reactor) {
   unsigned count = 0;
+  auto inputName = getValueName(inputPort);
   for (auto& op : reactor.getBody().front()) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    for (auto operand : reaction.getSources()) {
-      if (operand == inputPort && isa<InputType>(operand.getType())) {
-        count++;
-        break;
-      }
-    }
+    if (isa<InputType>(inputPort.getType()) && containsName(reaction.getTriggers(), inputName))
+      count++;
   }
   return count;
 }
@@ -45,16 +64,13 @@ unsigned countInputConnectionsOut(mlir::Value inputPort, ReactorOp reactor) {
 
 unsigned countInputObservers(mlir::Value inputPort, ReactorOp reactor) {
   unsigned count = 0;
+  auto inputName = getValueName(inputPort);
   for (auto& op : reactor.getBody().front()) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    for (auto operand : reaction.getObserves()) {
-      if (operand == inputPort && isa<InputType>(operand.getType())) {
-        count++;
-        break;
-      }
-    }
+    if (isa<InputType>(inputPort.getType()) && containsName(reaction.getObserves(), inputName))
+      count++;
   }
   return count;
 }

@@ -11,20 +11,45 @@ namespace mlir {
 namespace rflow {
 namespace analysis {
 
+static llvm::StringRef getValueName(mlir::Value value) {
+  if (auto blockArg = dyn_cast<mlir::BlockArgument>(value)) {
+    auto* parentOp = blockArg.getOwner()->getParentOp();
+    if (auto reactor = dyn_cast<ReactorOp>(parentOp)) {
+      unsigned argIndex = blockArg.getArgNumber();
+      auto inputNames = reactor.getInputNames();
+      if (argIndex < inputNames.size())
+        return cast<StringAttr>(inputNames[argIndex]).getValue();
+      unsigned outputIndex = argIndex - static_cast<unsigned>(inputNames.size());
+      auto outputNames = reactor.getOutputNames();
+      if (outputIndex < outputNames.size())
+        return cast<StringAttr>(outputNames[outputIndex]).getValue();
+    }
+  }
+  if (auto* defOp = value.getDefiningOp()) {
+    if (auto nameLoc = dyn_cast<NameLoc>(defOp->getLoc()))
+      return nameLoc.getName().getValue();
+  }
+  return {};
+}
+
+static bool containsName(ArrayAttr names, llvm::StringRef name) {
+  return llvm::any_of(names, [&](Attribute attr) {
+    auto stringAttr = dyn_cast<StringAttr>(attr);
+    return stringAttr && stringAttr.getValue() == name;
+  });
+}
+
 unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor) {
   // An action's effects are reactions triggered by this action.
-  // The action appears in a reaction's `sources` group.
+  // The action appears in a reaction's `triggers` group.
   unsigned count = 0;
+  auto actionName = getValueName(actionVal);
   for (auto& op : reactor.getBody().front()) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    for (auto operand : reaction.getSources()) {
-      if (operand == actionVal) {
-        count++;
-        break;
-      }
-    }
+    if (containsName(reaction.getTriggers(), actionName))
+      count++;
   }
   return count;
 }
@@ -33,18 +58,15 @@ unsigned countActionSources(mlir::Value actionVal, ReactorOp reactor) {
   // An action's sources are reactions that schedule this action.
   // This is a component-level source relation, not the reaction's `sources`
   // operand group.
-  // The action appears in a reaction's `effects` group.
+  // The action appears in a reaction's `sources` group.
   unsigned count = 0;
+  auto actionName = getValueName(actionVal);
   for (auto& op : reactor.getBody().front()) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    for (auto operand : reaction.getEffects()) {
-      if (operand == actionVal) {
-        count++;
-        break;
-      }
-    }
+    if (containsName(reaction.getSources(), actionName))
+      count++;
   }
   return count;
 }
@@ -53,16 +75,13 @@ unsigned countActionObservers(mlir::Value actionVal, ReactorOp reactor) {
   // An action's "observers" = reactions that READ the action without being
   // triggered by it. The action appears in a reaction's `observes` group.
   unsigned count = 0;
+  auto actionName = getValueName(actionVal);
   for (auto& op : reactor.getBody().front()) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    for (auto operand : reaction.getObserves()) {
-      if (operand == actionVal) {
-        count++;
-        break;
-      }
-    }
+    if (containsName(reaction.getObserves(), actionName))
+      count++;
   }
   return count;
 }

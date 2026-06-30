@@ -373,46 +373,39 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 def RFlow_ReactionOp : RFlow_Op<"reaction", [
     Symbol,
     HasParent<"ReactorOp">,
-    AttrSizedOperandSegments,
     NoTerminator
 ]> {
     let summary = "A reaction within a reactor";
 
     let description = [{
-        Defines a reaction with explicit sources, observes, and effects.
-        Sources trigger the reaction. Observes can be read by the reaction
-        without triggering it. Effects are values produced or triggered by the
-        reaction.
+        Defines a reaction with explicit trigger, observe, and source/effect
+        name lists. Triggers activate the reaction. Observes can be read by the
+        reaction without triggering it. Sources are values produced or triggered
+        by the reaction for code generation.
 
         Syntax:
 ```mlir
-        // Reaction triggered by a timer and writing an output.
-        %t = rflow.timer @t (0, 1 sec) : !rflow.timer
-        rflow.reaction @send
-            sources(%t: !rflow.timer)
-            observes()
-            effects(%out: !rflow.output<i32>) {
+        "rflow.reaction"() ({
+        ^bb0(%tick: !rflow.timer, %out: !rflow.output<i32>):
             %c = arith.constant 42 : i32
-        }
-
-        // Reaction triggered by an input port
-        rflow.reaction @handle
-            sources(%in: !rflow.input<i32>)
-            observes()
-            effects() {
-            %v = rflow.input %in : !rflow.input<i32> -> i32
-        }
+        }) {
+            function_type = (!rflow.timer) -> (!rflow.output<i32>),
+            triggers = ["tick"],
+            observes = [],
+            sources = ["out"],
+            sym_name = "send"
+        } : () -> ()
 ```
     }];
 
     let arguments = (ins
         SymbolNameAttr:$sym_name,
-        Variadic<AnyType>:$sources,
-        Variadic<AnyType>:$observes,
-        Variadic<AnyType>:$effects
+        TypeAttrOf<FunctionType>:$function_type,
+        ArrayAttr:$triggers,
+        ArrayAttr:$observes,
+        ArrayAttr:$sources
     );
 
-    let results = (outs Variadic<AnyType>:$outputs);
     let regions = (region AnyRegion:$body);
 
     let hasCustomAssemblyFormat = 1;
@@ -482,7 +475,6 @@ def RFlow_ActionOp : RFlow_Op<"action", [
     }];
 
     let arguments = (ins
-        SymbolNameAttr:$sym_name,
         StrAttr:$kind,
         OptionalAttr<TypeAttr>:$payload_type,
         OptionalAttr<I64Attr>:$min_delay,

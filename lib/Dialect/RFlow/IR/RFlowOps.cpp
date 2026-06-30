@@ -850,103 +850,44 @@ void ReactorOp::print(OpAsmPrinter& p) {
 //===----------------------------------------------------------------------===//
 // ReactionOp - Custom Parser/Printer
 //
-// Parses/prints a reaction with explicit sources/observes/effects groups.
+// Parses/prints a reaction with an explicit function type and
+// trigger/observe/source name lists.
 //
 //===----------------------------------------------------------------------===//
 
-/// @brief Parses a reaction: `@name sources(%boot: !rflow.trigger, %serve:
-/// !rflow.action) observes() effects(%out: !rflow.output<i32>) { ... }`
+/// @brief Parses a reaction: `@name ({ ... }) { function_type = ... }`.
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
 /// @return Success if parsed correctly, failure otherwise.
 ParseResult ReactionOp::parse(OpAsmParser& parser, OperationState& result) {
   StringAttr nameAttr;
-
-  SmallVector<OpAsmParser::UnresolvedOperand> sourceOps, observeOps, effectOps;
-  SmallVector<Type> sourceTypes, observeTypes, effectTypes;
-
   if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
     return failure();
 
-  // keyword(%v0: t0, %v1: t1, ...)
-  auto parseGroup = [&](StringRef keyword, SmallVectorImpl<OpAsmParser::UnresolvedOperand>& ops,
-                        SmallVectorImpl<Type>& types) -> ParseResult {
-    if (parser.parseKeyword(keyword))
-      return failure();
-    if (parser.parseLParen())
-      return failure();
-    if (succeeded(parser.parseOptionalRParen()))
-      return success();
-    do {
-      OpAsmParser::UnresolvedOperand operand;
-      Type operandType;
-      if (parser.parseOperand(operand))
-        return failure();
-      if (parser.parseColon())
-        return failure();
-      if (parser.parseType(operandType))
-        return failure();
-      ops.push_back(operand);
-      types.push_back(operandType);
-    } while (succeeded(parser.parseOptionalComma()));
-    return parser.parseRParen();
-  };
-
-  if (parseGroup("sources", sourceOps, sourceTypes))
-    return failure();
-  if (parseGroup("observes", observeOps, observeTypes))
-    return failure();
-  if (parseGroup("effects", effectOps, effectTypes))
-    return failure();
-
-  // sources -> observes -> effects
-  if (parser.resolveOperands(sourceOps, sourceTypes, parser.getCurrentLocation(), result.operands))
-    return failure();
-  if (parser.resolveOperands(observeOps, observeTypes, parser.getCurrentLocation(), result.operands))
-    return failure();
-  if (parser.resolveOperands(effectOps, effectTypes, parser.getCurrentLocation(), result.operands))
-    return failure();
-
-  // AttrSizedOperandSegments
-  result.addAttribute("operandSegmentSizes",
-                      parser.getBuilder().getDenseI32ArrayAttr({static_cast<int32_t>(sourceOps.size()),
-                                                                static_cast<int32_t>(observeOps.size()),
-                                                                static_cast<int32_t>(effectOps.size())}));
-
-  // body region
   auto* body = result.addRegion();
   if (parser.parseRegion(*body, {}))
     return failure();
-  if (body->empty())
-    body->emplaceBlock();
 
   if (parser.parseOptionalAttrDict(result.attributes))
     return failure();
+
+  Type trailingType;
+  if (succeeded(parser.parseOptionalColon())) {
+    if (parser.parseType(trailingType))
+      return failure();
+  }
+
   return success();
 }
 
-/// @brief Prints a reaction: `@name(%val0, %val1) -> type { ... }`
+/// @brief Prints a reaction with its region and explicit attributes.
 /// @param p The printer to use.
 void ReactionOp::print(OpAsmPrinter& p) {
   p << " @" << getSymName();
-
-  auto printGroup = [&](StringRef keyword, OperandRange group) {
-    p << " " << keyword << "(";
-    llvm::interleaveComma(group, p, [&](Value v) {
-      p.printOperand(v);
-      p << ": " << v.getType();
-    });
-    p << ")";
-  };
-
-  printGroup("sources", getSources());
-  printGroup("observes", getObserves());
-  printGroup("effects", getEffects());
-
   p << " ";
-  p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
+  p.printRegion(getBody(), /*printEntryBlockArgs=*/true);
 
-  SmallVector<StringRef> elidedAttrs = {"sym_name", "operandSegmentSizes"};
+  SmallVector<StringRef> elidedAttrs = {"sym_name"};
   p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
 }
 
@@ -1187,11 +1128,6 @@ LogicalResult TimerOp::verify() {
 /// @param result The operation state to populate.
 /// @return Success if the action was parsed correctly, failure otherwise.
 ParseResult ActionOp::parse(OpAsmParser& parser, OperationState& result) {
-  // Parse symbol name: @name
-  StringAttr nameAttr;
-  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
-    return failure();
-
   // Parse kind: logical or physical
   StringRef kindStr;
   if (parser.parseKeyword(&kindStr))
@@ -1223,20 +1159,20 @@ ParseResult ActionOp::parse(OpAsmParser& parser, OperationState& result) {
     return failure();
   result.addTypes(resultType);
 
-  return success();
+  return parseOptionalLoc(parser, result);
 }
 
 /// @brief Prints an action declaration including kind, optional min_delay,
 ///        and result type.
 /// @param p The printer to use.
 void ActionOp::print(OpAsmPrinter& p) {
-  p << " @" << getSymName();
   p << " " << getKind();
   if (auto minDelay = getMinDelay())
     p << " min_delay = " << *minDelay;
-  SmallVector<StringRef> elidedAttrs = {"sym_name", "kind", "payload_type", "min_delay"};
+  SmallVector<StringRef> elidedAttrs = {"kind", "payload_type", "min_delay"};
   p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
   p << " : " << getResult().getType();
+  printLocName(p, getLoc());
 }
 
 //===----------------------------------------------------------------------===//
@@ -1249,6 +1185,9 @@ void ActionOp::print(OpAsmPrinter& p) {
 /// @brief Verifies that the action kind attribute is valid.
 /// @return Success if kind is "logical" or "physical", failure otherwise.
 LogicalResult ActionOp::verify() {
+  if (!getNameFromLoc(getLoc()))
+    return emitOpError("requires a NameLoc");
+
   auto kindStr = getKind();
   if (kindStr != "logical" && kindStr != "physical") {
     return emitOpError("kind must be 'logical' or 'physical', got '") << kindStr << "'";
