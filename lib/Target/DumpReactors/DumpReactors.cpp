@@ -67,8 +67,8 @@ static void printReactor(ReactorOp reactor, llvm::raw_ostream& output) {
 
   for (auto& op : reactor.getBody().front()) {
     if (auto state = dyn_cast<StateOp>(&op)) {
-      output << "  State: " << state.getStateType();
-      if (auto init = state.getInit())
+      output << "  State: " << state.getResult().getType();
+      if (auto init = state.getInitValue())
         output << " = " << init;
       output << "\n";
     } else if (auto timer = dyn_cast<TimerOp>(&op)) {

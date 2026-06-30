@@ -428,7 +428,8 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
 //===----------------------------------------------------------------------===//
 
 def RFlow_StateOp : RFlow_Op<"state", [
-    HasParent<"ReactorOp">
+    HasParent<"ReactorOp">,
+    AllTypesMatch<["initValue", "result"]>,
 ]> {
     let summary = "A state variable within a reactor";
 
@@ -439,21 +440,17 @@ def RFlow_StateOp : RFlow_Op<"state", [
 
         Syntax:
 ```mlir
-        %counter = rflow.state : i32 = 0
-        %data    = rflow.state : i32
+        %arg3 = rflow.state 0 : i32 loc("counter")
+        %arg1 = rflow.state %arg0 : i32 loc("data")
 ```
     }];
 
-    let arguments = (ins
-        SymbolNameAttr:$sym_name,
-        TypeAttr:$state_type,
-        OptionalAttr<AnyAttr>:$init,
-        Variadic<AnyType>:$init_value
-    );
-
+    let arguments = (ins AnyType:$initValue);
     let results = (outs AnyType:$result);
 
-    let hasCustomAssemblyFormat = 1;
+    let assemblyFormat = [{
+      $initValue attr-dict `:` type($result)
+    }];
     let hasCanonicalizer = 1;
 }
 

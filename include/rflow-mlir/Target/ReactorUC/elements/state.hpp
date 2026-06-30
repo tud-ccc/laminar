@@ -28,7 +28,7 @@ public:
       , rflow_context_(rflow_context) {
 
     state_name_ = mlir::dyn_cast<mlir::NameLoc>(state_op_.getLoc()).getName().str();
-    data_type_ = to_c_type(state_op_.getStateType());
+    data_type_ = to_c_type(state_op_.getResult().getType());
 
     if (state_op_->hasAttr("initial_value")) {
       initial_value_ = state_op_->getAttrOfType<mlir::StringAttr>("initial_value").str();

@@ -1257,69 +1257,6 @@ LogicalResult ActionOp::verify() {
 }
 
 //===----------------------------------------------------------------------===//
-// StateOp - Custom Parser/Printer
-//
-// Parses/prints state variable declarations with optional initial values.
-//
-//===----------------------------------------------------------------------===//
-
-/// @brief Parses a state variable declaration: `: type [= init]`.
-/// @param parser The currently used parser.
-/// @param result The operation state to populate.
-/// @return Success if the state was parsed correctly, failure otherwise.
-ParseResult StateOp::parse(OpAsmParser& parser, OperationState& result) {
-  // Parse symbol name: @name
-  StringAttr nameAttr;
-  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
-    return failure();
-
-  Type type;
-  if (parser.parseColon() || parser.parseType(type))
-    return failure();
-  result.addAttribute("state_type", TypeAttr::get(type));
-  result.addTypes(type);
-
-  if (succeeded(parser.parseOptionalEqual())) {
-    // Try to parse as SSA value first (%val)
-    OpAsmParser::UnresolvedOperand operand;
-    // auto loc = parser.getCurrentLocation();
-    auto parseResult = parser.parseOptionalOperand(operand);
-    if (parseResult.has_value() && succeeded(*parseResult)) {
-      // SSA value — resolve it
-      if (parser.resolveOperand(operand, type, result.operands))
-        return failure();
-    } else {
-      // Compile-time constant attribute
-      Attribute initAttr;
-      if (parser.parseAttribute(initAttr, type))
-        return failure();
-      result.addAttribute("init", initAttr);
-    }
-  }
-
-  if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
-    return failure();
-  return success();
-}
-
-/// @brief Prints a state variable declaration including type and optional
-///        initial value.
-/// @param p The printer to use.
-void StateOp::print(OpAsmPrinter& p) {
-  p << " @" << getSymName();
-  p << " : " << getStateType();
-  if (!getInitValue().empty()) {
-    p << " = ";
-    p.printOperand(getInitValue().front());
-  } else if (auto init = getInit()) {
-    p << " = ";
-    p.printAttributeWithoutType(*init);
-  }
-  SmallVector<StringRef> elidedAttrs = {"state_type", "init"};
-  p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
-}
-
-//===----------------------------------------------------------------------===//
 // ScheduleOp - Verifier
 //
 // Checks that the referenced action exists in the enclosing reactor and
