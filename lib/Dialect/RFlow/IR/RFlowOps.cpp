@@ -1069,16 +1069,28 @@ ParseResult ParameterOp::parse(OpAsmParser& parser, OperationState& result) {
 void ParameterOp::print(OpAsmPrinter& p) {
   if (auto init = getInit()) {
     p << " ";
-    if (auto intInit = dyn_cast<IntegerAttr>(init))
+    if (auto intInit = dyn_cast<IntegerAttr>(*init))
       p << intInit.getValue();
     else
-      p << init;
+      p << *init;
   }
 
   SmallVector<StringRef> elidedAttrs = {"init"};
   p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
   p << " : " << getResult().getType();
   printLocName(p, getLoc());
+}
+
+//===----------------------------------------------------------------------===//
+// ParameterOp - Verifier
+//===----------------------------------------------------------------------===//
+
+/// @brief Verifies that the parameter has a loc-based name.
+/// @return Success if the parameter has a NameLoc, failure otherwise.
+LogicalResult ParameterOp::verify() {
+  if (!getNameFromLoc(getLoc()))
+    return emitOpError("requires a NameLoc");
+  return success();
 }
 
 //===----------------------------------------------------------------------===//
@@ -1146,6 +1158,9 @@ void TimerOp::print(OpAsmPrinter& p) {
 /// @brief Verifies that offset and period are non-negative.
 /// @return Success if all checks pass, failure with a diagnostic otherwise.
 LogicalResult TimerOp::verify() {
+  if (!getNameFromLoc(getLoc()))
+    return emitOpError("requires a NameLoc");
+
   int64_t offset = static_cast<int64_t>(getOffset());
   int64_t period = static_cast<int64_t>(getPeriod());
 

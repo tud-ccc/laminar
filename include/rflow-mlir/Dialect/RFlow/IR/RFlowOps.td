@@ -617,6 +617,7 @@ def RFlow_ParameterOp : RFlow_Op<"parameter", [ ]> {
     let results = (outs AnyType:$result);
 
     let hasCustomAssemblyFormat = 1;
+    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
