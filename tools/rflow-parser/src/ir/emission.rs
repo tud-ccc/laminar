@@ -105,6 +105,10 @@ impl<'a> EmitMLIR for Reactor<'a> {
                     let op = s.emit_mlir(ctx, Some(&block));
                     block.append_operation(op);
                 }
+                ReactorBodyItem::Action(a) => {
+                    let op = a.emit_mlir(ctx, None);
+                    block.append_operation(op);
+                }
                 _ => {}
             }
         }
@@ -175,14 +179,14 @@ impl<'a> EmitMLIR for StateVar<'a> {
                             .unwrap()
                             .into()
                     }
-                    Time(tv) => panic!("Time is Unhandled for State Variables"),
-                    Code(c) => panic!("Code is Unhandled for State Variables"),
-                    ParamRef(pr) => panic!("References are unhandled for State Variables"),
+                    Time(_) => panic!("Time is Unhandled for State Variables"),
+                    Code(_) => panic!("Code is Unhandled for State Variables"),
+                    ParamRef(_) => panic!("References are unhandled for State Variables"),
                 };
                 rflow::state(
                     &ctx,
                     Type::parse(ctx, type_ref_to_mlir(self.type_ref.as_ref()).as_str())
-                        .expect("valid rflow.output type syntax"),
+                        .expect("Expected Valid Type for State Variable"),
                     expression_value,
                     Location::name(ctx, self.name.value, Location::unknown(ctx)),
                 )
@@ -199,7 +203,7 @@ impl<'a> EmitMLIR for StateVar<'a> {
                 rflow::state(
                     &ctx,
                     Type::parse(ctx, type_ref_to_mlir(self.type_ref.as_ref()).as_str())
-                        .expect("valid rflow.output type syntax"),
+                        .expect("Expected Valid Type for State Variable"),
                     inserted_op,
                     Location::name(ctx, self.name.value, Location::unknown(ctx)),
                 )
@@ -209,6 +213,41 @@ impl<'a> EmitMLIR for StateVar<'a> {
     }
 }
 
+impl<'a> EmitMLIR for Action<'a> {
+    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
+        use crate::ast::{Expression::*, Literal::*, TimeVal::*};
+        let mut action = rflow::action(
+            &ctx,
+            Type::parse(ctx, "!rflow.action").expect("Expected Valid Type for Action"),
+            Location::name(ctx, self.name.value, Location::unknown(ctx)),
+        );
+        if self.origin.as_ref().unwrap().identifier == "logical" {
+            action.set_is_logical(Attribute::unit(&ctx));
+        }
+
+        if let Some(expr) = self.min_delay.as_ref() {
+            match &expr {
+                Literal(le) => {
+                    let literal_value = match &le.literal {
+                        Int(i) => {
+                            action.set_min_delay(IntegerAttribute::new(
+                                IntegerType::new(ctx, 64).into(),
+                                i.value,
+                            ));
+                        }
+                        _ => {
+                            panic!("Unhandled Value for Minimum Delay!");
+                        }
+                    };
+                }
+                _ => {
+                    panic!("Unhandled Value for Minimum Delay!");
+                }
+            };
+        }
+        action.into()
+    }
+}
 fn type_ref_to_mlir(ty: Option<&TypeRef<'_>>) -> String {
     match ty {
         None => "i32".to_string(),

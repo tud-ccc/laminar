@@ -78,7 +78,7 @@ static void printReactor(ReactorOp reactor, llvm::raw_ostream& output) {
     } else if (dyn_cast<ShutdownOp>(&op)) {
       output << "  Shutdown\n";
     } else if (auto action = dyn_cast<ActionOp>(&op)) {
-      output << "  Action: " << action.getKind();
+      output << "  Action: " << (action.getIsLogical() ? "logical" : "physical");
       if (auto type = action.getPayloadType())
         output << " : " << *type;
       output << "\n";

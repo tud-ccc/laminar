@@ -475,17 +475,20 @@ def RFlow_ActionOp : RFlow_Op<"action", [
     }];
 
     let arguments = (ins
-        StrAttr:$kind,
-        OptionalAttr<TypeAttr>:$payload_type,
+        UnitAttr:$is_logical,
         OptionalAttr<I64Attr>:$min_delay,
         OptionalAttr<I64Attr>:$min_spacing,
-        OptionalAttr<I64Attr>:$max_pending_events
+        OptionalAttr<I64Attr>:$max_pending_events,
+        OptionalAttr<TypeAttr>:$payload_type
     );
 
     let results = (outs RFlow_ActionType:$result);
 
-    let hasCustomAssemblyFormat = 1;
-    let hasVerifier = 1;
+    let assemblyFormat = [{
+      (`logical` $is_logical^):(`physical`)? (`min_delay` `=` $min_delay^)? attr-dict `:` type($result)
+    }];
+    //let hasCustomAssemblyFormat = 1;
+    //let hasVerifier = 1;
     let hasCanonicalizer = 1;
 }
 
