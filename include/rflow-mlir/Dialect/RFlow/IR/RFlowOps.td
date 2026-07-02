@@ -153,7 +153,9 @@ def RFlow_DeploymentOp : RFlow_Op<"deployment", [
 // inside a ReactorOp models reactor-local preambles.
 //===----------------------------------------------------------------------===//
 
-def RFlow_PreambleOp : RFlow_Op<"preamble", []> {
+def RFlow_PreambleOp : RFlow_Op<"preamble", [
+    Symbol
+]> {
     let summary = "Target-specific preamble code";
 
     let description = [{
@@ -166,21 +168,53 @@ def RFlow_PreambleOp : RFlow_Op<"preamble", []> {
 
         Syntax:
 ```mlir
-        rflow.preamble emit = source "static int test2 = 32;\0A" {origin = "Preamble2.lf"}
+        rflow.preamble @FilePreamble emit = source "static int test2 = 32;\0A" {origin = "Preamble2.lf"}
         rflow.reactor @Example {
-          rflow.preamble emit = source "static int test = 42;\0A"
+          rflow.preamble_include @FilePreamble
         }
 ```
     }];
 
     let arguments = (ins
+        SymbolNameAttr:$sym_name,
         RFlow_PreambleEmitAttr:$emit,
         StrAttr:$code,
         OptionalAttr<StrAttr>:$origin
     );
 
+    let hasCustomAssemblyFormat = 1;
+
+    let hasVerifier = 1;
+}
+
+//===----------------------------------------------------------------------===//
+// PreambleIncludeOp
+//
+// Includes a named module-level preamble in a reactor.
+//===----------------------------------------------------------------------===//
+
+def RFlow_PreambleIncludeOp : RFlow_Op<"preamble_include", [
+    HasParent<"ReactorOp">
+]> {
+    let summary = "Include a named preamble in a reactor";
+
+    let description = [{
+        References a named preamble declaration from inside a reactor. The
+        reference is symbolic because the include points to another operation,
+        rather than naming the include operation itself.
+
+        Syntax:
+```mlir
+        rflow.preamble_include @FilePreamble
+```
+    }];
+
+    let arguments = (ins
+        FlatSymbolRefAttr:$preamble
+    );
+
     let assemblyFormat = [{
-        `emit` `=` $emit $code attr-dict
+        $preamble attr-dict
     }];
 
     let hasVerifier = 1;

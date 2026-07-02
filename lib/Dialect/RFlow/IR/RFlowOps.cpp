@@ -12,6 +12,7 @@
 #include "mlir/IR/OpImplementation.h"
 #include "mlir/IR/Operation.h"
 #include "mlir/IR/PatternMatch.h"
+#include "mlir/IR/SymbolTable.h"
 #include "mlir/IR/TypeUtilities.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
@@ -185,8 +186,50 @@ LogicalResult DeploymentOp::verify() {
 }
 
 //===----------------------------------------------------------------------===//
-// PreambleOp - Verifier
+// PreambleOp - Custom Parser/Printer/Verifier
 //===----------------------------------------------------------------------===//
+
+/// @brief Parses `@Name emit = source "..."`.
+/// @param parser The currently used parser.
+/// @param result The operation state to populate.
+/// @return Success if parsed correctly, failure otherwise.
+ParseResult PreambleOp::parse(OpAsmParser& parser, OperationState& result) {
+  StringAttr nameAttr;
+  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
+    return failure();
+
+  if (parser.parseKeyword("emit") || parser.parseEqual())
+    return failure();
+
+  StringRef emitKeyword;
+  if (parser.parseKeyword(&emitKeyword))
+    return failure();
+
+  auto emit = symbolizePreambleEmit(emitKeyword);
+  if (!emit)
+    return parser.emitError(parser.getCurrentLocation(), "expected 'header' or 'source' for preamble emit");
+  result.addAttribute("emit", PreambleEmitAttr::get(parser.getContext(), *emit));
+
+  StringAttr codeAttr;
+  if (parser.parseAttribute(codeAttr, "code", result.attributes))
+    return failure();
+
+  if (parser.parseOptionalAttrDict(result.attributes))
+    return failure();
+
+  return success();
+}
+
+/// @brief Prints a named preamble declaration.
+/// @param p The printer to use.
+void PreambleOp::print(OpAsmPrinter& p) {
+  p << " @" << getSymName();
+  p << " emit = " << stringifyPreambleEmit(getEmit()) << " ";
+  p << getCodeAttr();
+
+  SmallVector<StringRef> elidedAttrs = {"sym_name", "emit", "code"};
+  p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
+}
 
 /// @brief Verifies the preamble scope.
 /// @return Success if the preamble can be emitted by a supported parent.
@@ -196,6 +239,30 @@ LogicalResult PreambleOp::verify() {
     return emitOpError("must be at module scope or inside a reactor");
 
   return success();
+}
+
+//===----------------------------------------------------------------------===//
+// PreambleIncludeOp - Verifier
+//===----------------------------------------------------------------------===//
+
+/// @brief Verifies that a preamble include resolves to a named PreambleOp.
+/// @return Success if the referenced preamble exists, failure otherwise.
+LogicalResult PreambleIncludeOp::verify() {
+  auto reactor = getOperation()->getParentOfType<ReactorOp>();
+  if (!reactor)
+    return emitOpError("must be inside a reactor");
+
+  auto module = getOperation()->getParentOfType<ModuleOp>();
+  if (!module)
+    return emitOpError("must be inside a module");
+
+  if (reactor.lookupSymbol<PreambleOp>(getPreamble()))
+    return success();
+
+  if (module.lookupSymbol<PreambleOp>(getPreamble()))
+    return success();
+
+  return emitOpError("references unknown preamble '@") << getPreamble() << "'";
 }
 
 //===----------------------------------------------------------------------===//
