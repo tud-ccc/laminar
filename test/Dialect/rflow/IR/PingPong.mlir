@@ -3,8 +3,7 @@
 // PingPong benchmark modeled in rflow IR.
 // Based on https://github.com/lf-lang/reactor-uc/blob/main/benchmarks/src/PingPongUc.lf
 "rflow.reactor"() ({
-    ^bb0(%receive: !rflow.input<index> loc("receive"), %send: !rflow.output<index> loc("send"), %finished: !rflow.output<i1> loc("finished")):
-        %count     = rflow.parameter 100 : index loc("count")
+    ^bb0(%receive: !rflow.input<index> loc("receive"), %send: !rflow.output<index> loc("send"), %finished: !rflow.output<i1> loc("finished"), %count: index loc("count")):
         %pingsLeft = rflow.state %count : index loc("pingsLeft")
         %serve     = rflow.action logical : !rflow.action loc("serve")
         %boot = rflow.startup : !rflow.trigger loc("boot")
@@ -34,8 +33,7 @@
 }) {function_type = (!rflow.input<index>) -> (!rflow.output<index>, !rflow.output<i1>), input_names = ["receive"], output_names = ["send", "finished"], sym_name = "Ping"} : () -> ()
 
 "rflow.reactor"() ({
-    ^bb0(%receive: !rflow.input<index> loc("receive"), %finished: !rflow.input<i1> loc("finished"), %send: !rflow.output<index> loc("send")):
-        %expected = rflow.parameter 1000000: index loc("expected")
+    ^bb0(%receive: !rflow.input<index> loc("receive"), %finished: !rflow.input<i1> loc("finished"), %send: !rflow.output<index> loc("send"),%expected: index loc("finished")):
         %zero = arith.constant 0 : index
         %count = rflow.state %zero : index loc("count")
         "rflow.reaction"() ({
@@ -56,13 +54,16 @@
 
 "rflow.reactor"() ({
     ^bb0():
-        rflow.instance @Ping as @ping (count = 1000000 : index)
-        rflow.instance @Pong as @pong (expected = 1000000 : index)
-        rflow.connect @ping output(0) -> @pong input(0) : index
-        rflow.connect @pong output(0) -> @ping input(0) : index
-        rflow.connect @ping output(1) -> @pong input(1)  : i1
+        %count     = rflow.parameter 1000000 : index loc("count")
+        %expected  = rflow.parameter 1000000 : index loc("expected")
+        %ping = rflow.instance @Ping (%count : index) loc("ping")
+        %pong = rflow.instance @Pong (%expected : index) loc("pong")
+        rflow.connect(%ping:output(0), %pong:input(0))
+        rflow.connect(%pong:output(0), %ping:input(0))
+        rflow.connect(%ping:output(1), %pong:input(1))
 }) {function_type = () -> (), input_names = [], output_names = [], sym_name = "PingPong"} : () -> ()
+
 "rflow.deployment"() ({
     ^bb0():
-        rflow.instance @PingPong as @ping_pong
+        %arg0 = rflow.instance @PingPong() loc("ping_pong")
 }) {function_type = () -> (), input_names = [], output_names = [], sym_name = "my_deployment"} : () -> () loc("my_deployment")
