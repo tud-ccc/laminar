@@ -28,6 +28,7 @@ stdenv.mkDerivation {
   shellHook = ''
     export MLIR_DIR=${mlir.packages.x86_64-linux.mlir}/lib/cmake/mlir
     export LLVM_DIR=${mlir.packages.x86_64-linux.mlir}/lib/cmake/llvm
+    export LLVM_INCLUDE_DIR=${mlir.packages.x86_64-linux.mlir}/include
     export LIBCLANG_PATH=${this_llvm.libclang.lib}/lib
     #export CC=clang
     #export CXX=clang++

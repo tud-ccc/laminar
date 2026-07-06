@@ -24,7 +24,6 @@ impl ValidationError {
 pub trait Visitor<'i> {
     // ---- top-level ---------------------------------------------------------
     fn visit_model(&mut self, node: &Model<'i>);
-    fn visit_target_decl(&mut self, node: &TargetDecl<'i>);
 
     // ---- imports -----------------------------------------------------------
     fn visit_import_decl(&mut self, node: &ImportDecl<'i>);
@@ -36,7 +35,6 @@ pub trait Visitor<'i> {
 
     // ---- reactor -----------------------------------------------------------
     fn visit_reactor(&mut self, node: &Reactor<'i>);
-    fn visit_reactor_modifier(&mut self, node: &ReactorModifier<'i>);
     fn visit_type_parms(&mut self, node: &TypeParms<'i>);
     fn visit_type_parm(&mut self, node: &TypeParm<'i>);
     fn visit_type_expr(&mut self, node: &TypeExpr<'i>);
@@ -127,7 +125,6 @@ impl AstValidator {
 
 impl<'i> AstValidator {
     fn walk_model(&mut self, node: &Model<'i>) {
-        self.visit_target_decl(&node.target);
         for imp in &node.imports {
             self.visit_import_decl(imp);
         }
@@ -149,9 +146,6 @@ impl<'i> AstValidator {
     fn walk_reactor(&mut self, node: &Reactor<'i>) {
         for attr in &node.attributes {
             self.visit_attribute(attr);
-        }
-        if let Some(m) = &node.modifiers {
-            self.visit_reactor_modifier(m);
         }
         if let Some(t) = &node.type_parms {
             self.visit_type_parms(t);
@@ -317,8 +311,6 @@ impl<'i> Visitor<'i> for AstValidator {
         self.walk_model(node);
     }
 
-    fn visit_target_decl(&mut self, node: &TargetDecl<'i>) {}
-
     fn visit_import_decl(&mut self, node: &ImportDecl<'i>) {
         self.walk_import_decl(node);
     }
@@ -336,8 +328,6 @@ impl<'i> Visitor<'i> for AstValidator {
         self.walk_reactor(node);
         self.current_reactor = prev;
     }
-
-    fn visit_reactor_modifier(&mut self, _node: &ReactorModifier<'i>) {}
 
     fn visit_type_parms(&mut self, node: &TypeParms<'i>) {
         for p in &node.parms {

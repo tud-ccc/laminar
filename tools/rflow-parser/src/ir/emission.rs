@@ -1,14 +1,14 @@
 use crate::ast::{
-    Action, ActionOrigin, Connection, Expression, Identifier as AstIdent, ImportDecl, Initializer,
-    InputPort, Instantiation, Literal, Model, OutputPort, Parameter, Preamble, Reaction, Reactor,
-    ReactorBodyItem, ReactorModifier, StateVar, TimeVal, Timer, TypeRef, VarRef,
+    Action, ActionOrigin, Assignment, Connection, Expression, Identifier as AstIdent, ImportDecl,
+    Initializer, InputPort, Instantiation, Literal, Model, OutputPort, Parameter, Preamble,
+    Reaction, Reactor, ReactorBodyItem, StateVar, TimeVal, Timer, TypeRef, VarRef,
 };
 
 use melior::{
     dialect::{arith, llvm, DialectRegistry},
     ir::{
         attribute::{
-            ArrayAttribute, Attribute, BoolAttribute, DenseI32ArrayAttribute,
+            ArrayAttribute, Attribute, BoolAttribute, DenseI32ArrayAttribute, DictionaryAttribute,
             FlatSymbolRefAttribute, FloatAttribute, IntegerAttribute, StringAttribute,
             TypeAttribute,
         },
@@ -24,11 +24,9 @@ use melior::{
 melior::dialect! {
     name: "rflow",
     files: ["../../include/rflow-mlir/Dialect/RFlow/IR/RFlowOps.td"],
-    include_directories: ["../../include/rflow-mlir/Dialect/RFlow/IR/","../../include/"],
+    include_directories: ["../../include/rflow-mlir/Dialect/RFlow/IR/", "../../include/"],
     include_directory_env_vars: ["LLVM_INCLUDE_DIR"],
 }
-
-use crate::ir::emission::rflow::ReactorOperation;
 
 pub trait EmitMLIR {
     fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i>;
@@ -248,6 +246,168 @@ impl<'a> EmitMLIR for Action<'a> {
         action.into()
     }
 }
+
+impl<'a> EmitMLIR for Instantiation<'a> {
+    fn emit_mlir<'i>(&self, ctx: &'i Context, _block: Option<&Block<'i>>) -> Operation<'i> {
+        let loc = Location::name(ctx, self.instance.value, Location::unknown(ctx));
+
+        let mut instance = rflow::instance(
+            ctx,
+            FlatSymbolRefAttribute::new(ctx, self.reactor.value),
+            StringAttribute::new(ctx, self.instance.value).into(),
+            loc,
+        );
+
+        if !self.assignments.is_empty() {
+            let entries: Vec<_> = self
+                .assignments
+                .iter()
+                .map(|assignment| {
+                    (
+                        Identifier::new(ctx, assignment.param.value),
+                        instantiation_expr_to_attribute(ctx, &assignment.initializer.expr),
+                    )
+                })
+                .collect();
+            instance.set_parameters(DictionaryAttribute::new(ctx, &entries).into());
+        }
+
+        for attr in &self.attributes {
+            let name = attr.name.value;
+            let str_val = attr.params.first().and_then(|p| match &p.value {
+                crate::ast::AttrParmValue::Literal(crate::ast::Literal::Str(s)) => {
+                    Some(s.span.as_str())
+                }
+                _ => None,
+            });
+            let int_val = attr.params.first().and_then(|p| match &p.value {
+                crate::ast::AttrParmValue::Literal(crate::ast::Literal::Int(i)) => Some(i.value),
+                _ => None,
+            });
+            match name {
+                "platform" => {
+                    if let Some(s) = str_val {
+                        instance.set_platform(StringAttribute::new(ctx, s));
+                    }
+                }
+                "logging" => {
+                    if let Some(s) = str_val {
+                        instance.set_logging(StringAttribute::new(ctx, s));
+                    }
+                }
+                "joining_policy" => {
+                    if let Some(s) = str_val {
+                        instance.set_joining_policy(StringAttribute::new(ctx, s));
+                    }
+                }
+                "interface_tcp" => {
+                    if let Some(s) = str_val {
+                        instance.set_interface_tcp(StringAttribute::new(ctx, s));
+                    }
+                }
+                "interface_uart" => {
+                    if let Some(s) = str_val {
+                        instance.set_interface_uart(StringAttribute::new(ctx, s));
+                    }
+                }
+                "interface_coap" => {
+                    if let Some(s) = str_val {
+                        instance.set_interface_coap(StringAttribute::new(ctx, s));
+                    }
+                }
+                "interface_custom" => {
+                    if let Some(s) = str_val {
+                        instance.set_interface_custom(StringAttribute::new(ctx, s));
+                    }
+                }
+                "interface_s4noc" => {
+                    if let Some(i) = int_val {
+                        instance.set_interface_s_4_noc(IntegerAttribute::new(
+                            IntegerType::new(ctx, 64).into(),
+                            i,
+                        ));
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        instance.into()
+    }
+}
+
+fn instantiation_expr_to_attribute<'i>(
+    ctx: &'i Context,
+    expr: &crate::ast::Expression<'_>,
+) -> melior::ir::Attribute<'i> {
+    match expr {
+        crate::ast::Expression::Literal(le) => match &le.literal {
+            crate::ast::Literal::Int(i) => {
+                IntegerAttribute::new(IntegerType::new(ctx, 64).into(), i.value).into()
+            }
+            crate::ast::Literal::Float(f) => {
+                FloatAttribute::new(ctx, Type::float64(ctx), f.value).into()
+            }
+            crate::ast::Literal::Bool(b) => BoolAttribute::new(ctx, b.value).into(),
+            crate::ast::Literal::Str(s) => StringAttribute::new(ctx, s.span.as_str()).into(),
+            crate::ast::Literal::Char(c) => StringAttribute::new(ctx, c.span.as_str()).into(),
+        },
+        crate::ast::Expression::Code(ce) => StringAttribute::new(ctx, ce.code.body.as_str()).into(),
+        crate::ast::Expression::Time(tv) => {
+            StringAttribute::new(ctx, time_val_to_str(tv).as_str()).into()
+        }
+        crate::ast::Expression::ParamRef(pr) => panic!(
+            "instantiation parameter '{}' references another parameter; cross-reactor \
+             resolution is not performed during AST emission",
+            pr.name.value
+        ),
+    }
+}
+
+impl EmitMLIR for Connection<'_> {
+    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
+        todo!()
+    }
+}
+
+/*
+impl EmitMLIR for Deployment {
+    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
+        let loc = Location::unknown(ctx);
+        let name = self.name.as_ref().map(|id| id.value).unwrap_or("");
+
+        let region = Region::new();
+        let block = Block::new(&block_arg_types);
+
+        let function_type_attr: TypeAttribute = TypeAttribute::new(function_type.into()).into();
+
+        for item in &self.body {
+            match item {
+                ReactorBodyItem::Instantiation(instantiation) => {
+                    let op = instantiation.emit_mlir(ctx, Some(&block));
+                    block.append_operation(op);
+                }
+                ReactorBodyItem::Connection(connection) => {
+                    let op = connection.emit_mlir(ctx, None);
+                    block.append_operation(op);
+                }
+                _ => {}
+            }
+        }
+
+        region.append_block(block);
+        rflow::deployment(
+            &ctx,
+            region,
+            StringAttribute::new(ctx, &name),
+            function_type_attr,
+            loc,
+        )
+            .into()
+    }
+}
+*/
+
 fn type_ref_to_mlir(ty: Option<&TypeRef<'_>>) -> String {
     match ty {
         None => "i32".to_string(),

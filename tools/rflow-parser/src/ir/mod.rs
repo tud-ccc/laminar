@@ -25,24 +25,12 @@ pub fn model_to_mlir<'i>(model: &Model<'i>, context: &'i Context) -> Module<'i> 
     let loc = Location::unknown(&context);
     let module = Module::new(loc);
 
-    let mut deployment: Option<&Reactor<'i>> = None;
-
     for reactor in &model.reactors {
-        let is_deployment = reactor
-            .modifiers
-            .as_ref()
-            .map(|m| m.span.trim() == "deployment")
-            .unwrap_or(false);
-
-        if is_deployment {
-            deployment = Some(reactor);
-        } else {
-            let op = reactor.emit_mlir(&context, None);
-            module.body().append_operation(op);
-        }
+        let op = reactor.emit_mlir(&context, None);
+        module.body().append_operation(op);
     }
 
-    if let Some(dep) = deployment {
+    if let Some(dep) = &model.deployment {
         //let op = emit_deployment(&context, dep);
         //module.body().append_operation(op);
     }

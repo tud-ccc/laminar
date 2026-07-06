@@ -16,10 +16,10 @@
  */
 model = {
     SOI
-    ~ target_decl
     ~ import_decl*
     ~ preamble*
     ~ reactor+
+    ~ deployment?
     ~ EOI
 }
 
@@ -45,7 +45,6 @@ imported_reactor = { identifier ~ ("as" ~ identifier)? }
  */
 reactor = {
     attribute*
-    ~ reactor_modifier*
     ~ "reactor"
     ~ identifier?
     ~ type_parms?
@@ -54,10 +53,6 @@ reactor = {
     ~ reactor_body_item*
     ~ "}"
 }
-
-// 'federated'/'main'
-//reactor_modifier = { "federated" | "main" }
-reactor_modifier = { "deployment" }
 
 type_parms = { "<" ~ type_parm ~ ("," ~ type_parm)* ~ ">" }
 type_parm  = { code | type_expr }
@@ -78,11 +73,6 @@ reactor_body_item = {
   | instantiation
   | connection
 }
-/**
- * Specification of the target language. Target properties can be specified in
- * YAML format to pass on configuration details to the runtime environment.
- */
-target_decl = { "target" ~ identifier ~ ";"? }
 
 /////////// Statements
 
@@ -242,9 +232,6 @@ attribute = { "@" ~ identifier ~ ("(" ~ (attr_parm ~ ("," ~ attr_parm)* ~ ","?)?
 attr_parm = { (identifier ~ "=")? ~ attr_parm_val }
 attr_parm_val = { (identifier ~ "=")? ~ (time_val | literal ) }
 
-/////////// For target parameters
-//TODO: Currently Not used. So not considered for now. To be checked if needed later.
-
 ///////// Pieces
 var_ref = {
     interleaved_var_ref
@@ -366,29 +353,6 @@ char_lit = @{
     "'" ~ ((&"\\" ~ ANY) | (!("'" | "\t" | "\r" | "\n") ~ ANY)) ~ "'"
 }
 
-kebab      = { (identifier | "physical") ~ ("-" ~ identifier)* }
-
-ipv4_addr  = { integer ~ "." ~ integer ~ "." ~ integer ~ "." ~ integer }
-
-// NOTE: This rule is too permissive by design.
-// Further checking is done during validation.
-// IPV6 with truncation.
-ipv6_addr = {
-    "::"
-  | ("::" ~ (ipv6_seg ~ ":")* ~ ipv6_seg)
-  | ((ipv6_seg ~ (":" | "::"))+  ~ ipv6_seg?)
-  // Link-local with zone index  fe80::7:8%eth0
-  | (identifier ~ "::" ~ ipv6_seg ~ (":" ~ ipv6_seg)* ~ "%" ~ (integer | identifier)+)
-  // IPv4-mapped / translated
-  | ("::" ~ ipv4_addr)
-  | ("::" ~ identifier ~ ":" ~ (integer ~ ":")? ~ ipv4_addr)
-  // IPv4-Embedded
-  | (((ipv6_seg ~ (":" ~ ipv6_seg)* ~ "::") | (ipv6_seg ~ (":" ~ ipv6_seg)*) ~ ":") ~ ipv4_addr)
-}
-
-ipv6_seg = { (integer | (integer? ~ identifier)) }
-
-
 signed_int   = @{ neg_int | integer }
 signed_float = @{ (signed_int | "-")? ~ "." ~ (float_exp_suffix | integer) }
 
@@ -417,3 +381,19 @@ builtin_trigger     = { "startup" | "shutdown" | "reset" }
 // The validator ensures the unit is valid.
 time_unit = { identifier }
 
+/**
+ * Declaration of a deployment
+ */
+deployment = {
+    attribute*
+    ~ "deployment"
+    ~ identifier?
+    ~ "{"
+    ~ deployment_body_item*
+    ~ "}"
+}
+
+deployment_body_item = {
+    instantiation
+  | connection
+}
