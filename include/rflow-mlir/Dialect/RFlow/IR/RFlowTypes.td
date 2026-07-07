@@ -181,4 +181,27 @@ def RFlow_TriggerType : RFlow_Type<"Trigger", []> {
     }];
 }
 
+//===----------------------------------------------------------------------===//
+// InstanceType
+//
+// Represents an instantiated reactor handle inside a reactor or deployment
+// body. Produced by `rflow.instance` and consumed by `rflow.connect`.
+//===----------------------------------------------------------------------===//
+
+def RFlow_InstanceType : RFlow_Type<"Instance", []> {
+    let mnemonic = "instance";
+    let summary = "Reactor instance handle type";
+
+    let description = [{
+        An opaque handle to an instantiated reactor. The handle is named by
+        the instance operation location and can be used by connection
+        operations to refer to instance ports.
+
+        Example:
+```mlir
+        %ping = rflow.instance @Ping (%count : index) loc("ping")
+```
+    }];
+}
+
 #endif // RFLOW_TYPES

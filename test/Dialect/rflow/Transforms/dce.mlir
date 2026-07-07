@@ -34,5 +34,5 @@
 // Top-level main reactor -> always KEPT
 "rflow.deployment"() ({
     ^bb0():
-        rflow.instance @Sender as @s
+        %s = rflow.instance @Sender() loc("s")
 }) {function_type = () -> (), input_names = [], output_names = [], sym_name = "Main"} : () -> () loc("Main")

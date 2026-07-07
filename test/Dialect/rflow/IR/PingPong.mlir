@@ -33,7 +33,7 @@
 }) {function_type = (!rflow.input<index>) -> (!rflow.output<index>, !rflow.output<i1>), input_names = ["receive"], output_names = ["send", "finished"], sym_name = "Ping"} : () -> ()
 
 "rflow.reactor"() ({
-    ^bb0(%receive: !rflow.input<index> loc("receive"), %finished: !rflow.input<i1> loc("finished"), %send: !rflow.output<index> loc("send"),%expected: index loc("finished")):
+    ^bb0(%receive: !rflow.input<index> loc("receive"), %finished: !rflow.input<i1> loc("finished"), %send: !rflow.output<index> loc("send"),%expected: index loc("expected")):
         %zero = arith.constant 0 : index
         %count = rflow.state %zero : index loc("count")
         "rflow.reaction"() ({

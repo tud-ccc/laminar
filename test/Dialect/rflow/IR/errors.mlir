@@ -9,6 +9,5 @@
 // TEST: DeploymentOp — instantiated reactor type does not exist.
 "rflow.deployment"() ({
     ^bb0():
-        // expected-error @below {{reactor type '@NonExistent' not found in module}}
-        rflow.instance @NonExistent as @bad
+        %bad = rflow.instance @NonExistent() loc("bad"("/home/bo2td/workspace/rflow-mlir/test/Dialect/rflow/IR/errors.mlir":12:16)) // expected-error {{reactor type '@NonExistent' not found in module}}
 }) {function_type = () -> (), input_names = [], output_names = [], sym_name = "BadDeploy"} : () -> () loc("BadDeploy")

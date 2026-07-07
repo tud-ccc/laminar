@@ -31,17 +31,17 @@
 
 "rflow.deployment"() ({
     ^bb0():
-        rflow.instance @Sender as @s
-        rflow.instance @Receiver as @r
-        rflow.connect @s output(0) -> @r input(0) : i32
+        %s = rflow.instance @Sender() loc("s")
+        %r = rflow.instance @Receiver() loc("r")
+        rflow.connect(%s:output(0), %r:input(0))
 
-        rflow.instance @Sender as @src
-        rflow.instance @Filter as @f1
-        rflow.instance @Filter as @f2
-        rflow.instance @Receiver as @sink1
-        rflow.instance @Receiver as @sink2
-        rflow.connect @src output(0) -> @f1 input(0) : i32
-        rflow.connect @f1 output(0) -> @sink1 input(0) : i32
-        rflow.connect @src output(0) -> @f2 input(0) : i32
-        rflow.connect @f2 output(0) -> @sink2 input(0) : i32
+        %src = rflow.instance @Sender() loc("src")
+        %f1 = rflow.instance @Filter() loc("f1")
+        %f2 = rflow.instance @Filter() loc("f2")
+        %sink1 = rflow.instance @Receiver() loc("sink1")
+        %sink2 = rflow.instance @Receiver() loc("sink2")
+        rflow.connect(%src:output(0), %f1:input(0))
+        rflow.connect(%f1:output(0), %sink1:input(0))
+        rflow.connect(%src:output(0), %f2:input(0))
+        rflow.connect(%f2:output(0), %sink2:input(0))
 }) {function_type = () -> (), input_names = [], output_names = [], sym_name = "Main"} : () -> () loc("Main")

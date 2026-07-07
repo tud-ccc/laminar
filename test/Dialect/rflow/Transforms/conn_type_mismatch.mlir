@@ -23,8 +23,8 @@
 
 "rflow.deployment"() ({
     ^bb0():
-        rflow.instance @IntProducer as @p
-        rflow.instance @FloatConsumer as @c
+        %p = rflow.instance @IntProducer() loc("p")
+        %c = rflow.instance @FloatConsumer() loc("c")
         // expected-error @below {{port type mismatch}}
-        rflow.connect @p output(0) -> @c input(0) : i32
+        rflow.connect(%p:output(0), %c:input(0))
 }) {function_type = () -> (), input_names = [], output_names = [], sym_name = "BadMain"} : () -> () loc("BadMain")

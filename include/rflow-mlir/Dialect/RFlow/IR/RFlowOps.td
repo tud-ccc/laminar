@@ -123,8 +123,8 @@ def RFlow_DeploymentOp : RFlow_Op<"deployment", [
         Syntax:
 ```mlir
         rflow.deployment @Main {
-            rflow.instance @Ping as @ping
-            rflow.instance @Pong as @pong
+            %ping = rflow.instance @Ping() loc("ping")
+            %pong = rflow.instance @Pong() loc("pong")
             rflow.connect @ping output(0) -> @pong input(0) : i64
         }
 ```
@@ -239,12 +239,13 @@ def RFlow_InstanceOp : RFlow_Op<"instance", [
 
         Syntax:
 ```mlir
-        rflow.instance @Sender as @sender
-        rflow.instance @Receiver as @receiver
+        %sender = rflow.instance @Sender() loc("sender")
+        %receiver = rflow.instance @Receiver() loc("receiver")
 ```
     }];
 
     let arguments = (ins
+        Variadic<AnyType>:$arguments,
         FlatSymbolRefAttr:$reactor_type,
         SymbolNameAttr:$sym_name,
         OptionalAttr<DictionaryAttr>:$parameters,
@@ -256,6 +257,10 @@ def RFlow_InstanceOp : RFlow_Op<"instance", [
         OptionalAttr<StrAttr>:$interface_coap,
         OptionalAttr<I64Attr>:$interface_s4noc,
         OptionalAttr<StrAttr>:$interface_custom
+    );
+
+    let results = (outs
+        RFlow_InstanceType:$result
     );
 
     let hasCustomAssemblyFormat = 1;
@@ -280,17 +285,18 @@ def RFlow_ConnectOp : RFlow_Op<"connect", []> {
 
         Syntax:
 ```mlir
-        rflow.connect @sender.output("0") -> @receiver.input("0") : i32
-        rflow.connect @sender.output("0") -> @receiver.input("0") : i32 after = 1000000000
+        rflow.connect(%sender:output(0), %receiver:input(0))
+        rflow.connect(%sender:output(0), %receiver:input(0)) after = 1000000000
 ```
     }];
 
     let arguments = (ins
+        RFlow_InstanceType:$source,
+        RFlow_InstanceType:$dest,
         FlatSymbolRefAttr:$source_instance,
         I64Attr:$source_port,
         FlatSymbolRefAttr:$dest_instance,
         I64Attr:$dest_port,
-        TypeAttr:$port_type,
         OptionalAttr<I64Attr>:$after,
         OptionalAttr<I64Attr>:$buffer,
         OptionalAttr<I64Attr>:$maxwait,

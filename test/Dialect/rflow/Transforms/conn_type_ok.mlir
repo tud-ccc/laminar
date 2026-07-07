@@ -32,13 +32,13 @@
 
 "rflow.deployment"() ({
     ^bb0():
-        rflow.instance @Sender as @s
-        rflow.instance @Receiver as @r
-        rflow.connect @s output(0) -> @r input(0) : i32
+        %s = rflow.instance @Sender() loc("s")
+        %r = rflow.instance @Receiver() loc("r")
+        rflow.connect(%s:output(0), %r:input(0))
 
-        rflow.instance @Sender as @src
-        rflow.instance @Filter as @f
-        rflow.instance @Receiver as @sink
-        rflow.connect @src output(0) -> @f input(0) : i32
-        rflow.connect @f output(0) -> @sink input(0) : i32
+        %src = rflow.instance @Sender() loc("src")
+        %f = rflow.instance @Filter() loc("f")
+        %sink = rflow.instance @Receiver() loc("sink")
+        rflow.connect(%src:output(0), %f:input(0))
+        rflow.connect(%f:output(0), %sink:input(0))
 }) {function_type = () -> (), input_names = [], output_names = [], sym_name = "Main"} : () -> () loc("Main")

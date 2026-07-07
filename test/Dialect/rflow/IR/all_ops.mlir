@@ -73,8 +73,8 @@
 
 "rflow.deployment"() ({
     ^bb0():
-        rflow.instance @Sensor as @sensor (threshold = 100 : i32) {platform = "PICO", logging = "INFO"}
-        rflow.instance @Monitor as @monitor {platform = "RIOT", joining_policy = "TIMER_ALIGNED"}
-        rflow.connect @sensor output(0) -> @monitor input(0) : i32 {buffer = 10, maxwait = 100000000}
-        rflow.connect @sensor output(0) -> @monitor input(0) : i32 after = 500000000
+        %sensor = rflow.instance @Sensor() {platform = "PICO", logging = "INFO"} loc("sensor")
+        %monitor = rflow.instance @Monitor() {platform = "RIOT", joining_policy = "TIMER_ALIGNED"} loc("monitor")
+        rflow.connect(%sensor:output(0), %monitor:input(0)) {buffer = 10, maxwait = 100000000}
+        rflow.connect(%sensor:output(0), %monitor:input(0)) after = 500000000
 }) {function_type = () -> (), input_names = [], output_names = [], platform = "NATIVE", fast = true, build_type = "RELEASE", sym_name = "Main"} : () -> () loc("Main")

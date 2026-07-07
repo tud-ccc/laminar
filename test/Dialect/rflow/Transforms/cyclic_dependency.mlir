@@ -15,8 +15,8 @@
 // Cycle: @a -> @b -> @a via symbolic connections.
 "rflow.reactor"() ({
     ^bb0():
-        rflow.instance @A as @a
-        rflow.instance @A as @b
-        rflow.connect @a output(0) -> @b input(0) : i32
-        rflow.connect @b output(0) -> @a input(0) : i32
+        %a = rflow.instance @A() loc("a")
+        %b = rflow.instance @A() loc("b")
+        rflow.connect(%a:output(0), %b:input(0))
+        rflow.connect(%b:output(0), %a:input(0))
 }) {function_type = () -> (), input_names = [], output_names = [], sym_name = "CyclicMain"} : () -> ()
