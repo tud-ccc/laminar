@@ -51,7 +51,10 @@ impl<'a> EmitMLIR for Reactor<'a> {
                     input_types.push(
                         Type::parse(
                             ctx,
-                            &format!("!rflow.input<{}>", type_ref_to_mlir(p.type_ref.as_ref())),
+                            &format!(
+                                "!rflow.input<{}>",
+                                crate::ir::utility::type_ref_to_mlir(p.type_ref.as_ref())
+                            ),
                         )
                         .expect("valid rflow.input type syntax"),
                     );
@@ -62,7 +65,10 @@ impl<'a> EmitMLIR for Reactor<'a> {
                     output_types.push(
                         Type::parse(
                             ctx,
-                            &format!("!rflow.output<{}>", type_ref_to_mlir(p.type_ref.as_ref())),
+                            &format!(
+                                "!rflow.output<{}>",
+                                crate::ir::utility::type_ref_to_mlir(p.type_ref.as_ref())
+                            ),
                         )
                         .expect("valid rflow.output type syntax"),
                     );
@@ -141,8 +147,11 @@ impl<'a> EmitMLIR for StateVar<'a> {
         let loc = Location::unknown(ctx);
         let i32_type = IntegerType::new(ctx, 64).into();
         let op = llvm::poison(i32_type, loc);
-        let res_type = Type::parse(ctx, type_ref_to_mlir(self.type_ref.as_ref()).as_str())
-            .expect("invalid type found for state");
+        let res_type = Type::parse(
+            ctx,
+            crate::ir::utility::type_ref_to_mlir(self.type_ref.as_ref()).as_str(),
+        )
+        .expect("invalid type found for state");
         use crate::ast::{Expression::*, Literal::*};
 
         match &self.initializer {
@@ -188,8 +197,11 @@ impl<'a> EmitMLIR for StateVar<'a> {
                 };
                 rflow::state(
                     &ctx,
-                    Type::parse(ctx, type_ref_to_mlir(self.type_ref.as_ref()).as_str())
-                        .expect("Expected Valid Type for State Variable"),
+                    Type::parse(
+                        ctx,
+                        crate::ir::utility::type_ref_to_mlir(self.type_ref.as_ref()).as_str(),
+                    )
+                    .expect("Expected Valid Type for State Variable"),
                     expression_value,
                     Location::name(ctx, self.name.value, Location::unknown(ctx)),
                 )
@@ -205,8 +217,11 @@ impl<'a> EmitMLIR for StateVar<'a> {
                     .into();
                 rflow::state(
                     &ctx,
-                    Type::parse(ctx, type_ref_to_mlir(self.type_ref.as_ref()).as_str())
-                        .expect("Expected Valid Type for State Variable"),
+                    Type::parse(
+                        ctx,
+                        crate::ir::utility::type_ref_to_mlir(self.type_ref.as_ref()).as_str(),
+                    )
+                    .expect("Expected Valid Type for State Variable"),
                     inserted_op,
                     Location::name(ctx, self.name.value, Location::unknown(ctx)),
                 )
@@ -217,73 +232,42 @@ impl<'a> EmitMLIR for StateVar<'a> {
 }
 
 impl<'a> EmitMLIR for Action<'a> {
-    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
-        use crate::ast::{Expression::*, Literal::*};
+    fn emit_mlir<'i>(&self, ctx: &'i Context, _block: Option<&Block<'i>>) -> Operation<'i> {
+        use crate::ir::utility::{expr_to_ns, type_ref_to_mlir};
+
+        let loc = Location::name(ctx, self.name.value, Location::unknown(ctx));
+        let i64_type = IntegerType::new(ctx, 64).into();
+
         let mut action = rflow::action(
-            &ctx,
-            Type::parse(ctx, "!rflow.action").expect("Expected Valid Type for Action"),
-            Location::name(ctx, self.name.value, Location::unknown(ctx)),
+            ctx,
+            Type::parse(ctx, "!rflow.action").expect("valid !rflow.action type"),
+            loc,
         );
-        if self.origin.as_ref().unwrap().identifier == "logical" {
-            action.set_is_logical(Attribute::unit(&ctx));
+
+        let is_physical = self
+            .origin
+            .as_ref()
+            .map(|o| o.identifier == "physical")
+            .unwrap_or(false);
+        if !is_physical {
+            action.set_is_logical(Attribute::unit(ctx));
         }
 
         if let Some(expr) = self.min_delay.as_ref() {
-            match &expr {
-                Literal(le) => {
-                    let literal_value = match &le.literal {
-                        Int(i) => {
-                            action.set_min_delay(IntegerAttribute::new(
-                                IntegerType::new(ctx, 64).into(),
-                                i.value,
-                            ));
-                        }
-                        _ => {
-                            panic!("Unhandled Value for Minimum Delay!");
-                        }
-                    };
-                }
-                _ => {
-                    panic!("Unhandled Value for Minimum Delay!");
-                }
-            };
+            action.set_min_delay(IntegerAttribute::new(i64_type, expr_to_ns(expr)));
         }
+
+        if let Some(expr) = self.min_spacing.as_ref() {
+            action.set_min_spacing(IntegerAttribute::new(i64_type, expr_to_ns(expr)));
+        }
+
+        if let Some(ty) = self.type_ref.as_ref() {
+            let mlir_type = Type::parse(ctx, &type_ref_to_mlir(Some(ty)))
+                .expect("valid payload type for action");
+            action.set_payload_type(TypeAttribute::new(mlir_type.into()));
+        }
+
         action.into()
-    }
-}
-
-fn time_unit_to_i32(unit: &str) -> i64 {
-    match unit {
-        "nsec" | "ns" => 0,
-        "usec" | "us" => 1,
-        "msec" | "ms" => 2,
-        "sec" | "s" => 3,
-        "min" => 4,
-        "hour" | "h" => 5,
-        "day" | "d" => 6,
-        "week" | "w" => 7,
-        other => panic!("Unknown time unit: {}", other),
-    }
-}
-
-fn expr_to_time(expr: Option<&Expression<'_>>) -> (i64, i64) {
-    use crate::ast::{Expression::*, TimeVal::*};
-    match expr {
-        None => (0, 0),
-        Some(Time(Duration(d))) => (d.value.value as i64, time_unit_to_i32(d.unit.name.value)),
-        Some(Time(Never(_))) => (0, 0),
-        Some(Time(Forever(_))) => panic!("'forever' is not a valid timer offset/period"),
-        Some(Literal(le)) => {
-            use crate::ast::Literal::*;
-            match &le.literal {
-                Int(i) => (i.value as i64, 0),
-                _ => panic!("Non-integer literal is not valid for timer offset/period"),
-            }
-        }
-        Some(other) => panic!(
-            "Unsupported expression for timer offset/period: {:?}",
-            other
-        ),
     }
 }
 
@@ -294,8 +278,8 @@ impl EmitMLIR for Timer<'_> {
         let i64_type = IntegerType::new(ctx, 64).into();
         let i32_type = IntegerType::new(ctx, 32).into();
 
-        let (offset_val, offset_unit) = expr_to_time(self.offset.as_ref());
-        let (period_val, period_unit) = expr_to_time(self.period.as_ref());
+        let (offset_val, offset_unit) = crate::ir::utility::expr_to_time(self.offset.as_ref());
+        let (period_val, period_unit) = crate::ir::utility::expr_to_time(self.period.as_ref());
 
         rflow::timer(
             ctx,
@@ -321,7 +305,10 @@ impl<'a> EmitMLIR for Instantiation<'a> {
             .map(|assignment| {
                 (
                     Identifier::new(ctx, assignment.param.value),
-                    instantiation_expr_to_attribute(ctx, &assignment.initializer.expr),
+                    crate::ir::utility::instantiation_expr_to_attribute(
+                        ctx,
+                        &assignment.initializer.expr,
+                    ),
                 )
             })
             .collect();
@@ -338,34 +325,6 @@ impl<'a> EmitMLIR for Instantiation<'a> {
         );
 
         instance.into()
-    }
-}
-
-fn instantiation_expr_to_attribute<'i>(
-    ctx: &'i Context,
-    expr: &crate::ast::Expression<'_>,
-) -> melior::ir::Attribute<'i> {
-    match expr {
-        crate::ast::Expression::Literal(le) => match &le.literal {
-            crate::ast::Literal::Int(i) => {
-                IntegerAttribute::new(IntegerType::new(ctx, 64).into(), i.value).into()
-            }
-            crate::ast::Literal::Float(f) => {
-                FloatAttribute::new(ctx, Type::float64(ctx), f.value).into()
-            }
-            crate::ast::Literal::Bool(b) => BoolAttribute::new(ctx, b.value).into(),
-            crate::ast::Literal::Str(s) => StringAttribute::new(ctx, s.span.as_str()).into(),
-            crate::ast::Literal::Char(c) => StringAttribute::new(ctx, c.span.as_str()).into(),
-        },
-        crate::ast::Expression::Code(ce) => StringAttribute::new(ctx, ce.code.body.as_str()).into(),
-        crate::ast::Expression::Time(tv) => {
-            StringAttribute::new(ctx, time_val_to_str(tv).as_str()).into()
-        }
-        crate::ast::Expression::ParamRef(pr) => panic!(
-            "instantiation parameter '{}' references another parameter; cross-reactor \
-             resolution is not performed during AST emission",
-            pr.name.value
-        ),
     }
 }
 
@@ -398,132 +357,5 @@ impl EmitMLIR for Deployment<'_> {
 
         region.append_block(block);
         rflow::deployment(&ctx, region, StringAttribute::new(ctx, &name), loc).into()
-    }
-}
-
-fn type_ref_to_mlir(ty: Option<&TypeRef<'_>>) -> String {
-    match ty {
-        None => "i32".to_string(),
-        Some(TypeRef::Time(_)) => "i64".to_string(),
-        Some(TypeRef::Code(c)) => c.body.as_str().trim().to_string(),
-        Some(TypeRef::Generic(g)) => {
-            let base: Vec<&str> = g.name.parts.iter().map(|id| id.value).collect();
-            let base_str = base.join("::");
-            if g.type_args.is_empty() {
-                lf_primitive_to_mlir_type(&base_str)
-            } else {
-                let args: Vec<String> = g
-                    .type_args
-                    .iter()
-                    .map(|a| type_ref_to_mlir(Some(a)))
-                    .collect();
-                format!(
-                    "{}<{}>",
-                    lf_primitive_to_mlir_type(&base_str),
-                    args.join(", ")
-                )
-            }
-        }
-    }
-}
-
-fn lf_primitive_to_mlir_type(name: &str) -> String {
-    match name {
-        "int" | "int32_t" | "i32" => "i32",
-        "uint32_t" | "u32" => "i32",
-        "int64_t" | "i64" | "long" | "size_t" => "i64",
-        //TODO: size_t To be later changed to check processor type
-        "uint64_t" | "u64" => "i64",
-        "float" | "f32" => "f32",
-        "double" | "f64" => "f64",
-        "bool" | "i1" => "i1",
-        "char" | "i8" => "i8",
-        other => other,
-    }
-    .to_string()
-}
-
-fn expression_to_str(expr: &Expression<'_>) -> String {
-    use crate::ast::{Expression::*, Literal::*, TimeVal::*};
-    match expr {
-        Time(tv) => time_val_to_str(tv),
-        Literal(le) => match &le.literal {
-            Int(i) => i.value.to_string(),
-            Float(f) => f.value.to_string(),
-            Bool(b) => b.value.to_string(),
-            Str(s) => s.span.as_str().to_string(),
-            Char(c) => c.span.as_str().to_string(),
-        },
-        Code(ce) => ce.code.body.as_str().trim().to_string(),
-        ParamRef(pr) => pr.name.value.to_string(),
-    }
-}
-
-fn time_val_to_str(tv: &TimeVal<'_>) -> String {
-    use crate::ast::TimeVal::*;
-    match tv {
-        Forever(f) => f.value.to_string(),
-        Never(n) => n.value.to_string(),
-        Duration(d) => format!("{} {}", d.value.value, d.unit.name.value),
-    }
-}
-
-fn var_ref_to_str(vr: &VarRef<'_>) -> String {
-    use crate::ast::VarRef::*;
-    match vr {
-        Simple(s) => {
-            let alias = s
-                .alias
-                .as_ref()
-                .map(|a| format!(" as {}", a.value))
-                .unwrap_or_default();
-            format!("{}{}", s.name.value, alias)
-        }
-        Dotted(d) => {
-            let alias = d
-                .alias
-                .as_ref()
-                .map(|a| format!(" as {}", a.value))
-                .unwrap_or_default();
-            format!("{}.{}{}", d.container.value, d.variable.value, alias)
-        }
-        Interleaved(iv) => {
-            let base = iv
-                .container
-                .as_ref()
-                .map(|c| format!("{}.{}", c.value, iv.variable.value))
-                .unwrap_or_else(|| iv.variable.value.to_string());
-            let alias = iv
-                .alias
-                .as_ref()
-                .map(|a| format!(" as {}", a.value))
-                .unwrap_or_default();
-            format!("interleaved({}){}", base, alias)
-        }
-    }
-}
-
-fn trigger_ref_to_str(tr: &crate::ast::TriggerRef<'_>) -> String {
-    use crate::ast::TriggerRef::*;
-    match tr {
-        Builtin(b) => b.trigger.span.as_str().to_string(),
-        Var(v) => var_ref_to_str(v),
-    }
-}
-
-fn attr_parm_val_to_str(val: &crate::ast::AttrParmValue<'_>) -> String {
-    use crate::ast::AttrParmValue::*;
-    match val {
-        Time(tv) => time_val_to_str(tv),
-        Literal(lit) => {
-            use crate::ast::Literal::*;
-            match lit {
-                Int(i) => i.value.to_string(),
-                Float(f) => f.value.to_string(),
-                Bool(b) => b.value.to_string(),
-                Str(s) => s.span.as_str().to_string(),
-                Char(c) => c.span.as_str().to_string(),
-            }
-        }
     }
 }

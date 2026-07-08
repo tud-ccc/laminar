@@ -1,4 +1,5 @@
 mod emission;
+mod utility;
 
 use melior::{
     dialect::DialectRegistry,
