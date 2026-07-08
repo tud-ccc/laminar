@@ -256,13 +256,13 @@ LogicalResult PreambleIncludeOp::verify() {
   if (!module)
     return emitOpError("must be inside a module");
 
-  if (reactor.lookupSymbol<PreambleOp>(getPreamble()))
-    return success();
+  Operation* preambleOp = SymbolTable::lookupSymbolIn(module, getPreamble());
+  if (!preambleOp)
+    return emitOpError("references unknown preamble '") << getPreamble() << "'";
+  if (!isa<PreambleOp>(preambleOp))
+    return emitOpError("reference '") << getPreamble() << "' is not a preamble";
 
-  if (module.lookupSymbol<PreambleOp>(getPreamble()))
-    return success();
-
-  return emitOpError("references unknown preamble '@") << getPreamble() << "'";
+  return success();
 }
 
 //===----------------------------------------------------------------------===//
@@ -1093,10 +1093,6 @@ LogicalResult ParameterOp::verify() {
 /// @param result The operation state to populate.
 /// @return Success if the timer was parsed correctly, failure otherwise.
 ParseResult TimerOp::parse(OpAsmParser& parser, OperationState& result) {
-  StringAttr nameAttr;
-  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
-    return failure();
-
   if (parser.parseLParen())
     return failure();
 
@@ -1128,14 +1124,21 @@ ParseResult TimerOp::parse(OpAsmParser& parser, OperationState& result) {
     return failure();
   result.addTypes(resultType);
 
-  return parseOptionalLoc(parser, result);
+  if (parseOptionalLoc(parser, result))
+    return failure();
+
+  auto name = getNameFromLoc(result.location);
+  if (!name)
+    return parser.emitError(parser.getCurrentLocation(), "expected loc-based timer name");
+  result.addAttribute(mlir::SymbolTable::getSymbolAttrName(), name);
+
+  return success();
 }
 
 /// @brief Prints a timer declaration using the loc-based name.
 /// @param p The printer to use.
 void TimerOp::print(OpAsmPrinter& p) {
-  p << " @" << getSymName();
-  p << "(";
+  p << " (";
   printTimeValue(p, getOffset(), getOffsetUnit());
   p << ", ";
   printTimeValue(p, getPeriod(), getPeriodUnit());

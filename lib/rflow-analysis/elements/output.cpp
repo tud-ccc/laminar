@@ -39,10 +39,8 @@ static bool containsName(ArrayAttr names, llvm::StringRef name) {
 
 unsigned countOutputSources(mlir::Value outputPort, ReactorOp reactor) {
   // An output port's "sources" = reactions that write to it.
-  // This is a component-level source relation, not the reaction's `sources`
-  // operand group.
   // In the store-to-port model, a reaction declares the output port in its
-  // `effects` group and writes it with rflow.store inside the body.
+  // `sources` group and writes it with rflow.store inside the body.
   unsigned count = 0;
   auto outputName = getValueName(outputPort);
   for (auto& op : reactor.getBody().front()) {

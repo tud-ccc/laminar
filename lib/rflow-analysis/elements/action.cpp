@@ -56,8 +56,6 @@ unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor) {
 
 unsigned countActionSources(mlir::Value actionVal, ReactorOp reactor) {
   // An action's sources are reactions that schedule this action.
-  // This is a component-level source relation, not the reaction's `sources`
-  // operand group.
   // The action appears in a reaction's `sources` group.
   unsigned count = 0;
   auto actionName = getValueName(actionVal);

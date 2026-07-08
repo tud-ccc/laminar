@@ -41,16 +41,18 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
 
         Example:
 ```mlir
-        rflow.reactor @Sender() -> (%out: !rflow.output<i32>) {
-            %t = rflow.timer @t (0, 1 sec) : !rflow.timer
-            rflow.reaction @send
-                sources(%t: !rflow.timer)
-                observes()
-                effects(%out: !rflow.output<i32>) {
+        "rflow.reactor"() ({
+          ^bb0(%out: !rflow.output<i32> loc("out")):
+            %t = rflow.timer (0, 1000000000) : !rflow.timer loc("t")
+            "rflow.reaction"() ({
+              ^bb0(%t_arg: !rflow.timer, %out_arg: !rflow.output<i32>):
                 %c = arith.constant 42 : i32
-                rflow.store %out, %c : !rflow.output<i32>, i32
-            }
-        }
+                rflow.store %out_arg, %c : !rflow.output<i32>, i32
+            }) {function_type = (!rflow.timer) -> (!rflow.output<i32>),
+                triggers = ["t"], observes = [], sources = ["out"],
+                sym_name = "send"} : () -> ()
+        }) {function_type = () -> (!rflow.output<i32>),
+            input_names = [], output_names = ["out"], sym_name = "Sender"} : () -> ()
 ```
     }];
 
@@ -399,9 +401,9 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 //===----------------------------------------------------------------------===//
 // ReactionOp
 //
-// Defines a named reaction inside a reactor. A reaction has sources that
-// trigger it, observes values it may read without being triggered by them, and
-// effects that it produces or triggers.
+// Defines a named reaction inside a reactor. A reaction has triggers that
+// activate it, observes values it may read without being triggered by them, and
+// sources that it produces or triggers.
 //
 // The reaction body is a region that may capture block arguments of the
 // enclosing reactor (input/output ports, etc.). Results of the ReactionOp
@@ -416,7 +418,7 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
     let summary = "A reaction within a reactor";
 
     let description = [{
-        Defines a reaction with explicit trigger, observe, and source/effect
+        Defines a reaction with explicit trigger, observe, and source
         name lists. Triggers activate the reaction. Observes can be read by the
         reaction without triggering it. Sources are values produced or triggered
         by the reaction for code generation.

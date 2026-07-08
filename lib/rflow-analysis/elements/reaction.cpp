@@ -39,13 +39,13 @@ static bool containsName(ArrayAttr names, llvm::StringRef name) {
   });
 }
 
-unsigned countSources(ReactionOp reaction) {
-  // Sources are the values that trigger this reaction.
+unsigned countTriggers(ReactionOp reaction) {
+  // Triggers are the values that activate this reaction.
   return reaction.getTriggers().size();
 }
 
-unsigned countEffects(ReactionOp reaction) {
-  // Effects are the values this reaction produces or triggers.
+unsigned countSources(ReactionOp reaction) {
+  // Sources are the values this reaction produces or triggers.
   return reaction.getSources().size();
 }
 

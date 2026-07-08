@@ -13,20 +13,20 @@ namespace mlir {
 namespace rflow {
 namespace analysis {
 
-/// @brief Count the number of source operands in a reaction.
-///        Sources are the values that trigger this reaction.
+/// @brief Count the number of triggers in a reaction.
+///        Triggers are the values that activate this reaction.
 /// @param reaction The reaction to analyze.
-/// @return Number of source operands.
+/// @return Number of triggers.
+unsigned countTriggers(ReactionOp reaction);
+
+/// @brief Count the number of sources in a reaction.
+///        Sources are values that this reaction produces or triggers.
+/// @param reaction The reaction to analyze.
+/// @return Number of sources.
 unsigned countSources(ReactionOp reaction);
 
-/// @brief Count the number of effect operands in a reaction.
-///        Effects are values that this reaction produces or triggers.
-/// @param reaction The reaction to analyze.
-/// @return Number of effect operands.
-unsigned countEffects(ReactionOp reaction);
-
 /// @brief Count how many reactions are triggered by a given startup/trigger
-///        value (the value appears in a reaction's `sources` group).
+///        value (the value appears in a reaction's `triggers` group).
 unsigned countStartupEffects(mlir::Value startupVal, ReactorOp reactor);
 
 /// @brief Count how many reactions are triggered by a given timer value.

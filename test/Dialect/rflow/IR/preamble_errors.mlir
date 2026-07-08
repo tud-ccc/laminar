@@ -5,24 +5,28 @@ rflow.preamble emit = source "static int missing_name;\0A"
 
 // -----
 
-rflow.reactor @BadLocalDefinition {
-  // expected-error @below {{must be at module scope}}
-  rflow.preamble @Local emit = source "static int local;\0A"
-}
+"rflow.reactor"() ({
+  ^bb0():
+    // expected-error @below {{must be at module scope}}
+    rflow.preamble @Local emit = source "static int local;\0A"
+}) {function_type = () -> (), input_names = [], output_names = [], sym_name = "BadLocalDefinition"} : () -> ()
 
 // -----
 
-rflow.reactor @MissingInclude {
-  // expected-error @below {{references unknown preamble '@Missing'}}
-  rflow.preamble_include @Missing
-}
+"rflow.reactor"() ({
+  ^bb0():
+    // expected-error @below {{references unknown preamble 'Missing'}}
+    rflow.preamble_include @Missing
+}) {function_type = () -> (), input_names = [], output_names = [], sym_name = "MissingInclude"} : () -> ()
 
 // -----
 
-rflow.reactor @NotAPreamble {
-}
+"rflow.reactor"() ({
+  ^bb0():
+}) {function_type = () -> (), input_names = [], output_names = [], sym_name = "NotAPreamble"} : () -> ()
 
-rflow.reactor @BadInclude inputs(%in: !rflow.input<i32>) {
-  // expected-error @below {{reference '@NotAPreamble' is not a preamble}}
-  rflow.preamble_include @NotAPreamble
-}
+"rflow.reactor"() ({
+  ^bb0(%in: !rflow.input<i32> loc("in")):
+    // expected-error @below {{reference 'NotAPreamble' is not a preamble}}
+    rflow.preamble_include @NotAPreamble
+}) {function_type = (!rflow.input<i32>) -> (), input_names = ["in"], output_names = [], sym_name = "BadInclude"} : () -> ()

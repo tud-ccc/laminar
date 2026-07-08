@@ -62,14 +62,16 @@ def RFlow_InputType : RFlow_Type<"Input", []> {
 
         Example:
 ```mlir
-        rflow.reactor @Receiver(%in: !rflow.input<i32>) {
-            rflow.reaction @handle
-                sources(%in: !rflow.input<i32>)
-                observes()
-                effects() {
-                %v = rflow.load %in : !rflow.input<i32> -> i32
-            }
-        }
+        "rflow.reactor"() ({
+          ^bb0(%in: !rflow.input<i32> loc("in")):
+            "rflow.reaction"() ({
+              ^bb0(%in_arg: !rflow.input<i32>):
+                %v = rflow.load %in_arg : !rflow.input<i32> -> i32
+            }) {function_type = (!rflow.input<i32>) -> (),
+                triggers = ["in"], observes = [], sources = [],
+                sym_name = "handle"} : () -> ()
+        }) {function_type = (!rflow.input<i32>) -> (),
+            input_names = ["in"], output_names = [], sym_name = "Receiver"} : () -> ()
 ```
     }];
 }
@@ -97,15 +99,17 @@ def RFlow_OutputType : RFlow_Type<"Output", []> {
 
         Example:
 ```mlir
-        rflow.reactor @Sender() -> (%out: !rflow.output<i32>) {
-            rflow.reaction @send
-                sources()
-                observes()
-                effects(%out: !rflow.output<i32>) {
+        "rflow.reactor"() ({
+          ^bb0(%out: !rflow.output<i32> loc("out")):
+            "rflow.reaction"() ({
+              ^bb0(%out_arg: !rflow.output<i32>):
                 %c = arith.constant 42 : i32
-                rflow.store %out, %c : !rflow.output<i32>, i32
-            }
-        }
+                rflow.store %out_arg, %c : !rflow.output<i32>, i32
+            }) {function_type = () -> (!rflow.output<i32>),
+                triggers = [], observes = [], sources = ["out"],
+                sym_name = "send"} : () -> ()
+        }) {function_type = () -> (!rflow.output<i32>),
+            input_names = [], output_names = ["out"], sym_name = "Sender"} : () -> ()
 ```
     }];
 }

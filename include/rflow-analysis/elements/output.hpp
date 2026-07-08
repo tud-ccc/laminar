@@ -14,11 +14,11 @@ namespace rflow {
 namespace analysis {
 
 /// @brief Count how many reactions write to a given output port value.
-///        Here, "sources" means source reactions for the output port, not the
-///        reaction's `sources` operand group.
+///        Here, "sources" means source reactions for the output port. These
+///        reactions declare the output port in their `sources` group.
 /// @param outputPort The SSA value representing the output port.
 /// @param reactor The enclosing reactor to search within.
-/// @return Number of reactions that have this output port as an effect.
+/// @return Number of reactions that produce this output port.
 unsigned countOutputSources(mlir::Value outputPort, ReactorOp reactor);
 
 } // namespace analysis

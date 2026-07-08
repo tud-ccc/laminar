@@ -20,9 +20,8 @@ namespace analysis {
 unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor);
 
 /// @brief Count how many reactions can schedule a given action.
-///        Here, "sources" means source reactions for the action, not the
-///        reaction's `sources` operand group. These reactions declare the
-///        action in their `effects` group.
+///        Here, "sources" means source reactions for the action. These
+///        reactions declare the action in their `sources` group.
 /// @param actionVal The SSA value representing the action.
 /// @param reactor The enclosing reactor to search within.
 /// @return Number of reactions that schedule this action.
