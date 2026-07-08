@@ -241,19 +241,6 @@ LogicalResult PreambleOp::verify() {
   return success();
 }
 
-/// @brief Verifies that the included preamble exists and names a PreambleOp.
-/// @return Success if the referenced preamble can be resolved.
-LogicalResult PreambleIncludeOp::verify() {
-  auto module = getOperation()->getParentOfType<ModuleOp>();
-  Operation* preambleOp = SymbolTable::lookupSymbolIn(module, getPreamble());
-  if (!preambleOp)
-    return emitOpError("references unknown preamble '") << getPreamble() << "'";
-  if (!isa<PreambleOp>(preambleOp))
-    return emitOpError("reference '") << getPreamble() << "' is not a preamble";
-
-  return success();
-}
-
 //===----------------------------------------------------------------------===//
 // PreambleIncludeOp - Verifier
 //===----------------------------------------------------------------------===//

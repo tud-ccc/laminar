@@ -78,7 +78,6 @@ pub enum ImportPath<'i> {
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::preamble))]
 pub struct Preamble<'i> {
-    pub visibility: Option<Visibility<'i>>,
     pub code: Code<'i>,
 }
 
@@ -86,13 +85,13 @@ pub struct Preamble<'i> {
 // Reactor declaration
 // ============================================================================
 
-/// reactor = { attribute* ~ "reactor" ~ identifier? ~ type_parms?
+/// reactor = { annotation* ~ "reactor" ~ identifier? ~ type_parms?
 ///           ~ reactor_params? ~ ("at" ~ host)? ~ ("extends" ~ identifier ~ ("," ~ identifier)*)?
 ///           ~ "{" ~ reactor_body_item* ~ "}" }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::reactor))]
 pub struct Reactor<'i> {
-    pub attributes: Vec<Attribute<'i>>,
+    pub annotations: Vec<Annotation<'i>>,
     pub name: Option<Identifier<'i>>,
     pub type_parms: Option<TypeParms<'i>>,
     pub params: Option<ReactorParams<'i>>,
@@ -154,11 +153,11 @@ pub enum ReactorBodyItem<'i> {
 // State variable
 // ============================================================================
 
-/// state_var = { attribute* ~ "reset"? ~ "state" ~ identifier ~ (":" ~ type_ref)? ~ initializer? ~ ";"? }
+/// state_var = { annotation* ~ "reset"? ~ "state" ~ identifier ~ (":" ~ type_ref)? ~ initializer? ~ ";"? }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::state_var))]
 pub struct StateVar<'i> {
-    pub attributes: Vec<Attribute<'i>>,
+    pub annotations: Vec<Annotation<'i>>,
     pub reset: Option<Reset<'i>>, // presence of "reset" keyword
     pub name: Identifier<'i>,
     pub type_ref: Option<TypeRef<'i>>,
@@ -215,11 +214,11 @@ pub struct MethodArgument<'i> {
 // Ports
 // ============================================================================
 
-/// input_port = { attribute* ~ input_port_mutable? ~ "input" ~ width_spec? ~ identifier ~ (":" ~ type_ref)?  ~ ";"? }
+/// input_port = { annotation* ~ input_port_mutable? ~ "input" ~ width_spec? ~ identifier ~ (":" ~ type_ref)?  ~ ";"? }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::input_port))]
 pub struct InputPort<'i> {
-    pub attributes: Vec<Attribute<'i>>,
+    pub annotations: Vec<Annotation<'i>>,
     pub is_mutable: Option<InputPortMutable<'i>>,
     pub width: Option<WidthSpec<'i>>,
     pub name: Identifier<'i>,
@@ -231,11 +230,11 @@ pub struct InputPort<'i> {
 pub struct InputPortMutable<'i> {
     pub value: Identifier<'i>,
 }
-/// output_port = { attribute* ~ "output" ~ width_spec? ~ identifier ~ (":" ~ type_ref)? ~ ";"? }
+/// output_port = { annotation* ~ "output" ~ width_spec? ~ identifier ~ (":" ~ type_ref)? ~ ";"? }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::output_port))]
 pub struct OutputPort<'i> {
-    pub attributes: Vec<Attribute<'i>>,
+    pub annotations: Vec<Annotation<'i>>,
     pub width: Option<WidthSpec<'i>>,
     pub name: Identifier<'i>,
     pub type_ref: Option<TypeRef<'i>>,
@@ -245,11 +244,11 @@ pub struct OutputPort<'i> {
 // Timer
 // ============================================================================
 
-/// timer = { attribute* ~ "timer" ~ identifier ~ ("(" ~ expression ~ ("," ~ expression)? ~ ")")? ~ ";"? }
+/// timer = { annotation* ~ "timer" ~ identifier ~ ("(" ~ expression ~ ("," ~ expression)? ~ ")")? ~ ";"? }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::timer))]
 pub struct Timer<'i> {
-    pub attributes: Vec<Attribute<'i>>,
+    pub annotations: Vec<Annotation<'i>>,
     pub name: Identifier<'i>,
     pub offset: Option<Expression<'i>>, // first expr in parens
     pub period: Option<Expression<'i>>, // second expr in parens (optional)
@@ -259,13 +258,13 @@ pub struct Timer<'i> {
 // Action
 // ============================================================================
 
-/// action = { attribute* ~ action_origin? ~ "action" ~ identifier
+/// action = { annotation* ~ action_origin? ~ "action" ~ identifier
 ///           ~ ("(" ~ expression ~ ("," ~ expression ~ ("," ~ string_lit)?)? ~ ")")?
 ///           ~ (":" ~ type_ref)? ~ ";"? }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::action))]
 pub struct Action<'i> {
-    pub attributes: Vec<Attribute<'i>>,
+    pub annotations: Vec<Annotation<'i>>,
     pub origin: Option<ActionOrigin<'i>>,
     pub name: Identifier<'i>,
     pub min_delay: Option<Expression<'i>>,
@@ -286,7 +285,7 @@ pub struct ActionOrigin<'i> {
 // Reaction
 // ============================================================================
 
-/// reaction = { attribute* ~ ("reaction" | "mutation") ~ identifier?
+/// reaction = { annotation* ~ ("reaction" | "mutation") ~ identifier?
 ///            ~ "(" ~ (trigger_ref ~ ("," ~ trigger_ref)*)? ~ ")"
 ///            ~ ("=>" ~ var_ref ~ ("," ~ var_ref)*)?
 ///            ~ ("->" ~ var_ref_or_mode_transition ~ ("," ~ var_ref_or_mode_transition)*)?
@@ -294,7 +293,7 @@ pub struct ActionOrigin<'i> {
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::reaction))]
 pub struct Reaction<'i> {
-    pub attributes: Vec<Attribute<'i>>,
+    pub annotations: Vec<Annotation<'i>>,
     pub name: Option<Identifier<'i>>,
     pub triggers: Vec<TriggerRef<'i>>,
     pub sources: Vec<VarRef<'i>>, // after "=>"
@@ -346,16 +345,27 @@ pub struct Tardy<'i> {
 // Instantiation
 // ============================================================================
 
-/// instantiation = { attribute* ~ identifier ~ "=" ~ "new" ~ width_spec? ~ identifier
-///                 ~ ("<" ~ type_ref ~ ("," ~ type_ref)* ~ ">")?
-///                 ~ "(" ~ (assignment ~ ("," ~ assignment)*)? ~ ")"
-///                 ~ (("at" ~ host ~ ";") | ";"?) }
+
+/// instantiation = {
+//     annotation*
+//     ~ "instance"
+//     ~ width_spec?
+//     ~ identifier
+//     ~ ":"
+//     ~ identifier
+//     ~ "="
+//     ~ identifier
+//     ~ "("
+//     ~ (assignment ~ ("," ~ assignment)*)?
+//     ~ ")"
+//     ~ ";"?
+// }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::instantiation))]
 pub struct Instantiation<'i> {
-    pub attributes: Vec<Attribute<'i>>,
-    pub instance: Identifier<'i>, // LHS name
+    pub annotations: Vec<Annotation<'i>>,
     pub width: Option<WidthSpec<'i>>,
+    pub instance: Identifier<'i>, // LHS name
     pub reactor: Identifier<'i>, // reactor class reference
     pub type_args: Vec<TypeRef<'i>>,
     pub assignments: Vec<Assignment<'i>>,
@@ -365,12 +375,12 @@ pub struct Instantiation<'i> {
 // Connection
 // ============================================================================
 
-/// connection = { attribute* ~ connection_lhs ~ ("->" | physical_port) ~ var_ref ~ ("," ~ var_ref)*
+/// connection = { annotation* ~ connection_lhs ~ ("->" | physical_port) ~ var_ref ~ ("," ~ var_ref)*
 ///             ~ ("after" ~ expression)? ~ ";"? }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::connection))]
 pub struct Connection<'i> {
-    pub attributes: Vec<Attribute<'i>>,
+    pub annotations: Vec<Annotation<'i>>,
     pub lhs: ConnectionLhs<'i>,
     pub physical_port: Option<PhysicalPort<'i>>,
     pub rhs: Vec<VarRef<'i>>,
@@ -398,13 +408,13 @@ pub struct ConnectionLhsIterated<'i> {
 }
 
 // ============================================================================
-// Attributes
+// Annotations
 // ============================================================================
 
-/// attribute = { "@" ~ identifier ~ ("(" ~ (attr_parm ~ ("," ~ attr_parm)* ~ ","?)? ~ ")")? }
+/// annotation = { "@" ~ identifier ~ ("(" ~ (attr_parm ~ ("," ~ attr_parm)* ~ ","?)? ~ ")")? }
 #[derive(Debug, FromPest)]
-#[pest_ast(rule(Rule::attribute))]
-pub struct Attribute<'i> {
+#[pest_ast(rule(Rule::annotation))]
+pub struct Annotation<'i> {
     pub name: Identifier<'i>,
     pub params: Vec<AttrParm<'i>>,
 }
@@ -481,11 +491,11 @@ pub struct Assignment<'i> {
 // Parameter
 // ============================================================================
 
-/// parameter = { attribute* ~ identifier ~ (":" ~ type_ref)? ~ initializer? }
+/// parameter = { annotation* ~ identifier ~ (":" ~ type_ref)? ~ initializer? }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::parameter))]
 pub struct Parameter<'i> {
-    pub attributes: Vec<Attribute<'i>>,
+    pub annotations: Vec<Annotation<'i>>,
     pub name: Identifier<'i>,
     pub type_ref: Option<TypeRef<'i>>,
     pub initializer: Option<Initializer<'i>>,
@@ -670,18 +680,6 @@ pub struct Boolean {
 }
 
 // ============================================================================
-// Visibility
-// ============================================================================
-
-/// visibility = { "private" | "public" }
-#[derive(Debug, FromPest)]
-#[pest_ast(rule(Rule::visibility))]
-pub struct Visibility<'i> {
-    #[pest_ast(outer(with(span_into_str)))]
-    pub value: &'i str,
-}
-
-// ============================================================================
 // Shared terminal nodes
 // ============================================================================
 
@@ -747,7 +745,7 @@ pub enum DeploymentBodyItem<'i> {
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::deployment))]
 pub struct Deployment<'i> {
-    pub attributes: Vec<Attribute<'i>>,
+    pub annotations: Vec<Annotation<'i>>,
     pub name: Option<Identifier<'i>>,
     pub body: Vec<DeploymentBodyItem<'i>>,
 }

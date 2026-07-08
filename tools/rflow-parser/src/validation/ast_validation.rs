@@ -84,8 +84,8 @@ pub trait Visitor<'i> {
     fn visit_time_duration(&mut self, node: &TimeDuration<'i>);
     fn visit_time_unit(&mut self, node: &TimeUnit<'i>);
 
-    // ---- attributes --------------------------------------------------------
-    fn visit_attribute(&mut self, node: &Attribute<'i>);
+    // ---- annotations --------------------------------------------------------
+    fn visit_annotation(&mut self, node: &Annotation<'i>);
     fn visit_attr_parm(&mut self, node: &AttrParm<'i>);
     fn visit_attr_parm_value(&mut self, node: &AttrParmValue<'i>);
 }
@@ -144,8 +144,8 @@ impl<'i> AstValidator {
     }
 
     fn walk_reactor(&mut self, node: &Reactor<'i>) {
-        for attr in &node.attributes {
-            self.visit_attribute(attr);
+        for attr in &node.annotations {
+            self.visit_annotation(attr);
         }
         if let Some(t) = &node.type_parms {
             self.visit_type_parms(t);
@@ -174,8 +174,8 @@ impl<'i> AstValidator {
     }
 
     fn walk_state_var(&mut self, node: &StateVar<'i>) {
-        for attr in &node.attributes {
-            self.visit_attribute(attr);
+        for attr in &node.annotations {
+            self.visit_annotation(attr);
         }
         if let Some(i) = &node.initializer {
             self.visit_initializer(i);
@@ -193,20 +193,20 @@ impl<'i> AstValidator {
     }
 
     fn walk_input_port(&mut self, node: &InputPort<'i>) {
-        for attr in &node.attributes {
-            self.visit_attribute(attr);
+        for attr in &node.annotations {
+            self.visit_annotation(attr);
         }
     }
 
     fn walk_output_port(&mut self, node: &OutputPort<'i>) {
-        for attr in &node.attributes {
-            self.visit_attribute(attr);
+        for attr in &node.annotations {
+            self.visit_annotation(attr);
         }
     }
 
     fn walk_timer(&mut self, node: &Timer<'i>) {
-        for attr in &node.attributes {
-            self.visit_attribute(attr);
+        for attr in &node.annotations {
+            self.visit_annotation(attr);
         }
         if let Some(o) = &node.offset {
             self.visit_expression(o);
@@ -217,8 +217,8 @@ impl<'i> AstValidator {
     }
 
     fn walk_action(&mut self, node: &Action<'i>) {
-        for attr in &node.attributes {
-            self.visit_attribute(attr);
+        for attr in &node.annotations {
+            self.visit_annotation(attr);
         }
         if let Some(d) = &node.min_delay {
             self.visit_expression(d);
@@ -229,8 +229,8 @@ impl<'i> AstValidator {
     }
 
     fn walk_reaction(&mut self, node: &Reaction<'i>) {
-        for attr in &node.attributes {
-            self.visit_attribute(attr);
+        for attr in &node.annotations {
+            self.visit_annotation(attr);
         }
         for t in &node.triggers {
             self.visit_trigger_ref(t);
@@ -244,8 +244,8 @@ impl<'i> AstValidator {
     }
 
     fn walk_instantiation(&mut self, node: &Instantiation<'i>) {
-        for attr in &node.attributes {
-            self.visit_attribute(attr);
+        for attr in &node.annotations {
+            self.visit_annotation(attr);
         }
         for a in &node.assignments {
             self.visit_assignment(a);
@@ -253,8 +253,8 @@ impl<'i> AstValidator {
     }
 
     fn walk_connection(&mut self, node: &Connection<'i>) {
-        for attr in &node.attributes {
-            self.visit_attribute(attr);
+        for attr in &node.annotations {
+            self.visit_annotation(attr);
         }
         self.visit_connection_lhs(&node.lhs);
         if let Some(a) = &node.after {
@@ -271,7 +271,7 @@ impl<'i> AstValidator {
         }
     }
 
-    fn walk_attribute(&mut self, node: &Attribute<'i>) {
+    fn walk_annotation(&mut self, node: &Annotation<'i>) {
         for p in &node.params {
             self.visit_attr_parm(p);
         }
@@ -415,8 +415,8 @@ impl<'i> Visitor<'i> for AstValidator {
     }
 
     fn visit_parameter(&mut self, node: &Parameter<'i>) {
-        for attr in &node.attributes {
-            self.visit_attribute(attr);
+        for attr in &node.annotations {
+            self.visit_annotation(attr);
         }
         if let Some(i) = &node.initializer {
             self.visit_initializer(i);
@@ -448,8 +448,8 @@ impl<'i> Visitor<'i> for AstValidator {
         }
     }
 
-    fn visit_attribute(&mut self, node: &Attribute<'i>) {
-        self.walk_attribute(node);
+    fn visit_annotation(&mut self, node: &Annotation<'i>) {
+        self.walk_annotation(node);
     }
 
     fn visit_attr_parm(&mut self, node: &AttrParm<'i>) {

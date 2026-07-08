@@ -2,7 +2,8 @@
 let
   this_llvm = pkgs.llvmPackages_22;
   lib = pkgs.lib;
-  stdenv = this_llvm.stdenv;
+  stdenv = pkgs.stdenvAdapters.useMoldLinker this_llvm.stdenv;
+  #stdenv = this_llvm.stdenv;
 in
 stdenv.mkDerivation {
   name = "rflow-env";
@@ -17,8 +18,8 @@ stdenv.mkDerivation {
     this_llvm.clang
     this_llvm.libclang
     mlir.packages.x86_64-linux.mlir
-    #lit
-    #mold
+    lit
+    mold
     pkgs.cmake
     pkgs.gtest
   ];

@@ -35,20 +35,42 @@ private:
   std::vector<ReactionInput> effects_{};
   std::vector<ReactionInput> observers_{};
 
-  ReactionInput extractReactionInput(mlir::Value value) {
+  ReactionInput makeReactionInput(llvm::StringRef name, mlir::Type type) {
+    ReactionInput input;
+    input.name = name.str();
+
+    if (llvm::isa<mlir::rflow::ActionType>(type)) {
+      input.type = ACTION;
+    } else if (llvm::isa<mlir::rflow::TriggerType>(type)) {
+      input.type = STARTUP;
+    } else if (llvm::isa<mlir::rflow::TimerType>(type)) {
+      input.type = TIMER;
+    } else {
+      input.type = PORT;
+    }
+    return input;
+  }
+
+  static std::vector<std::string> getNameList(mlir::ArrayAttr names) {
+    std::vector<std::string> result;
+    result.reserve(names.size());
+    for (auto attr : names)
+      result.push_back(mlir::cast<mlir::StringAttr>(attr).getValue().str());
+    return result;
+  }
+  /*
+  static ReactionInput extractReactionInput(mlir::Value value) {
     ReactionInput input;
 
     if (auto* defOp = value.getDefiningOp()) {
       // Timer: carries a sym_name attribute for generated C names, but is not
       // an MLIR symbol.
       if (auto timerOp = llvm::dyn_cast<mlir::rflow::TimerOp>(defOp)) {
-        input.name = timerOp.getSymName().str();
         input.type = TIMER;
         return input;
       }
       // Action: sym_name attribute holds the declared name
       if (auto actionOp = llvm::dyn_cast<mlir::rflow::ActionOp>(defOp)) {
-        input.name = actionOp.getSymName().str();
         input.type = ACTION;
         return input;
       }
@@ -91,6 +113,7 @@ private:
     input.type = PORT;
     return input;
   }
+  */
 
 public:
   CodeGenReaction(mlir::rflow::ReactionOp reaction_op, const std::shared_ptr<RFlowContext>& rflow_context)
@@ -100,17 +123,27 @@ public:
     reactor_name_ = parent_reactor.getName().str();
     reaction_name_ = reaction_op_.getName().str();
 
-    const auto sources = reaction_op_.getSources();
-    for (auto source : sources) {
-      sources_.push_back(extractReactionInput(source));
+    auto functionType = mlir::cast<mlir::FunctionType>(reaction_op_.getFunctionType());
+    auto inputs = functionType.getInputs();
+    auto results = functionType.getResults();
+
+    auto triggers = getNameList(reaction_op_.getTriggers());
+    for (auto [index, source] : llvm::enumerate(triggers)) {
+      auto type = index < inputs.size() ? inputs[index] : mlir::Type();
+      sources_.push_back(makeReactionInput(source, type));
     }
-    auto effects = reaction_op_.getEffects();
-    for (auto effect : effects) {
-      effects_.push_back(extractReactionInput(effect));
+
+    auto effects = getNameList(reaction_op_.getSources());
+    for (auto [index, effect] : llvm::enumerate(effects)) {
+      auto type = index < results.size() ? results[index] : mlir::Type();
+      effects_.push_back(makeReactionInput(effect, type));
     }
-    auto observers = reaction_op_.getObserves();
-    for (auto observer : observers) {
-      observers_.push_back(extractReactionInput(observer));
+
+    auto observers = getNameList(reaction_op_.getObserves());
+    for (auto [index, observer] : llvm::enumerate(observers)) {
+      auto inputIndex = triggers.size() + index;
+      auto type = inputIndex < inputs.size() ? inputs[inputIndex] : mlir::Type();
+      observers_.push_back(makeReactionInput(observer, type));
     }
 
     effect_size_ = effects_.size();

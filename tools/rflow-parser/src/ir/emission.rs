@@ -251,86 +251,27 @@ impl<'a> EmitMLIR for Instantiation<'a> {
     fn emit_mlir<'i>(&self, ctx: &'i Context, _block: Option<&Block<'i>>) -> Operation<'i> {
         let loc = Location::name(ctx, self.instance.value, Location::unknown(ctx));
 
+
+        let entries: Vec<_> = self
+            .assignments
+            .iter()
+            .map(|assignment| {
+                (
+                    Identifier::new(ctx, assignment.param.value),
+                    instantiation_expr_to_attribute(ctx, &assignment.initializer.expr),
+                )
+            })
+            .collect();
+
+        //instance.set_parameters(DictionaryAttribute::new(ctx, &entries).into());
+
         let mut instance = rflow::instance(
             ctx,
             FlatSymbolRefAttribute::new(ctx, self.reactor.value),
-            StringAttribute::new(ctx, self.instance.value).into(),
+            StringAttribute::new(ctx, self.instance.value),
             loc,
         );
 
-        if !self.assignments.is_empty() {
-            let entries: Vec<_> = self
-                .assignments
-                .iter()
-                .map(|assignment| {
-                    (
-                        Identifier::new(ctx, assignment.param.value),
-                        instantiation_expr_to_attribute(ctx, &assignment.initializer.expr),
-                    )
-                })
-                .collect();
-            instance.set_parameters(DictionaryAttribute::new(ctx, &entries).into());
-        }
-
-        for attr in &self.attributes {
-            let name = attr.name.value;
-            let str_val = attr.params.first().and_then(|p| match &p.value {
-                crate::ast::AttrParmValue::Literal(crate::ast::Literal::Str(s)) => {
-                    Some(s.span.as_str())
-                }
-                _ => None,
-            });
-            let int_val = attr.params.first().and_then(|p| match &p.value {
-                crate::ast::AttrParmValue::Literal(crate::ast::Literal::Int(i)) => Some(i.value),
-                _ => None,
-            });
-            match name {
-                "platform" => {
-                    if let Some(s) = str_val {
-                        instance.set_platform(StringAttribute::new(ctx, s));
-                    }
-                }
-                "logging" => {
-                    if let Some(s) = str_val {
-                        instance.set_logging(StringAttribute::new(ctx, s));
-                    }
-                }
-                "joining_policy" => {
-                    if let Some(s) = str_val {
-                        instance.set_joining_policy(StringAttribute::new(ctx, s));
-                    }
-                }
-                "interface_tcp" => {
-                    if let Some(s) = str_val {
-                        instance.set_interface_tcp(StringAttribute::new(ctx, s));
-                    }
-                }
-                "interface_uart" => {
-                    if let Some(s) = str_val {
-                        instance.set_interface_uart(StringAttribute::new(ctx, s));
-                    }
-                }
-                "interface_coap" => {
-                    if let Some(s) = str_val {
-                        instance.set_interface_coap(StringAttribute::new(ctx, s));
-                    }
-                }
-                "interface_custom" => {
-                    if let Some(s) = str_val {
-                        instance.set_interface_custom(StringAttribute::new(ctx, s));
-                    }
-                }
-                "interface_s4noc" => {
-                    if let Some(i) = int_val {
-                        instance.set_interface_s_4_noc(IntegerAttribute::new(
-                            IntegerType::new(ctx, 64).into(),
-                            i,
-                        ));
-                    }
-                }
-                _ => {}
-            }
-        }
 
         instance.into()
     }

@@ -1,5 +1,5 @@
 /**
- * Grammar for Lingua Franca.
+ * Grammar for micro-LF
  * A note of caution: extending this grammar with productions that introduce
  * new terminals (i.e., anything written between quotes), will require those
  * terminals to also be added to the Token production at the bottom of this
@@ -44,7 +44,7 @@ imported_reactor = { identifier ~ ("as" ~ identifier)? }
  * Declaration of a reactor class.
  */
 reactor = {
-    attribute*
+    annotation*
     ~ "reactor"
     ~ identifier?
     ~ type_parms?
@@ -91,7 +91,7 @@ reactor_body_item = {
  *  must be given, or a literal or code that denotes zero.
  */
 state_var = {
-    attribute*
+    annotation*
     ~ state_var_reset?
     ~ "state"
     ~ identifier
@@ -120,7 +120,7 @@ method_const = { "const" }
 method_argument = { identifier ~ (":" ~ type_ref)? }
 
 input_port = {
-    attribute*
+    annotation*
     ~ input_port_mutable?
     ~ "input"
     ~ width_spec?
@@ -132,7 +132,7 @@ input_port = {
 input_port_mutable = { "mutable" }
 
 output_port = {
-    attribute*
+    annotation*
     ~ "output"
     ~ width_spec?
     ~ identifier
@@ -144,7 +144,7 @@ output_port = {
 // E.g. (0) or (NOW) or (NOW, ONCE) or (100, 1000)
 // The latter means fire with period 1000, offset 100.
 timer = {
-    attribute*
+    annotation*
     ~ "timer"
     ~ identifier
     ~ ("(" ~ expression ~ "," ~ expression ~ ")")?
@@ -163,7 +163,7 @@ timer = {
 // For all actions, minSpacing is the minimum difference between
 // the tags of two subsequently scheduled events.
 action = {
-    attribute*
+    annotation*
     ~ action_origin?
     ~ "action"
     ~ identifier
@@ -173,7 +173,7 @@ action = {
 }
 
 reaction = {
-    attribute*
+    annotation*
     ~ ("reaction" | "mutation")
     ~ identifier?
     ~ "(" ~ (trigger_ref ~ ("," ~ trigger_ref)*)? ~ ")"
@@ -193,16 +193,18 @@ deadline = { "deadline" ~ "(" ~ expression ~ ")" ~ code }
 
 tardy = { "tardy" ~ code }
 
-preamble = { visibility? ~ "preamble" ~ code }
+preamble = { "preamble" ~ code }
 
+// instance[32] sensor: Sensor = Sensor(id=32, foobar=32)
 instantiation = {
-    attribute*
+    annotation*
+    ~ "instance"
+    ~ width_spec?
+    ~ identifier
+    ~ ":"
     ~ identifier
     ~ "="
-    ~ "new"
-    ~ width_spec?
-    ~ identifier                                 // reactor class reference
-    ~ ("<" ~ type_ref ~ ("," ~ type_ref)* ~ ">")?
+    ~ identifier
     ~ "("
     ~ (assignment ~ ("," ~ assignment)*)?
     ~ ")"
@@ -210,7 +212,7 @@ instantiation = {
 }
 
 connection = {
-    attribute*
+    annotation*
     ~ connection_lhs
     ~ ("->" | physical_port)
     ~ var_ref ~ ("," ~ var_ref)*
@@ -227,7 +229,7 @@ connection_lhs = {
 connection_lhs_plus = { "+" }
 
 /////////// Attributes
-attribute = { "@" ~ identifier ~ ("(" ~ (attr_parm ~ ("," ~ attr_parm)* ~ ","?)? ~ ")")? }
+annotation = { "@" ~ identifier ~ ("(" ~ (attr_parm ~ ("," ~ attr_parm)* ~ ","?)? ~ ")")? }
 
 attr_parm = { (identifier ~ "=")? ~ attr_parm_val }
 attr_parm_val = { (identifier ~ "=")? ~ (time_val | literal ) }
@@ -248,17 +250,13 @@ interleaved_var_ref = {
     ~ ("as" ~ identifier)?
 } // resolving identifiers in semantic pass, refer below for identifiers expansion
 
-//VarRef:
-//    (variable=[Variable] | container=[Instantiation] '.' variable=[Variable]
-//    | interleaved?='interleaved' '(' (variable=[Variable] | container=[Instantiation] '.' variable=[Variable]) ')') ('as' (alias=ID))?
-
-
 assignment = { identifier ~ initializer } // Parameter identifier resolved in semantic Pass
+
 /**
  * Parameter declaration with optional type and mandatory initialization.
  */
 parameter = {
-    attribute*
+    annotation*
     ~ identifier
     ~ (":" ~ type_ref)?
     ~ initializer?
@@ -372,9 +370,7 @@ path = {
 action_origin = { "logical" | "physical" }
 /////////// Enums
 
-visibility = { "private" | "public" }
-
-builtin_trigger     = { "startup" | "shutdown" | "reset" }
+builtin_trigger     = { "startup" | "shutdown" }
 
 // Note: time units are not keywords, otherwise it would reserve
 // a lot of useful identifiers (like 's' or 'd').
@@ -385,7 +381,7 @@ time_unit = { identifier }
  * Declaration of a deployment
  */
 deployment = {
-    attribute*
+    annotation*
     ~ "deployment"
     ~ identifier?
     ~ "{"
