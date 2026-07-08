@@ -149,9 +149,10 @@ def RFlow_DeploymentOp : RFlow_Op<"deployment", [
 // PreambleOp
 //
 // Target-specific preamble code emitted before generated reactor code.
-// A module-level preamble models file/global LF preambles; a preamble nested
-// inside a ReactorOp models reactor-local preambles.
+// Preambles are named module-level declarations. Reactors reference them with
+// preamble_include operations.
 //===----------------------------------------------------------------------===//
+
 
 def RFlow_PreambleOp : RFlow_Op<"preamble", [
     Symbol
@@ -159,12 +160,9 @@ def RFlow_PreambleOp : RFlow_Op<"preamble", [
     let summary = "Target-specific preamble code";
 
     let description = [{
-        Declares a target-specific code snippet that should be emitted before
-        generated code. The parent operation determines the preamble scope:
-        module-level preambles are global/file preambles, while preambles
-        nested inside a reactor are reactor-level preambles. The optional
-        origin attribute can record the source file or generated unit that
-        the preamble came from.
+        Declares a named target-specific code snippet that can be included by
+        reactors. Preambles are declared at module scope and referenced from
+        reactors with preamble_include.
 
         Syntax:
 ```mlir
@@ -178,8 +176,7 @@ def RFlow_PreambleOp : RFlow_Op<"preamble", [
     let arguments = (ins
         SymbolNameAttr:$sym_name,
         RFlow_PreambleEmitAttr:$emit,
-        StrAttr:$code,
-        OptionalAttr<StrAttr>:$origin
+        StrAttr:$code
     );
 
     let hasCustomAssemblyFormat = 1;
@@ -386,6 +383,7 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
     }];
 
     let arguments = (ins
+        SymbolNameAttr:$sym_name,
         I64Attr:$offset,
         I64Attr:$period,
         RFlow_TimeUnitAttr:$offset_unit,

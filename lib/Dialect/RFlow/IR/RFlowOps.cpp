@@ -235,8 +235,21 @@ void PreambleOp::print(OpAsmPrinter& p) {
 /// @return Success if the preamble can be emitted by a supported parent.
 LogicalResult PreambleOp::verify() {
   Operation* parent = getOperation()->getParentOp();
-  if (!isa<ModuleOp>(parent) && !isa<ReactorOp>(parent))
-    return emitOpError("must be at module scope or inside a reactor");
+  if (!isa<ModuleOp>(parent))
+    return emitOpError("must be at module scope");
+
+  return success();
+}
+
+/// @brief Verifies that the included preamble exists and names a PreambleOp.
+/// @return Success if the referenced preamble can be resolved.
+LogicalResult PreambleIncludeOp::verify() {
+  auto module = getOperation()->getParentOfType<ModuleOp>();
+  Operation* preambleOp = SymbolTable::lookupSymbolIn(module, getPreamble());
+  if (!preambleOp)
+    return emitOpError("references unknown preamble '") << getPreamble() << "'";
+  if (!isa<PreambleOp>(preambleOp))
+    return emitOpError("reference '") << getPreamble() << "' is not a preamble";
 
   return success();
 }
@@ -1093,6 +1106,10 @@ LogicalResult ParameterOp::verify() {
 /// @param result The operation state to populate.
 /// @return Success if the timer was parsed correctly, failure otherwise.
 ParseResult TimerOp::parse(OpAsmParser& parser, OperationState& result) {
+  StringAttr nameAttr;
+  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
+    return failure();
+
   if (parser.parseLParen())
     return failure();
 
@@ -1130,13 +1147,14 @@ ParseResult TimerOp::parse(OpAsmParser& parser, OperationState& result) {
 /// @brief Prints a timer declaration using the loc-based name.
 /// @param p The printer to use.
 void TimerOp::print(OpAsmPrinter& p) {
+  p << " @" << getSymName();
   p << "(";
   printTimeValue(p, getOffset(), getOffsetUnit());
   p << ", ";
   printTimeValue(p, getPeriod(), getPeriodUnit());
   p << ")";
 
-  SmallVector<StringRef> elidedAttrs = {"offset", "period", "offset_unit", "period_unit"};
+  SmallVector<StringRef> elidedAttrs = {"sym_name", "offset", "period", "offset_unit", "period_unit"};
   p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
   p << " : " << getResult().getType();
   printLocName(p, getLoc());
