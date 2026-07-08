@@ -345,7 +345,6 @@ pub struct Tardy<'i> {
 // Instantiation
 // ============================================================================
 
-
 /// instantiation = {
 //     annotation*
 //     ~ "instance"
@@ -366,7 +365,7 @@ pub struct Instantiation<'i> {
     pub annotations: Vec<Annotation<'i>>,
     pub width: Option<WidthSpec<'i>>,
     pub instance: Identifier<'i>, // LHS name
-    pub reactor: Identifier<'i>, // reactor class reference
+    pub reactor: Identifier<'i>,  // reactor class reference
     pub type_args: Vec<TypeRef<'i>>,
     pub assignments: Vec<Assignment<'i>>,
 }

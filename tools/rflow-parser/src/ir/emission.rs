@@ -1,7 +1,8 @@
 use crate::ast::{
-    Action, ActionOrigin, Assignment, Connection, Expression, Identifier as AstIdent, ImportDecl,
-    Initializer, InputPort, Instantiation, Literal, Model, OutputPort, Parameter, Preamble,
-    Reaction, Reactor, ReactorBodyItem, StateVar, TimeVal, Timer, TypeRef, VarRef,
+    Action, ActionOrigin, Assignment, Connection, Deployment, DeploymentBodyItem, Expression,
+    Identifier as AstIdent, ImportDecl, Initializer, InputPort, Instantiation, Literal, Model,
+    OutputPort, Parameter, Preamble, Reaction, Reactor, ReactorBodyItem, StateVar, TimeVal, Timer,
+    TypeRef, VarRef,
 };
 
 use melior::{
@@ -107,6 +108,10 @@ impl<'a> EmitMLIR for Reactor<'a> {
                     let op = a.emit_mlir(ctx, None);
                     block.append_operation(op);
                 }
+                ReactorBodyItem::Timer(t) => {
+                    let op = t.emit_mlir(ctx, None);
+                    block.append_operation(op);
+                }
                 _ => {}
             }
         }
@@ -138,7 +143,7 @@ impl<'a> EmitMLIR for StateVar<'a> {
         let op = llvm::poison(i32_type, loc);
         let res_type = Type::parse(ctx, type_ref_to_mlir(self.type_ref.as_ref()).as_str())
             .expect("invalid type found for state");
-        use crate::ast::{Expression::*, Literal::*, TimeVal::*};
+        use crate::ast::{Expression::*, Literal::*};
 
         match &self.initializer {
             Some(s) => {
@@ -213,7 +218,7 @@ impl<'a> EmitMLIR for StateVar<'a> {
 
 impl<'a> EmitMLIR for Action<'a> {
     fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
-        use crate::ast::{Expression::*, Literal::*, TimeVal::*};
+        use crate::ast::{Expression::*, Literal::*};
         let mut action = rflow::action(
             &ctx,
             Type::parse(ctx, "!rflow.action").expect("Expected Valid Type for Action"),
@@ -247,10 +252,68 @@ impl<'a> EmitMLIR for Action<'a> {
     }
 }
 
+fn time_unit_to_i32(unit: &str) -> i64 {
+    match unit {
+        "nsec" | "ns" => 0,
+        "usec" | "us" => 1,
+        "msec" | "ms" => 2,
+        "sec" | "s" => 3,
+        "min" => 4,
+        "hour" | "h" => 5,
+        "day" | "d" => 6,
+        "week" | "w" => 7,
+        other => panic!("Unknown time unit: {}", other),
+    }
+}
+
+fn expr_to_time(expr: Option<&Expression<'_>>) -> (i64, i64) {
+    use crate::ast::{Expression::*, TimeVal::*};
+    match expr {
+        None => (0, 0),
+        Some(Time(Duration(d))) => (d.value.value as i64, time_unit_to_i32(d.unit.name.value)),
+        Some(Time(Never(_))) => (0, 0),
+        Some(Time(Forever(_))) => panic!("'forever' is not a valid timer offset/period"),
+        Some(Literal(le)) => {
+            use crate::ast::Literal::*;
+            match &le.literal {
+                Int(i) => (i.value as i64, 0),
+                _ => panic!("Non-integer literal is not valid for timer offset/period"),
+            }
+        }
+        Some(other) => panic!(
+            "Unsupported expression for timer offset/period: {:?}",
+            other
+        ),
+    }
+}
+
+impl EmitMLIR for Timer<'_> {
+    fn emit_mlir<'i>(&self, ctx: &'i Context, _block: Option<&Block<'i>>) -> Operation<'i> {
+        let loc = Location::name(ctx, self.name.value, Location::unknown(ctx));
+        let timer_type = Type::parse(ctx, "!rflow.timer").expect("valid !rflow.timer type");
+        let i64_type = IntegerType::new(ctx, 64).into();
+        let i32_type = IntegerType::new(ctx, 32).into();
+
+        let (offset_val, offset_unit) = expr_to_time(self.offset.as_ref());
+        let (period_val, period_unit) = expr_to_time(self.period.as_ref());
+
+        rflow::timer(
+            ctx,
+            timer_type,
+            StringAttribute::new(ctx, self.name.value),
+            IntegerAttribute::new(i64_type, offset_val),
+            IntegerAttribute::new(i64_type, period_val),
+            IntegerAttribute::new(i32_type, offset_unit).into(),
+            IntegerAttribute::new(i32_type, period_unit).into(),
+            loc,
+        )
+        .into()
+    }
+}
+
 impl<'a> EmitMLIR for Instantiation<'a> {
     fn emit_mlir<'i>(&self, ctx: &'i Context, _block: Option<&Block<'i>>) -> Operation<'i> {
         let loc = Location::name(ctx, self.instance.value, Location::unknown(ctx));
-
 
         let entries: Vec<_> = self
             .assignments
@@ -265,13 +328,14 @@ impl<'a> EmitMLIR for Instantiation<'a> {
 
         //instance.set_parameters(DictionaryAttribute::new(ctx, &entries).into());
 
-        let mut instance = rflow::instance(
+        let instance = rflow::instance(
             ctx,
+            Type::parse(ctx, "!rflow.instance").expect("Expected Valid Type for Instance"),
+            &[],
             FlatSymbolRefAttribute::new(ctx, self.reactor.value),
             StringAttribute::new(ctx, self.instance.value),
             loc,
         );
-
 
         instance.into()
     }
@@ -311,43 +375,31 @@ impl EmitMLIR for Connection<'_> {
     }
 }
 
-/*
-impl EmitMLIR for Deployment {
+impl EmitMLIR for Deployment<'_> {
     fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
         let loc = Location::unknown(ctx);
         let name = self.name.as_ref().map(|id| id.value).unwrap_or("");
 
         let region = Region::new();
-        let block = Block::new(&block_arg_types);
-
-        let function_type_attr: TypeAttribute = TypeAttribute::new(function_type.into()).into();
+        let block = Block::new(&[]);
 
         for item in &self.body {
             match item {
-                ReactorBodyItem::Instantiation(instantiation) => {
+                DeploymentBodyItem::Instantiation(instantiation) => {
                     let op = instantiation.emit_mlir(ctx, Some(&block));
                     block.append_operation(op);
                 }
-                ReactorBodyItem::Connection(connection) => {
+                DeploymentBodyItem::Connection(connection) => {
                     let op = connection.emit_mlir(ctx, None);
                     block.append_operation(op);
                 }
-                _ => {}
             }
         }
 
         region.append_block(block);
-        rflow::deployment(
-            &ctx,
-            region,
-            StringAttribute::new(ctx, &name),
-            function_type_attr,
-            loc,
-        )
-            .into()
+        rflow::deployment(&ctx, region, StringAttribute::new(ctx, &name), loc).into()
     }
 }
-*/
 
 fn type_ref_to_mlir(ty: Option<&TypeRef<'_>>) -> String {
     match ty {
