@@ -31,8 +31,9 @@ public:
       , offset_(CodeGenTimeUnit(timer_op.getOffsetUnit()).emit_code(), timer_op.getOffset())
       , period_(CodeGenTimeUnit(timer_op.getPeriodUnit()).emit_code(), timer_op.getPeriod()) {
     auto parent_reactor = timer_op_.getParentOp<mlir::rflow::ReactorOp>();
-    reactor_name_ = parent_reactor.getName().str();
-    timer_name_ = timer_op_.getSymName().str();
+
+    reactor_name_ = mlir::dyn_cast<mlir::NameLoc>(parent_reactor.getLoc()).getName().str();
+    timer_name_ = mlir::dyn_cast<mlir::NameLoc>(timer_op_.getLoc()).getName().str();
     effect_size_ = mlir::rflow::analysis::countTimerEffects(timer_op_.getResult(), parent_reactor);
     observers_size_ = mlir::rflow::analysis::countTimerObservers(timer_op_.getResult(), parent_reactor);
   };

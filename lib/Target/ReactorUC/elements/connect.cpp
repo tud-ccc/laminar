@@ -19,7 +19,7 @@ auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size
 
   for (auto& op : parent_reactor.getOps()) {
     if (auto instance_op = llvm::dyn_cast<mlir::rflow::InstanceOp>(&op)) {
-      if (instance_op.getSymName() != source_instance)
+      if (mlir::dyn_cast<mlir::NameLoc>(instance_op.getLoc()).getName().str() != source_instance)
         continue;
 
       auto target_reference = instance_op.getReactorTypeAttr();

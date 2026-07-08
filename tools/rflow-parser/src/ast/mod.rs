@@ -10,30 +10,20 @@ fn span_into_str(span: Span) -> &str {
 // Top-level model
 // ============================================================================
 
-/// model = { SOI ~ target_decl ~ import_decl* ~ preamble* ~ reactor+ ~ EOI }
+/// model = { SOI ~ import_decl* ~ preamble* ~ reactor+ ~ deployment? ~ EOI }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::model))]
 pub struct Model<'i> {
-    pub target: TargetDecl<'i>,
     pub imports: Vec<ImportDecl<'i>>,
     pub preambles: Vec<Preamble<'i>>,
     pub reactors: Vec<Reactor<'i>>,
+    pub deployment: Option<Deployment<'i>>,
     _eoi: Eoi,
 }
 
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::EOI))]
 struct Eoi;
-// ============================================================================
-// Target declaration
-// ============================================================================
-
-/// target_decl = { "target" ~ identifier ~ ";"? }
-#[derive(Debug, FromPest)]
-#[pest_ast(rule(Rule::target_decl))]
-pub struct TargetDecl<'i> {
-    pub name: Identifier<'i>,
-}
 
 // ============================================================================
 // Import declarations
@@ -96,26 +86,17 @@ pub struct Preamble<'i> {
 // Reactor declaration
 // ============================================================================
 
-/// reactor = { attribute* ~ reactor_modifier* ~ "reactor" ~ identifier? ~ type_parms?
+/// reactor = { attribute* ~ "reactor" ~ identifier? ~ type_parms?
 ///           ~ reactor_params? ~ ("at" ~ host)? ~ ("extends" ~ identifier ~ ("," ~ identifier)*)?
 ///           ~ "{" ~ reactor_body_item* ~ "}" }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::reactor))]
 pub struct Reactor<'i> {
     pub attributes: Vec<Attribute<'i>>,
-    pub modifiers: Option<ReactorModifier<'i>>,
     pub name: Option<Identifier<'i>>,
     pub type_parms: Option<TypeParms<'i>>,
     pub params: Option<ReactorParams<'i>>,
     pub body: Vec<ReactorBodyItem<'i>>,
-}
-
-/// reactor_modifier = { "deployment" }
-#[derive(Debug, FromPest)]
-#[pest_ast(rule(Rule::reactor_modifier))]
-pub struct ReactorModifier<'i> {
-    #[pest_ast(outer(with(span_into_str)))]
-    pub span: &'i str,
 }
 
 /// type_parms = { "<" ~ type_parm ~ ("," ~ type_parm)* ~ ">" }
@@ -197,8 +178,8 @@ pub struct Reset<'i> {
 /// initializer = { ("=" ~ expression) }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::initializer))]
-pub enum Initializer<'i> {
-    Assign(Expression<'i>),
+pub struct Initializer<'i> {
+    pub expr: Expression<'i>,
 }
 
 // ============================================================================
@@ -316,7 +297,7 @@ pub struct Reaction<'i> {
     pub attributes: Vec<Attribute<'i>>,
     pub name: Option<Identifier<'i>>,
     pub triggers: Vec<TriggerRef<'i>>,
-    pub sources: Vec<VarRef<'i>>,                 // after "=>"
+    pub sources: Vec<VarRef<'i>>, // after "=>"
     pub effects: Vec<VarRef<'i>>, // after "->"
     pub body: Option<Code<'i>>,
     pub tardy: Option<Tardy<'i>>,
@@ -746,4 +727,27 @@ impl<'i> Body<'i> {
     pub fn as_str(&self) -> &str {
         self.span.as_str()
     }
+}
+
+// ============================================================================
+// Deployment body items  (the discriminated union)
+// ============================================================================
+
+/// deployment_body_item =  { instantiation | connection }
+#[derive(Debug, FromPest)]
+#[pest_ast(rule(Rule::deployment_body_item))]
+pub enum DeploymentBodyItem<'i> {
+    Instantiation(Instantiation<'i>),
+    Connection(Connection<'i>),
+}
+
+// ============================================================================
+// Deployment declaration
+// ============================================================================
+#[derive(Debug, FromPest)]
+#[pest_ast(rule(Rule::deployment))]
+pub struct Deployment<'i> {
+    pub attributes: Vec<Attribute<'i>>,
+    pub name: Option<Identifier<'i>>,
+    pub body: Vec<DeploymentBodyItem<'i>>,
 }

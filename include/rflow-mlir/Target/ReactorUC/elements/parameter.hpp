@@ -28,7 +28,8 @@ public:
       : parameter_op_(parameter_op)
       , rflow_context_(rflow_context)
       , value_(value) {
-    state_name_ = parameter_op_.getSymName().str();
+
+    state_name_ = mlir::dyn_cast<mlir::NameLoc>(parameter_op_.getLoc()).getName().str();
 
     mlir::failed(this->analyze());
   };

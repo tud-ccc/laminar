@@ -34,6 +34,8 @@ private:
 
   std::string reactor_name_;
 
+  mlir::StringAttr instance_name_;
+
   // Element generators — created once during analyze(), reused across all phases.
   std::vector<std::unique_ptr<CodeGenInstance>> instance_generators_;
   std::vector<std::unique_ptr<CodeGenStartup>> startup_generators_;
@@ -53,7 +55,9 @@ public:
       , instance_op_(instance_op)
       , rflow_context_(rflow_context)
       , base_path_(base_path) {
-    reactor_name_ = reactor_op_.getName();
+
+    reactor_name_ = mlir::dyn_cast<mlir::NameLoc>(reactor_op_.getLoc()).getName().str();
+    instance_name_ = mlir::dyn_cast<mlir::NameLoc>(instance_op_.getLoc()).getName();
     this->analyze();
   };
 

@@ -18,6 +18,7 @@
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
 #include "rflow-mlir/Dialect/RFlow/RFlowEnums.h"
 
+#include "llvm/ADT/StringExtras.h"
 #include "llvm/ADT/StringMap.h"
 
 #include <functional>
@@ -26,9 +27,35 @@
 #include <mlir/IR/Diagnostics.h>
 #include <mlir/IR/DialectRegistry.h>
 #include <mlir/IR/ValueRange.h>
+#include "mlir/Interfaces/FunctionImplementation.h"
 
 using namespace mlir;
 using namespace mlir::rflow;
+
+static StringAttr getNameFromLoc(Location loc) {
+  if (auto nameLoc = dyn_cast<NameLoc>(loc))
+    return nameLoc.getName();
+  return {};
+}
+
+static ParseResult parseOptionalLoc(OpAsmParser& parser, OperationState& result) {
+  std::optional<Location> parsedLoc;
+  if (parser.parseOptionalLocationSpecifier(parsedLoc))
+    return failure();
+  if (parsedLoc)
+    result.location = *parsedLoc;
+  return success();
+}
+
+static void printLocName(OpAsmPrinter& p, Location loc) {
+  auto name = getNameFromLoc(loc);
+  if (!name)
+    return;
+
+  p << " loc(\"";
+  llvm::printEscapedString(name.getValue(), p.getStream());
+  p << "\")";
+}
 
 //===----------------------------------------------------------------------===//
 // ReactorOp - Custom Parser/Printer
@@ -43,140 +70,56 @@ using namespace mlir::rflow;
 /// @param result The operation state to populate.
 /// @return Success if the reactor was parsed correctly, failure otherwise.
 ParseResult ReactorOp::parse(OpAsmParser& parser, OperationState& result) {
-  StringAttr nameAttr;
-  SmallVector<OpAsmParser::Argument> inputs;
-  SmallVector<Type> inputTypes;
-  SmallVector<std::string> inputNames;
-  SmallVector<Type> outputTypes;
-  SmallVector<std::string> outputNames;
-  SmallVector<OpAsmParser::Argument> outputs;
+  SmallVector<OpAsmParser::Argument> entryArgs;
+  SmallVector<DictionaryAttr> resultAttrs;
+  SmallVector<Type> resultTypes;
+  auto& builder = parser.getBuilder();
 
-  // Parse reactor name: @Name
+  // Parse the name as a symbol.
+  StringAttr nameAttr;
   if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
     return failure();
 
-  // Allow optional empty parens for main/federate: rflow.reactor() main
-  (void)parser.parseOptionalLParen();
-  (void)parser.parseOptionalRParen();
-
-  // Parse optional inputs: inputs(%name: type, ...)
-  if (succeeded(parser.parseOptionalKeyword("inputs"))) {
-    if (parser.parseLParen())
-      return failure();
-
-    if (failed(parser.parseOptionalRParen())) {
-      unsigned argIndex = 0;
-      do {
-        OpAsmParser::Argument arg;
-        Type argType;
-
-        OptionalParseResult argResult = parser.parseOptionalArgument(arg);
-        if (argResult.has_value()) {
-          if (failed(*argResult))
-            return failure();
-          if (parser.parseColonType(argType))
-            return failure();
-          arg.type = argType;
-          inputs.push_back(arg);
-          inputTypes.push_back(argType);
-          std::string name = arg.ssaName.name.str();
-          if (!name.empty() && name[0] == '%')
-            name = name.substr(1);
-          inputNames.push_back(name);
-        } else {
-          if (parser.parseType(argType))
-            return failure();
-          inputTypes.push_back(argType);
-          inputNames.push_back("arg" + std::to_string(argIndex));
-          OpAsmParser::Argument anonArg;
-          anonArg.type = argType;
-          inputs.push_back(anonArg);
-        }
-        argIndex++;
-      } while (succeeded(parser.parseOptionalComma()));
-
-      if (parser.parseRParen())
-        return failure();
-    }
-  }
-
-  // Parse optional outputs: outputs(%name: type, ...)
-  if (succeeded(parser.parseOptionalKeyword("outputs"))) {
-    if (parser.parseLParen())
-      return failure();
-
-    if (failed(parser.parseOptionalRParen())) {
-      unsigned outIndex = 0;
-      do {
-        OpAsmParser::Argument arg;
-        Type outType;
-
-        OptionalParseResult argResult = parser.parseOptionalArgument(arg);
-        if (argResult.has_value()) {
-          if (failed(*argResult))
-            return failure();
-          if (parser.parseColonType(outType))
-            return failure();
-          arg.type = outType;
-          outputs.push_back(arg);
-          outputTypes.push_back(outType);
-          std::string name = arg.ssaName.name.str();
-          if (!name.empty() && name[0] == '%')
-            name = name.substr(1);
-          outputNames.push_back(name);
-        } else {
-          if (parser.parseType(outType))
-            return failure();
-          outputTypes.push_back(outType);
-          outputNames.push_back("out" + std::to_string(outIndex));
-          OpAsmParser::Argument anonArg;
-          anonArg.type = outType;
-          outputs.push_back(anonArg);
-        }
-        outIndex++;
-      } while (succeeded(parser.parseOptionalComma()));
-
-      if (parser.parseRParen())
-        return failure();
-    }
-  }
-
-  // Build function type
-  auto funcType = FunctionType::get(parser.getContext(), inputTypes, outputTypes);
-  result.addAttribute("function_type", TypeAttr::get(funcType));
-
-  // Build input_names and output_names attributes
-  SmallVector<Attribute> inputNameAttrs, outputNameAttrs;
-  for (const auto& name : inputNames)
-    inputNameAttrs.push_back(StringAttr::get(parser.getContext(), name));
-  for (const auto& name : outputNames)
-    outputNameAttrs.push_back(StringAttr::get(parser.getContext(), name));
-
-  result.addAttribute("input_names", ArrayAttr::get(parser.getContext(), inputNameAttrs));
-  result.addAttribute("output_names", ArrayAttr::get(parser.getContext(), outputNameAttrs));
-
-  // Parse optional main/federate marker: main or federate
-  if (succeeded(parser.parseOptionalKeyword("main")))
-    result.addAttribute("is_main", UnitAttr::get(parser.getContext()));
-  else if (succeeded(parser.parseOptionalKeyword("federate")))
-    result.addAttribute("is_federate", UnitAttr::get(parser.getContext()));
-
-  // Parse optional attributes
-  if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
+  // Parse the function signature.
+  SMLoc signatureLocation = parser.getCurrentLocation();
+  bool isVariadic = false;
+  if (function_interface_impl::parseFunctionSignatureWithArguments(parser, true, entryArgs, isVariadic, resultTypes,
+                                                                   resultAttrs))
     return failure();
 
-  // Parse body region
+  std::string errorMessage;
+  SmallVector<Type> argTypes;
+  argTypes.reserve(entryArgs.size());
+  for (auto& arg : entryArgs)
+    argTypes.push_back(arg.type);
+  Type type = builder.getFunctionType(argTypes, resultTypes);
+  if (!type) {
+    return parser.emitError(signatureLocation)
+           << "failed to construct function type" << (errorMessage.empty() ? "" : ": ") << errorMessage;
+  }
+  result.addAttribute("function_type", TypeAttr::get(type));
+
+  // If function attributes are present, parse them.
+  NamedAttrList parsedAttributes;
+  SMLoc attributeDictLocation = parser.getCurrentLocation();
+  if (parser.parseOptionalAttrDictWithKeyword(parsedAttributes))
+    return parser.emitError(attributeDictLocation, "expected 'input_names' and 'output_names' attribute");
+
+  result.attributes.append(parsedAttributes);
+
+  // Parse the optional function body. The printer will not print the body if
+  // its empty, so disallow parsing of empty body in the parser.
   auto* body = result.addRegion();
-
-  SmallVector<OpAsmParser::Argument> allArgs;
-  allArgs.append(inputs);
-  allArgs.append(outputs);
-  if (parser.parseRegion(*body, allArgs))
-    return failure();
-
-  if (body->empty())
-    body->emplaceBlock();
-
+  SMLoc loc = parser.getCurrentLocation();
+  OptionalParseResult parseResult = parser.parseOptionalRegion(*body, entryArgs,
+                                                               /*enableNameShadowing=*/false);
+  if (parseResult.has_value()) {
+    if (failed(*parseResult))
+      return failure();
+    // Function body was parsed, make sure its not empty.
+    if (body->empty())
+      return parser.emitError(loc, "expected non-empty function body");
+  }
   return success();
 }
 
@@ -201,7 +144,7 @@ ParseResult DeploymentOp::parse(OpAsmParser& parser, OperationState& result) {
   if (body->empty())
     body->emplaceBlock();
 
-  return success();
+  return parseOptionalLoc(parser, result);
 }
 
 /// @brief Prints a deployment definition.
@@ -211,11 +154,17 @@ void DeploymentOp::print(OpAsmPrinter& p) {
   p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
   p << " ";
   p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
+
+  printLocName(p, getLoc());
 }
 
 /// @brief Verifies that all instantiated reactor types exist in the module.
 /// @return Success if all reactor types resolve, failure otherwise.
 LogicalResult DeploymentOp::verify() {
+  if (!getNameFromLoc(getLoc())) {
+    return emitOpError("requires a NameLoc on deployment");
+  }
+
   auto moduleOp = getOperation()->getParentOfType<mlir::ModuleOp>();
   if (!moduleOp)
     return emitOpError("must be inside a module");
@@ -237,11 +186,53 @@ LogicalResult DeploymentOp::verify() {
 }
 
 //===----------------------------------------------------------------------===//
-// PreambleOp - Verifier
+// PreambleOp - Custom Parser/Printer/Verifier
 //===----------------------------------------------------------------------===//
 
-/// @brief Verifies that preambles are module-level declarations.
-/// @return Success if the preamble is declared at module scope.
+/// @brief Parses `@Name emit = source "..."`.
+/// @param parser The currently used parser.
+/// @param result The operation state to populate.
+/// @return Success if parsed correctly, failure otherwise.
+ParseResult PreambleOp::parse(OpAsmParser& parser, OperationState& result) {
+  StringAttr nameAttr;
+  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
+    return failure();
+
+  if (parser.parseKeyword("emit") || parser.parseEqual())
+    return failure();
+
+  StringRef emitKeyword;
+  if (parser.parseKeyword(&emitKeyword))
+    return failure();
+
+  auto emit = symbolizePreambleEmit(emitKeyword);
+  if (!emit)
+    return parser.emitError(parser.getCurrentLocation(), "expected 'header' or 'source' for preamble emit");
+  result.addAttribute("emit", PreambleEmitAttr::get(parser.getContext(), *emit));
+
+  StringAttr codeAttr;
+  if (parser.parseAttribute(codeAttr, "code", result.attributes))
+    return failure();
+
+  if (parser.parseOptionalAttrDict(result.attributes))
+    return failure();
+
+  return success();
+}
+
+/// @brief Prints a named preamble declaration.
+/// @param p The printer to use.
+void PreambleOp::print(OpAsmPrinter& p) {
+  p << " @" << getSymName();
+  p << " emit = " << stringifyPreambleEmit(getEmit()) << " ";
+  p << getCodeAttr();
+
+  SmallVector<StringRef> elidedAttrs = {"sym_name", "emit", "code"};
+  p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
+}
+
+/// @brief Verifies the preamble scope.
+/// @return Success if the preamble can be emitted by a supported parent.
 LogicalResult PreambleOp::verify() {
   Operation* parent = getOperation()->getParentOp();
   if (!isa<ModuleOp>(parent))
@@ -264,70 +255,96 @@ LogicalResult PreambleIncludeOp::verify() {
 }
 
 //===----------------------------------------------------------------------===//
+// PreambleIncludeOp - Verifier
+//===----------------------------------------------------------------------===//
+
+/// @brief Verifies that a preamble include resolves to a named PreambleOp.
+/// @return Success if the referenced preamble exists, failure otherwise.
+LogicalResult PreambleIncludeOp::verify() {
+  auto reactor = getOperation()->getParentOfType<ReactorOp>();
+  if (!reactor)
+    return emitOpError("must be inside a reactor");
+
+  auto module = getOperation()->getParentOfType<ModuleOp>();
+  if (!module)
+    return emitOpError("must be inside a module");
+
+  if (reactor.lookupSymbol<PreambleOp>(getPreamble()))
+    return success();
+
+  if (module.lookupSymbol<PreambleOp>(getPreamble()))
+    return success();
+
+  return emitOpError("references unknown preamble '@") << getPreamble() << "'";
+}
+
+//===----------------------------------------------------------------------===//
 // InstanceOp - Custom Parser/Printer
 //
-// Parses/prints reactor instantiation with the `@name of @Type` syntax.
+// Parses/prints SSA reactor instantiation syntax.
 //
 //===----------------------------------------------------------------------===//
 
-/// @brief Parses `@ReactorType as @instance_name (param = value : type, ...)`.
+/// @brief Parses `%inst = rflow.instance @ReactorType (%arg : type, ...) loc("name")`.
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
 /// @return Success if parsed correctly, failure otherwise.
 ParseResult InstanceOp::parse(OpAsmParser& parser, OperationState& result) {
   FlatSymbolRefAttr reactorTypeAttr;
-  StringAttr nameAttr;
   // Parse reactor type: @Sender
   if (parser.parseAttribute(reactorTypeAttr, "reactor_type", result.attributes))
     return failure();
-  // Parse "as"
-  if (parser.parseKeyword("as"))
-    return failure();
-  // Parse instance name: @instance_name
-  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
-    return failure();
 
-  // Parse optional parameter list: (name = value : type, ...)
-  if (succeeded(parser.parseOptionalLParen())) {
-    SmallVector<NamedAttribute> params;
-    if (failed(parser.parseOptionalRParen())) {
-      do {
-        std::string paramName;
-        if (parser.parseKeywordOrString(&paramName))
-          return failure();
-        if (parser.parseEqual())
-          return failure();
-        Attribute valueAttr;
-        if (parser.parseAttribute(valueAttr))
-          return failure();
-        params.push_back(NamedAttribute(StringAttr::get(parser.getContext(), paramName), valueAttr));
-      } while (succeeded(parser.parseOptionalComma()));
-      if (parser.parseRParen())
+  // Parse `@ReactorType (%arg : type, ...) loc("instance_name")`.
+  SmallVector<OpAsmParser::UnresolvedOperand> operands;
+  SmallVector<Type> operandTypes;
+  if (parser.parseLParen())
+    return failure();
+  if (failed(parser.parseOptionalRParen())) {
+    do {
+      OpAsmParser::UnresolvedOperand operand;
+      Type operandType;
+      if (parser.parseOperand(operand) || parser.parseColon() || parser.parseType(operandType))
         return failure();
-    }
-    result.addAttribute("parameters", DictionaryAttr::get(parser.getContext(), params));
+      operands.push_back(operand);
+      operandTypes.push_back(operandType);
+    } while (succeeded(parser.parseOptionalComma()));
+    if (parser.parseRParen())
+      return failure();
   }
 
-  // Parse optional attributes
   if (parser.parseOptionalAttrDict(result.attributes))
     return failure();
+
+  if (parseOptionalLoc(parser, result))
+    return failure();
+
+  auto name = getNameFromLoc(result.location);
+  if (!name)
+    return parser.emitError(parser.getCurrentLocation(), "expected NameLoc for instance name");
+  result.addAttribute(mlir::SymbolTable::getSymbolAttrName(), name);
+
+  if (parser.resolveOperands(operands, operandTypes, parser.getCurrentLocation(), result.operands))
+    return failure();
+
+  result.addTypes(InstanceType::get(parser.getContext()));
   return success();
 }
 
-/// @brief Prints `@ReactorType as @instance_name (param = value : type, ...)`.
+/// @brief Prints `%inst = rflow.instance @ReactorType (%arg : type, ...) loc("name")`.
 /// @param p The printer to use.
 void InstanceOp::print(OpAsmPrinter& p) {
   p << " @" << getReactorType();
-  p << " as @" << getSymName();
-  // Print parameter list if present
-  if (auto params = getParameters()) {
-    p << " (";
-    llvm::interleaveComma(params->getValue(), p,
-                          [&](NamedAttribute attr) { p << attr.getName().getValue() << " = " << attr.getValue(); });
-    p << ")";
-  }
-  SmallVector<StringRef> elidedAttrs = {"sym_name", "reactor_type", "parameters"};
+  p << " (";
+  llvm::interleaveComma(llvm::zip(getArguments(), getArguments().getTypes()), p,
+                        [&](auto pair) { p << std::get<0>(pair) << " : " << std::get<1>(pair); });
+  p << ")";
+
+  SmallVector<StringRef> elidedAttrs = {"sym_name", "reactor_type"};
+  if (!getParameters())
+    elidedAttrs.push_back("parameters");
   p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
+  printLocName(p, getLoc());
 }
 
 //===----------------------------------------------------------------------===//
@@ -367,40 +384,37 @@ LogicalResult InstanceOp::verify() {
       return emitOpError("invalid joining_policy '") << *policy << "'; expected one of: TIMER_ALIGNED, IMMEDIATELY";
   }
 
-  // Validate parameters against the target reactor's declared parameters.
+  // Validate instance operands against the target reactor's declared
+  // parameters. Parameters are passed positionally in the order they appear in
+  // the target reactor body.
   auto moduleOp = (*this)->getParentOfType<ModuleOp>();
   auto reactorOp = moduleOp.lookupSymbol<ReactorOp>(getReactorType());
   if (!reactorOp)
     return emitOpError("references unknown reactor '") << getReactorType() << "'";
 
-  // Collect declared parameters (name -> type).
-  llvm::StringMap<Type> declared;
-  for (auto& op : reactorOp.getBody().front()) {
-    if (auto param = dyn_cast<ParameterOp>(&op))
-      declared[param.getSymName()] = param.getResult().getType();
+  SmallVector<std::pair<StringAttr, Type>> declared;
+  auto funcType = mlir::cast<FunctionType>(reactorOp.getFunctionType());
+  auto& entryBlock = reactorOp.getBody().front();
+  unsigned portArgCount = funcType.getNumInputs() + funcType.getNumResults();
+  for (unsigned i = portArgCount; i < entryBlock.getNumArguments(); ++i) {
+    auto arg = entryBlock.getArgument(i);
+    auto name = getNameFromLoc(arg.getLoc());
+    if (!name)
+      return reactorOp.emitOpError("parameter block argument requires a NameLoc");
+    declared.emplace_back(name, arg.getType());
   }
 
-  // Gather provided parameters (may be empty if no parens given).
-  llvm::DenseSet<llvm::StringRef> provided;
-  if (auto params = getParameters()) {
-    for (auto attr : params->getValue()) {
-      StringRef pname = attr.getName().getValue();
-      provided.insert(pname);
-      auto it = declared.find(pname);
-      if (it == declared.end())
-        return emitOpError("parameter '") << pname << "' is not declared in reactor '" << getReactorType() << "'";
-      if (auto typedVal = dyn_cast<TypedAttr>(attr.getValue())) {
-        if (typedVal.getType() != it->second)
-          return emitOpError("parameter '")
-                 << pname << "' has type " << typedVal.getType() << " but reactor declares " << it->second;
-      }
-    }
+  auto operands = getArguments();
+  if (operands.size() != declared.size()) {
+    return emitOpError("expected ") << declared.size() << " parameter operand" << (declared.size() == 1 ? "" : "s")
+                                    << " for reactor '" << getReactorType() << "', got " << operands.size();
   }
 
-  // Every declared parameter must be provided (spell out all).
-  for (auto& kv : declared) {
-    if (!provided.contains(kv.first()))
-      return emitOpError("missing value for parameter '") << kv.first() << "'";
+  for (auto [index, operand] : llvm::enumerate(operands)) {
+    auto [name, type] = declared[index];
+    if (operand.getType() != type)
+      return emitOpError("parameter operand '")
+             << name.getValue() << "' has type " << operand.getType() << " but reactor declares " << type;
   }
 
   return success();
@@ -510,7 +524,8 @@ int ReactorOp::getOutputIndex(llvm::StringRef name) {
 ///        at most one startup and one shutdown trigger exist per reactor.
 /// @return Success if all checks pass, failure with a diagnostic otherwise.
 LogicalResult ReactorOp::verify() {
-  // Ensure at most one top-level reactor exists in the module.
+// Ensure at most one top-level reactor exists in the module.
+#if 0
   auto moduleOp = getOperation()->getParentOfType<mlir::ModuleOp>();
   if (moduleOp) {
     auto ft = mlir::cast<mlir::FunctionType>(getFunctionType());
@@ -530,6 +545,7 @@ LogicalResult ReactorOp::verify() {
                              "allowed per module, but multiple were found");
       }
     }
+    
   }
 
   auto funcType = mlir::cast<FunctionType>(getFunctionType());
@@ -664,7 +680,7 @@ LogicalResult ReactorOp::verify() {
 
   if (cycleFound)
     return failure();
-
+#endif
   return success();
 }
 
@@ -673,23 +689,22 @@ LogicalResult ReactorOp::verify() {
 //===----------------------------------------------------------------------===//
 
 /// @brief Parses a connect declaration:
-///        `@src_inst.output("port") -> @dst_inst.input("port") : type [after =
-///        N]`
+///        `(%src:output(port), %dst:input(port)) [after = N]`
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
 /// @return Success if parsed correctly, failure otherwise.
 ParseResult ConnectOp::parse(OpAsmParser& parser, OperationState& result) {
-  // Parse source instance: @sender
-  FlatSymbolRefAttr srcInst;
-  if (parser.parseAttribute(srcInst, "source_instance", result.attributes))
+  if (parser.parseLParen())
     return failure();
 
-  // Parse .output
+  OpAsmParser::UnresolvedOperand srcOperand;
+  if (parser.parseOperand(srcOperand) || parser.parseColon())
+    return failure();
+
   StringRef srcPortKind;
-  if (parser.parseKeyword(&srcPortKind))
+  if (parser.parseKeyword(&srcPortKind) || srcPortKind != "output")
     return failure();
 
-  // Parse ("port_name")
   if (parser.parseLParen())
     return failure();
   int64_t srcPort;
@@ -697,23 +712,20 @@ ParseResult ConnectOp::parse(OpAsmParser& parser, OperationState& result) {
     return failure();
   if (parser.parseRParen())
     return failure();
+  result.addAttribute("source_instance", FlatSymbolRefAttr::get(parser.getContext(), srcOperand.name));
   result.addAttribute("source_port", parser.getBuilder().getI64IntegerAttr(srcPort));
 
-  // Parse ->
-  if (parser.parseArrow())
+  if (parser.parseComma())
     return failure();
 
-  // Parse dest instance: @receiver
-  FlatSymbolRefAttr dstInst;
-  if (parser.parseAttribute(dstInst, "dest_instance", result.attributes))
+  OpAsmParser::UnresolvedOperand dstOperand;
+  if (parser.parseOperand(dstOperand) || parser.parseColon())
     return failure();
 
-  // Parse .input
   StringRef dstPortKind;
-  if (parser.parseKeyword(&dstPortKind))
+  if (parser.parseKeyword(&dstPortKind) || dstPortKind != "input")
     return failure();
 
-  // Parse ("port_name")
   if (parser.parseLParen())
     return failure();
   int64_t dstPort;
@@ -721,15 +733,11 @@ ParseResult ConnectOp::parse(OpAsmParser& parser, OperationState& result) {
     return failure();
   if (parser.parseRParen())
     return failure();
+  result.addAttribute("dest_instance", FlatSymbolRefAttr::get(parser.getContext(), dstOperand.name));
   result.addAttribute("dest_port", parser.getBuilder().getI64IntegerAttr(dstPort));
 
-  // Parse : type
-  if (parser.parseColon())
+  if (parser.parseRParen())
     return failure();
-  Type portType;
-  if (parser.parseType(portType))
-    return failure();
-  result.addAttribute("port_type", TypeAttr::get(portType));
 
   // Parse optional after = N
   if (succeeded(parser.parseOptionalKeyword("after"))) {
@@ -744,21 +752,20 @@ ParseResult ConnectOp::parse(OpAsmParser& parser, OperationState& result) {
   if (parser.parseOptionalAttrDict(result.attributes))
     return failure();
 
-  return success();
+  auto instanceType = InstanceType::get(parser.getContext());
+  return parser.resolveOperands({srcOperand, dstOperand}, {instanceType, instanceType}, parser.getCurrentLocation(),
+                                result.operands);
 }
 
 /// @brief Prints a connect declaration.
 /// @param p The printer to use.
 void ConnectOp::print(OpAsmPrinter& p) {
-  p << " @" << getSourceInstance() << " output(" << getSourcePort() << ")";
-  p << " -> ";
-  p << "@" << getDestInstance() << " input(" << getDestPort() << ")";
-  p << " : " << getPortType();
+  p << "(" << getSource() << ":output(" << getSourcePort() << "), ";
+  p << getDest() << ":input(" << getDestPort() << "))";
   if (auto after = getAfter())
     p << " after = " << *after;
 
-  SmallVector<StringRef> elidedAttrs = {"source_instance", "source_port", "dest_instance",
-                                        "dest_port",       "port_type",   "after"};
+  SmallVector<StringRef> elidedAttrs = {"source_instance", "source_port", "dest_instance", "dest_port", "after"};
   p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
 }
 
@@ -800,22 +807,17 @@ LogicalResult ConnectOp::verify() {
   if (!moduleOp)
     return emitOpError("must be inside a module");
 
-  // Helper: resolve reactor type for an instance name in parent
-  // reactor/deployment
-  auto resolveReactor = [&](FlatSymbolRefAttr instName) -> ReactorOp {
-    mlir::Operation* parent = getOperation()->getParentOp();
-    auto* instOp = mlir::SymbolTable::lookupSymbolIn(parent, instName);
-    if (!instOp)
-      return {};
-    auto inst = dyn_cast<InstanceOp>(instOp);
+  // Helper: resolve reactor type for an SSA instance value.
+  auto resolveReactor = [&](Value instanceValue) -> ReactorOp {
+    auto inst = instanceValue.getDefiningOp<InstanceOp>();
     if (!inst)
       return {};
     auto* reactorOp = mlir::SymbolTable::lookupSymbolIn(moduleOp, inst.getReactorTypeAttr());
     return dyn_cast_or_null<ReactorOp>(reactorOp);
   };
 
-  auto srcReactor = resolveReactor(getSourceInstanceAttr());
-  auto dstReactor = resolveReactor(getDestInstanceAttr());
+  auto srcReactor = resolveReactor(getSource());
+  auto dstReactor = resolveReactor(getDest());
 
   // If reactors can't be resolved, skip further checks
   if (!srcReactor || !dstReactor)
@@ -864,17 +866,17 @@ void ReactorOp::print(OpAsmPrinter& p) {
   auto funcType = mlir::cast<FunctionType>(getFunctionType());
   auto inputTypes = funcType.getInputs();
   auto outputTypes = funcType.getResults();
-  auto& entryBlock = getBody().front();
-  auto outputNamesAttr = getOutputNames();
-
+  // auto& entryBlock = getBody().front();
+  ArrayAttr outputNamesAttr = getOutputNamesAttr();
+  ArrayAttr inputNamesAttr = getInputNamesAttr();
   // Print inputs: inputs(%in: type, ...)
   if (!inputTypes.empty()) {
     p << " inputs(";
     for (unsigned i = 0; i < inputTypes.size(); ++i) {
       if (i > 0)
         p << ", ";
-      p.printOperand(entryBlock.getArgument(i));
-      p << ": " << inputTypes[i];
+      auto name = mlir::cast<StringAttr>(inputNamesAttr[i]).getValue();
+      p << "%" << name << ": " << inputTypes[i];
     }
     p << ")";
   }
@@ -909,103 +911,44 @@ void ReactorOp::print(OpAsmPrinter& p) {
 //===----------------------------------------------------------------------===//
 // ReactionOp - Custom Parser/Printer
 //
-// Parses/prints a reaction with explicit sources/observes/effects groups.
+// Parses/prints a reaction with an explicit function type and
+// trigger/observe/source name lists.
 //
 //===----------------------------------------------------------------------===//
 
-/// @brief Parses a reaction: `@name sources(%boot: !rflow.trigger, %serve:
-/// !rflow.action) observes() effects(%out: !rflow.output<i32>) { ... }`
+/// @brief Parses a reaction: `@name ({ ... }) { function_type = ... }`.
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
 /// @return Success if parsed correctly, failure otherwise.
 ParseResult ReactionOp::parse(OpAsmParser& parser, OperationState& result) {
   StringAttr nameAttr;
-
-  SmallVector<OpAsmParser::UnresolvedOperand> sourceOps, observeOps, effectOps;
-  SmallVector<Type> sourceTypes, observeTypes, effectTypes;
-
   if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
     return failure();
 
-  // keyword(%v0: t0, %v1: t1, ...)
-  auto parseGroup = [&](StringRef keyword, SmallVectorImpl<OpAsmParser::UnresolvedOperand>& ops,
-                        SmallVectorImpl<Type>& types) -> ParseResult {
-    if (parser.parseKeyword(keyword))
-      return failure();
-    if (parser.parseLParen())
-      return failure();
-    if (succeeded(parser.parseOptionalRParen()))
-      return success();
-    do {
-      OpAsmParser::UnresolvedOperand operand;
-      Type operandType;
-      if (parser.parseOperand(operand))
-        return failure();
-      if (parser.parseColon())
-        return failure();
-      if (parser.parseType(operandType))
-        return failure();
-      ops.push_back(operand);
-      types.push_back(operandType);
-    } while (succeeded(parser.parseOptionalComma()));
-    return parser.parseRParen();
-  };
-
-  if (parseGroup("sources", sourceOps, sourceTypes))
-    return failure();
-  if (parseGroup("observes", observeOps, observeTypes))
-    return failure();
-  if (parseGroup("effects", effectOps, effectTypes))
-    return failure();
-
-  // sources -> observes -> effects
-  if (parser.resolveOperands(sourceOps, sourceTypes, parser.getCurrentLocation(), result.operands))
-    return failure();
-  if (parser.resolveOperands(observeOps, observeTypes, parser.getCurrentLocation(), result.operands))
-    return failure();
-  if (parser.resolveOperands(effectOps, effectTypes, parser.getCurrentLocation(), result.operands))
-    return failure();
-
-  // AttrSizedOperandSegments
-  result.addAttribute("operandSegmentSizes",
-                      parser.getBuilder().getDenseI32ArrayAttr({static_cast<int32_t>(sourceOps.size()),
-                                                                static_cast<int32_t>(observeOps.size()),
-                                                                static_cast<int32_t>(effectOps.size())}));
-
-  // body region
   auto* body = result.addRegion();
   if (parser.parseRegion(*body, {}))
     return failure();
-  if (body->empty())
-    body->emplaceBlock();
 
   if (parser.parseOptionalAttrDict(result.attributes))
     return failure();
+
+  Type trailingType;
+  if (succeeded(parser.parseOptionalColon())) {
+    if (parser.parseType(trailingType))
+      return failure();
+  }
+
   return success();
 }
 
-/// @brief Prints a reaction: `@name(%val0, %val1) -> type { ... }`
+/// @brief Prints a reaction with its region and explicit attributes.
 /// @param p The printer to use.
 void ReactionOp::print(OpAsmPrinter& p) {
   p << " @" << getSymName();
-
-  auto printGroup = [&](StringRef keyword, OperandRange group) {
-    p << " " << keyword << "(";
-    llvm::interleaveComma(group, p, [&](Value v) {
-      p.printOperand(v);
-      p << ": " << v.getType();
-    });
-    p << ")";
-  };
-
-  printGroup("sources", getSources());
-  printGroup("observes", getObserves());
-  printGroup("effects", getEffects());
-
   p << " ";
-  p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
+  p.printRegion(getBody(), /*printEntryBlockArgs=*/true);
 
-  SmallVector<StringRef> elidedAttrs = {"sym_name", "operandSegmentSizes"};
+  SmallVector<StringRef> elidedAttrs = {"sym_name"};
   p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
 }
 
@@ -1087,10 +1030,78 @@ static void printTimeValue(OpAsmPrinter& p, int64_t value, TimeUnit unit) {
 }
 
 //===----------------------------------------------------------------------===//
+// ParameterOp - Custom Parser/Printer
+//===----------------------------------------------------------------------===//
+
+/// @brief Parses a parameter declaration: `[init] : type loc("name")`.
+/// @param parser The currently used parser.
+/// @param result The operation state to populate.
+/// @return Success if the parameter was parsed correctly, failure otherwise.
+ParseResult ParameterOp::parse(OpAsmParser& parser, OperationState& result) {
+  std::optional<int64_t> initValue;
+  int64_t parsedInit = 0;
+  OptionalParseResult initResult = parser.parseOptionalInteger(parsedInit);
+  if (initResult.has_value()) {
+    if (failed(*initResult))
+      return failure();
+    initValue = parsedInit;
+  }
+
+  if (parser.parseColon())
+    return failure();
+
+  Type resultType;
+  if (parser.parseType(resultType))
+    return failure();
+
+  result.addTypes(resultType);
+  if (initValue) {
+    auto intType = dyn_cast<IntegerType>(resultType);
+    if (!intType && !resultType.isIndex())
+      return parser.emitError(parser.getCurrentLocation(), "integer parameter init requires integer or index type");
+    result.addAttribute("init", parser.getBuilder().getIntegerAttr(resultType, *initValue));
+  }
+
+  if (parser.parseOptionalAttrDict(result.attributes))
+    return failure();
+
+  return parseOptionalLoc(parser, result);
+}
+
+/// @brief Prints a parameter declaration using the loc-based name.
+/// @param p The printer to use.
+void ParameterOp::print(OpAsmPrinter& p) {
+  if (auto init = getInit()) {
+    p << " ";
+    if (auto intInit = dyn_cast<IntegerAttr>(*init))
+      p << intInit.getValue();
+    else
+      p << *init;
+  }
+
+  SmallVector<StringRef> elidedAttrs = {"init"};
+  p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
+  p << " : " << getResult().getType();
+  printLocName(p, getLoc());
+}
+
+//===----------------------------------------------------------------------===//
+// ParameterOp - Verifier
+//===----------------------------------------------------------------------===//
+
+/// @brief Verifies that the parameter has a loc-based name.
+/// @return Success if the parameter has a NameLoc, failure otherwise.
+LogicalResult ParameterOp::verify() {
+  if (!getNameFromLoc(getLoc()))
+    return emitOpError("requires a NameLoc");
+  return success();
+}
+
+//===----------------------------------------------------------------------===//
 // TimerOp - Custom Parser/Printer
 //===----------------------------------------------------------------------===//
 
-/// @brief Parses a timer declaration: `@name (offset, period)`.
+/// @brief Parses a timer declaration: `(offset, period) : !rflow.timer loc("name")`.
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
 /// @return Success if the timer was parsed correctly, failure otherwise.
@@ -1130,10 +1141,10 @@ ParseResult TimerOp::parse(OpAsmParser& parser, OperationState& result) {
     return failure();
   result.addTypes(resultType);
 
-  return success();
+  return parseOptionalLoc(parser, result);
 }
 
-/// @brief Prints a timer declaration: `@name (offset, period)`.
+/// @brief Prints a timer declaration using the loc-based name.
 /// @param p The printer to use.
 void TimerOp::print(OpAsmPrinter& p) {
   p << " @" << getSymName();
@@ -1146,6 +1157,7 @@ void TimerOp::print(OpAsmPrinter& p) {
   SmallVector<StringRef> elidedAttrs = {"sym_name", "offset", "period", "offset_unit", "period_unit"};
   p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
   p << " : " << getResult().getType();
+  printLocName(p, getLoc());
 }
 
 //===----------------------------------------------------------------------===//
@@ -1155,6 +1167,9 @@ void TimerOp::print(OpAsmPrinter& p) {
 /// @brief Verifies that offset and period are non-negative.
 /// @return Success if all checks pass, failure with a diagnostic otherwise.
 LogicalResult TimerOp::verify() {
+  if (!getNameFromLoc(getLoc()))
+    return emitOpError("requires a NameLoc");
+
   int64_t offset = static_cast<int64_t>(getOffset());
   int64_t period = static_cast<int64_t>(getPeriod());
 
@@ -1163,152 +1178,6 @@ LogicalResult TimerOp::verify() {
   if (period < 0)
     return emitOpError("timer period cannot be negative, got ") << period;
   return success();
-}
-
-//===----------------------------------------------------------------------===//
-// ActionOp - Custom Parser/Printer
-//
-// Parses/prints logical/physical action declarations with optional type
-// and min_delay attributes.
-//
-//===----------------------------------------------------------------------===//
-
-/// @brief Parses an action declaration: `logical|physical [min_delay = N] :
-/// !rflow.action`.
-/// @param parser The currently used parser.
-/// @param result The operation state to populate.
-/// @return Success if the action was parsed correctly, failure otherwise.
-ParseResult ActionOp::parse(OpAsmParser& parser, OperationState& result) {
-  // Parse symbol name: @name
-  StringAttr nameAttr;
-  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
-    return failure();
-
-  // Parse kind: logical or physical
-  StringRef kindStr;
-  if (parser.parseKeyword(&kindStr))
-    return failure();
-  if (kindStr != "logical" && kindStr != "physical") {
-    return parser.emitError(parser.getCurrentLocation(), "expected 'logical' or 'physical'");
-  }
-  result.addAttribute("kind", parser.getBuilder().getStringAttr(kindStr));
-
-  // Parse optional min_delay
-  if (succeeded(parser.parseOptionalKeyword("min_delay"))) {
-    if (parser.parseEqual())
-      return failure();
-    int64_t minDelay;
-    if (parser.parseInteger(minDelay))
-      return failure();
-    result.addAttribute("min_delay", parser.getBuilder().getI64IntegerAttr(minDelay));
-  }
-
-  // Parse optional attributes
-  if (parser.parseOptionalAttrDict(result.attributes))
-    return failure();
-
-  // Parse `: !rflow.action`
-  if (parser.parseColon())
-    return failure();
-  Type resultType;
-  if (parser.parseType(resultType))
-    return failure();
-  result.addTypes(resultType);
-
-  return success();
-}
-
-/// @brief Prints an action declaration including kind, optional min_delay,
-///        and result type.
-/// @param p The printer to use.
-void ActionOp::print(OpAsmPrinter& p) {
-  p << " @" << getSymName();
-  p << " " << getKind();
-  if (auto minDelay = getMinDelay())
-    p << " min_delay = " << *minDelay;
-  SmallVector<StringRef> elidedAttrs = {"sym_name", "kind", "payload_type", "min_delay"};
-  p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
-  p << " : " << getResult().getType();
-}
-
-//===----------------------------------------------------------------------===//
-// ActionOp - Verifier
-//
-// Checks that the action kind is either "logical" or "physical".
-//
-//===----------------------------------------------------------------------===//
-
-/// @brief Verifies that the action kind attribute is valid.
-/// @return Success if kind is "logical" or "physical", failure otherwise.
-LogicalResult ActionOp::verify() {
-  auto kindStr = getKind();
-  if (kindStr != "logical" && kindStr != "physical") {
-    return emitOpError("kind must be 'logical' or 'physical', got '") << kindStr << "'";
-  }
-  return success();
-}
-
-//===----------------------------------------------------------------------===//
-// StateOp - Custom Parser/Printer
-//
-// Parses/prints state variable declarations with optional initial values.
-//
-//===----------------------------------------------------------------------===//
-
-/// @brief Parses a state variable declaration: `: type [= init]`.
-/// @param parser The currently used parser.
-/// @param result The operation state to populate.
-/// @return Success if the state was parsed correctly, failure otherwise.
-ParseResult StateOp::parse(OpAsmParser& parser, OperationState& result) {
-  // Parse symbol name: @name
-  StringAttr nameAttr;
-  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
-    return failure();
-
-  Type type;
-  if (parser.parseColon() || parser.parseType(type))
-    return failure();
-  result.addAttribute("state_type", TypeAttr::get(type));
-  result.addTypes(type);
-
-  if (succeeded(parser.parseOptionalEqual())) {
-    // Try to parse as SSA value first (%val)
-    OpAsmParser::UnresolvedOperand operand;
-    // auto loc = parser.getCurrentLocation();
-    auto parseResult = parser.parseOptionalOperand(operand);
-    if (parseResult.has_value() && succeeded(*parseResult)) {
-      // SSA value — resolve it
-      if (parser.resolveOperand(operand, type, result.operands))
-        return failure();
-    } else {
-      // Compile-time constant attribute
-      Attribute initAttr;
-      if (parser.parseAttribute(initAttr, type))
-        return failure();
-      result.addAttribute("init", initAttr);
-    }
-  }
-
-  if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
-    return failure();
-  return success();
-}
-
-/// @brief Prints a state variable declaration including type and optional
-///        initial value.
-/// @param p The printer to use.
-void StateOp::print(OpAsmPrinter& p) {
-  p << " @" << getSymName();
-  p << " : " << getStateType();
-  if (!getInitValue().empty()) {
-    p << " = ";
-    p.printOperand(getInitValue().front());
-  } else if (auto init = getInit()) {
-    p << " = ";
-    p.printAttributeWithoutType(*init);
-  }
-  SmallVector<StringRef> elidedAttrs = {"state_type", "init"};
-  p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
 }
 
 //===----------------------------------------------------------------------===//

@@ -56,7 +56,7 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
 
     let arguments = (ins
         SymbolNameAttr:$sym_name,
-        TypeAttr:$function_type,
+        TypeAttrOf<FunctionType>:$function_type,
         ArrayAttr:$input_names,
         ArrayAttr:$output_names,
         UnitAttr:$is_main,
@@ -70,6 +70,7 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
     let hasCanonicalizer = 1;
 
     let extraClassDeclaration = [{
+
         /// Get the index of an input port by name, returns -1 if not found.
         int getInputIndex(llvm::StringRef name);
 
@@ -122,8 +123,8 @@ def RFlow_DeploymentOp : RFlow_Op<"deployment", [
         Syntax:
 ```mlir
         rflow.deployment @Main {
-            rflow.instance @Ping as @ping
-            rflow.instance @Pong as @pong
+            %ping = rflow.instance @Ping() loc("ping")
+            %pong = rflow.instance @Pong() loc("pong")
             rflow.connect @ping output(0) -> @pong input(0) : i64
         }
 ```
@@ -152,7 +153,10 @@ def RFlow_DeploymentOp : RFlow_Op<"deployment", [
 // preamble_include operations.
 //===----------------------------------------------------------------------===//
 
-def RFlow_PreambleOp : RFlow_Op<"preamble", [Symbol]> {
+
+def RFlow_PreambleOp : RFlow_Op<"preamble", [
+    Symbol
+]> {
     let summary = "Target-specific preamble code";
 
     let description = [{
@@ -162,9 +166,9 @@ def RFlow_PreambleOp : RFlow_Op<"preamble", [Symbol]> {
 
         Syntax:
 ```mlir
-        rflow.preamble @Shared emit = header "typedef int shared_type;\0A"
+        rflow.preamble @FilePreamble emit = source "static int test2 = 32;\0A" {origin = "Preamble2.lf"}
         rflow.reactor @Example {
-          rflow.preamble_include @Shared
+          rflow.preamble_include @FilePreamble
         }
 ```
     }];
@@ -175,12 +179,16 @@ def RFlow_PreambleOp : RFlow_Op<"preamble", [Symbol]> {
         StrAttr:$code
     );
 
-    let assemblyFormat = [{
-        $sym_name `emit` `=` $emit $code attr-dict
-    }];
+    let hasCustomAssemblyFormat = 1;
 
     let hasVerifier = 1;
 }
+
+//===----------------------------------------------------------------------===//
+// PreambleIncludeOp
+//
+// Includes a named module-level preamble in a reactor.
+//===----------------------------------------------------------------------===//
 
 def RFlow_PreambleIncludeOp : RFlow_Op<"preamble_include", [
     HasParent<"ReactorOp">
@@ -188,18 +196,18 @@ def RFlow_PreambleIncludeOp : RFlow_Op<"preamble_include", [
     let summary = "Include a named preamble in a reactor";
 
     let description = [{
-        References a named module-level preamble from inside a reactor. This
-        makes the reactor-to-preamble relationship explicit without copying
-        the raw target code string.
+        References a named preamble declaration from inside a reactor. The
+        reference is symbolic because the include points to another operation,
+        rather than naming the include operation itself.
 
         Syntax:
 ```mlir
-        rflow.preamble_include @Shared
+        rflow.preamble_include @FilePreamble
 ```
     }];
 
     let arguments = (ins
-        SymbolRefAttr:$preamble
+        FlatSymbolRefAttr:$preamble
     );
 
     let assemblyFormat = [{
@@ -228,12 +236,13 @@ def RFlow_InstanceOp : RFlow_Op<"instance", [
 
         Syntax:
 ```mlir
-        rflow.instance @Sender as @sender
-        rflow.instance @Receiver as @receiver
+        %sender = rflow.instance @Sender() loc("sender")
+        %receiver = rflow.instance @Receiver() loc("receiver")
 ```
     }];
 
     let arguments = (ins
+        Variadic<AnyType>:$arguments,
         FlatSymbolRefAttr:$reactor_type,
         SymbolNameAttr:$sym_name,
         OptionalAttr<DictionaryAttr>:$parameters,
@@ -245,6 +254,10 @@ def RFlow_InstanceOp : RFlow_Op<"instance", [
         OptionalAttr<StrAttr>:$interface_coap,
         OptionalAttr<I64Attr>:$interface_s4noc,
         OptionalAttr<StrAttr>:$interface_custom
+    );
+
+    let results = (outs
+        RFlow_InstanceType:$result
     );
 
     let hasCustomAssemblyFormat = 1;
@@ -269,17 +282,18 @@ def RFlow_ConnectOp : RFlow_Op<"connect", []> {
 
         Syntax:
 ```mlir
-        rflow.connect @sender.output("0") -> @receiver.input("0") : i32
-        rflow.connect @sender.output("0") -> @receiver.input("0") : i32 after = 1000000000
+        rflow.connect(%sender:output(0), %receiver:input(0))
+        rflow.connect(%sender:output(0), %receiver:input(0)) after = 1000000000
 ```
     }];
 
     let arguments = (ins
+        RFlow_InstanceType:$source,
+        RFlow_InstanceType:$dest,
         FlatSymbolRefAttr:$source_instance,
         I64Attr:$source_port,
         FlatSymbolRefAttr:$dest_instance,
         I64Attr:$dest_port,
-        TypeAttr:$port_type,
         OptionalAttr<I64Attr>:$after,
         OptionalAttr<I64Attr>:$buffer,
         OptionalAttr<I64Attr>:$maxwait,
@@ -364,7 +378,7 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 
         Syntax:
 ```mlir
-        %t = rflow.timer @t (0, 1 sec) : !rflow.timer
+        %t = rflow.timer (0, 1 sec) : !rflow.timer loc("t")
 ```
     }];
 
@@ -397,46 +411,39 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 def RFlow_ReactionOp : RFlow_Op<"reaction", [
     Symbol,
     HasParent<"ReactorOp">,
-    AttrSizedOperandSegments,
     NoTerminator
 ]> {
     let summary = "A reaction within a reactor";
 
     let description = [{
-        Defines a reaction with explicit sources, observes, and effects.
-        Sources trigger the reaction. Observes can be read by the reaction
-        without triggering it. Effects are values produced or triggered by the
-        reaction.
+        Defines a reaction with explicit trigger, observe, and source/effect
+        name lists. Triggers activate the reaction. Observes can be read by the
+        reaction without triggering it. Sources are values produced or triggered
+        by the reaction for code generation.
 
         Syntax:
 ```mlir
-        // Reaction triggered by a timer and writing an output.
-        %t = rflow.timer @t (0, 1 sec) : !rflow.timer
-        rflow.reaction @send
-            sources(%t: !rflow.timer)
-            observes()
-            effects(%out: !rflow.output<i32>) {
+        "rflow.reaction"() ({
+        ^bb0(%tick: !rflow.timer, %out: !rflow.output<i32>):
             %c = arith.constant 42 : i32
-        }
-
-        // Reaction triggered by an input port
-        rflow.reaction @handle
-            sources(%in: !rflow.input<i32>)
-            observes()
-            effects() {
-            %v = rflow.input %in : !rflow.input<i32> -> i32
-        }
+        }) {
+            function_type = (!rflow.timer) -> (!rflow.output<i32>),
+            triggers = ["tick"],
+            observes = [],
+            sources = ["out"],
+            sym_name = "send"
+        } : () -> ()
 ```
     }];
 
     let arguments = (ins
         SymbolNameAttr:$sym_name,
-        Variadic<AnyType>:$sources,
-        Variadic<AnyType>:$observes,
-        Variadic<AnyType>:$effects
+        TypeAttrOf<FunctionType>:$function_type,
+        ArrayAttr:$triggers,
+        ArrayAttr:$observes,
+        ArrayAttr:$sources
     );
 
-    let results = (outs Variadic<AnyType>:$outputs);
     let regions = (region AnyRegion:$body);
 
     let hasCustomAssemblyFormat = 1;
@@ -452,7 +459,8 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
 //===----------------------------------------------------------------------===//
 
 def RFlow_StateOp : RFlow_Op<"state", [
-    HasParent<"ReactorOp">
+    HasParent<"ReactorOp">,
+    AllTypesMatch<["initValue", "result"]>,
 ]> {
     let summary = "A state variable within a reactor";
 
@@ -463,21 +471,17 @@ def RFlow_StateOp : RFlow_Op<"state", [
 
         Syntax:
 ```mlir
-        %counter = rflow.state : i32 = 0
-        %data    = rflow.state : i32
+        %arg3 = rflow.state 0 : i32 loc("counter")
+        %arg1 = rflow.state %arg0 : i32 loc("data")
 ```
     }];
 
-    let arguments = (ins
-        SymbolNameAttr:$sym_name,
-        TypeAttr:$state_type,
-        OptionalAttr<AnyAttr>:$init,
-        Variadic<AnyType>:$init_value
-    );
-
+    let arguments = (ins AnyType:$initValue);
     let results = (outs AnyType:$result);
 
-    let hasCustomAssemblyFormat = 1;
+    let assemblyFormat = [{
+      $initValue attr-dict `:` type($result)
+    }];
     let hasCanonicalizer = 1;
 }
 
@@ -509,18 +513,20 @@ def RFlow_ActionOp : RFlow_Op<"action", [
     }];
 
     let arguments = (ins
-        SymbolNameAttr:$sym_name,
-        StrAttr:$kind,
-        OptionalAttr<TypeAttr>:$payload_type,
+        UnitAttr:$is_logical,
         OptionalAttr<I64Attr>:$min_delay,
         OptionalAttr<I64Attr>:$min_spacing,
-        OptionalAttr<I64Attr>:$max_pending_events
+        OptionalAttr<I64Attr>:$max_pending_events,
+        OptionalAttr<TypeAttr>:$payload_type
     );
 
     let results = (outs RFlow_ActionType:$result);
 
-    let hasCustomAssemblyFormat = 1;
-    let hasVerifier = 1;
+    let assemblyFormat = [{
+      (`logical` $is_logical^):(`physical`)? (`min_delay` `=` $min_delay^)? attr-dict `:` type($result)
+    }];
+    //let hasCustomAssemblyFormat = 1;
+    //let hasVerifier = 1;
     let hasCanonicalizer = 1;
 }
 
@@ -630,19 +636,18 @@ def RFlow_ParameterOp : RFlow_Op<"parameter", [ ]> {
         supplied when the reactor is instantiated.
         Syntax:
 ```mlir
-        rflow.parameter @limit : i32
+        %limit = rflow.parameter : i32 loc("limit")
 ```
     }];
 
     let arguments = (ins
-        SymbolNameAttr:$sym_name
+        OptionalAttr<AnyAttr>:$init
     );
 
     let results = (outs AnyType:$result);
 
-    let assemblyFormat = [{
-        $sym_name `:` type($result) attr-dict
-    }];
+    let hasCustomAssemblyFormat = 1;
+    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//

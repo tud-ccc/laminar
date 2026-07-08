@@ -28,12 +28,12 @@ public:
       : connect_op_(connect_op)
       , rflow_context_(rflow_context) {
     auto parent_reactor = connect_op_->getParentOfType<mlir::rflow::ReactorOp>();
-    reactor_name_ = parent_reactor.getSymName();
+    reactor_name_ = mlir::dyn_cast<mlir::NameLoc>(parent_reactor.getLoc()).getName().str();
     source_instance_name_ = connect_op_.getSourceInstance().str(); // "@ping"
     uint64_t sourcePortIndex = connect_op_.getSourcePort();        // 0
 
     std::string destInst = connect_op_.getDestInstance().str(); // "@pong"
-    // uint64_t destPort = connect_op_.getDestPort();              // 0
+    // TODO: uint64_t destPort = connect_op_.getDestPort();              // 0
 
     number_of_downstreams_ = mlir::rflow::analysis::countInstanceOutputConnections(
         source_instance_name_, sourcePortIndex, parent_reactor.getBody().front());

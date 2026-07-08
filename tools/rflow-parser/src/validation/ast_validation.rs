@@ -1,5 +1,4 @@
 use crate::ast::*;
-use melior_macro::*;
 #[derive(Debug, Clone)]
 pub struct ValidationError {
     pub message: String,
@@ -25,7 +24,6 @@ impl ValidationError {
 pub trait Visitor<'i> {
     // ---- top-level ---------------------------------------------------------
     fn visit_model(&mut self, node: &Model<'i>);
-    fn visit_target_decl(&mut self, node: &TargetDecl<'i>);
 
     // ---- imports -----------------------------------------------------------
     fn visit_import_decl(&mut self, node: &ImportDecl<'i>);
@@ -37,7 +35,6 @@ pub trait Visitor<'i> {
 
     // ---- reactor -----------------------------------------------------------
     fn visit_reactor(&mut self, node: &Reactor<'i>);
-    fn visit_reactor_modifier(&mut self, node: &ReactorModifier<'i>);
     fn visit_type_parms(&mut self, node: &TypeParms<'i>);
     fn visit_type_parm(&mut self, node: &TypeParm<'i>);
     fn visit_type_expr(&mut self, node: &TypeExpr<'i>);
@@ -128,7 +125,6 @@ impl AstValidator {
 
 impl<'i> AstValidator {
     fn walk_model(&mut self, node: &Model<'i>) {
-        self.visit_target_decl(&node.target);
         for imp in &node.imports {
             self.visit_import_decl(imp);
         }
@@ -150,9 +146,6 @@ impl<'i> AstValidator {
     fn walk_reactor(&mut self, node: &Reactor<'i>) {
         for attr in &node.attributes {
             self.visit_attribute(attr);
-        }
-        if let Some(m) = &node.modifiers {
-            self.visit_reactor_modifier(m);
         }
         if let Some(t) = &node.type_parms {
             self.visit_type_parms(t);
@@ -190,9 +183,7 @@ impl<'i> AstValidator {
     }
 
     fn walk_initializer(&mut self, node: &Initializer<'i>) {
-        match node {
-            Initializer::Assign(e) => self.visit_expression(e),
-        }
+        self.visit_expression(&node.expr);
     }
 
     fn walk_method(&mut self, node: &Method<'i>) {
@@ -271,8 +262,7 @@ impl<'i> AstValidator {
         }
     }
 
-    fn walk_connection_lhs(&mut self, node: &ConnectionLhs<'i>) {
-    }
+    fn walk_connection_lhs(&mut self, node: &ConnectionLhs<'i>) {}
 
     fn walk_expression(&mut self, node: &Expression<'i>) {
         match node {
@@ -321,20 +311,15 @@ impl<'i> Visitor<'i> for AstValidator {
         self.walk_model(node);
     }
 
-    fn visit_target_decl(&mut self, node: &TargetDecl<'i>) {
-    }
-
     fn visit_import_decl(&mut self, node: &ImportDecl<'i>) {
         self.walk_import_decl(node);
     }
 
-    fn visit_imported_reactor(&mut self, node: &ImportedReactor<'i>) {
-    }
+    fn visit_imported_reactor(&mut self, node: &ImportedReactor<'i>) {}
 
     fn visit_import_path(&mut self, _node: &ImportPath<'i>) {}
 
-    fn visit_preamble(&mut self, node: &Preamble<'i>) {
-    }
+    fn visit_preamble(&mut self, node: &Preamble<'i>) {}
 
     fn visit_reactor(&mut self, node: &Reactor<'i>) {
         let prev = self.current_reactor.clone();
@@ -343,8 +328,6 @@ impl<'i> Visitor<'i> for AstValidator {
         self.walk_reactor(node);
         self.current_reactor = prev;
     }
-
-    fn visit_reactor_modifier(&mut self, _node: &ReactorModifier<'i>) {}
 
     fn visit_type_parms(&mut self, node: &TypeParms<'i>) {
         for p in &node.parms {
@@ -359,8 +342,7 @@ impl<'i> Visitor<'i> for AstValidator {
         }
     }
 
-    fn visit_type_expr(&mut self, node: &TypeExpr<'i>) {
-    }
+    fn visit_type_expr(&mut self, node: &TypeExpr<'i>) {}
 
     fn visit_reactor_params(&mut self, node: &ReactorParams<'i>) {
         for p in &node.params {
@@ -384,8 +366,7 @@ impl<'i> Visitor<'i> for AstValidator {
         self.walk_method(node);
     }
 
-    fn visit_method_argument(&mut self, node: &MethodArgument<'i>) {
-    }
+    fn visit_method_argument(&mut self, node: &MethodArgument<'i>) {}
 
     fn visit_input_port(&mut self, node: &InputPort<'i>) {
         self.walk_input_port(node);
@@ -409,15 +390,13 @@ impl<'i> Visitor<'i> for AstValidator {
         self.walk_reaction(node);
     }
 
-    fn visit_trigger_ref(&mut self, node: &TriggerRef<'i>) {
-    }
+    fn visit_trigger_ref(&mut self, node: &TriggerRef<'i>) {}
 
     fn visit_deadline(&mut self, node: &Deadline<'i>) {
         self.visit_expression(&node.delay);
     }
 
-    fn visit_tardy(&mut self, node: &Tardy<'i>) {
-    }
+    fn visit_tardy(&mut self, node: &Tardy<'i>) {}
 
     fn visit_instantiation(&mut self, node: &Instantiation<'i>) {
         self.walk_instantiation(node);

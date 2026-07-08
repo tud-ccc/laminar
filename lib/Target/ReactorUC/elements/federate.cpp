@@ -18,8 +18,7 @@
 #define DEBUG_TYPE "rflow-codegen"
 
 auto CodeGenFederate::generate() -> mlir::LogicalResult {
-  LLVM_DEBUG(llvm::dbgs() << "Generating federate '" << instance_op_.getSymName() << "' at " << base_path_.string()
-                          << "\n");
+  LLVM_DEBUG(llvm::dbgs() << "Generating federate '" << federate_name_ << "' at " << base_path_.string() << "\n");
   std::filesystem::create_directories(base_path_);
 
   auto instance_generator = CodeGenInstance(instance_op_, rflow_context_, base_path_);
@@ -58,11 +57,12 @@ auto CodeGenFederate::generate_lf_start_c() -> mlir::LogicalResult {
   auto number_of_reactions =
       mlir::rflow::analysis::countContainedReactions(instance_op_, rflow_context_->get_module_op());
   auto number_of_events = mlir::rflow::analysis::countContainedEvents(instance_op_, rflow_context_->get_module_op());
+  auto reactor_name = mlir::dyn_cast<mlir::NameLoc>(reactor_op_.getLoc()).getName().str();
 
   lf_start_file << "#include \"reactor-uc/reactor-uc.h\"\n";
   lf_start_file << "#include \"reactor-uc/schedulers/dynamic/scheduler.h\"\n";
   lf_start_file << llvm::formatv("#include \"{0}/{1}.h\"\n", federate_name_, federate_name_);
-  lf_start_file << llvm::formatv("static Reactor_{0} main_reactor;\n", reactor_op_.getSymName());
+  lf_start_file << llvm::formatv("static Reactor_{0} main_reactor;\n", reactor_name);
   lf_start_file << "static Environment lf_environment;\n";
   lf_start_file << "Environment *_lf_environment = &lf_environment;\n";
   lf_start_file << "// Define queues used by scheduler\n";
@@ -82,8 +82,7 @@ auto CodeGenFederate::generate_lf_start_c() -> mlir::LogicalResult {
   lf_start_file << llvm::formatv("  DynamicScheduler_ctor(&_scheduler, _lf_environment, &Main_EventQueue.super, "
                                  "&Main_SystemEventQueue.super, &Main_ReactionQueue.super, MSEC(100), false);\n");
   lf_start_file << llvm::formatv("  Environment_ctor(&lf_environment, (Reactor *)&main_reactor, scheduler, false);\n");
-  lf_start_file << llvm::formatv("  Reactor_{}_ctor(&main_reactor, NULL, _lf_environment);\n",
-                                 reactor_op_.getSymName());
+  lf_start_file << llvm::formatv("  Reactor_{}_ctor(&main_reactor, NULL, _lf_environment);\n", reactor_name);
   lf_start_file << "  _lf_environment->assemble(_lf_environment);\n";
   lf_start_file << "  _lf_environment->start(_lf_environment);\n";
   lf_start_file << "  lf_exit();\n";

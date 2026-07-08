@@ -25,7 +25,7 @@ public:
       , reactor_op_(reactor_op)
       , rflow_context_(rflow_context)
       , base_path_(std::move(base_path)) {
-    federate_name_ = instance_op_.getSymName();
+    federate_name_ = mlir::dyn_cast<mlir::NameLoc>(instance_op_.getLoc()).getName().str();
     base_path_.append(federate_name_);
   };
 

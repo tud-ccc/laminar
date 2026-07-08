@@ -46,9 +46,11 @@ auto CodeGenEntryPoint::generate_cmakelists() -> mlir::LogicalResult {
     return mlir::failure();
   }
 
+  auto main_instance_name = mlir::dyn_cast<mlir::NameLoc>(instance_op_.getLoc()).getName().str();
+
   cmakelists_file << "cmake_minimum_required(VERSION 3.10)\n";
-  cmakelists_file << llvm::formatv("project({0} LANGUAGES C)\n", instance_op_.getSymName());
-  cmakelists_file << llvm::formatv("set(LF_MAIN_TARGET {0})\n", instance_op_.getSymName());
+  cmakelists_file << llvm::formatv("project({0} LANGUAGES C)\n", main_instance_name);
+  cmakelists_file << llvm::formatv("set(LF_MAIN_TARGET {0})\n", main_instance_name);
   cmakelists_file << llvm::formatv("set(SOURCE_FOLDER {0})\n", rflow_context_->get_home_path().string());
   cmakelists_file << "set(CMAKE_BUILD_TYPE Release)\n";
   cmakelists_file << "set(PLATFORM POSIX CACHE STRING \"Target platform\")\n";
