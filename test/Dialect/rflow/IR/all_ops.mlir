@@ -6,7 +6,7 @@
     ^bb0(%out: !rflow.output<i32> loc("out")):
         %threshold = rflow.parameter : i32 loc("threshold")
 
-        %tick  = rflow.timer (0, 1 sec) : !rflow.timer loc("tick")
+        %tick  = rflow.timer (0, 1000000000) : !rflow.timer loc("tick")
         %boot  = rflow.startup          : !rflow.trigger loc("boot")
         %bye   = rflow.shutdown         : !rflow.trigger loc("bye")
         %zero = arith.constant 0 : i32
@@ -42,7 +42,7 @@
 
 "rflow.reactor"() ({
     ^bb0(%in: !rflow.input<i32> loc("in"), %forwarded: !rflow.output<i32> loc("forwarded")):
-        %tick      = rflow.timer (0, 1 sec) : !rflow.timer loc("tick")
+        %tick      = rflow.timer (0, 1000000000) : !rflow.timer loc("tick")
         %zero = arith.constant 0 : i32
         %msg_count = rflow.state %zero : i32 loc("msg_count")
 

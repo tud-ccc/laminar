@@ -942,41 +942,15 @@ void ReactionOp::print(OpAsmPrinter& p) {
 //===----------------------------------------------------------------------===//
 // TimerOp - Time Parsing Helpers
 //
-// Helper functions for parsing time literals (e.g. `1 sec`, `500 msec`)
-// into nanosecond integers with a TimeUnit attribute.
+// Timer values in the IR are plain nanosecond integers. Source-level units
+// should be normalized before emitting rflow IR.
 //===----------------------------------------------------------------------===//
 
-/// @brief Converts a time-unit keyword string to the corresponding TimeUnit
-///        enum value.
-/// @param unit The keyword string (e.g. "nsec", "sec", "msec").
-/// @return The matching TimeUnit, or std::nullopt if unrecognised.
-static std::optional<TimeUnit> parseTimeUnit(StringRef unit) {
-  if (unit == "ns" || unit == "nsec" || unit == "nsecs")
-    return TimeUnit::Nanosecond;
-  if (unit == "us" || unit == "usec" || unit == "usecs")
-    return TimeUnit::Microsecond;
-  if (unit == "ms" || unit == "msec" || unit == "msecs")
-    return TimeUnit::Millisecond;
-  if (unit == "s" || unit == "sec" || unit == "secs" || unit == "second" || unit == "seconds")
-    return TimeUnit::Second;
-  if (unit == "min" || unit == "minute" || unit == "mins" || unit == "minutes")
-    return TimeUnit::Minute;
-  if (unit == "h" || unit == "hour" || unit == "hours")
-    return TimeUnit::Hour;
-  if (unit == "d" || unit == "day" || unit == "days")
-    return TimeUnit::Day;
-  if (unit == "week" || unit == "weeks")
-    return TimeUnit::Week;
-  return std::nullopt;
-}
-
-/// @brief Parses a time literal of the form `<integer> [<unit>]`.
-///        The unit keyword is optional and defaults to nanoseconds.
+/// @brief Parses a nanosecond time value of the form `<integer>`.
 /// @param parser The currently used parser.
 /// @param value  Output: the parsed integer value.
-/// @param unit   Output: the parsed or default TimeUnit.
-/// @return Success if a valid time literal was parsed, failure otherwise.
-static ParseResult parseTimeValue(OpAsmParser& parser, int64_t& value, TimeUnit& unit) {
+/// @return Success if a valid nanosecond value was parsed, failure otherwise.
+static ParseResult parseTimeValue(OpAsmParser& parser, int64_t& value) {
   // Handle optional negative sign
   bool negative = false;
   if (succeeded(parser.parseOptionalMinus()))
@@ -988,32 +962,7 @@ static ParseResult parseTimeValue(OpAsmParser& parser, int64_t& value, TimeUnit&
   if (negative)
     value = -value;
 
-  StringRef unitStr;
-  if (succeeded(parser.parseOptionalKeyword(&unitStr))) {
-    auto parsedUnit = parseTimeUnit(unitStr);
-    if (!parsedUnit) {
-      return parser.emitError(parser.getCurrentLocation(), "invalid time unit '")
-             << unitStr
-             << "', expected one of: ns, nsec, us, usec, ms, msec, s, "
-                "sec, min, minute, h, hour, d, day, week";
-    }
-    unit = *parsedUnit;
-  } else {
-    unit = TimeUnit::Nanosecond;
-  }
-
   return success();
-}
-
-/// @brief Prints a time value with its unit suffix (e.g. `1 sec`, `500 msec`).
-///        Omits the unit suffix when the unit is nanoseconds.
-/// @param p     The op printer to write to.
-/// @param value The time value in the unit's base.
-/// @param unit  The TimeUnit to append as a suffix.
-static void printTimeValue(OpAsmPrinter& p, int64_t value, TimeUnit unit) {
-  p << value;
-  if (unit != TimeUnit::Nanosecond)
-    p << " " << stringifyTimeUnit(unit);
 }
 
 //===----------------------------------------------------------------------===//
@@ -1097,21 +1046,18 @@ ParseResult TimerOp::parse(OpAsmParser& parser, OperationState& result) {
     return failure();
 
   int64_t offsetValue, periodValue;
-  TimeUnit offsetUnit, periodUnit;
 
-  if (parseTimeValue(parser, offsetValue, offsetUnit))
+  if (parseTimeValue(parser, offsetValue))
     return failure();
   if (parser.parseComma())
     return failure();
-  if (parseTimeValue(parser, periodValue, periodUnit))
+  if (parseTimeValue(parser, periodValue))
     return failure();
   if (parser.parseRParen())
     return failure();
 
   result.addAttribute("offset", parser.getBuilder().getI64IntegerAttr(offsetValue));
   result.addAttribute("period", parser.getBuilder().getI64IntegerAttr(periodValue));
-  result.addAttribute("offset_unit", TimeUnitAttr::get(parser.getContext(), offsetUnit));
-  result.addAttribute("period_unit", TimeUnitAttr::get(parser.getContext(), periodUnit));
 
   if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
     return failure();
@@ -1139,12 +1085,12 @@ ParseResult TimerOp::parse(OpAsmParser& parser, OperationState& result) {
 /// @param p The printer to use.
 void TimerOp::print(OpAsmPrinter& p) {
   p << " (";
-  printTimeValue(p, getOffset(), getOffsetUnit());
+  p << getOffset();
   p << ", ";
-  printTimeValue(p, getPeriod(), getPeriodUnit());
+  p << getPeriod();
   p << ")";
 
-  SmallVector<StringRef> elidedAttrs = {"sym_name", "offset", "period", "offset_unit", "period_unit"};
+  SmallVector<StringRef> elidedAttrs = {"sym_name", "offset", "period"};
   p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
   p << " : " << getResult().getType();
   printLocName(p, getLoc());

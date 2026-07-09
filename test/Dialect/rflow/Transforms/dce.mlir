@@ -3,7 +3,7 @@
 // This reactor is never instantiated and has ports -> should be REMOVED
 "rflow.reactor"() ({
     ^bb0(%in: !rflow.input<i32> loc("in"), %out: !rflow.output<i32> loc("out")):
-        %t = rflow.timer (0, 1 sec) : !rflow.timer loc("t")
+        %t = rflow.timer (0, 1000000000) : !rflow.timer loc("t")
         "rflow.reaction"() ({
             ^bb0(%t_t: !rflow.timer, %in_t: !rflow.input<i32>, %out_s: !rflow.output<i32>):
                 %v = rflow.load %in_t : !rflow.input<i32> -> i32
@@ -14,7 +14,7 @@
 // This reactor IS instantiated -> should be KEPT
 "rflow.reactor"() ({
     ^bb0(%out: !rflow.output<i32> loc("out")):
-        %t = rflow.timer (0, 1 sec) : !rflow.timer loc("t")
+        %t = rflow.timer (0, 1000000000) : !rflow.timer loc("t")
         %zero = arith.constant 0 : i32
         %counter = rflow.state %zero : i32 loc("counter")
         %ninety_nine = arith.constant 99 : i32

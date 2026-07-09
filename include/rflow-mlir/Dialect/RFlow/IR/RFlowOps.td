@@ -374,22 +374,21 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
     let summary = "A periodic timer trigger";
 
     let description = [{
-        Declares a timer with an offset and a period, both paired with a
-        time-unit attribute. Produces an SSA value of type `!rflow.timer`
-        that can be passed as a trigger argument to `rflow.reaction`.
+        Declares a timer with an offset and a period. Both values are
+        normalized to nanoseconds before entering the IR. Produces an SSA value
+        of type `!rflow.timer` that can be passed as a trigger argument to
+        `rflow.reaction`.
 
         Syntax:
 ```mlir
-        %t = rflow.timer (0, 1 sec) : !rflow.timer loc("t")
+        %t = rflow.timer (0, 1000000000) : !rflow.timer loc("t")
 ```
     }];
 
     let arguments = (ins
         SymbolNameAttr:$sym_name,
         I64Attr:$offset,
-        I64Attr:$period,
-        RFlow_TimeUnitAttr:$offset_unit,
-        RFlow_TimeUnitAttr:$period_unit
+        I64Attr:$period
     );
 
     let results = (outs RFlow_TimerType:$result);

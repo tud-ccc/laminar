@@ -21,7 +21,6 @@ def RFlow_Dialect : Dialect {
     let name = "rflow";
     let cppNamespace = "::mlir::rflow";
 
-    let useDefaultAttributePrinterParser = 1;
     let useDefaultTypePrinterParser = 1;
 
     let extraClassDeclaration = [{

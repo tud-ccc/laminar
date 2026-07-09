@@ -21,15 +21,15 @@ auto CodeGenAction::get_payload_type() const -> std::string {
 
 auto CodeGenAction::get_min_spacing() const -> CodeGenTimeValue {
   if (action_op_->hasAttr("min_spacing")) {
-    return {action_op_->getAttrOfType<mlir::rflow::TimeAttr>("min_spacing")};
+    return CodeGenTimeValue(action_op_->getAttrOfType<mlir::IntegerAttr>("min_spacing").getInt());
   }
-  return CodeGenTimeValue("MSEC", 0);
+  return CodeGenTimeValue(0);
 }
 
 auto CodeGenAction::get_min_delay() const -> CodeGenTimeValue {
   if (action_op_->hasAttr("min_delay"))
-    return {action_op_->getAttrOfType<mlir::rflow::TimeAttr>("min_delay")};
-  return CodeGenTimeValue("MSEC", 0);
+    return CodeGenTimeValue(action_op_->getAttrOfType<mlir::IntegerAttr>("min_delay").getInt());
+  return CodeGenTimeValue(0);
 }
 
 auto CodeGenAction::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult {

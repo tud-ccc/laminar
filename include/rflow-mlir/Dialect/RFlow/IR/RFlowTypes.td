@@ -131,7 +131,7 @@ def RFlow_TimerType : RFlow_Type<"Timer", []> {
 
         Example:
 ```mlir
-        %t = rflow.timer @t (0, 1 sec) : !rflow.timer
+        %t = rflow.timer @t (0, 1000000000) : !rflow.timer
 ```
     }];
 }

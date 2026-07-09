@@ -4,7 +4,7 @@
 
 "rflow.reactor"() ({
     ^bb0(%out: !rflow.output<i32> loc("out")):
-        %t = rflow.timer (0, 1 sec) : !rflow.timer loc("t")
+        %t = rflow.timer (0, 1000000000) : !rflow.timer loc("t")
         "rflow.reaction"() ({
             ^bb0(%t_t: !rflow.timer, %out_s: !rflow.output<i32>):
                 %c = arith.constant 42 : i32

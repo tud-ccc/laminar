@@ -12,28 +12,6 @@
 include "mlir/IR/EnumAttr.td"
 
 //===----------------------------------------------------------------------===//
-// TimeUnit
-//
-// Enumerates the time units accepted by timer trigger declarations.
-// Values are stored as nanosecond-scale integers at a lower level; the unit
-// is kept as an attribute to preserve the source-level time expression.
-//===----------------------------------------------------------------------===//
-
-def RFlow_TimeUnitAttr : I32EnumAttr<"TimeUnit",
-        "Time unit for a Lingua Franca time literal", [
-    I32EnumAttrCase<"Nanosecond",  0, "nsec">,
-    I32EnumAttrCase<"Microsecond", 1, "usec">,
-    I32EnumAttrCase<"Millisecond", 2, "msec">,
-    I32EnumAttrCase<"Second",      3, "sec">,
-    I32EnumAttrCase<"Minute",      4, "min">,
-    I32EnumAttrCase<"Hour",        5, "hour">,
-    I32EnumAttrCase<"Day",         6, "day">,
-    I32EnumAttrCase<"Week",        7, "week">
-]> {
-    let cppNamespace = "::mlir::rflow";
-}
-
-//===----------------------------------------------------------------------===//
 // TimeKind
 //
 // Distinguishes logical time  from physical time (the wall-clock time). 
