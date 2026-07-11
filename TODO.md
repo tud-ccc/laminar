@@ -377,7 +377,7 @@ rflow.reactor @Sender() -> (%out: !rflow.output<i32>)
   {
     %cst0 = arith.constant 0 : i32
     rflow.yield %c : i32 // check scf.yield
-  } {triggers = [@Timer]}
+  } {sources = [@Timer]}
   rflow.output %value to %out : i32 // check dfg
 }
 rflow.reactor @Receiver(%in: !rflow.input<i32>)

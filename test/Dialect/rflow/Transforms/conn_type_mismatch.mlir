@@ -7,10 +7,10 @@
     ^bb0(%out: !rflow.output<i32> loc("out")):
         %t = rflow.timer (0, 1000000000) : !rflow.timer loc("t")
         "rflow.reaction"() ({
-            ^bb0(%t_t: !rflow.timer, %out_s: !rflow.output<i32>):
+            ^bb0(%t_s: !rflow.timer, %out_e: !rflow.output<i32>):
                 %c = arith.constant 42 : i32
-                rflow.store %out_s, %c : !rflow.output<i32>, i32
-        }) {function_type = (!rflow.timer) -> (!rflow.output<i32>), triggers = ["t"], observes = [], sources = ["out"], sym_name = "send"} : () -> ()
+                rflow.store %out_e, %c : !rflow.output<i32>, i32
+        }) {function_type = (!rflow.timer) -> (!rflow.output<i32>), sources = ["t"], observers = [], effects = ["out"], sym_name = "send"} : () -> ()
 }) {function_type = () -> (!rflow.output<i32>), input_names = [], output_names = ["out"], sym_name = "IntProducer"} : () -> ()
 
 "rflow.reactor"() ({
@@ -18,7 +18,7 @@
         "rflow.reaction"() ({
             ^bb0(%in_t: !rflow.input<f64>):
                 %v = rflow.load %in_t : !rflow.input<f64> -> f64
-        }) {function_type = (!rflow.input<f64>) -> (), triggers = ["in"], observes = [], sources = [], sym_name = "handle"} : () -> ()
+        }) {function_type = (!rflow.input<f64>) -> (), sources = ["in"], observers = [], effects = [], sym_name = "handle"} : () -> ()
 }) {function_type = (!rflow.input<f64>) -> (), input_names = ["in"], output_names = [], sym_name = "FloatConsumer"} : () -> ()
 
 "rflow.deployment"() ({

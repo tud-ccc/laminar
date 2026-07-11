@@ -13,22 +13,22 @@ namespace mlir {
 namespace rflow {
 namespace analysis {
 
-/// @brief Count how many reactions are triggered by a given action value.
+/// @brief Count how many reactions are activated by a given action value.
 /// @param actionVal The SSA value representing the action.
 /// @param reactor The enclosing reactor to search within.
-/// @return Number of reactions triggered by this action.
+/// @return Number of reactions activated by this action.
 unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor);
 
 /// @brief Count how many reactions can schedule a given action.
 ///        Here, "sources" means source reactions for the action. These
-///        reactions declare the action in their `sources` group.
+///        reactions declare the action in their `effects` group.
 /// @param actionVal The SSA value representing the action.
 /// @param reactor The enclosing reactor to search within.
 /// @return Number of reactions that schedule this action.
 unsigned countActionSources(mlir::Value actionVal, ReactorOp reactor);
 
 /// @brief Count how many reactions observe a given action value.
-///        Observers read the action without being triggered by it.
+///        Observers read the action without activating the reaction.
 /// @param actionVal The SSA value representing the action.
 /// @param reactor The enclosing reactor to search within.
 /// @return Number of reactions that observe this action.

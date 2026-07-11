@@ -40,22 +40,7 @@ static bool containsName(ArrayAttr names, llvm::StringRef name) {
 }
 
 unsigned countActionEffects(mlir::Value actionVal, ReactorOp reactor) {
-  // An action's effects are reactions triggered by this action.
-  // The action appears in a reaction's `triggers` group.
-  unsigned count = 0;
-  auto actionName = getValueName(actionVal);
-  for (auto& op : reactor.getBody().front()) {
-    auto reaction = dyn_cast<ReactionOp>(&op);
-    if (!reaction)
-      continue;
-    if (containsName(reaction.getTriggers(), actionName))
-      count++;
-  }
-  return count;
-}
-
-unsigned countActionSources(mlir::Value actionVal, ReactorOp reactor) {
-  // An action's sources are reactions that schedule this action.
+  // An action's effects are reactions activated by this action.
   // The action appears in a reaction's `sources` group.
   unsigned count = 0;
   auto actionName = getValueName(actionVal);
@@ -69,16 +54,31 @@ unsigned countActionSources(mlir::Value actionVal, ReactorOp reactor) {
   return count;
 }
 
-unsigned countActionObservers(mlir::Value actionVal, ReactorOp reactor) {
-  // An action's "observers" = reactions that READ the action without being
-  // triggered by it. The action appears in a reaction's `observes` group.
+unsigned countActionSources(mlir::Value actionVal, ReactorOp reactor) {
+  // An action's sources are reactions that schedule this action.
+  // The action appears in a reaction's `effects` group.
   unsigned count = 0;
   auto actionName = getValueName(actionVal);
   for (auto& op : reactor.getBody().front()) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    if (containsName(reaction.getObserves(), actionName))
+    if (containsName(reaction.getEffects(), actionName))
+      count++;
+  }
+  return count;
+}
+
+unsigned countActionObservers(mlir::Value actionVal, ReactorOp reactor) {
+  // An action's "observers" = reactions that READ the action without being
+  // activated by it. The action appears in a reaction's `observers` group.
+  unsigned count = 0;
+  auto actionName = getValueName(actionVal);
+  for (auto& op : reactor.getBody().front()) {
+    auto reaction = dyn_cast<ReactionOp>(&op);
+    if (!reaction)
+      continue;
+    if (containsName(reaction.getObservers(), actionName))
       count++;
   }
   return count;

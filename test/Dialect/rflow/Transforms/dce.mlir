@@ -8,7 +8,7 @@
             ^bb0(%t_t: !rflow.timer, %in_t: !rflow.input<i32>, %out_s: !rflow.output<i32>):
                 %v = rflow.load %in_t : !rflow.input<i32> -> i32
                 rflow.store %out_s, %v : !rflow.output<i32>, i32
-        }) {function_type = (!rflow.timer, !rflow.input<i32>) -> (!rflow.output<i32>), triggers = ["t", "in"], observes = [], sources = ["out"], sym_name = "noop"} : () -> ()
+        }) {function_type = (!rflow.timer, !rflow.input<i32>) -> (!rflow.output<i32>), sources = ["t", "in"], observers = [], effects = ["out"], sym_name = "noop"} : () -> ()
 }) {function_type = (!rflow.input<i32>) -> (!rflow.output<i32>), input_names = ["in"], output_names = ["out"], sym_name = "Unused"} : () -> ()
 
 // This reactor IS instantiated -> should be KEPT
@@ -22,13 +22,13 @@
         %action = rflow.action logical : !rflow.action loc("action")
 
         "rflow.reaction"() ({
-            ^bb0(%t_t: !rflow.timer, %counter_o: i32, %out_s: !rflow.output<i32>):
+            ^bb0(%t_s: !rflow.timer, %counter_o: i32, %out_e: !rflow.output<i32>):
                 %v   = rflow.load %counter_o : i32 -> i32
                 %c   = arith.constant 1 : i32
                 %nxt = arith.addi %v, %c : i32
                 rflow.store %counter_o, %nxt : i32, i32
-                rflow.store %out_s, %nxt : !rflow.output<i32>, i32
-        }) {function_type = (!rflow.timer, i32) -> (!rflow.output<i32>), triggers = ["t"], observes = ["counter"], sources = ["out"], sym_name = "send"} : () -> ()
+                rflow.store %out_e, %nxt : !rflow.output<i32>, i32
+        }) {function_type = (!rflow.timer, i32) -> (!rflow.output<i32>), sources = ["t"], observers = ["counter"], effects = ["out"], sym_name = "send"} : () -> ()
 }) {function_type = () -> (!rflow.output<i32>), input_names = [], output_names = ["out"], sym_name = "Sender"} : () -> ()
 
 // Top-level main reactor -> always KEPT

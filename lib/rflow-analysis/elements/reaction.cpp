@@ -39,14 +39,14 @@ static bool containsName(ArrayAttr names, llvm::StringRef name) {
   });
 }
 
-unsigned countTriggers(ReactionOp reaction) {
-  // Triggers are the values that activate this reaction.
-  return reaction.getTriggers().size();
+unsigned countSources(ReactionOp reaction) {
+  // Sources are the values that activate this reaction.
+  return reaction.getSources().size();
 }
 
-unsigned countSources(ReactionOp reaction) {
-  // Sources are the values this reaction produces or triggers.
-  return reaction.getSources().size();
+unsigned countEffects(ReactionOp reaction) {
+  // Effects are the values this reaction produces.
+  return reaction.getEffects().size();
 }
 
 unsigned countStartupEffects(mlir::Value startupVal, ReactorOp reactor) {
@@ -56,7 +56,7 @@ unsigned countStartupEffects(mlir::Value startupVal, ReactorOp reactor) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    if (containsName(reaction.getTriggers(), startupName))
+    if (containsName(reaction.getSources(), startupName))
       count++;
   }
   return count;
@@ -69,7 +69,7 @@ unsigned countTimerEffects(mlir::Value timerVal, ReactorOp reactor) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    if (containsName(reaction.getTriggers(), timerName))
+    if (containsName(reaction.getSources(), timerName))
       count++;
   }
   return count;
@@ -82,7 +82,7 @@ unsigned countTimerObservers(mlir::Value timerVal, ReactorOp reactor) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    if (containsName(reaction.getObserves(), timerName))
+    if (containsName(reaction.getObservers(), timerName))
       count++;
   }
   return count;

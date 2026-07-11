@@ -127,21 +127,21 @@ public:
     auto inputs = functionType.getInputs();
     auto results = functionType.getResults();
 
-    auto triggers = getNameList(reaction_op_.getTriggers());
-    for (auto [index, source] : llvm::enumerate(triggers)) {
+    auto sources = getNameList(reaction_op_.getSources());
+    for (auto [index, source] : llvm::enumerate(sources)) {
       auto type = index < inputs.size() ? inputs[index] : mlir::Type();
       sources_.push_back(makeReactionInput(source, type));
     }
 
-    auto effects = getNameList(reaction_op_.getSources());
+    auto effects = getNameList(reaction_op_.getEffects());
     for (auto [index, effect] : llvm::enumerate(effects)) {
       auto type = index < results.size() ? results[index] : mlir::Type();
       effects_.push_back(makeReactionInput(effect, type));
     }
 
-    auto observers = getNameList(reaction_op_.getObserves());
+    auto observers = getNameList(reaction_op_.getObservers());
     for (auto [index, observer] : llvm::enumerate(observers)) {
-      auto inputIndex = triggers.size() + index;
+      auto inputIndex = sources.size() + index;
       auto type = inputIndex < inputs.size() ? inputs[inputIndex] : mlir::Type();
       observers_.push_back(makeReactionInput(observer, type));
     }

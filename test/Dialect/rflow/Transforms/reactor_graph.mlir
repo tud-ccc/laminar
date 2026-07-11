@@ -9,24 +9,24 @@
             ^bb0(%t_t: !rflow.timer, %out_s: !rflow.output<i32>):
                 %c = arith.constant 42 : i32
                 rflow.store %out_s, %c : !rflow.output<i32>, i32
-        }) {function_type = (!rflow.timer) -> (!rflow.output<i32>), triggers = ["t"], observes = [], sources = ["out"], sym_name = "send"} : () -> ()
+        }) {function_type = (!rflow.timer) -> (!rflow.output<i32>), sources = ["t"], observers = [], effects = ["out"], sym_name = "send"} : () -> ()
 }) {function_type = () -> (!rflow.output<i32>), input_names = [], output_names = ["out"], sym_name = "Sender"} : () -> ()
 
 "rflow.reactor"() ({
     ^bb0(%in: !rflow.input<i32> loc("in")):
         "rflow.reaction"() ({
-            ^bb0(%in_t: !rflow.input<i32>):
-                %v = rflow.load %in_t : !rflow.input<i32> -> i32
-        }) {function_type = (!rflow.input<i32>) -> (), triggers = ["in"], observes = [], sources = [], sym_name = "handle"} : () -> ()
+            ^bb0(%in_s: !rflow.input<i32>):
+                %v = rflow.load %in_s : !rflow.input<i32> -> i32
+        }) {function_type = (!rflow.input<i32>) -> (), sources = ["in"], observers = [], effects = [], sym_name = "handle"} : () -> ()
 }) {function_type = (!rflow.input<i32>) -> (), input_names = ["in"], output_names = [], sym_name = "Receiver"} : () -> ()
 
 "rflow.reactor"() ({
     ^bb0(%in: !rflow.input<i32> loc("in"), %out: !rflow.output<i32> loc("out")):
         "rflow.reaction"() ({
-            ^bb0(%in_t: !rflow.input<i32>, %out_s: !rflow.output<i32>):
-                %v = rflow.load %in_t : !rflow.input<i32> -> i32
-                rflow.store %out_s, %v : !rflow.output<i32>, i32
-        }) {function_type = (!rflow.input<i32>) -> (!rflow.output<i32>), triggers = ["in"], observes = [], sources = ["out"], sym_name = "process"} : () -> ()
+            ^bb0(%in_s: !rflow.input<i32>, %out_e: !rflow.output<i32>):
+                %v = rflow.load %in_s : !rflow.input<i32> -> i32
+                rflow.store %out_e, %v : !rflow.output<i32>, i32
+        }) {function_type = (!rflow.input<i32>) -> (!rflow.output<i32>), sources = ["in"], observers = [], effects = ["out"], sym_name = "process"} : () -> ()
 }) {function_type = (!rflow.input<i32>) -> (!rflow.output<i32>), input_names = ["in"], output_names = ["out"], sym_name = "Filter"} : () -> ()
 
 "rflow.deployment"() ({

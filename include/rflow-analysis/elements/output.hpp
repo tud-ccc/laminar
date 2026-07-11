@@ -15,7 +15,7 @@ namespace analysis {
 
 /// @brief Count how many reactions write to a given output port value.
 ///        Here, "sources" means source reactions for the output port. These
-///        reactions declare the output port in their `sources` group.
+///        reactions declare the output port in their `effects` group.
 /// @param outputPort The SSA value representing the output port.
 /// @param reactor The enclosing reactor to search within.
 /// @return Number of reactions that produce this output port.

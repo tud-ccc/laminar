@@ -68,7 +68,7 @@ def RFlow_InputType : RFlow_Type<"Input", []> {
               ^bb0(%in_arg: !rflow.input<i32>):
                 %v = rflow.load %in_arg : !rflow.input<i32> -> i32
             }) {function_type = (!rflow.input<i32>) -> (),
-                triggers = ["in"], observes = [], sources = [],
+                sources = ["in"], observers = [], effects = [],
                 sym_name = "handle"} : () -> ()
         }) {function_type = (!rflow.input<i32>) -> (),
             input_names = ["in"], output_names = [], sym_name = "Receiver"} : () -> ()
@@ -106,7 +106,7 @@ def RFlow_OutputType : RFlow_Type<"Output", []> {
                 %c = arith.constant 42 : i32
                 rflow.store %out_arg, %c : !rflow.output<i32>, i32
             }) {function_type = () -> (!rflow.output<i32>),
-                triggers = [], observes = [], sources = ["out"],
+                sources = [], observers = [], effects = ["out"],
                 sym_name = "send"} : () -> ()
         }) {function_type = () -> (!rflow.output<i32>),
             input_names = [], output_names = ["out"], sym_name = "Sender"} : () -> ()
@@ -118,7 +118,7 @@ def RFlow_OutputType : RFlow_Type<"Output", []> {
 // TimerType
 //
 // Represents a timer SSA value inside a reactor body. Produced by
-// `rflow.timer` and passed as a trigger argument to reactions.
+// `rflow.timer` and passed as a source argument to reactions.
 //===----------------------------------------------------------------------===//
 
 def RFlow_TimerType : RFlow_Type<"Timer", []> {
@@ -127,7 +127,7 @@ def RFlow_TimerType : RFlow_Type<"Timer", []> {
 
     let description = [{
         An opaque handle to a timer declared inside a reactor. Produced by
-        `rflow.timer` and used as a trigger argument in `rflow.reaction`.
+        `rflow.timer` and used as a source argument in `rflow.reaction`.
 
         Example:
 ```mlir
@@ -141,7 +141,7 @@ def RFlow_TimerType : RFlow_Type<"Timer", []> {
 //
 // Represents an action SSA value inside a reactor body. Produced by
 // `rflow.action.logical` or `rflow.action.physical` and can be passed
-// to `rflow.schedule` or used as a reaction trigger.
+// to `rflow.schedule` or used as a reaction source.
 //===----------------------------------------------------------------------===//
 
 def RFlow_ActionType : RFlow_Type<"Action", []> {
@@ -151,7 +151,7 @@ def RFlow_ActionType : RFlow_Type<"Action", []> {
     let description = [{
         An opaque handle to a logical or physical action declared inside
         a reactor. Produced by `rflow.action.logical` / `rflow.action.physical`
-        and consumed by `rflow.schedule` or used as a reaction trigger.
+        and consumed by `rflow.schedule` or used as a reaction source.
 
         Example:
 ```mlir
@@ -164,7 +164,7 @@ def RFlow_ActionType : RFlow_Type<"Action", []> {
 // TriggerType
 //
 // Represents a startup or shutdown trigger SSA value inside a reactor body.
-// Produced by `rflow.startup` or `rflow.shutdown` and passed as a trigger
+// Produced by `rflow.startup` or `rflow.shutdown` and passed as a source
 // argument to reactions.
 //===----------------------------------------------------------------------===//
 
@@ -174,7 +174,7 @@ def RFlow_TriggerType : RFlow_Type<"Trigger", []> {
 
     let description = [{
         An opaque handle to a startup or shutdown trigger. Produced by
-        `rflow.startup` or `rflow.shutdown` and used as a trigger argument
+        `rflow.startup` or `rflow.shutdown` and used as a source argument
         in `rflow.reaction`.
 
         Example:

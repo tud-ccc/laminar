@@ -410,7 +410,7 @@ LogicalResult InstanceOp::verify() {
 //===----------------------------------------------------------------------===//
 // ReactionOp - Verifier
 //
-// Checks trigger list is non-empty and that the reaction is inside a reactor.
+// Checks that the reaction is inside a reactor and has a valid body.
 //
 //===----------------------------------------------------------------------===//
 

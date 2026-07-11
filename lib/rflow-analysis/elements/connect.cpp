@@ -46,8 +46,8 @@ unsigned countDownstreams(mlir::Value value, ReactorOp reactor) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    if (containsName(reaction.getTriggers(), valueName) || containsName(reaction.getObserves(), valueName) ||
-        containsName(reaction.getSources(), valueName))
+    if (containsName(reaction.getSources(), valueName) || containsName(reaction.getObservers(), valueName) ||
+        containsName(reaction.getEffects(), valueName))
       count++;
   }
   return count;

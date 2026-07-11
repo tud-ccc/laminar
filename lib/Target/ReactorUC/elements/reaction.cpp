@@ -67,7 +67,7 @@ auto CodeGenReaction::generate_initialization(llvm::raw_ostream& stream) -> mlir
 }
 
 auto CodeGenReaction::generate_dependencies(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-  // sources_: what triggers this reaction — register reaction as an effect of each trigger
+  // sources_: what activates this reaction; register the reaction as an effect of each source.
   for (auto& input : sources_) {
     switch (input.type) {
     case PORT:
@@ -99,7 +99,7 @@ auto CodeGenReaction::generate_dependencies(llvm::raw_ostream& stream) -> mlir::
     }
   }
 
-  // observers_: what this reaction reads without being triggered — register as observer
+  // observers_: what this reaction reads without being activated; register as an observer.
   for (auto& observer : observers_) {
     switch (observer.type) {
     case PORT:

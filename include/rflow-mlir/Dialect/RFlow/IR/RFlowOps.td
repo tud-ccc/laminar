@@ -49,7 +49,7 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
                 %c = arith.constant 42 : i32
                 rflow.store %out_arg, %c : !rflow.output<i32>, i32
             }) {function_type = (!rflow.timer) -> (!rflow.output<i32>),
-                triggers = ["t"], observes = [], sources = ["out"],
+                sources = ["t"], observers = [], effects = ["out"],
                 sym_name = "send"} : () -> ()
         }) {function_type = () -> (!rflow.output<i32>),
             input_names = [], output_names = ["out"], sym_name = "Sender"} : () -> ()
@@ -321,7 +321,7 @@ def RFlow_StartupOp : RFlow_Op<"startup", [
 
     let description = [{
         Produces an opaque trigger value representing the startup event.
-        The result can be passed as a trigger argument to `rflow.reaction`.
+        The result can be passed as a source argument to `rflow.reaction`.
 
         Syntax:
 ```mlir
@@ -348,7 +348,7 @@ def RFlow_ShutdownOp : RFlow_Op<"shutdown", [
 
     let description = [{
         Produces an opaque trigger value representing the shutdown event.
-        The result can be passed as a trigger argument to `rflow.reaction`.
+        The result can be passed as a source argument to `rflow.reaction`.
 
         Syntax:
 ```mlir
@@ -376,7 +376,7 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
     let description = [{
         Declares a timer with an offset and a period. Both values are
         normalized to nanoseconds before entering the IR. Produces an SSA value
-        of type `!rflow.timer` that can be passed as a trigger argument to
+        of type `!rflow.timer` that can be passed as a source argument to
         `rflow.reaction`.
 
         Syntax:
@@ -400,9 +400,9 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 //===----------------------------------------------------------------------===//
 // ReactionOp
 //
-// Defines a named reaction inside a reactor. A reaction has triggers that
-// activate it, observes values it may read without being triggered by them, and
-// sources that it produces or triggers.
+// Defines a named reaction inside a reactor. A reaction has sources that
+// activate it, observers it may read without being activated by them, and
+// effects that it produces.
 //
 // The reaction body is a region that may capture block arguments of the
 // enclosing reactor (input/output ports, etc.). Results of the ReactionOp
@@ -417,10 +417,10 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
     let summary = "A reaction within a reactor";
 
     let description = [{
-        Defines a reaction with explicit trigger, observe, and source
-        name lists. Triggers activate the reaction. Observes can be read by the
-        reaction without triggering it. Sources are values produced or triggered
-        by the reaction for code generation.
+        Defines a reaction with explicit source, observer, and effect name
+        lists. Sources activate the reaction. Observers can be read by the
+        reaction without activating it. Effects are values produced by the
+        reaction for code generation.
 
         Syntax:
 ```mlir
@@ -429,9 +429,9 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
             %c = arith.constant 42 : i32
         }) {
             function_type = (!rflow.timer) -> (!rflow.output<i32>),
-            triggers = ["tick"],
-            observes = [],
-            sources = ["out"],
+            sources = ["tick"],
+            observers = [],
+            effects = ["out"],
             sym_name = "send"
         } : () -> ()
 ```
@@ -440,9 +440,9 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
     let arguments = (ins
         SymbolNameAttr:$sym_name,
         TypeAttrOf<FunctionType>:$function_type,
-        ArrayAttr:$triggers,
-        ArrayAttr:$observes,
-        ArrayAttr:$sources
+        ArrayAttr:$sources,
+        ArrayAttr:$observers,
+        ArrayAttr:$effects
     );
 
     let regions = (region AnyRegion:$body);
@@ -502,7 +502,7 @@ def RFlow_ActionOp : RFlow_Op<"action", [
     let description = [{
         Declares a logical or physical action. Produces an SSA value of type
         `!rflow.action` that can be passed to `rflow.schedule` or used as a
-        reaction trigger. An optional payload type and minimum delay can be
+        reaction source. An optional payload type and minimum delay can be
         specified.
 
         Syntax:

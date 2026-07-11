@@ -13,14 +13,14 @@ namespace mlir {
 namespace rflow {
 namespace analysis {
 
-/// @brief Count how many reactions are triggered by a given input port value.
+/// @brief Count how many reactions are activated by a given input port value.
 /// @param inputPort The SSA value representing the input port.
 /// @param reactor The enclosing reactor to search within.
-/// @return Number of reactions that have this input port as a trigger operand.
+/// @return Number of reactions that have this input port as a source.
 unsigned countInputEffects(mlir::Value inputPort, ReactorOp reactor);
 
 /// @brief Count how many reactions observe a given input port without being
-///        triggered by it (the port appears in a reaction's `observes` group).
+///        activating it (the port appears in a reaction's `observers` group).
 unsigned countInputObservers(mlir::Value inputPort, ReactorOp reactor);
 
 /// @brief Count how many connections forward this input port to a child

@@ -40,7 +40,7 @@ unsigned countInputEffects(mlir::Value inputPort, ReactorOp reactor) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    if (isa<InputType>(inputPort.getType()) && containsName(reaction.getTriggers(), inputName))
+    if (isa<InputType>(inputPort.getType()) && containsName(reaction.getSources(), inputName))
       count++;
   }
   return count;
@@ -69,7 +69,7 @@ unsigned countInputObservers(mlir::Value inputPort, ReactorOp reactor) {
     auto reaction = dyn_cast<ReactionOp>(&op);
     if (!reaction)
       continue;
-    if (isa<InputType>(inputPort.getType()) && containsName(reaction.getObserves(), inputName))
+    if (isa<InputType>(inputPort.getType()) && containsName(reaction.getObservers(), inputName))
       count++;
   }
   return count;

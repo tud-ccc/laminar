@@ -13,10 +13,10 @@ namespace mlir {
 namespace rflow {
 namespace analysis {
 
-/// @brief Count how many reactions in a reactor are triggered by a given value.
+/// @brief Count how many reactions in a reactor are activated by a given value.
 /// @param value The SSA value (port, timer, action, etc.) to check.
 /// @param reactor The enclosing reactor.
-/// @return Number of reactions triggered by this value.
+/// @return Number of reactions activated by this value.
 unsigned countDownstreams(mlir::Value value, ReactorOp reactor);
 
 /// @brief Count how many connections point to a given input port index.
