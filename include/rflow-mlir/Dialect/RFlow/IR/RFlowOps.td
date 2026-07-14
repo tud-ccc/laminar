@@ -7,6 +7,7 @@ include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.td"
 include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.td"
 
 include "mlir/IR/OpBase.td"
+include "mlir/IR/BuiltinAttributes.td"
 include "mlir/IR/OpAsmInterface.td"
 include "mlir/IR/SymbolInterfaces.td"
 include "mlir/Interfaces/SideEffectInterfaces.td"
@@ -61,6 +62,8 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
         TypeAttrOf<FunctionType>:$function_type,
         ArrayAttr:$input_names,
         ArrayAttr:$output_names,
+        TypeArrayAttr:$parametertypes,
+        ArrayAttr:$parameter_names,
         UnitAttr:$is_main,
         UnitAttr:$is_federate
     );
@@ -410,9 +413,10 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 //===----------------------------------------------------------------------===//
 
 def RFlow_ReactionOp : RFlow_Op<"reaction", [
-    Symbol,
+    //Symbol,
     HasParent<"ReactorOp">,
-    NoTerminator
+    AttrSizedOperandSegments
+    //NoTerminator
 ]> {
     let summary = "A reaction within a reactor";
 
@@ -438,17 +442,21 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
     }];
 
     let arguments = (ins
-        SymbolNameAttr:$sym_name,
-        TypeAttrOf<FunctionType>:$function_type,
+        OptionalAttr<SymbolNameAttr>:$sym_name,
+        Variadic<AnyType>:$sourcetypes,
+        Variadic<AnyType>:$observertypes,
+        Variadic<AnyType>:$effecttypes,
         ArrayAttr:$sources,
         ArrayAttr:$observers,
-        ArrayAttr:$effects
+        ArrayAttr:$effects,
+        ElementsAttr:$sourceblock
     );
 
-    let regions = (region AnyRegion:$body);
+    //let regions = (region AnyRegion:$body);
+    let assemblyFormat = "($sym_name^)? (`sources` `(`$sourcetypes^ `:` type($sourcetypes) `)`)? (`observers` `(`$observertypes^ `:` type($observertypes) `)`)? (`effects` `(`$effecttypes^ `:` type($effecttypes) `)`)?  attr-dict";
 
-    let hasCustomAssemblyFormat = 1;
-    let hasVerifier = 1;
+    //let hasCustomAssemblyFormat = 1;
+    //let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//

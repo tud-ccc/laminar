@@ -177,8 +177,8 @@ reaction = {
     ~ ("reaction" | "mutation")
     ~ identifier?
     ~ "(" ~ (trigger_ref ~ ("," ~ trigger_ref)*)? ~ ")"
-    ~ ("=>" ~ var_ref ~ ("," ~ var_ref)*)?
-    ~ ("->" ~ var_ref ~ ("," ~ var_ref)*)?
+    ~ observers?
+    ~ effects?
     ~ code?
     ~ tardy?
     ~ deadline?
@@ -186,6 +186,9 @@ reaction = {
 }
 
 trigger_ref = { builtin_trigger_ref | var_ref }
+
+observers = { "=>" ~ var_ref ~ ("," ~ var_ref)* }
+effects = { "->" ~ var_ref ~ ("," ~ var_ref)* }
 
 builtin_trigger_ref = { builtin_trigger }
 

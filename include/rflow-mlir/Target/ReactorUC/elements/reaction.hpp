@@ -120,30 +120,29 @@ public:
       : reaction_op_(reaction_op)
       , rflow_context_(rflow_context) {
     auto parent_reactor = reaction_op_.getParentOp<mlir::rflow::ReactorOp>();
-    reactor_name_ = parent_reactor.getName().str();
-    reaction_name_ = reaction_op_.getName().str();
+    reactor_name_ = parent_reactor.getSymName().str();
+    reaction_name_ = reaction_op_.getSymName().value_or("").str();
 
-    auto functionType = mlir::cast<mlir::FunctionType>(reaction_op_.getFunctionType());
-    auto inputs = functionType.getInputs();
-    auto results = functionType.getResults();
+    //auto functionType = mlir::cast<mlir::FunctionType>(reaction_op_.getFunctionType());
+    //auto inputs = functionType.getInputs();
+    //auto results = functionType.getResults();
 
     auto sources = getNameList(reaction_op_.getSources());
-    for (auto [index, source] : llvm::enumerate(sources)) {
-      auto type = index < inputs.size() ? inputs[index] : mlir::Type();
-      sources_.push_back(makeReactionInput(source, type));
+    auto sourcetypes = reaction_op_.getSourcetypes();
+    for (auto [source, type] : llvm::zip(sources, sourcetypes)) {
+      sources_.push_back(makeReactionInput(source, type.getType()));
     }
 
     auto effects = getNameList(reaction_op_.getEffects());
-    for (auto [index, effect] : llvm::enumerate(effects)) {
-      auto type = index < results.size() ? results[index] : mlir::Type();
-      effects_.push_back(makeReactionInput(effect, type));
+    auto effecttypes = reaction_op_.getEffecttypes();
+    for (auto [effect, type] : llvm::zip(effects, effecttypes)) {
+      effects_.push_back(makeReactionInput(effect, type.getType()));
     }
 
     auto observers = getNameList(reaction_op_.getObservers());
-    for (auto [index, observer] : llvm::enumerate(observers)) {
-      auto inputIndex = sources.size() + index;
-      auto type = inputIndex < inputs.size() ? inputs[inputIndex] : mlir::Type();
-      observers_.push_back(makeReactionInput(observer, type));
+    auto observertypes = reaction_op_.getObservertypes();
+    for (auto [observer, type] : llvm::zip(observers, observertypes)) {
+      observers_.push_back(makeReactionInput(observer, type.getType()));
     }
 
     effect_size_ = effects_.size();

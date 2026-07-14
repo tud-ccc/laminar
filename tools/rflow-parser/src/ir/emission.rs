@@ -1,25 +1,28 @@
-use crate::ast::{
-    Action, ActionOrigin, Assignment, Connection, Deployment, DeploymentBodyItem, Expression,
-    Identifier as AstIdent, ImportDecl, Initializer, InputPort, Instantiation, Literal, Model,
-    OutputPort, Parameter, Preamble, Reaction, Reactor, ReactorBodyItem, StateVar, TimeVal, Timer,
-    TypeRef, VarRef,
+use crate::{
+    ast::{
+        Action, ActionOrigin, Assignment, Connection, Deployment, DeploymentBodyItem, Expression,
+        Identifier as AstIdent, ImportDecl, Initializer, InputPort, Instantiation, Literal, Model,
+        OutputPort, Parameter, Preamble, Reaction, Reactor, ReactorBodyItem, StateVar, TimeVal,
+        Timer, TypeRef, VarRef,
+    },
+    ir::{customattribute::DenseResourceElementsAttribute, utility},
 };
 
 use melior::{
     dialect::{arith, llvm, DialectRegistry},
     ir::{
         attribute::{
-            ArrayAttribute, Attribute, BoolAttribute, DenseI32ArrayAttribute, DictionaryAttribute,
-            FlatSymbolRefAttribute, FloatAttribute, IntegerAttribute, StringAttribute,
-            TypeAttribute,
+            ArrayAttribute, Attribute, BoolAttribute, DenseElementsAttribute,
+            DenseI32ArrayAttribute, DictionaryAttribute, FlatSymbolRefAttribute, FloatAttribute,
+            IntegerAttribute, StringAttribute, TypeAttribute,
         },
-        operation::OperationBuilder,
-        r#type::{FunctionType, IntegerType, MemRefType},
+        operation::{OperationBuilder, OperationLike, OperationRef, OperationResult},
+        r#type::{FunctionType, IntegerType, MemRefType, RankedTensorType},
         Block, BlockLike, BlockRef, Identifier, Location, Module, Operation, Region, RegionLike,
-        Type, Value,
+        Type, Value, ValueLike,
     },
     utility::register_all_dialects,
-    Context,
+    Context, StringRef,
 };
 
 melior::dialect! {
@@ -58,7 +61,7 @@ impl<'a> EmitMLIR for Reactor<'a> {
                         )
                         .expect("valid rflow.input type syntax"),
                     );
-                    input_locs.push(Location::name(ctx, p.name.value, Location::unknown(ctx)));
+                    input_locs.push(Location::name(ctx, p.name.value, loc));
                     input_name_attrs.push(StringAttribute::new(ctx, p.name.value).into());
                 }
                 ReactorBodyItem::OutputPort(p) => {
@@ -72,7 +75,7 @@ impl<'a> EmitMLIR for Reactor<'a> {
                         )
                         .expect("valid rflow.output type syntax"),
                     );
-                    output_locs.push(Location::name(ctx, p.name.value, Location::unknown(ctx)));
+                    output_locs.push(Location::name(ctx, p.name.value, loc));
                     output_name_attrs.push(StringAttribute::new(ctx, p.name.value).into());
                 }
                 _ => {}
@@ -84,13 +87,38 @@ impl<'a> EmitMLIR for Reactor<'a> {
 
         // FunctionType::new takes inputs and results as &[Type].
         let function_type = FunctionType::new(ctx, &input_types, &output_types);
+        let mut parameter_locs: Vec<Location<'i>> = vec![];
+        let mut parameter_name_attrs: Vec<Attribute<'i>> = vec![];
+        let mut parameter_typesattr: Vec<Attribute<'i>> = vec![];
+        let mut parameter_types: Vec<Type<'i>> = vec![];
 
+        if let Some(params) = &self.params {
+            for p in &params.params {
+                if let Some(typereference) = &p.type_ref {
+                    let type_ref_mlir = Type::parse(
+                        ctx,
+                        &utility::type_ref_to_mlir(Some(&typereference)).as_str(),
+                    )
+                    .expect(&format!(
+                        "Parameter Type {} unknown for Reactor",
+                        p.name.value
+                    ));
+                    parameter_typesattr.push(TypeAttribute::new(type_ref_mlir.into()).into());
+                    parameter_types.push(type_ref_mlir);
+                    parameter_name_attrs.push(StringAttribute::new(ctx, p.name.value).into());
+                    parameter_locs.push(Location::name(ctx, p.name.value, loc));
+                } else {
+                    panic!("Parameter Type missing for Reactor!");
+                }
+            }
+        }
         // Block args = inputs concatenated with outputs, each with its own NamedLocation
         // carrying the port name, in the same order as the names below.
-        let block_arg_types: Vec<(Type<'i>, Location<'i>)> = input_types
+        let block_arg_types: Vec<(Type<'i>, Location<'i>)> = parameter_types
             .iter()
             .copied()
-            .zip(input_locs.iter().copied())
+            .zip(parameter_locs.iter().copied())
+            .chain(input_types.iter().copied().zip(input_locs.iter().copied()))
             .chain(
                 output_types
                     .iter()
@@ -103,6 +131,8 @@ impl<'a> EmitMLIR for Reactor<'a> {
         let block = Block::new(&block_arg_types);
 
         let function_type_attr: TypeAttribute = TypeAttribute::new(function_type.into()).into();
+        let parameter_name_attrs = ArrayAttribute::new(ctx, &parameter_name_attrs);
+        let parameter_typesattr = ArrayAttribute::new(ctx, &parameter_typesattr);
 
         for item in &self.body {
             match item {
@@ -118,16 +148,14 @@ impl<'a> EmitMLIR for Reactor<'a> {
                     let op = t.emit_mlir(ctx, None);
                     block.append_operation(op);
                 }
+                ReactorBodyItem::Reaction(a) => {
+                    let op = a.emit_mlir(ctx, Some(&block));
+                    block.append_operation(op);
+                }
                 _ => {}
             }
         }
 
-        /*if let Some(params) = &self.params {
-            for p in &params.params {
-                let op = emit_parameter(ctx, p);
-                block.append_operation(op);
-            }
-        }*/
         region.append_block(block);
         rflow::reactor(
             &ctx,
@@ -136,6 +164,8 @@ impl<'a> EmitMLIR for Reactor<'a> {
             function_type_attr,
             input_names_attr,
             output_names_attr,
+            parameter_typesattr,
+            parameter_name_attrs,
             loc,
         )
         .into()
@@ -144,15 +174,16 @@ impl<'a> EmitMLIR for Reactor<'a> {
 
 impl<'a> EmitMLIR for StateVar<'a> {
     fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
-        let loc = Location::unknown(ctx);
-        let i32_type = IntegerType::new(ctx, 64).into();
-        let op = llvm::poison(i32_type, loc);
+        let loc = Location::unknown(&ctx);
+        //let i32_type = IntegerType::new(ctx, 64).into();
+        //let op = llvm::poison(i32_type, loc);
         let res_type = Type::parse(
             ctx,
             crate::ir::utility::type_ref_to_mlir(self.type_ref.as_ref()).as_str(),
         )
         .expect("invalid type found for state");
         use crate::ast::{Expression::*, Literal::*};
+        let block = block.expect("statevar : block required to be passed for emit_mlir");
 
         match &self.initializer {
             Some(s) => {
@@ -185,15 +216,19 @@ impl<'a> EmitMLIR for StateVar<'a> {
                             ),
                         };
                         block
-                            .expect("statevar : block required to be passed for emit_mlir")
                             .append_operation(literal_value)
                             .result(0)
                             .unwrap()
                             .into()
                     }
-                    Time(_) => panic!("Time is Unhandled for State Variables"),
-                    Code(_) => panic!("Code is Unhandled for State Variables"),
-                    ParamRef(_) => panic!("References are unhandled for State Variables"),
+                    ParamRef(p) => {
+                        let referenced_operation = search_value_in_block(p.name.value, block);
+                        match referenced_operation {
+                            Some(op) => op,
+                            None => panic!("Reference not found for {}", p.name.value),
+                        }
+                    }
+                    _ => panic!("Time and Code are currently Unhandled for State Variables"),
                 };
                 rflow::state(
                     &ctx,
@@ -209,12 +244,7 @@ impl<'a> EmitMLIR for StateVar<'a> {
             }
             None => {
                 let op = llvm::poison(res_type, loc);
-                let inserted_op = block
-                    .expect("statevar : block required to be passed for emit_mlir")
-                    .append_operation(op)
-                    .result(0)
-                    .unwrap()
-                    .into();
+                let inserted_op = block.append_operation(op).result(0).unwrap().into();
                 rflow::state(
                     &ctx,
                     Type::parse(
@@ -276,7 +306,6 @@ impl EmitMLIR for Timer<'_> {
         let loc = Location::name(ctx, self.name.value, Location::unknown(ctx));
         let timer_type = Type::parse(ctx, "!rflow.timer").expect("valid !rflow.timer type");
         let i64_type = IntegerType::new(ctx, 64).into();
-        let i32_type = IntegerType::new(ctx, 32).into();
 
         let (offset_val, offset_unit) = crate::ir::utility::expr_to_time(self.offset.as_ref());
         let (period_val, period_unit) = crate::ir::utility::expr_to_time(self.period.as_ref());
@@ -287,8 +316,6 @@ impl EmitMLIR for Timer<'_> {
             StringAttribute::new(ctx, self.name.value),
             IntegerAttribute::new(i64_type, offset_val),
             IntegerAttribute::new(i64_type, period_val),
-            IntegerAttribute::new(i32_type, offset_unit).into(),
-            IntegerAttribute::new(i32_type, period_unit).into(),
             loc,
         )
         .into()
@@ -358,4 +385,251 @@ impl EmitMLIR for Deployment<'_> {
         region.append_block(block);
         rflow::deployment(&ctx, region, StringAttribute::new(ctx, &name), loc).into()
     }
+}
+
+impl<'a> EmitMLIR for Reaction<'a> {
+    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
+        let loc = Location::unknown(&ctx);
+        let block = block.expect("reaction : block required to be passed for emit_mlir");
+
+        let mut observertypes: Vec<Value<'i, '_>> = vec![];
+        let mut observers: Vec<Attribute<'i>> = vec![];
+        let mut sourcetypes: Vec<Value<'i, '_>> = vec![];
+        let mut sources: Vec<Attribute<'i>> = vec![];
+        let mut effecttypes: Vec<Value<'i, '_>> = vec![];
+        let mut effects: Vec<Attribute<'i>> = vec![];
+        for source in &self.sources {
+            match source {
+                crate::ast::TriggerRef::Builtin(blt) => {
+                    let builtin_op = match blt.trigger.span.as_str() {
+                        "startup" => {
+                            let op = rflow::startup(
+                                &ctx,
+                                Type::parse(ctx, "!rflow.trigger")
+                                    .expect("valid rflow.input type syntax"),
+                                Location::name(
+                                    &ctx,
+                                    blt.trigger.span.as_str(),
+                                    Location::unknown(&ctx),
+                                ),
+                            );
+
+                            block.append_operation(op.into()).result(0).unwrap().into()
+                        }
+                        "shutdown" => {
+                            let op = rflow::shutdown(
+                                &ctx,
+                                Type::parse(ctx, "!rflow.trigger")
+                                    .expect("valid rflow.input type syntax"),
+                                Location::name(
+                                    &ctx,
+                                    blt.trigger.span.as_str(),
+                                    Location::unknown(&ctx),
+                                ),
+                            );
+
+                            block.append_operation(op.into()).result(0).unwrap().into()
+                        }
+                        _ => panic!("Unhandled Builtin Type found!"),
+                    };
+                    sources.push(StringAttribute::new(ctx, blt.trigger.span.as_str()).into());
+                    sourcetypes.push(builtin_op);
+                }
+                crate::ast::TriggerRef::Var(varref) => {
+                    let value = match varref {
+                        VarRef::Interleaved(ilv) => {
+                            todo!("Varref interleaved is not yet implemented!")
+                        }
+                        VarRef::Dotted(dt) => todo!("VarRef Dotted is not yet implemented!"),
+                        VarRef::Simple(s) => {
+                            if s.alias.is_some() {
+                                todo!("VarRef SimpleType aliases are not yet handled");
+                            }
+
+                            sources.push(StringAttribute::new(ctx, s.name.value).into());
+                            let referenced_operation = search_value_in_block(s.name.value, block);
+                            match referenced_operation {
+                                Some(op) => op,
+                                None => panic!("Reference not found for {}", s.name.value),
+                            }
+                        }
+                    };
+                    sourcetypes.push(value);
+                }
+            }
+        }
+
+        {
+            let add_referenced_operations =
+                |object: &mut Vec<Attribute<'i>>,
+                 objecttype: &mut Vec<Value<'i, '_>>,
+                 varrefs: &Vec<VarRef<'a>>,
+                 blocki: &Block<'i>| {
+                    for varref in varrefs {
+                        match varref {
+                            VarRef::Interleaved(_) => {
+                                todo!("Varref interleaved is not yet implemented!")
+                            }
+                            VarRef::Dotted(_) => todo!("VarRef Dotted is not yet implemented!"),
+                            VarRef::Simple(s) => {
+                                if s.alias.is_some() {
+                                    todo!("VarRef SimpleType aliases are not yet handled");
+                                }
+
+                                object.push(StringAttribute::new(ctx, s.name.value).into());
+                                let referenced_value = search_value_in_block(s.name.value, blocki);
+                                match referenced_value {
+                                    Some(op) => unsafe {
+                                        objecttype.push(Value::from_raw(op.to_raw()));
+                                    },
+                                    None => panic!("Reference not found for {}", s.name.value),
+                                }
+                            }
+                        }
+                    }
+                };
+
+            if let Some(obs) = self.observers.as_ref() {
+                add_referenced_operations(&mut observers, &mut observertypes, &obs.value, &block);
+            }
+            if let Some(eff) = self.effects.as_ref() {
+                add_referenced_operations(&mut effects, &mut effecttypes, &eff.value, &block);
+            }
+        }
+        let location_r: Location<'_> = if let Some(name) = &self.name {
+            Location::name(&ctx, name.value, loc)
+        } else {
+            loc
+        };
+        let sources = ArrayAttribute::new(ctx, &sources);
+        let observers = ArrayAttribute::new(ctx, &observers);
+        let effects = ArrayAttribute::new(ctx, &effects);
+        let codeblock = if let Some(code) = &self.body {
+            code.body.as_str()
+        } else {
+            ""
+        };
+        let u8_type = IntegerType::unsigned(ctx, 8);
+        /*let codeblock = DenseElementsAttribute::new(
+            RankedTensorType::new(&[codeblock.len() as u64], u8_type.into(), None).into(),
+            &codeblock
+                .as_bytes()
+                .iter()
+                .map(|value| IntegerAttribute::new(u8_type.into(), *value as i64).into())
+                .collect::<Vec<_>>(),
+        )
+        .unwrap();*/
+        let denseresourcename = format!("sourceelement_{}", codeblock.len()); //TODO: Check if a dynamic uniquename be
+        let denseresourcename = if let Some(nm) = &self.name {
+            nm.value
+        } else {
+            denseresourcename.as_str()
+        };
+        let codeblock = DenseResourceElementsAttribute::new(
+            RankedTensorType::new(&[codeblock.len() as u64], u8_type.into(), None).into(),
+            denseresourcename,
+            &codeblock.as_bytes(),
+        );
+
+        reaction_custom_builder(
+            ctx,
+            &sourcetypes,
+            &observertypes,
+            &effecttypes,
+            sources,
+            observers,
+            effects,
+            codeblock,
+            location_r,
+        )
+    }
+}
+
+fn search_value_in_block<'a, 'b>(name: &str, block: &'b Block<'a>) -> Option<Value<'a, 'b>> {
+    let mut referenced_value: Option<Value<'a, '_>> = None;
+    for n in 0..block.argument_count() {
+        let arg: Value<'a, '_> = block.argument(n).unwrap().into();
+        let location_arg = arg.location();
+        if location_arg.is_name()
+            && location_arg.name_value().as_string_ref().as_str().unwrap() == name
+        {
+            referenced_value = Some(arg);
+        }
+    }
+    if referenced_value.is_none() {
+        if let Some(op) = search_op_in_block(name, block) {
+            referenced_value = Some(op.result(0).unwrap().into());
+        }
+    }
+    referenced_value
+}
+fn search_op_in_block<'a, 'b>(name: &str, block: &'b Block<'a>) -> Option<OperationRef<'a, 'b>> {
+    let mut op = block
+        .first_operation()
+        .expect("Unexpected error: reference operation not found in block");
+    let mut referenced_operation: Option<OperationRef> = None;
+    loop {
+        let location_op = op.location();
+        if location_op.is_name()
+            && location_op.name_value().as_string_ref().as_str().unwrap() == name
+        {
+            referenced_operation = Some(op);
+        }
+        match op.next_in_block() {
+            Some(a) => op = a,
+            None => break,
+        }
+    }
+    referenced_operation
+}
+
+fn reaction_custom_builder<'c>(
+    ctx: &'c Context,
+    sourcetypes: &[::melior::ir::Value<'c, '_>],
+    observertypes: &[::melior::ir::Value<'c, '_>],
+    effecttypes: &[::melior::ir::Value<'c, '_>],
+    sources: ::melior::ir::attribute::ArrayAttribute<'c>,
+    observers: ::melior::ir::attribute::ArrayAttribute<'c>,
+    effects: ::melior::ir::attribute::ArrayAttribute<'c>,
+    sourceblock: DenseResourceElementsAttribute<'c>,
+    location: ::melior::ir::Location<'c>,
+) -> Operation<'c> {
+    let mut builder = OperationBuilder::new("rflow.reaction", location);
+
+    builder = builder.add_attributes(&[
+        (
+            Identifier::new(ctx, "operand_segment_sizes"),
+            DenseI32ArrayAttribute::new(
+                ctx,
+                &[
+                    sourcetypes.len() as i32,
+                    observertypes.len() as i32,
+                    effecttypes.len() as i32,
+                ],
+            )
+            .into(),
+        ),
+        (
+            ::melior::ir::Identifier::new(ctx, "sources"),
+            sources.into(),
+        ),
+        (
+            ::melior::ir::Identifier::new(ctx, "observers"),
+            observers.into(),
+        ),
+        (
+            ::melior::ir::Identifier::new(ctx, "effects"),
+            effects.into(),
+        ),
+        (
+            ::melior::ir::Identifier::new(ctx, "sourceblock"),
+            sourceblock.into(),
+        ),
+    ]);
+    builder = builder
+        .add_operands(sourcetypes)
+        .add_operands(observertypes)
+        .add_operands(effecttypes);
+
+    builder.build().expect("valid operation")
 }

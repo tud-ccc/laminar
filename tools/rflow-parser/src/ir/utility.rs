@@ -5,7 +5,7 @@ use melior::ir::Type;
 use melior::Context;
 
 /// Maps a LF time-unit string to its `RFlow_TimeUnitAttr` I32EnumAttr ordinal.
-pub(crate) fn time_unit_to_i32(unit: &str) -> i64 {
+pub(super) fn time_unit_to_i32(unit: &str) -> i64 {
     match unit {
         "nsec" | "ns" => 0,
         "usec" | "us" => 1,
@@ -21,7 +21,7 @@ pub(crate) fn time_unit_to_i32(unit: &str) -> i64 {
 
 /// Converts an optional timer/period expression to `(value, unit_enum)`.
 /// Returns `(0, 0)` (zero nanoseconds) when the expression is absent.
-pub(crate) fn expr_to_time(expr: Option<&Expression<'_>>) -> (i64, i64) {
+pub(super) fn expr_to_time(expr: Option<&Expression<'_>>) -> (i64, i64) {
     use crate::ast::{Expression::*, TimeVal::*};
     match expr {
         None => (0, 0),
@@ -43,7 +43,7 @@ pub(crate) fn expr_to_time(expr: Option<&Expression<'_>>) -> (i64, i64) {
 }
 
 /// Converts a time expression to a raw nanosecond value (for `min_delay` / `min_spacing`).
-pub(crate) fn expr_to_ns(expr: &Expression<'_>) -> i64 {
+pub(super) fn expr_to_ns(expr: &Expression<'_>) -> i64 {
     use crate::ast::{Expression::*, Literal::*, TimeVal::*};
     match expr {
         Time(Duration(d)) => {
@@ -70,7 +70,7 @@ pub(crate) fn expr_to_ns(expr: &Expression<'_>) -> i64 {
     }
 }
 
-pub(crate) fn type_ref_to_mlir(ty: Option<&TypeRef<'_>>) -> String {
+pub(super) fn type_ref_to_mlir(ty: Option<&TypeRef<'_>>) -> String {
     match ty {
         None => "i32".to_string(),
         Some(TypeRef::Time(_)) => "i64".to_string(),
@@ -96,7 +96,7 @@ pub(crate) fn type_ref_to_mlir(ty: Option<&TypeRef<'_>>) -> String {
     }
 }
 
-fn lf_primitive_to_mlir_type(name: &str) -> String {
+pub(super) fn lf_primitive_to_mlir_type(name: &str) -> String {
     match name {
         "int" | "int32_t" | "i32" => "i32",
         "uint32_t" | "u32" => "i32",
@@ -128,7 +128,7 @@ fn expression_to_str(expr: &Expression<'_>) -> String {
     }
 }
 
-pub(crate) fn time_val_to_str(tv: &TimeVal<'_>) -> String {
+pub(super) fn time_val_to_str(tv: &TimeVal<'_>) -> String {
     use crate::ast::TimeVal::*;
     match tv {
         Forever(f) => f.value.to_string(),
@@ -197,7 +197,7 @@ fn attr_parm_val_to_str(val: &crate::ast::AttrParmValue<'_>) -> String {
     }
 }
 
-pub(crate) fn instantiation_expr_to_attribute<'i>(
+pub(super) fn instantiation_expr_to_attribute<'i>(
     ctx: &'i Context,
     expr: &crate::ast::Expression<'_>,
 ) -> melior::ir::Attribute<'i> {

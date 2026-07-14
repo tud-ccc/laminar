@@ -19,7 +19,7 @@ namespace rflow {
 /// @param output   The output stream to write to.
 static void printReaction(ReactionOp reaction, llvm::raw_ostream& output) {
   output << "  Reaction: @" << reaction.getSymName() << "\n";
-
+#if 0
   auto& entryBlock = reaction.getBody().front();
   if (entryBlock.getNumArguments() > 0) {
     output << "    args: [";
@@ -30,6 +30,7 @@ static void printReaction(ReactionOp reaction, llvm::raw_ostream& output) {
     }
     output << "]\n";
   }
+#endif
 }
 
 /// @brief Prints human-readable information about a reactor and its contents.

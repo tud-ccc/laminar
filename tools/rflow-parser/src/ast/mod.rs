@@ -287,20 +287,32 @@ pub struct ActionOrigin<'i> {
 
 /// reaction = { annotation* ~ ("reaction" | "mutation") ~ identifier?
 ///            ~ "(" ~ (trigger_ref ~ ("," ~ trigger_ref)*)? ~ ")"
-///            ~ ("=>" ~ var_ref ~ ("," ~ var_ref)*)?
-///            ~ ("->" ~ var_ref_or_mode_transition ~ ("," ~ var_ref_or_mode_transition)*)?
+///            ~ observers?
+///            ~ effects?
 ///            ~ code? ~ tardy? ~ deadline? ~ ";"? }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::reaction))]
 pub struct Reaction<'i> {
     pub annotations: Vec<Annotation<'i>>,
     pub name: Option<Identifier<'i>>,
-    pub triggers: Vec<TriggerRef<'i>>,
-    pub sources: Vec<VarRef<'i>>, // after "=>"
-    pub effects: Vec<VarRef<'i>>, // after "->"
+    pub sources: Vec<TriggerRef<'i>>,
+    pub observers: Option<ReactionObserver<'i>>, // after "=>"
+    pub effects: Option<ReactionEffects<'i>>,    // after "->"
     pub body: Option<Code<'i>>,
     pub tardy: Option<Tardy<'i>>,
     pub deadline: Option<Deadline<'i>>,
+}
+
+#[derive(Debug, FromPest)]
+#[pest_ast(rule(Rule::observers))]
+pub struct ReactionObserver<'i> {
+    pub value: Vec<VarRef<'i>>,
+}
+
+#[derive(Debug, FromPest)]
+#[pest_ast(rule(Rule::effects))]
+pub struct ReactionEffects<'i> {
+    pub value: Vec<VarRef<'i>>,
 }
 
 /// trigger_ref = { builtin_trigger_ref | var_ref }
@@ -364,9 +376,9 @@ pub struct Tardy<'i> {
 pub struct Instantiation<'i> {
     pub annotations: Vec<Annotation<'i>>,
     pub width: Option<WidthSpec<'i>>,
-    pub instance: Identifier<'i>,     // LHS name
-    pub reactor: Identifier<'i>,      // type name after ':'
-    pub constructor: Identifier<'i>,  // constructor name after '='
+    pub instance: Identifier<'i>,    // LHS name
+    pub reactor: Identifier<'i>,     // type name after ':'
+    pub constructor: Identifier<'i>, // constructor name after '='
     pub type_args: Vec<TypeRef<'i>>,
     pub assignments: Vec<Assignment<'i>>,
 }

@@ -716,6 +716,7 @@ dependencies = [
  "melior",
  "melior-macro",
  "miette",
+ "mlir-sys",
  "pest",
  "pest-ast",
  "pest_derive",

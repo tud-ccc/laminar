@@ -406,7 +406,7 @@ LogicalResult InstanceOp::verify() {
 
   return success();
 }
-
+#if 0
 //===----------------------------------------------------------------------===//
 // ReactionOp - Verifier
 //
@@ -429,7 +429,7 @@ LogicalResult ReactionOp::verify() {
 
   return success();
 }
-
+#endif
 //===----------------------------------------------------------------------===//
 // ReactorOp - Block Argument Names
 //
@@ -894,7 +894,7 @@ void ReactorOp::print(OpAsmPrinter& p) {
   p << " ";
   p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
 }
-
+#if 0
 //===----------------------------------------------------------------------===//
 // ReactionOp - Custom Parser/Printer
 //
@@ -938,7 +938,7 @@ void ReactionOp::print(OpAsmPrinter& p) {
   SmallVector<StringRef> elidedAttrs = {"sym_name"};
   p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
 }
-
+#endif
 //===----------------------------------------------------------------------===//
 // TimerOp - Time Parsing Helpers
 //

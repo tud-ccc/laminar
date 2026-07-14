@@ -61,7 +61,7 @@ pub trait Visitor<'i> {
 
     // ---- reaction ----------------------------------------------------------
     fn visit_reaction(&mut self, node: &Reaction<'i>);
-    fn visit_trigger_ref(&mut self, node: &TriggerRef<'i>);
+    fn visit_source_ref(&mut self, node: &TriggerRef<'i>);
     fn visit_deadline(&mut self, node: &Deadline<'i>);
     fn visit_tardy(&mut self, node: &Tardy<'i>);
 
@@ -232,8 +232,8 @@ impl<'i> AstValidator {
         for attr in &node.annotations {
             self.visit_annotation(attr);
         }
-        for t in &node.triggers {
-            self.visit_trigger_ref(t);
+        for t in &node.sources {
+            self.visit_source_ref(t);
         }
         if let Some(t) = &node.tardy {
             self.visit_tardy(t);
@@ -390,7 +390,7 @@ impl<'i> Visitor<'i> for AstValidator {
         self.walk_reaction(node);
     }
 
-    fn visit_trigger_ref(&mut self, node: &TriggerRef<'i>) {}
+    fn visit_source_ref(&mut self, node: &TriggerRef<'i>) {}
 
     fn visit_deadline(&mut self, node: &Deadline<'i>) {
         self.visit_expression(&node.delay);
