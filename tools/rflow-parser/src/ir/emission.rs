@@ -1,11 +1,9 @@
-use crate::{
-    ast::{
-        Action, ActionOrigin, Assignment, Connection, Deployment, DeploymentBodyItem, Expression,
-        Identifier as AstIdent, ImportDecl, Initializer, InputPort, Instantiation, Literal, Model,
-        OutputPort, Parameter, Preamble, Reaction, Reactor, ReactorBodyItem, StateVar, TimeVal,
-        Timer, TypeRef, VarRef,
-    },
-    ir::{customattribute::DenseResourceElementsAttribute, utility},
+
+use crate::ast::{
+    Action, ActionOrigin, Assignment, Connection, Deployment, DeploymentBodyItem, Expression,
+    Identifier as AstIdent, ImportDecl, Initializer, InputPort, Instantiation, Literal, Model,
+    OutputPort, Parameter, Preamble, Reaction, Reactor, ReactorBodyItem, StateVar, TimeVal, Timer,
+    TypeRef, VarRef,
 };
 
 use melior::{
@@ -307,8 +305,8 @@ impl EmitMLIR for Timer<'_> {
         let timer_type = Type::parse(ctx, "!rflow.timer").expect("valid !rflow.timer type");
         let i64_type = IntegerType::new(ctx, 64).into();
 
-        let (offset_val, offset_unit) = crate::ir::utility::expr_to_time(self.offset.as_ref());
-        let (period_val, period_unit) = crate::ir::utility::expr_to_time(self.period.as_ref());
+        let (offset_val, _offset_unit) = crate::ir::utility::expr_to_time(self.offset.as_ref());
+        let (period_val, _period_unit) = crate::ir::utility::expr_to_time(self.period.as_ref());
 
         rflow::timer(
             ctx,

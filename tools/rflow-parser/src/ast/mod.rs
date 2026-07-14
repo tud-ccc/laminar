@@ -10,11 +10,12 @@ fn span_into_str(span: Span) -> &str {
 // Top-level model
 // ============================================================================
 
-/// model = { SOI ~ import_decl* ~ preamble* ~ reactor+ ~ deployment? ~ EOI }
+/// model = { SOI ~ module_decl* ~ use_decl* ~ preamble* ~ reactor+ ~ deployment? ~ EOI }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::model))]
 pub struct Model<'i> {
-    pub imports: Vec<ImportDecl<'i>>,
+    pub modules: Vec<ModuleDecl<'i>>,
+    pub use_decls: Vec<UseDecl<'i>>,
     pub preambles: Vec<Preamble<'i>>,
     pub reactors: Vec<Reactor<'i>>,
     pub deployment: Option<Deployment<'i>>,
@@ -26,48 +27,40 @@ pub struct Model<'i> {
 struct Eoi;
 
 // ============================================================================
+// Module declarations
+// ============================================================================
+
+/// module_decl = { "mod" ~ identifier ~ ";"? }
+#[derive(Debug, FromPest)]
+#[pest_ast(rule(Rule::module_decl))]
+pub struct ModuleDecl<'i> {
+    pub name: Identifier<'i>,
+}
+
+// ============================================================================
 // Import declarations
 // ============================================================================
 
-/// import_decl = { "import" ~ imported_reactor ~ ("," ~ imported_reactor)* ~ "from" ~ … ~ ";"? }
+/// use_decl = { "use" ~ module_path ~ "::" ~ imported_modules ~ ";"? }
 #[derive(Debug, FromPest)]
-#[pest_ast(rule(Rule::import_decl))]
-pub struct ImportDecl<'i> {
-    pub reactors: Vec<ImportedReactor<'i>>,
-    pub path: ImportPath<'i>,
+#[pest_ast(rule(Rule::use_decl))]
+pub struct UseDecl<'i> {
+    pub path: ModulePath<'i>,
+    pub modules: Vec<ImportedModule<'i>>,
 }
 
-/// imported_reactor = { identifier ~ ("as" ~ identifier)? }
+/// module_path = { identifier ~ ("::" ~ identifier)* }
 #[derive(Debug, FromPest)]
-#[pest_ast(rule(Rule::imported_reactor))]
-pub struct ImportedReactor<'i> {
+#[pest_ast(rule(Rule::module_path))]
+pub struct ModulePath<'i> {
+    pub parts: Vec<Identifier<'i>>,
+}
+
+/// imported_module = { identifier }
+#[derive(Debug, FromPest)]
+#[pest_ast(rule(Rule::imported_module))]
+pub struct ImportedModule<'i> {
     pub name: Identifier<'i>,
-    pub alias: Option<Identifier<'i>>,
-}
-
-/// The path in an import can be a string literal or <angle-bracket path>.
-/// Both alternatives share the same rule slot; we keep the raw span.
-#[derive(Debug, FromPest)]
-#[pest_ast(rule(Rule::string_lit))]
-pub struct StringLit<'i> {
-    #[pest_ast(outer())]
-    pub span: Span<'i>,
-}
-
-#[derive(Debug, FromPest)]
-#[pest_ast(rule(Rule::path))]
-pub struct Path<'i> {
-    #[pest_ast(outer())]
-    pub span: Span<'i>,
-}
-
-/// Either a string literal or an angle-bracketed path.
-/// imported_decl_path = { (string_lit | "<" ~ path ~ ">") }
-#[derive(Debug, FromPest)]
-#[pest_ast(rule(Rule::import_decl_path))]
-pub enum ImportPath<'i> {
-    StrPath(StringLit<'i>),
-    Path(Path<'i>),
 }
 
 // ============================================================================
@@ -131,13 +124,13 @@ pub struct ReactorParams<'i> {
 // Reactor body items  (the discriminated union)
 // ============================================================================
 
-/// reactor_body_item = { preamble | state_var | method | input_port | output_port
-///                     | timer | action | instantiation | connection
-///                     | reaction | mode }
+/// reactor_body_item = { preamble | init | reaction | state_var | method | input_port
+///                     | output_port | timer | action | connection | instantiation }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::reactor_body_item))]
 pub enum ReactorBodyItem<'i> {
     Preamble(Preamble<'i>),
+    Init(Init<'i>),
     StateVar(StateVar<'i>),
     Method(Method<'i>),
     InputPort(InputPort<'i>),
@@ -164,10 +157,12 @@ pub struct StateVar<'i> {
     pub initializer: Option<Initializer<'i>>,
 }
 
+/// state_var_reset = { "reset" }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::state_var_reset))]
 pub struct Reset<'i> {
-    pub value: Identifier<'i>,
+    #[pest_ast(outer(with(span_into_str)))]
+    pub value: &'i str,
 }
 
 // ============================================================================
@@ -185,22 +180,24 @@ pub struct Initializer<'i> {
 // Method
 // ============================================================================
 
-/// method = { "const"? ~ "method" ~ identifier ~ "(" ~ (method_argument ~ ("," ~ method_argument)*)? ~ ")"
+/// method = { method_const? ~ "method" ~ identifier? ~ "(" ~ (method_argument ~ ("," ~ method_argument)*)? ~ ")"
 ///           ~ (":" ~ type_ref)? ~ code ~ ";"? }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::method))]
 pub struct Method<'i> {
-    pub is_const: MethodConst<'i>,
-    pub name: Identifier<'i>,
+    pub is_const: Option<MethodConst<'i>>,
+    pub name: Option<Identifier<'i>>,
     pub arguments: Vec<MethodArgument<'i>>,
     pub return_type: Option<TypeRef<'i>>,
     pub body: Code<'i>,
 }
 
+/// method_const = { "const" }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::method_const))]
 pub struct MethodConst<'i> {
-    pub value: Option<Identifier<'i>>,
+    #[pest_ast(outer(with(span_into_str)))]
+    pub value: &'i str,
 }
 /// method_argument = { identifier ~ (":" ~ type_ref)? }
 #[derive(Debug, FromPest)]
@@ -208,6 +205,18 @@ pub struct MethodConst<'i> {
 pub struct MethodArgument<'i> {
     pub name: Identifier<'i>,
     pub type_ref: Option<TypeRef<'i>>,
+}
+
+// ============================================================================
+// Init constructor
+// ============================================================================
+
+/// init = { "init" ~ "(" ~ (method_argument ~ ("," ~ method_argument)*)? ~ ")" ~ code ~ ";"? }
+#[derive(Debug, FromPest)]
+#[pest_ast(rule(Rule::init))]
+pub struct Init<'i> {
+    pub arguments: Vec<MethodArgument<'i>>,
+    pub body: Code<'i>,
 }
 
 // ============================================================================
@@ -225,10 +234,12 @@ pub struct InputPort<'i> {
     pub type_ref: Option<TypeRef<'i>>,
 }
 
+/// input_port_mutable = { "mutable" }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::input_port_mutable))]
 pub struct InputPortMutable<'i> {
-    pub value: Identifier<'i>,
+    #[pest_ast(outer(with(span_into_str)))]
+    pub value: &'i str,
 }
 /// output_port = { annotation* ~ "output" ~ width_spec? ~ identifier ~ (":" ~ type_ref)? ~ ";"? }
 #[derive(Debug, FromPest)]
@@ -407,16 +418,20 @@ pub struct ConnectionLhs<'i> {
     pub iterated: Option<ConnectionLhsIterated<'i>>, // true when written with surrounding "(" ")" and trailing "+"
 }
 
+/// physical_port = { "~>" }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::physical_port))]
 pub struct PhysicalPort<'i> {
-    pub name: Identifier<'i>,
+    #[pest_ast(outer(with(span_into_str)))]
+    pub op: &'i str,
 }
 
+/// connection_lhs_plus = { "+" }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::connection_lhs_plus))]
 pub struct ConnectionLhsIterated<'i> {
-    pub name: Identifier<'i>,
+    #[pest_ast(outer(with(span_into_str)))]
+    pub value: &'i str,
 }
 
 // ============================================================================
@@ -660,6 +675,14 @@ pub enum Literal<'i> {
     Float(SignedFloat),
     Int(SignedInt),
     Bool(Boolean),
+}
+
+/// string_lit = @{ ... }
+#[derive(Debug, FromPest)]
+#[pest_ast(rule(Rule::string_lit))]
+pub struct StringLit<'i> {
+    #[pest_ast(outer())]
+    pub span: Span<'i>,
 }
 
 #[derive(Debug, FromPest)]

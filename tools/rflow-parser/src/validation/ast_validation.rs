@@ -25,10 +25,11 @@ pub trait Visitor<'i> {
     // ---- top-level ---------------------------------------------------------
     fn visit_model(&mut self, node: &Model<'i>);
 
-    // ---- imports -----------------------------------------------------------
-    fn visit_import_decl(&mut self, node: &ImportDecl<'i>);
-    fn visit_imported_reactor(&mut self, node: &ImportedReactor<'i>);
-    fn visit_import_path(&mut self, node: &ImportPath<'i>);
+    // ---- use declarations --------------------------------------------------
+    fn visit_use_decl(&mut self, node: &UseDecl<'i>);
+    fn visit_imported_module(&mut self, node: &ImportedModule<'i>);
+    fn visit_module_path(&mut self, node: &ModulePath<'i>);
+    fn visit_module_decl(&mut self, node: &ModuleDecl<'i>);
 
     // ---- preamble ----------------------------------------------------------
     fn visit_preamble(&mut self, node: &Preamble<'i>);
@@ -48,6 +49,9 @@ pub trait Visitor<'i> {
     // ---- method ------------------------------------------------------------
     fn visit_method(&mut self, node: &Method<'i>);
     fn visit_method_argument(&mut self, node: &MethodArgument<'i>);
+
+    // ---- init --------------------------------------------------------------
+    fn visit_init(&mut self, node: &Init<'i>);
 
     // ---- ports -------------------------------------------------------------
     fn visit_input_port(&mut self, node: &InputPort<'i>);
@@ -125,8 +129,11 @@ impl AstValidator {
 
 impl<'i> AstValidator {
     fn walk_model(&mut self, node: &Model<'i>) {
-        for imp in &node.imports {
-            self.visit_import_decl(imp);
+        for m in &node.modules {
+            self.visit_module_decl(m);
+        }
+        for use_decl in &node.use_decls {
+            self.visit_use_decl(use_decl);
         }
         for pre in &node.preambles {
             self.visit_preamble(pre);
@@ -136,11 +143,11 @@ impl<'i> AstValidator {
         }
     }
 
-    fn walk_import_decl(&mut self, node: &ImportDecl<'i>) {
-        for r in &node.reactors {
-            self.visit_imported_reactor(r);
+    fn walk_use_decl(&mut self, node: &UseDecl<'i>) {
+        self.visit_module_path(&node.path);
+        for m in &node.modules {
+            self.visit_imported_module(m);
         }
-        self.visit_import_path(&node.path);
     }
 
     fn walk_reactor(&mut self, node: &Reactor<'i>) {
@@ -161,6 +168,7 @@ impl<'i> AstValidator {
     fn walk_reactor_body_item(&mut self, node: &ReactorBodyItem<'i>) {
         match node {
             ReactorBodyItem::Preamble(n) => self.visit_preamble(n),
+            ReactorBodyItem::Init(n) => self.visit_init(n),
             ReactorBodyItem::StateVar(n) => self.visit_state_var(n),
             ReactorBodyItem::Method(n) => self.visit_method(n),
             ReactorBodyItem::InputPort(n) => self.visit_input_port(n),
@@ -187,6 +195,12 @@ impl<'i> AstValidator {
     }
 
     fn walk_method(&mut self, node: &Method<'i>) {
+        for arg in &node.arguments {
+            self.visit_method_argument(arg);
+        }
+    }
+
+    fn walk_init(&mut self, node: &Init<'i>) {
         for arg in &node.arguments {
             self.visit_method_argument(arg);
         }
@@ -311,13 +325,15 @@ impl<'i> Visitor<'i> for AstValidator {
         self.walk_model(node);
     }
 
-    fn visit_import_decl(&mut self, node: &ImportDecl<'i>) {
-        self.walk_import_decl(node);
+    fn visit_use_decl(&mut self, node: &UseDecl<'i>) {
+        self.walk_use_decl(node);
     }
 
-    fn visit_imported_reactor(&mut self, node: &ImportedReactor<'i>) {}
+    fn visit_imported_module(&mut self, node: &ImportedModule<'i>) {}
 
-    fn visit_import_path(&mut self, _node: &ImportPath<'i>) {}
+    fn visit_module_path(&mut self, _node: &ModulePath<'i>) {}
+
+    fn visit_module_decl(&mut self, node: &ModuleDecl<'i>) {}
 
     fn visit_preamble(&mut self, node: &Preamble<'i>) {}
 
@@ -367,6 +383,10 @@ impl<'i> Visitor<'i> for AstValidator {
     }
 
     fn visit_method_argument(&mut self, node: &MethodArgument<'i>) {}
+
+    fn visit_init(&mut self, node: &Init<'i>) {
+        self.walk_init(node);
+    }
 
     fn visit_input_port(&mut self, node: &InputPort<'i>) {
         self.walk_input_port(node);

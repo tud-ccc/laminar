@@ -16,7 +16,8 @@
  */
 model = {
     SOI
-    ~ import_decl*
+    ~ module_decl*
+    ~ use_decl*
     ~ preamble*
     ~ reactor+
     ~ deployment?
@@ -26,18 +27,45 @@ model = {
 /////////// Top level elements
 
 /**
- * Import declaration.
+ * Module declaration (Rust-inspired).
+ * e.g. mod my_module;
  */
-import_decl = {
-    "import"
-    ~ imported_reactor ~ ("," ~ imported_reactor)*
-    ~ "from"
-    ~ import_decl_path
+module_decl = {
+    "mod"
+    ~ identifier
     ~ ";"?
 }
 
-import_decl_path = { (string_lit | "<" ~ path ~ ">") }
-imported_reactor = { identifier ~ ("as" ~ identifier)? }
+/**
+ * Use declaration (Rust-inspired module import).
+ * e.g. use my_mod::test::{a, b};
+ *      use my_mod::test::a;
+ */
+use_decl = {
+    "use"
+    ~ module_path
+    ~ "::"
+    ~ imported_modules
+    ~ ";"?
+}
+
+/**
+ * Dotted module path: identifier::identifier::...
+ * Uses &"::" lookahead so the path stops before the last "::" which
+ * separates the path from the imported module(s).
+ */
+module_path = { identifier ~ ("::" ~ identifier ~ &"::")* }
+
+/**
+ * Silent rule: promotes `imported_module` pairs to the parent (`use_decl`)
+ * so that `from_pest` can collect them into a `Vec<ImportedModule>`.
+ */
+imported_modules = _{
+    ("{" ~ imported_module ~ ("," ~ imported_module)* ~ ","? ~ "}")
+  | (imported_module)
+}
+
+imported_module = { identifier }
 
 
 /**
@@ -62,6 +90,7 @@ reactor_params = { "(" ~ (parameter ~ ("," ~ parameter)*)? ~ ")" }
 
 reactor_body_item = {
     preamble
+  | init
   | reaction
   | state_var
   | method
@@ -69,9 +98,8 @@ reactor_body_item = {
   | output_port
   | timer
   | action
-  | reaction
-  | instantiation
   | connection
+  | instantiation
 }
 
 /////////// Statements
@@ -110,7 +138,7 @@ initializer = {
 method = {
     method_const?
     ~ "method"
-    ~ identifier
+    ~ identifier?
     ~ "(" ~ (method_argument ~ ("," ~ method_argument)*)? ~ ")"
     ~ (":" ~ type_ref)?
     ~ code
@@ -118,6 +146,17 @@ method = {
 }
 method_const = { "const" }
 method_argument = { identifier ~ (":" ~ type_ref)? }
+
+/**
+ * Init constructor.
+ * e.g. init(param1, param2) {= ... =}
+ */
+init = {
+    "init"
+    ~ "(" ~ (method_argument ~ ("," ~ method_argument)*)? ~ ")"
+    ~ code
+    ~ ";"?
+}
 
 input_port = {
     annotation*
