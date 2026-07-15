@@ -3,7 +3,7 @@ use crate::{
         Action, Connection, Deployment, DeploymentBodyItem, Initializer, Instantiation, Reaction,
         Reactor, ReactorBodyItem, StateVar, Timer, VarRef,
     },
-    ir::{customattribute::DenseResourceElementsAttribute, utility},
+    ir::{custom_attribute::DenseResourceElementsAttribute, utility},
 };
 
 use melior::{
