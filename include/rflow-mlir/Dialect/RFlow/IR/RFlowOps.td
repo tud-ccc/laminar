@@ -247,10 +247,8 @@ def RFlow_InstanceOp : RFlow_Op<"instance", [
     }];
 
     let arguments = (ins
-        Variadic<AnyType>:$arguments,
         FlatSymbolRefAttr:$reactor_type,
-        SymbolNameAttr:$sym_name,
-        OptionalAttr<DictionaryAttr>:$parameters,
+        Variadic<AnyType>:$arguments,
         OptionalAttr<StrAttr>:$platform,
         OptionalAttr<StrAttr>:$logging,
         OptionalAttr<StrAttr>:$joining_policy,
@@ -264,9 +262,10 @@ def RFlow_InstanceOp : RFlow_Op<"instance", [
     let results = (outs
         RFlow_InstanceType:$result
     );
+    let assemblyFormat = "$reactor_type `(` $arguments `)` attr-dict `:` functional-type($arguments, results)";
 
-    let hasCustomAssemblyFormat = 1;
-    let hasVerifier = 1;
+    //let hasCustomAssemblyFormat = 1;
+    //let hasVerifier = 1;
 }
 
 

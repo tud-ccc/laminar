@@ -55,7 +55,6 @@ unsigned countDownstreams(mlir::Value value, ReactorOp reactor) {
 
 unsigned countUpstreams(unsigned portIdx, ReactorOp reactor, DeploymentOp deployment) {
   unsigned count = 0;
-  auto reactorName = reactor.getSymName();
   for (auto& op : deployment.getBody().front()) {
     auto conn = dyn_cast<ConnectOp>(&op);
     if (!conn)

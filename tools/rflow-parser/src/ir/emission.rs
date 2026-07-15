@@ -1,26 +1,25 @@
-
-use crate::ast::{
-    Action, ActionOrigin, Assignment, Connection, Deployment, DeploymentBodyItem, Expression,
-    Identifier as AstIdent, ImportDecl, Initializer, InputPort, Instantiation, Literal, Model,
-    OutputPort, Parameter, Preamble, Reaction, Reactor, ReactorBodyItem, StateVar, TimeVal, Timer,
-    TypeRef, VarRef,
+use crate::{
+    ast::{
+        Action, Connection, Deployment, DeploymentBodyItem, Initializer, Instantiation, Reaction,
+        Reactor, ReactorBodyItem, StateVar, Timer, VarRef,
+    },
+    ir::{customattribute::DenseResourceElementsAttribute, utility},
 };
 
 use melior::{
-    dialect::{arith, llvm, DialectRegistry},
+    dialect::{arith, llvm},
     ir::{
         attribute::{
-            ArrayAttribute, Attribute, BoolAttribute, DenseElementsAttribute,
-            DenseI32ArrayAttribute, DictionaryAttribute, FlatSymbolRefAttribute, FloatAttribute,
-            IntegerAttribute, StringAttribute, TypeAttribute,
+            ArrayAttribute, Attribute, BoolAttribute, DenseI32ArrayAttribute,
+            FlatSymbolRefAttribute, FloatAttribute, IntegerAttribute, StringAttribute,
+            TypeAttribute,
         },
         operation::{OperationBuilder, OperationLike, OperationRef, OperationResult},
-        r#type::{FunctionType, IntegerType, MemRefType, RankedTensorType},
-        Block, BlockLike, BlockRef, Identifier, Location, Module, Operation, Region, RegionLike,
-        Type, Value, ValueLike,
+        r#type::{FunctionType, IntegerType, RankedTensorType},
+        Block, BlockLike, Identifier, Location, Operation, Region, RegionLike, Type, Value,
+        ValueLike,
     },
-    utility::register_all_dialects,
-    Context, StringRef,
+    Context,
 };
 
 melior::dialect! {
@@ -150,6 +149,10 @@ impl<'a> EmitMLIR for Reactor<'a> {
                     let op = a.emit_mlir(ctx, Some(&block));
                     block.append_operation(op);
                 }
+                ReactorBodyItem::Instantiation(inst) => {
+                    let op = inst.emit_mlir(ctx, Some(&block));
+                    block.append_operation(op);
+                }
                 _ => {}
             }
         }
@@ -180,54 +183,11 @@ impl<'a> EmitMLIR for StateVar<'a> {
             crate::ir::utility::type_ref_to_mlir(self.type_ref.as_ref()).as_str(),
         )
         .expect("invalid type found for state");
-        use crate::ast::{Expression::*, Literal::*};
         let block = block.expect("statevar : block required to be passed for emit_mlir");
 
         match &self.initializer {
             Some(s) => {
-                let expression_value = match &s.expr {
-                    Literal(le) => {
-                        let literal_value = match &le.literal {
-                            Int(i) => arith::constant(
-                                ctx,
-                                IntegerAttribute::new(IntegerType::new(ctx, 64).into(), i.value)
-                                    .into(),
-                                loc,
-                            ),
-                            Float(f) => arith::constant(
-                                ctx,
-                                FloatAttribute::new(ctx, Type::float64(ctx), f.value).into(),
-                                loc,
-                            ),
-                            Bool(b) => {
-                                arith::constant(ctx, BoolAttribute::new(ctx, b.value).into(), loc)
-                            }
-                            Str(s) => arith::constant(
-                                ctx,
-                                StringAttribute::new(ctx, s.span.as_str()).into(),
-                                loc,
-                            ),
-                            Char(c) => arith::constant(
-                                ctx,
-                                StringAttribute::new(ctx, c.span.as_str()).into(),
-                                loc,
-                            ),
-                        };
-                        block
-                            .append_operation(literal_value)
-                            .result(0)
-                            .unwrap()
-                            .into()
-                    }
-                    ParamRef(p) => {
-                        let referenced_operation = search_value_in_block(p.name.value, block);
-                        match referenced_operation {
-                            Some(op) => op,
-                            None => panic!("Reference not found for {}", p.name.value),
-                        }
-                    }
-                    _ => panic!("Time and Code are currently Unhandled for State Variables"),
-                };
+                let expression_value = add_initializer_as_mlirvalue(ctx, block, s, loc);
                 rflow::state(
                     &ctx,
                     Type::parse(
@@ -321,35 +281,33 @@ impl EmitMLIR for Timer<'_> {
 }
 
 impl<'a> EmitMLIR for Instantiation<'a> {
-    fn emit_mlir<'i>(&self, ctx: &'i Context, _block: Option<&Block<'i>>) -> Operation<'i> {
+    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
         let loc = Location::name(ctx, self.instance.value, Location::unknown(ctx));
+        let block = block.expect("instance : block required to be passed for emit_mlir");
 
         let entries: Vec<_> = self
             .assignments
             .iter()
             .map(|assignment| {
-                (
-                    Identifier::new(ctx, assignment.param.value),
-                    crate::ir::utility::instantiation_expr_to_attribute(
-                        ctx,
-                        &assignment.initializer.expr,
-                    ),
+                let location_assignment =
+                    Location::name(ctx, assignment.param.value, Location::unknown(ctx));
+                add_initializer_as_mlirvalue(
+                    ctx,
+                    block,
+                    &assignment.initializer,
+                    location_assignment,
                 )
             })
             .collect();
 
-        //instance.set_parameters(DictionaryAttribute::new(ctx, &entries).into());
-
-        let instance = rflow::instance(
+        rflow::instance(
             ctx,
             Type::parse(ctx, "!rflow.instance").expect("Expected Valid Type for Instance"),
-            &[],
+            &entries,
             FlatSymbolRefAttribute::new(ctx, self.reactor.value),
-            StringAttribute::new(ctx, self.instance.value),
             loc,
-        );
-
-        instance.into()
+        )
+        .into()
     }
 }
 
@@ -581,6 +539,61 @@ fn search_op_in_block<'a, 'b>(name: &str, block: &'b Block<'a>) -> Option<Operat
     referenced_operation
 }
 
+fn add_initializer_as_mlirvalue<'a, 'b>(
+    ctx: &'a Context,
+    block: &'b Block<'a>,
+    initializer: &'b Initializer<'b>,
+    location: Location<'a>,
+) -> Value<'a, 'b>
+where
+    'a: 'b,
+{
+    use crate::ast::{Expression::*, Literal::*};
+    let expression_value = match &initializer.expr {
+        Literal(le) => {
+            let literal_value = match &le.literal {
+                Int(i) => arith::constant(
+                    ctx,
+                    IntegerAttribute::new(IntegerType::new(ctx, 64).into(), i.value).into(),
+                    location,
+                ),
+                Float(f) => arith::constant(
+                    ctx,
+                    FloatAttribute::new(ctx, Type::float64(ctx), f.value).into(),
+                    location,
+                ),
+                Bool(b) => arith::constant(ctx, BoolAttribute::new(ctx, b.value).into(), location),
+                Str(s) => arith::constant(
+                    ctx,
+                    StringAttribute::new(ctx, s.span.as_str()).into(),
+                    location,
+                ),
+                Char(c) => arith::constant(
+                    ctx,
+                    StringAttribute::new(ctx, c.span.as_str()).into(),
+                    location,
+                ),
+            };
+            block
+                .append_operation(literal_value)
+                .result(0)
+                .unwrap()
+                .into()
+        }
+        ParamRef(p) => {
+            let referenced_operation = search_value_in_block(p.name.value, block);
+            match referenced_operation {
+                Some(op) => op,
+                None => panic!("Reference not found for {}", p.name.value),
+            }
+        }
+        _ => panic!("Time and Code are currently Unhandled for Variables"),
+    };
+    expression_value
+}
+
+//We need a custom reaction builder function only because operand_segment_sizes is not handled by
+//the melior based builder
 fn reaction_custom_builder<'c>(
     ctx: &'c Context,
     sourcetypes: &[::melior::ir::Value<'c, '_>],

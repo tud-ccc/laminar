@@ -40,3 +40,8 @@ reactor Pong(expected: size_t = 1000000) {
   =}
 }
 
+reactor
+{
+    instance ping:Ping = Ping(count=1000000);
+    instance pong:Pong = Pong(expected=1000000);
+}

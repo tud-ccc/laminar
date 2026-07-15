@@ -271,7 +271,7 @@ LogicalResult PreambleIncludeOp::verify() {
 // Parses/prints SSA reactor instantiation syntax.
 //
 //===----------------------------------------------------------------------===//
-
+#if 0
 /// @brief Parses `%inst = rflow.instance @ReactorType (%arg : type, ...) loc("name")`.
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
@@ -340,7 +340,7 @@ void InstanceOp::print(OpAsmPrinter& p) {
 // Checks that the reactor type symbol is non-empty.
 //
 //===----------------------------------------------------------------------===//
-
+///TODO: This will be verified by the parser
 /// @brief Verifies that the reactor type symbol reference is non-empty.
 /// @return Success if the reactor type is valid, failure otherwise.
 LogicalResult InstanceOp::verify() {
@@ -406,6 +406,7 @@ LogicalResult InstanceOp::verify() {
 
   return success();
 }
+#endif
 #if 0
 //===----------------------------------------------------------------------===//
 // ReactionOp - Verifier

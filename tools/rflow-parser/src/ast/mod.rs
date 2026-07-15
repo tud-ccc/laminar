@@ -1,5 +1,4 @@
 use crate::Rule;
-use from_pest::FromPest;
 use pest::Span;
 
 fn span_into_str(span: Span) -> &str {

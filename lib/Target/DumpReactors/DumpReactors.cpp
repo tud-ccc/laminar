@@ -83,9 +83,10 @@ static void printReactor(ReactorOp reactor, llvm::raw_ostream& output) {
       if (auto type = action.getPayloadType())
         output << " : " << *type;
       output << "\n";
-    } else if (auto inst = dyn_cast<InstanceOp>(&op))
-      output << "  Instance: @" << inst.getSymName() << " of @" << inst.getReactorType() << "\n";
-    else if (auto reaction = dyn_cast<ReactionOp>(&op))
+    } else if (auto inst = dyn_cast<InstanceOp>(&op)) {
+      auto instName = mlir::dyn_cast<mlir::NameLoc>(inst.getLoc()).getName().str();
+      output << "  Instance: @" << instName << " of @" << inst.getReactorType() << "\n";
+    } else if (auto reaction = dyn_cast<ReactionOp>(&op))
       printReaction(reaction, output);
     else if (auto conn = dyn_cast<ConnectOp>(&op))
       output << "  Connect: @" << conn.getSourceInstance() << "." << conn.getSourcePort() << " -> @"

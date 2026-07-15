@@ -129,7 +129,8 @@ private:
 
     llvm::outs() << "Instances:\n";
     for (auto inst : instances) {
-      llvm::outs() << "  @" << inst.getSymName() << " : @" << inst.getReactorType();
+      auto instance_name = mlir::dyn_cast<mlir::NameLoc>(inst.getLoc()).getName().str();
+      llvm::outs() << "  @" << instance_name << " : @" << inst.getReactorType();
 
       // Look up the reactor type to display port names and types.
       auto* reactorTypeOp = mlir::SymbolTable::lookupSymbolIn(moduleOp, inst.getReactorTypeAttr());
@@ -195,7 +196,7 @@ private:
 
     // Print outgoing edges for each instance in declaration order.
     for (auto inst : instances) {
-      llvm::StringRef instName = inst.getSymName();
+      auto instName = mlir::dyn_cast<mlir::NameLoc>(inst.getLoc()).getName().str();
       auto it = adjacency.find(instName);
       if (it != adjacency.end()) {
         llvm::outs() << "  [@" << instName << "]";

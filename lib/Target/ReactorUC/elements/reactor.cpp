@@ -16,10 +16,11 @@ auto CodeGenReactor::analyze() -> mlir::LogicalResult {
   // Parameter definitions come from the instantiation site and must be
   // collected before parameter generators are created.
   std::map<std::string, mlir::Attribute> parameter_definitions;
-  if (instance_op_.getParameters().has_value()) {
+  // TODO: resolve parameter_definitions from walk?? or just convert to emit-c and use??
+  /*if (instance_op_.getParameters().has_value()) {
     for (auto parameter : instance_op_.getParametersAttr())
       parameter_definitions[parameter.getName().str()] = parameter.getValue();
-  }
+  }*/
 
   // Ports are block arguments, not ops — collect them directly.
   for (auto& port : reactor_op_.getInputPorts())

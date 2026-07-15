@@ -1,11 +1,9 @@
 use melior::{
     ir::{
         attribute::{Attribute, AttributeLike},
-        operation::{OperationBuilder, OperationLike, OperationRef, OperationResult},
-        r#type::{FunctionType, IntegerType, MemRefType, RankedTensorType},
         Type, TypeLike,
     },
-    Context, Error, StringRef,
+    StringRef,
 };
 use mlir_sys::{mlirUnmanagedDenseResourceElementsAttrGet, MlirAttribute};
 use std::os::raw::c_void;
