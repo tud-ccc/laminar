@@ -12,5 +12,4 @@ add_mlir_dialect_library(RFlowIR
         MLIRParser
         MLIRSideEffectInterfaces
         RFlowEnums
-        RFlowTransforms
 )

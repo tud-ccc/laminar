@@ -20,5 +20,9 @@ std::unique_ptr<Pass> createDumpReactorsPass();
 /// @return A unique pointer to the created pass.
 std::unique_ptr<Pass> createReactorGraphPass();
 
+/// @brief Creates a pass that converts RFlow dialect to QSRIR dialect.
+/// @return A unique pointer to the created pass.
+std::unique_ptr<Pass> createRFlowToQSRIRPass();
+
 } // namespace rflow
 } // namespace mlir

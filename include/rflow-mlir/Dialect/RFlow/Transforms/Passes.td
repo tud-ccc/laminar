@@ -38,4 +38,20 @@ def RFlowReactorGraphPass : Pass<"rflow-reactor-graph"> {
 }
 
 
+//===----------------------------------------------------------------------===//
+// RFlowToQSRIRPass
+//===----------------------------------------------------------------------===//
+
+def RFlowToQSRIRPass : Pass<"rflow-to-qsrir"> {
+    let summary = "Convert RFlow dialect to QSRIR dialect";
+
+    let description = [{
+        Converts RFlow operations to equivalent QSRIR operations for
+        quasi-static scheduling analysis.
+    }];
+
+    let constructor = "mlir::rflow::createRFlowToQSRIRPass()";
+}
+
+
 #endif // RFLOW_PASSES_TD
