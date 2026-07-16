@@ -22,11 +22,9 @@ def QSRIR_Dialect : Dialect {
     let cppNamespace = "::mlir::qsrir";
 
     let useDefaultAttributePrinterParser = 1;
-    let useDefaultTypePrinterParser = 1;
 
     let extraClassDeclaration = [{
         void registerOps();
-        void registerTypes();
         void registerAttributes();
     }];
 }
@@ -37,8 +35,5 @@ class QSRIR_Attr<string name, list<Trait> traits = []>
 // Template for ops.
 class QSRIR_Op<string mnemonic, list<Trait> traits = []>
         : Op<QSRIR_Dialect, mnemonic, traits>;
-// Template for types.
-class QSRIR_Type<string name, list<Trait> traits = []>
-        : TypeDef<QSRIR_Dialect, name, traits>;
 
 #endif // QSRIR_BASE
