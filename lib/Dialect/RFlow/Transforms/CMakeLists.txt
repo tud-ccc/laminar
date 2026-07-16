@@ -1,5 +1,6 @@
 add_mlir_conversion_library(RFlowTransforms
     ReactorGraph.cpp
+    RFlowToQSRIR.cpp
 
     DEPENDS
     RFlowTransformsIncGen
@@ -15,4 +16,6 @@ add_mlir_conversion_library(RFlowTransforms
     MLIRPass
     MLIRTransforms
     MLIRSupport
+    RFlowIR
+    QSRIRIR
 )

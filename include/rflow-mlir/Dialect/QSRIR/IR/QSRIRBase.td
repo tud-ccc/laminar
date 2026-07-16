@@ -21,11 +21,8 @@ def QSRIR_Dialect : Dialect {
     let name = "qsrir";
     let cppNamespace = "::mlir::qsrir";
 
-    let useDefaultAttributePrinterParser = 1;
-
     let extraClassDeclaration = [{
         void registerOps();
-        void registerAttributes();
     }];
 }
 

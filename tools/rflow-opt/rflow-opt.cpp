@@ -9,6 +9,7 @@
 #include "mlir/InitAllPasses.h"
 #include "mlir/Tools/mlir-opt/MlirOptMain.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
+#include "rflow-mlir/Dialect/QSRIR/IR/QSRIRBase.h"
 #include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h"
 
 // Expand the generated per-pass registration functions inside the rflow
@@ -33,6 +34,7 @@ int main(int argc, char* argv[]) {
   rflow::registerRFlowPasses();
 
   registry.insert<rflow::RFlowDialect>();
+  registry.insert<qsrir::QSRIRDialect>();
   registry.insert<mlir::scf::SCFDialect>();
 
   return asMainReturnCode(MlirOptMain(argc, argv, "rflow-mlir optimizer driver\n", registry));
