@@ -1,16 +1,10 @@
 ################################################################################
-# RFlowIncGen
+# QSRIRIncGen
 #
-# MLIR RFlow dialect generated includes.
+# MLIR QSRIR dialect generated includes.
 ################################################################################
 
-add_custom_target(RFlowIncGen)
+add_custom_target(QSRIRIncGen)
 
-mlir_gen_enums(RFlow)
-
-# Interfaces.
-# add_subdirectory(Interfaces)
-# Attributes, Dialect, Operations and Types.
+# Attributes, Dialect and Operations.
 add_subdirectory(IR)
-# Passes
-add_subdirectory(Transforms)

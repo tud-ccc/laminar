@@ -1,5 +1,7 @@
-#ifndef RFLOW_OPS_TD
-#define RFLOW_OPS_TD
+#ifndef QSRIR_OPS_TD
+#define QSRIR_OPS_TD
+
+include "rflow-mlir/Dialect/QSRIR/IR/QSRIRBase.td"
 
 include "rflow-mlir/Dialect/RFlow/RFlowEnums.td"
 include "rflow-mlir/Dialect/RFlow/IR/RFlowAttributes.td"
@@ -7,6 +9,7 @@ include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.td"
 include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.td"
 
 include "mlir/IR/OpBase.td"
+include "mlir/IR/BuiltinAttributes.td"
 include "mlir/IR/OpAsmInterface.td"
 include "mlir/IR/SymbolInterfaces.td"
 include "mlir/Interfaces/SideEffectInterfaces.td"
@@ -24,9 +27,8 @@ def QSRIR_DelayUntilOp : QSRIR_Op<"delay_until", []> {
 ```
     }];
 
-    // Define the inputs: an i64 SSA value and an i64 Attribute for the offset
     let arguments = (ins
-       I64:$time_val,
+       RFlow_TimeType:$time_val,
        I64Attr:$offset
     );
 
@@ -49,14 +51,13 @@ def QSRIR_WaitUntilLess : QSRIR_Op<"wait_until_less", []> {
 ```
     }];
 
-    // Define the inputs: an i64 SSA value and an i64 Attribute for the offset
     let arguments = (ins
        I64:$monitored_variable,
        I64:$compared_value
     );
 
     let assemblyFormat = [{
-      $time_val `,` $compared_value attr-dict
+      $monitored_variable `,` $compared_value attr-dict
     }];
 
     let hasVerifier = 1;
@@ -74,17 +75,16 @@ def QSRIR_WaitUntilGreater : QSRIR_Op<"wait_until_greater", []> {
 ```
     }];
 
-    // Define the inputs: an i64 SSA value and an i64 Attribute for the offset
     let arguments = (ins
        I64:$monitored_variable,
        I64:$compared_value
     );
 
     let assemblyFormat = [{
-      $time_val `,` $compared_value attr-dict
+      $monitored_variable `,` $compared_value attr-dict
     }];
 
     let hasVerifier = 1;
 }
 
-#endif// RFLOW_OPS
+#endif// QSRIR_OPS
