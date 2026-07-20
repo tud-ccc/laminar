@@ -23,16 +23,16 @@ module {
     ^bb0():
         %count     = rflow.parameter 1000000 : index loc("count")
         %expected  = rflow.parameter 1000000 : index loc("expected")
-        %ping = rflow.instance @Ping (%count : index) loc("ping")
-        %pong = rflow.instance @Pong (%expected : index) loc("pong")
+        %ping = rflow.instance @Ping(%count) : (index) -> !rflow.instance loc("ping")
+        %pong = rflow.instance @Pong(%expected) : (index) -> !rflow.instance loc("pong")
         rflow.connect(%ping:output(0), %pong:input(0))
         rflow.connect(%pong:output(0), %ping:input(0))
         rflow.connect(%ping:output(1), %pong:input(1))
-}) {function_type = () -> (), input_names = [], output_names = [], sym_name = "PingPong"} : () -> ()
+}) {function_type = () -> (), input_names = [], output_names = [], parameter_names = [], parametertypes = [], sym_name = "PingPong"} : () -> ()
 
 "rflow.deployment"() ({
     ^bb0():
-        %arg0 = rflow.instance @PingPong() loc("ping_pong")
+        %arg0 = rflow.instance @PingPong() : () -> !rflow.instance loc("ping_pong")
 }) {function_type = () -> (), input_names = [], output_names = [], sym_name = "my_deployment"} : () -> () loc("my_deployment")
 #loc1 = loc("count")
 #loc2 = loc("receive")

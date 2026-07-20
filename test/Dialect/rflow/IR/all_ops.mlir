@@ -14,31 +14,31 @@
         %alert = rflow.action logical {max_pending_events = 20, min_spacing = 1000} : !rflow.action loc("alert")
 
         // startup: initialise state
-        "rflow.reaction"() ({
-            ^bb0(%boot_s: !rflow.trigger, %count_o: i32):
-                %zero_arg = arith.constant 0 : i32
-                rflow.store %count_o, %zero_arg : i32, i32
-        }) {function_type = (!rflow.trigger, i32) -> (), sources = ["boot"], observers = ["count"], effects = [], sym_name = "on_boot"} : () -> ()
+        "rflow.reaction"(%boot, %count) {
+            effects = [], observers = ["count"],
+            operand_segment_sizes = array<i32: 1, 1, 0>,
+            sourceblock = dense<0> : tensor<1xui8>,
+            sources = ["boot"], sym_name = "on_boot"
+        } : (!rflow.trigger, i32) -> ()
 
         // tick: writes count, schedules alert, writes out
-        "rflow.reaction"() ({
-            ^bb0(%tick_s: !rflow.timer, %count_o: i32, %alert_e: !rflow.action, %out_e: !rflow.output<i32>):
-                %cur  = rflow.load %count_o : i32 -> i32
-                %one  = arith.constant 1 : i32
-                %next = arith.addi %cur, %one : i32
-                rflow.store %count_o, %next : i32, i32
-                rflow.schedule %alert_e(%next : i32) delay = 1000000000
-                rflow.store %out_e, %next : !rflow.output<i32>, i32
-        }) {function_type = (!rflow.timer, i32) -> (!rflow.action, !rflow.output<i32>), sources = ["tick"], observers = ["count"], effects = ["alert", "out"], sym_name = "on_tick"} : () -> ()
+        "rflow.reaction"(%tick, %count, %alert, %out) {
+            effects = ["alert", "out"], observers = ["count"],
+            operand_segment_sizes = array<i32: 1, 1, 2>,
+            sourceblock = dense<0> : tensor<1xui8>,
+            sources = ["tick"], sym_name = "on_tick"
+        } : (!rflow.timer, i32, !rflow.action, !rflow.output<i32>) -> ()
 
 
         // shutdown
-        "rflow.reaction"() ({
-            ^bb0(%bye_s: !rflow.trigger, %count_o: i32):
-                %final = rflow.load %count_o : i32 -> i32
-        }) {function_type = (!rflow.trigger, i32) -> (), sources = ["bye"], observers = ["count"], effects = [], sym_name = "on_bye"} : () -> ()
+        "rflow.reaction"(%bye, %count) {
+            effects = [], observers = ["count"],
+            operand_segment_sizes = array<i32: 1, 1, 0>,
+            sourceblock = dense<0> : tensor<1xui8>,
+            sources = ["bye"], sym_name = "on_bye"
+        } : (!rflow.trigger, i32) -> ()
 
-}) {function_type = () -> (!rflow.output<i32>), input_names = [], output_names = ["out"], sym_name = "Sensor"} : () -> ()
+}) {function_type = () -> (!rflow.output<i32>), input_names = [], output_names = ["out"], parameter_names = [], parametertypes = [], sym_name = "Sensor"} : () -> ()
 
 "rflow.reactor"() ({
     ^bb0(%in: !rflow.input<i32> loc("in"), %forwarded: !rflow.output<i32> loc("forwarded")):
@@ -46,35 +46,28 @@
         %zero = arith.constant 0 : i32
         %msg_count = rflow.state %zero : i32 loc("msg_count")
 
-        "rflow.reaction"() ({
-            ^bb0(%in_s: !rflow.input<i32>, %msg_count_o: i32, %forwarded_e: !rflow.output<i32>):
-                %read = rflow.load %in_s : !rflow.input<i32> -> i32
-                %old  = rflow.load %msg_count_o : i32 -> i32
-                %one  = arith.constant 1 : i32
-                %new  = arith.addi %old, %one : i32
-                rflow.store %msg_count_o, %new : i32, i32
-                %zero_arg = arith.constant 0 : i32
-                %cond = arith.cmpi sge, %read, %zero_arg : i32
-                rflow.store %forwarded_e, %read : !rflow.output<i32>, i32
-        }) {function_type = (!rflow.input<i32>, i32) -> (!rflow.output<i32>), sources = ["in"], observers = ["msg_count"], effects = ["forwarded"], sym_name = "on_input"} : () -> ()
+        "rflow.reaction"(%in, %msg_count, %forwarded) {
+            effects = ["forwarded"], observers = ["msg_count"],
+            operand_segment_sizes = array<i32: 1, 1, 1>,
+            sourceblock = dense<0> : tensor<1xui8>,
+            sources = ["in"], sym_name = "on_input"
+        } : (!rflow.input<i32>, i32, !rflow.output<i32>) -> ()
 
 
 
-        "rflow.reaction"() ({
-            ^bb0(%tick_s: !rflow.timer):
-                %el        = rflow.time elapsed logical  : i64
-                %lt        = rflow.time logical          : i64
-                %pt        = rflow.time physical         : i64
-                %ep        = rflow.time elapsed physical : i64
-                %t, %micro = rflow.time tag              : i64, i32
-        }) {function_type = (!rflow.timer) -> (), sources = ["tick"], observers = [], effects = [], sym_name = "on_tick"} : () -> ()
+        "rflow.reaction"(%tick) {
+            effects = [], observers = [],
+            operand_segment_sizes = array<i32: 1, 0, 0>,
+            sourceblock = dense<0> : tensor<1xui8>,
+            sources = ["tick"], sym_name = "on_tick"
+        } : (!rflow.timer) -> ()
 
-}) {function_type = (!rflow.input<i32>) -> (!rflow.output<i32>), input_names = ["in"], output_names = ["forwarded"], sym_name = "Monitor"} : () -> ()
+}) {function_type = (!rflow.input<i32>) -> (!rflow.output<i32>), input_names = ["in"], output_names = ["forwarded"], parameter_names = [], parametertypes = [], sym_name = "Monitor"} : () -> ()
 
 "rflow.deployment"() ({
     ^bb0():
-        %sensor = rflow.instance @Sensor() {platform = "PICO", logging = "INFO"} loc("sensor")
-        %monitor = rflow.instance @Monitor() {platform = "RIOT", joining_policy = "TIMER_ALIGNED"} loc("monitor")
+        %sensor = rflow.instance @Sensor() {platform = "PICO", logging = "INFO"} : () -> !rflow.instance loc("sensor")
+        %monitor = rflow.instance @Monitor() {platform = "RIOT", joining_policy = "TIMER_ALIGNED"} : () -> !rflow.instance loc("monitor")
         rflow.connect(%sensor:output(0), %monitor:input(0)) {buffer = 10, maxwait = 100000000}
         rflow.connect(%sensor:output(0), %monitor:input(0)) after = 500000000
 }) {function_type = () -> (), input_names = [], output_names = [], platform = "NATIVE", fast = true, build_type = "RELEASE", sym_name = "Main"} : () -> () loc("Main")

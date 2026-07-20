@@ -12,11 +12,11 @@ rflow.preamble @ReactorPreamble emit = source "static int test = 42;\0A"
     rflow.preamble_include @FilePreamble
     // CHECK: rflow.preamble_include @ReactorPreamble
     rflow.preamble_include @ReactorPreamble
-}) {function_type = () -> (), input_names = [], output_names = [], sym_name = "WithPreamble"} : () -> ()
+}) {function_type = () -> (), input_names = [], output_names = [], parameter_names = [], parametertypes = [], sym_name = "WithPreamble"} : () -> ()
 
 // CHECK: rflow.reactor @OtherPreambleTarget inputs(%in: !rflow.input<i32>)
 "rflow.reactor"() ({
     ^bb0(%in: !rflow.input<i32> loc("in")):
     // CHECK: rflow.preamble_include @FilePreamble
     rflow.preamble_include @FilePreamble
-}) {function_type = (!rflow.input<i32>) -> (), input_names = ["in"], output_names = [], sym_name = "OtherPreambleTarget"} : () -> ()
+}) {function_type = (!rflow.input<i32>) -> (), input_names = ["in"], output_names = [], parameter_names = [], parametertypes = [], sym_name = "OtherPreambleTarget"} : () -> ()

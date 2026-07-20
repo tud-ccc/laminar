@@ -9,6 +9,7 @@
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/BuiltinAttributes.h"
 #include "mlir/IR/BuiltinOps.h"
+#include "mlir/IR/Matchers.h"
 #include "mlir/IR/OpImplementation.h"
 #include "mlir/IR/Operation.h"
 #include "mlir/IR/PatternMatch.h"
@@ -1038,6 +1039,24 @@ LogicalResult ParameterOp::verify() {
 // TimerOp - Custom Parser/Printer
 //===----------------------------------------------------------------------===//
 
+/// Parses one timer value as either an integer attribute or an i64 SSA operand.
+static ParseResult parseTimerValue(OpAsmParser& parser, StringRef attrName, OperationState& result,
+                                   SmallVectorImpl<OpAsmParser::UnresolvedOperand>& dynamicValues) {
+  OpAsmParser::UnresolvedOperand operand;
+  if (auto parsedOperand = parser.parseOptionalOperand(operand); parsedOperand.has_value()) {
+    if (failed(*parsedOperand))
+      return failure();
+    dynamicValues.push_back(operand);
+    return success();
+  }
+
+  int64_t staticValue;
+  if (parseTimeValue(parser, staticValue))
+    return failure();
+  result.addAttribute(attrName, parser.getBuilder().getI64IntegerAttr(staticValue));
+  return success();
+}
+
 /// @brief Parses a timer declaration: `(offset, period) : !rflow.timer loc("name")`.
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
@@ -1046,19 +1065,25 @@ ParseResult TimerOp::parse(OpAsmParser& parser, OperationState& result) {
   if (parser.parseLParen())
     return failure();
 
-  int64_t offsetValue, periodValue;
+  SmallVector<OpAsmParser::UnresolvedOperand> dynamicOffset;
+  SmallVector<OpAsmParser::UnresolvedOperand> dynamicPeriod;
 
-  if (parseTimeValue(parser, offsetValue))
+  if (parseTimerValue(parser, "static_offset", result, dynamicOffset))
     return failure();
   if (parser.parseComma())
     return failure();
-  if (parseTimeValue(parser, periodValue))
+  if (parseTimerValue(parser, "static_period", result, dynamicPeriod))
     return failure();
   if (parser.parseRParen())
     return failure();
 
-  result.addAttribute("offset", parser.getBuilder().getI64IntegerAttr(offsetValue));
-  result.addAttribute("period", parser.getBuilder().getI64IntegerAttr(periodValue));
+  auto i64Type = parser.getBuilder().getI64Type();
+  if (parser.resolveOperands(dynamicOffset, i64Type, result.operands) ||
+      parser.resolveOperands(dynamicPeriod, i64Type, result.operands))
+    return failure();
+  result.addAttribute("operand_segment_sizes",
+                      parser.getBuilder().getDenseI32ArrayAttr(
+                          {static_cast<int32_t>(dynamicOffset.size()), static_cast<int32_t>(dynamicPeriod.size())}));
 
   if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
     return failure();
@@ -1086,12 +1111,19 @@ ParseResult TimerOp::parse(OpAsmParser& parser, OperationState& result) {
 /// @param p The printer to use.
 void TimerOp::print(OpAsmPrinter& p) {
   p << " (";
-  p << getOffset();
+  if (auto offset = getStaticOffsetAttr())
+    p << offset.getInt();
+  else
+    p << getDynamicOffset();
   p << ", ";
-  p << getPeriod();
+  if (auto period = getStaticPeriodAttr())
+    p << period.getInt();
+  else
+    p << getDynamicPeriod();
   p << ")";
 
-  SmallVector<StringRef> elidedAttrs = {"sym_name", "offset", "period"};
+  SmallVector<StringRef> elidedAttrs = {"sym_name", "static_offset", "static_period", "operand_segment_sizes",
+                                        "operandSegmentSizes"};
   p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
   p << " : " << getResult().getType();
   printLocName(p, getLoc());
@@ -1107,13 +1139,26 @@ LogicalResult TimerOp::verify() {
   if (!getNameFromLoc(getLoc()))
     return emitOpError("requires a NameLoc");
 
-  int64_t offset = static_cast<int64_t>(getOffset());
-  int64_t period = static_cast<int64_t>(getPeriod());
+  bool hasStaticOffset = getStaticOffset().has_value();
+  bool hasDynamicOffset = static_cast<bool>(getDynamicOffset());
+  bool hasStaticPeriod = getStaticPeriod().has_value();
+  bool hasDynamicPeriod = static_cast<bool>(getDynamicPeriod());
 
-  if (offset < 0)
-    return emitOpError("timer offset cannot be negative, got ") << offset;
-  if (period < 0)
-    return emitOpError("timer period cannot be negative, got ") << period;
+  if (hasStaticOffset == hasDynamicOffset)
+    return emitOpError("requires exactly one static or dynamic offset");
+  if (hasStaticPeriod == hasDynamicPeriod)
+    return emitOpError("requires exactly one static or dynamic period");
+
+  if (auto offset = getStaticOffsetAttr(); offset && offset.getInt() < 0)
+    return emitOpError("timer offset cannot be negative, got ") << offset.getInt();
+  if (auto period = getStaticPeriodAttr(); period && period.getInt() < 0)
+    return emitOpError("timer period cannot be negative, got ") << period.getInt();
+
+  APInt constant;
+  if (hasDynamicOffset && matchPattern(getDynamicOffset(), m_ConstantInt(&constant)) && constant.isNegative())
+    return emitOpError("timer offset cannot be negative, got ") << constant.getSExtValue();
+  if (hasDynamicPeriod && matchPattern(getDynamicPeriod(), m_ConstantInt(&constant)) && constant.isNegative())
+    return emitOpError("timer period cannot be negative, got ") << constant.getSExtValue();
   return success();
 }
 

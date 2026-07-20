@@ -371,26 +371,31 @@ def RFlow_ShutdownOp : RFlow_Op<"shutdown", [
 //===----------------------------------------------------------------------===//
 
 def RFlow_TimerOp : RFlow_Op<"timer", [
-    HasParent<"ReactorOp">
+    HasParent<"ReactorOp">,
+    AttrSizedOperandSegments
 ]> {
     let summary = "A periodic timer trigger";
 
     let description = [{
-        Declares a timer with an offset and a period. Both values are
-        normalized to nanoseconds before entering the IR. Produces an SSA value
-        of type `!rflow.timer` that can be passed as a source argument to
-        `rflow.reaction`.
+        Declares a timer with an offset and a period. Both values are normalized
+        to nanoseconds before entering the IR. Each value may be either a static
+        integer or a dynamic i64 SSA value, such as a reactor parameter.
+        Produces an SSA value of type `!rflow.timer` that can be passed as a
+        source argument to `rflow.reaction`.
 
         Syntax:
 ```mlir
         %t = rflow.timer (0, 1000000000) : !rflow.timer loc("t")
+        %u = rflow.timer (0, %period) : !rflow.timer loc("u")
 ```
     }];
 
     let arguments = (ins
         SymbolNameAttr:$sym_name,
-        I64Attr:$offset,
-        I64Attr:$period
+        OptionalAttr<I64Attr>:$static_offset,
+        OptionalAttr<I64Attr>:$static_period,
+        Optional<I64>:$dynamic_offset,
+        Optional<I64>:$dynamic_period
     );
 
     let results = (outs RFlow_TimerType:$result);
