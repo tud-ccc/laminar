@@ -1,12 +1,13 @@
 add_mlir_conversion_library(RFlowTransforms
     ReactorGraph.cpp
-    RFlowToQSRIR.cpp
+    RflowToQSRIR/RFlowToQSRIR.cpp
 
     DEPENDS
     RFlowTransformsIncGen
 
     LINK_COMPONENTS
     Core
+    Support
 
     LINK_LIBS PUBLIC
     MLIRDialectUtils

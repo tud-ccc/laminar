@@ -3,6 +3,7 @@
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
 #include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h"
+#include "llvm/ADT/DirectedGraph.h"
 
 namespace mlir {
 namespace rflow {
