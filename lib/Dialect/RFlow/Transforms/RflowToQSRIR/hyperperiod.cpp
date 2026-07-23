@@ -50,8 +50,8 @@ void HyperperiodExplorer::analyze_reactor(mlir::rflow::ReactorOp reactor_op, con
       auto name = cast<NameLoc>(timer.getLoc()).getName().str();
       auto id = simulator_.add_trigger();
       simulator_.trigger(id).qualified_name = path + "." + name;
-      simulator_.trigger(id).offset_ = std::chrono::nanoseconds(timer.getOffset());
-      simulator_.trigger(id).period_ = std::chrono::nanoseconds(timer.getPeriod());
+      simulator_.trigger(id).offset_ = std::chrono::nanoseconds(timer.getStaticOffset().value());
+      simulator_.trigger(id).period_ = std::chrono::nanoseconds(timer.getStaticPeriod().value());
       timer_ids[name] = id;
     }
   }
