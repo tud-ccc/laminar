@@ -6,6 +6,7 @@ add_mlir_library(RFlowCodeGen
     connect.cpp
     reactor.cpp
     instance.cpp
+    upstream.cpp
     LINK_LIBS PUBLIC
     RFlowIR
     MLIRIR
