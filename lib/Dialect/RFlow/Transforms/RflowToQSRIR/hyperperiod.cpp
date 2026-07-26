@@ -16,6 +16,27 @@ using namespace mlir;
 // HyperperiodSimulator
 // ---------------------------------------------------------------------------
 
+auto HyperperiodSimulator::generate_dot_file() -> std::string {
+  std::string out;
+  llvm::errs() << "HyperperiodSimulator::generate_dot_file()\n";
+  llvm::errs() << std::to_string(triggers_.size()) << "\n";
+  llvm::errs() << std::to_string(reactions_.size()) << "\n";
+  for (auto trigger : triggers_) {
+    for (auto downstream : trigger.downstream_reactions_) {
+      out += trigger.qualified_name + " -> " + reactions_.at(downstream).qualified_name + "\n";
+    }
+  }
+
+  for (auto reaction : reactions_) {
+    for (auto downstream : reaction.downstream_reactions_) {
+      out += reaction.qualified_name + " -> " + reactions_.at(downstream.first).qualified_name + "\n";
+    }
+  }
+
+  return out;
+}
+
+
 auto HyperperiodSimulator::hyperperiod() const -> std::chrono::nanoseconds {
   std::chrono::nanoseconds result(0);
   for (const auto& t : triggers_) {
@@ -35,11 +56,8 @@ auto HyperperiodSimulator::hyperperiod() const -> std::chrono::nanoseconds {
   return result;
 }
 
-// ---------------------------------------------------------------------------
-// HyperperiodExplorer — recursive hierarchy walk
-// ---------------------------------------------------------------------------
-
-void HyperperiodExplorer::analyze_reactor(mlir::rflow::ReactorOp reactor_op, const std::string& path) {
+void HyperperiodExplorer::analyze_reactor(mlir::rflow::ReactorOp reactor_op, mlir::rflow::InstanceOp instance_op,
+                                          const std::string& path) {
   // Per-reactor map: timer name → trigger ID (for trigger→reaction edges).
   std::map<std::string, std::size_t> timer_ids;
 
@@ -74,8 +92,9 @@ void HyperperiodExplorer::analyze_reactor(mlir::rflow::ReactorOp reactor_op, con
         })
         .Case<mlir::rflow::ReactionOp>([&](auto reaction) {
           auto name = reaction.getSymName().value_or("").str();
-          if (name.empty())
+          if (name.empty()) {
             name = "r" + std::to_string(reaction_index);
+          }
           reaction_index++;
 
           auto id = simulator_.add_reaction();
@@ -95,9 +114,15 @@ void HyperperiodExplorer::analyze_reactor(mlir::rflow::ReactorOp reactor_op, con
                 simulator_.declare_trigger_dependency(it->second, id);
             } else if (isa<mlir::rflow::InputType>(src_type)) {
               if (auto blockArg = dyn_cast<mlir::BlockArgument>(src_val)) {
-                deferred_port_sources_.push_back(
-                    {id, path, static_cast<unsigned>(blockArg.getArgNumber())});
+
+                llvm::errs() << "Find Upstreams";
+                for (auto upstream :  rflow::analysis::findUpstreamReactions(blockArg, reactor_op, instance_op, *module_)) {
+                }
+
               }
+            } else if (isa<mlir::rflow::OutputType>(src_type)) {
+              if (auto blockArg = dyn_cast<mlir::BlockArgument>(src_val)) {
+             }
             }
             // ActionType, TriggerType (startup/shutdown) → skip.
           }
@@ -106,9 +131,9 @@ void HyperperiodExplorer::analyze_reactor(mlir::rflow::ReactorOp reactor_op, con
           auto child_name = cast<NameLoc>(inst.getLoc()).getName().str();
           auto child_path = path + "." + child_name;
 
-          auto* resolved = mlir::SymbolTable::lookupSymbolIn(module_, inst.getReactorTypeAttr());
+          auto* resolved = mlir::SymbolTable::lookupSymbolIn(*module_, inst.getReactorTypeAttr());
           if (auto child_reactor = dyn_cast_or_null<mlir::rflow::ReactorOp>(resolved))
-            analyze_reactor(child_reactor, child_path);
+            analyze_reactor(child_reactor, inst, child_path);
           else
             inst.emitError("cannot resolve reactor type '") << inst.getReactorType() << "'";
         })
@@ -122,42 +147,25 @@ void HyperperiodExplorer::analyze_reactor(mlir::rflow::ReactorOp reactor_op, con
 void HyperperiodExplorer::analyze_federate(mlir::rflow::InstanceOp instance,
                                            mlir::rflow::ReactorOp reactor_op) {
   auto name = cast<NameLoc>(instance.getLoc()).getName().str();
-  analyze_reactor(reactor_op, name);
+  analyze_reactor(reactor_op, instance, name);
 }
 
-// ---------------------------------------------------------------------------
-// Connection resolution
-// ---------------------------------------------------------------------------
-
-void HyperperiodExplorer::resolve_connections() {
-  for (const auto& dps : deferred_port_sources_) {
-    mlir::rflow::analysis::PortRef port{dps.path, dps.input_port_idx, true};
-    auto upstreams = mlir::rflow::analysis::findUpstream(port, module_);
-
-    for (const auto& up : upstreams) {
-          auto key = std::make_pair(up.reaction_op, up.path);
-      auto it = reaction_ids_.find(key);
-      if (it != reaction_ids_.end())
-        simulator_.declare_reaction_dependency(it->second, dps.reaction_id, up.total_delay);
-    }
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
 
 auto HyperperiodExplorer::find_hyperperiod() -> std::chrono::nanoseconds {
-  module_.walk([&](mlir::rflow::DeploymentOp deployment_op) {
+  module_->walk([&](mlir::rflow::DeploymentOp deployment_op) {
     for (auto& op : deployment_op.getBody().front()) {
       if (auto instance_op = dyn_cast<mlir::rflow::InstanceOp>(&op)) {
-        auto* resolved = mlir::SymbolTable::lookupSymbolIn(module_, instance_op.getReactorTypeAttr());
+        auto* resolved = mlir::SymbolTable::lookupSymbolIn(*module_, instance_op.getReactorTypeAttr());
         if (auto reactor_op = dyn_cast_or_null<mlir::rflow::ReactorOp>(resolved))
           analyze_federate(instance_op, reactor_op);
       }
     }
   });
 
-  resolve_connections();
+  llvm::errs() << "Hyperperiod:" << simulator_.generate_dot_file();
   return simulator_.hyperperiod();
 }
