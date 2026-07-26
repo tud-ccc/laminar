@@ -79,6 +79,8 @@ public:
     reactions_[upstream].downstream_reactions_.emplace_back(downstream, delay);
   }
 
+  auto generate_dot_file() -> std::string;
+
   /// Compute the hyperperiod as the LCM of all timer periods > 0.
   auto hyperperiod() const -> std::chrono::nanoseconds;
 };
@@ -89,7 +91,7 @@ public:
 
 class HyperperiodExplorer {
 private:
-  mlir::ModuleOp module_;
+  mlir::ModuleOp* module_;
   HyperperiodSimulator simulator_;
 
   /// Maps (ReactionOp, instance_path) → simulator reaction ID.
@@ -104,11 +106,10 @@ private:
   };
   std::vector<DeferredPortSource> deferred_port_sources_;
 
-  void analyze_reactor(mlir::rflow::ReactorOp reactor_op, const std::string& path);
-  void resolve_connections();
+  void analyze_reactor(mlir::rflow::ReactorOp reactor_op, mlir::rflow::InstanceOp instance_op, const std::string& path);
 
 public:
-  explicit HyperperiodExplorer(mlir::ModuleOp module) noexcept : module_(module) {}
+  explicit HyperperiodExplorer(mlir::ModuleOp* module) noexcept : module_(module) {}
 
   void analyze_federate(mlir::rflow::InstanceOp instance, mlir::rflow::ReactorOp reactor_op);
   auto find_hyperperiod() -> std::chrono::nanoseconds;

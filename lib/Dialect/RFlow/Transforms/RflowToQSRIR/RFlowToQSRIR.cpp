@@ -3,6 +3,8 @@
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
 #include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RflowToQSRIR/hyperperiod.hpp"
+
 #include "llvm/ADT/DirectedGraph.h"
 
 namespace mlir {
@@ -14,13 +16,12 @@ namespace rflow {
 namespace {
 
 class RFlowToQSRIRPass : public impl::RFlowToQSRIRPassBase<RFlowToQSRIRPass> {
+private:
 public:
   void runOnOperation() override {
-    auto moduleOp = getOperation();
-
-    moduleOp->walk([&](Operation *op) {
-      // TODO: Implement the conversion logic from RFlow to QSRIR.
-    });
+    auto moduleOp = dyn_cast<mlir::ModuleOp>(getOperation());
+    std::unique_ptr<HyperperiodExplorer> hyperperiod_explorer_ = std::make_unique<HyperperiodExplorer>(&moduleOp);
+    llvm::errs() << "Hyperperiod:" << std::to_string(hyperperiod_explorer_->find_hyperperiod().count());
   }
 };
 

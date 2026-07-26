@@ -1,9 +1,9 @@
 /// Upstream connection tracing utility.
 ///
-/// Given a downstream reaction's trigger port (an input port of some instance),
-/// findUpstream recursively traces backward through connection chains — across
-/// hierarchy levels and through "self" port forwarding — to find all reactions
-/// that produce values arriving at that port, with cumulative delay.
+/// Given an input port of a reactor instance, findUpstreamReactions traces
+/// backward through connection chains — across hierarchy levels and through
+/// "self" port forwarding — to find all reactions that could produce a value
+/// arriving at that input port, with cumulative connection delay.
 ///
 /// @file
 
@@ -18,42 +18,40 @@
 
 namespace mlir::rflow::analysis {
 
-/// A port at a specific instance path in the hierarchy.
-struct PortRef {
-  std::string path;       ///< Dotted instance path, e.g. "federate.child"
-  unsigned port_idx;      ///< Port index within that instance's reactor type
-  bool is_input;          ///< true = input port, false = output port
-};
-
 /// An upstream reaction found by tracing connections backward.
 struct UpstreamReaction {
   mlir::Operation* reaction_op;         ///< The producing (upstream) reaction
-  std::string path;                     ///< Instance path of the reactor containing it
   std::chrono::nanoseconds total_delay; ///< Cumulative 'after' delay along the chain
 };
 
-/// Trace upstream from a port to find all reactions that produce values
-/// arriving at that port.
+/// Find all reactions that could produce values arriving at the given input
+/// port.
 ///
-/// For an INPUT port (the downstream reaction's trigger):
-///   Search the container body for ConnectOps whose dest matches this instance
-///   and port.  For each, recurse on the source side:
-///     - "self"  → parent's input port is forwarded; recurse on parent input.
-///     - sibling → recurse on the sibling's output port.
+/// The input port is given as the BlockArgument of a ReactorOp (the value a
+/// reaction lists in its `sources`).  The function resolves the correct input
+/// port index from the block argument, accounting for parameters that precede
+/// ports in the entry block, then traces backward through all connection paths.
 ///
-/// For an OUTPUT port (tracing into an instance's output):
-///   1. Find reactions in the reactor type with the output name in `effects`.
-///   2. Find internal ConnectOps where dest == "self" (child output forwarded
-///      to this reactor's output); recurse on the child's output port.
+/// Tracing rules:
+///   - For an input port: follow ConnectOps targeting this instance/port.
+///     Source "self"   → recurse on the parent's input port (hierarchy up).
+///     Source sibling  → recurse on the sibling's output port.
+///   - For an output port: find reactions with the port name in `effects`
+///     (direct producers) and follow child→self output forwarding recursively.
 ///
-/// Cycle detection prevents infinite recursion on malformed cyclic forwarding.
+/// At each output port only the DIRECT producer reactions are collected —
+/// the function does not trace further back through a producer's own inputs.
+/// All connection paths are explored, so every potential producer is found.
 ///
-/// @param port      The port to trace from.
-/// @param module    The module containing all reactor definitions.
-/// @param acc_delay Delay accumulated so far (used internally for recursion).
-/// @return Vector of upstream reactions with cumulative delays.
-std::vector<UpstreamReaction> findUpstream(const PortRef& port, ModuleOp module,
-                                           std::chrono::nanoseconds acc_delay = {});
+/// @param input_port    The BlockArgument representing the input port.
+/// @param reactor_type  The reactor type definition containing this port.
+/// @param instance_path Dotted path to this instance, e.g. "federate.child".
+/// @param module        The module containing all reactor definitions.
+/// @return All upstream reactions with cumulative connection delays.
+std::vector<UpstreamReaction> findUpstreamReactions(mlir::Value input_port,
+                                                    mlir::rflow::ReactorOp reactor_type,
+                                                    mlir::rflow::InstanceOp instance_op,
+                                                    mlir::ModuleOp module);
 
 } // namespace mlir::rflow::analysis
 
