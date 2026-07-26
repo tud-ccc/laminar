@@ -36,7 +36,6 @@ auto HyperperiodSimulator::generate_dot_file() -> std::string {
   return out;
 }
 
-
 auto HyperperiodSimulator::hyperperiod() const -> std::chrono::nanoseconds {
   std::chrono::nanoseconds result(0);
   for (const auto& t : triggers_) {
@@ -87,9 +86,8 @@ void HyperperiodExplorer::analyze_reactor(mlir::rflow::ReactorOp reactor_op, mli
         .Case<mlir::rflow::ShutdownOp>([&](auto) {
           // Skipped — shutdown is handled in a separate phase.
         })
-        .Case<mlir::rflow::ActionOp>([&](auto action) {
-          action.emitWarning("actions are ignored in hyperperiod analysis");
-        })
+        .Case<mlir::rflow::ActionOp>(
+            [&](auto action) { action.emitWarning("actions are ignored in hyperperiod analysis"); })
         .Case<mlir::rflow::ReactionOp>([&](auto reaction) {
           auto name = reaction.getSymName().value_or("").str();
           if (name.empty()) {
@@ -116,13 +114,17 @@ void HyperperiodExplorer::analyze_reactor(mlir::rflow::ReactorOp reactor_op, mli
               if (auto blockArg = dyn_cast<mlir::BlockArgument>(src_val)) {
 
                 llvm::errs() << "Find Upstreams";
-                for (auto upstream :  rflow::analysis::findUpstreamReactions(blockArg, reactor_op, instance_op, *module_)) {
+                std::vector<rflow::analysis::UpstreamReaction> output;
+                rflow::analysis::findUpstreamReactions(blockArg, reactor_op, instance_op, *module_, output);
+                llvm::errs() << "Number of Upsteams: " << output.size() << "\n";
+                for (auto upstream : output) {
+                  llvm::errs() << "Found Upstream Reaction:\n";
+                  upstream.reaction_op->dump();
                 }
-
               }
             } else if (isa<mlir::rflow::OutputType>(src_type)) {
               if (auto blockArg = dyn_cast<mlir::BlockArgument>(src_val)) {
-             }
+              }
             }
             // ActionType, TriggerType (startup/shutdown) → skip.
           }
@@ -144,12 +146,10 @@ void HyperperiodExplorer::analyze_reactor(mlir::rflow::ReactorOp reactor_op, mli
   }
 }
 
-void HyperperiodExplorer::analyze_federate(mlir::rflow::InstanceOp instance,
-                                           mlir::rflow::ReactorOp reactor_op) {
+void HyperperiodExplorer::analyze_federate(mlir::rflow::InstanceOp instance, mlir::rflow::ReactorOp reactor_op) {
   auto name = cast<NameLoc>(instance.getLoc()).getName().str();
   analyze_reactor(reactor_op, instance, name);
 }
-
 
 // ---------------------------------------------------------------------------
 // Entry point

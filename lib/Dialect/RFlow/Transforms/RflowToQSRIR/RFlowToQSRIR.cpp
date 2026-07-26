@@ -27,9 +27,7 @@ public:
 
 } // namespace
 
-std::unique_ptr<Pass> createRFlowToQSRIRPass() {
-  return std::make_unique<RFlowToQSRIRPass>();
-}
+std::unique_ptr<Pass> createRFlowToQSRIRPass() { return std::make_unique<RFlowToQSRIRPass>(); }
 
 } // namespace rflow
 } // namespace mlir

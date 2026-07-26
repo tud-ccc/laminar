@@ -74,8 +74,7 @@ public:
     triggers_[trigger_id].downstream_reactions_.push_back(reaction_id);
   }
 
-  void declare_reaction_dependency(std::size_t upstream, std::size_t downstream,
-                                   std::chrono::nanoseconds delay) {
+  void declare_reaction_dependency(std::size_t upstream, std::size_t downstream, std::chrono::nanoseconds delay) {
     reactions_[upstream].downstream_reactions_.emplace_back(downstream, delay);
   }
 
@@ -109,7 +108,8 @@ private:
   void analyze_reactor(mlir::rflow::ReactorOp reactor_op, mlir::rflow::InstanceOp instance_op, const std::string& path);
 
 public:
-  explicit HyperperiodExplorer(mlir::ModuleOp* module) noexcept : module_(module) {}
+  explicit HyperperiodExplorer(mlir::ModuleOp* module) noexcept
+      : module_(module) {}
 
   void analyze_federate(mlir::rflow::InstanceOp instance, mlir::rflow::ReactorOp reactor_op);
   auto find_hyperperiod() -> std::chrono::nanoseconds;

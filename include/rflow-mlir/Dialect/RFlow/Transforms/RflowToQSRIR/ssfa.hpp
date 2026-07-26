@@ -20,15 +20,13 @@ class TimeState : public llvm::DirectedGraph<SSFANode, SSFAEdge> {
 private:
 };
 
-
-
 class StateSpaceFiniteAutomata {
 private:
   std::vector<TimeState> time_states_;
   std::map<std::size_t, std::pair<std::size_t, mlir::rflow::TimeAttr>> transitions_;
+
 public:
   StateSpaceFiniteAutomata() noexcept = default;
 };
-
 
 #endif // RFLOW_MLIR_SSFA_HPP

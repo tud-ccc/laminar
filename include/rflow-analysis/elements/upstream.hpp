@@ -48,10 +48,9 @@ struct UpstreamReaction {
 /// @param instance_path Dotted path to this instance, e.g. "federate.child".
 /// @param module        The module containing all reactor definitions.
 /// @return All upstream reactions with cumulative connection delays.
-std::vector<UpstreamReaction> findUpstreamReactions(mlir::Value input_port,
-                                                    mlir::rflow::ReactorOp reactor_type,
-                                                    mlir::rflow::InstanceOp instance_op,
-                                                    mlir::ModuleOp module);
+void findUpstreamReactions(mlir::Value input_port, mlir::rflow::ReactorOp reactor_type,
+                           mlir::rflow::InstanceOp instance_op, mlir::ModuleOp module,
+                           std::vector<UpstreamReaction>& output);
 
 } // namespace mlir::rflow::analysis
 
