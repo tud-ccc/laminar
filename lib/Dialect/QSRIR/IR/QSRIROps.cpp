@@ -6,12 +6,12 @@
 using namespace mlir;
 using namespace mlir::qsrir;
 
-static ParseResult parseTimeOffset(OpAsmParser &parser, IntegerAttr &offsetAttr) {
+static ParseResult parseTimeOffset(OpAsmParser& parser, IntegerAttr& offsetAttr) {
   // TODO: Implement custom time offset parsing.
   return parser.parseAttribute(offsetAttr);
 }
 
-static void printTimeOffset(OpAsmPrinter &printer, Operation *op, IntegerAttr offsetAttr) {
+static void printTimeOffset(OpAsmPrinter& printer, Operation* op, IntegerAttr offsetAttr) {
   // TODO: Implement custom time offset printing.
   printer.printAttribute(offsetAttr);
 }

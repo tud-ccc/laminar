@@ -106,22 +106,65 @@ struct PortRef {
   bool is_input;
 };
 
+std::vector<UpstreamReaction> findUpstreamReactionsUpward(mlir::Value port, mlir::rflow::ReactorOp reactor_type,
+                                                          mlir::rflow::InstanceOp instance_op, mlir::ModuleOp module) {}
+
+std::vector<UpstreamReaction> findUpstreamReactionsDownward(mlir::Value port, mlir::rflow::ReactorOp reactor_type,
+                                                            mlir::rflow::InstanceOp instance_op,
+                                                            mlir::ModuleOp module) {}
+
 // --- public API ---
 
-std::vector<UpstreamReaction> findUpstreamReactions(mlir::Value port,
-                                                    mlir::rflow::ReactorOp reactor_type,
-                                                    mlir::rflow::InstanceOp instance_op,
-                                                    mlir::ModuleOp module) {
+void findUpstreamReactions(mlir::Value port, mlir::rflow::ReactorOp reactor_op, mlir::rflow::InstanceOp instance_op,
+                           mlir::ModuleOp module, std::vector<UpstreamReaction>& output) {
+
   auto port_name = mlir::dyn_cast<mlir::NameLoc>(port.getLoc()).getName().str();
-  auto port_index = reactor_type.getInputIndex(port_name);
 
   if (isa<mlir::rflow::OutputType>(port.getType())) {
+
+    auto port_index = reactor_op.getOutputIndex(port_name);
     llvm::errs() << "Is of Output Type!\n\n\n";
+    for (auto& op : reactor_op.getBody().front()) {
+      if (llvm::isa<mlir::rflow::ReactionOp>(op)) {
+        auto reaction_op = llvm::dyn_cast<mlir::rflow::ReactionOp>(op);
+        for (auto effects : reaction_op.getEffects()) {
+          llvm::errs() << "Port Index:" << port_index << "\n";
+          auto reactor_port_name = llvm::dyn_cast<StringAttr>(reactor_op.getOutputNames()[port_index]);
+          if (llvm::dyn_cast<StringAttr>(effects).str() == reactor_port_name) {
+            output.push_back({reaction_op, std::chrono::nanoseconds::zero()});
+          }
+        }
+      }
+      if (llvm::isa<mlir::rflow::ConnectOp>(op)) {
+        op.dump();
+        auto conn = llvm::dyn_cast<ConnectOp>(&op);
+        llvm::errs() << "Found Connectio Op! " << conn << "\n";
+        // Check if this connection points to the given reactor type at portIdx
+        if (static_cast<int>(conn.getSourcePort()) == port_index && conn.getDest() == instance_op) {
+          auto destination_instance_op = llvm::dyn_cast<mlir::rflow::InstanceOp>(conn.getSource().getDefiningOp());
+          auto destination_reactor_str_type = destination_instance_op.getReactorType();
+          mlir::SymbolTable symbol_table(module);
+          auto destination_reactor_op =
+              llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(symbol_table.lookup(destination_reactor_str_type));
+          llvm::errs() << "Found defining reactor!!\n";
+          destination_instance_op.dump();
+          destination_reactor_op.dump();
+          // TODO: improve using methods auto port = destination_reactor_op.getOutputPorts()[port_index];
+          mlir::Region& bodyRegion = destination_reactor_op.getRegion();
+          mlir::Block& entryBlock = bodyRegion.front();
+          mlir::BlockArgument inputPort = entryBlock.getArgument(port_index);
+          mlir::Type portType = inputPort.getType(); // returns !rflow.input<i32>
+          findUpstreamReactions(inputPort, destination_reactor_op, destination_instance_op, module, output);
+        }
+      }
+    }
+
   } else if (isa<mlir::rflow::InputType>(port.getType())) {
+    auto port_index = reactor_op.getInputIndex(port_name);
     llvm::errs() << "Is of Input Type!\n\n\n";
     if (llvm::isa<mlir::rflow::ReactorOp>(instance_op->getParentOp())) {
 
-    llvm::errs() << "Parent is a Reactor!\n\n\n";
+      llvm::errs() << "Parent is a Reactor!\n\n\n";
       auto parent_reactor_op = llvm::dyn_cast<mlir::rflow::ReactorOp>(instance_op->getParentOp());
       std::vector<UpstreamReaction> result;
 
@@ -135,26 +178,32 @@ std::vector<UpstreamReaction> findUpstreamReactions(mlir::Value port,
             auto destination_instance_op = llvm::dyn_cast<mlir::rflow::InstanceOp>(conn.getSource().getDefiningOp());
             auto destination_reactor_str_type = destination_instance_op.getReactorType();
             mlir::SymbolTable symbol_table(module);
-            auto destination_reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(symbol_table.lookup(destination_reactor_str_type));
+            auto destination_reactor_op =
+                llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(symbol_table.lookup(destination_reactor_str_type));
             llvm::errs() << "Found defining reactor!!\n";
             destination_instance_op.dump();
             destination_reactor_op.dump();
-            //TODO: improve using methods auto port = destination_reactor_op.getOutputPorts()[port_index];
+            // TODO: improve using methods auto port = destination_reactor_op.getOutputPorts()[port_index];
             mlir::Region& bodyRegion = destination_reactor_op.getRegion();
-            mlir::Block &entryBlock = bodyRegion.front();
+            mlir::Block& entryBlock = bodyRegion.front();
             mlir::BlockArgument inputPort = entryBlock.getArgument(port_index);
             mlir::Type portType = inputPort.getType(); // returns !rflow.input<i32>
-            findUpstreamReactions(inputPort, destination_reactor_op, destination_instance_op, module);
+            findUpstreamReactions(inputPort, destination_reactor_op, destination_instance_op, module, output);
           }
-        } else if (llvm::isa<mlir::rflow::ReactionOp>(op)) {
-          auto reaction_op = llvm::dyn_cast<mlir::rflow::ReactorOp>(op);
-          for (auto input_trigger : reaction_op.getInputPorts()) {
-
+        }
+        if (llvm::isa<mlir::rflow::ReactionOp>(op)) {
+          auto reaction_op = llvm::dyn_cast<mlir::rflow::ReactionOp>(op);
+          for (auto effects : reaction_op.getEffects()) {
+            llvm::errs() << "Port Index:" << port_index << "\n";
+            auto reactor_port_name = llvm::dyn_cast<StringAttr>(reactor_op.getInputNames()[port_index]);
+            if (llvm::dyn_cast<StringAttr>(effects).str() == reactor_port_name) {
+              output.push_back({reaction_op, std::chrono::nanoseconds::zero()});
+            }
           }
         }
       }
 
-      for (auto op:  port.getUsers()) {
+      for (auto op : port.getUsers()) {
         if (llvm::isa<mlir::rflow::ReactionOp>(op)) {
           llvm::errs() << "Found reaction triggered by this port\n";
           result.push_back({op, std::chrono::nanoseconds::zero()});
@@ -170,16 +219,17 @@ std::vector<UpstreamReaction> findUpstreamReactions(mlir::Value port,
             auto destination_instance_op = llvm::dyn_cast<mlir::rflow::InstanceOp>(conn.getSource().getDefiningOp());
             auto destination_reactor_str_type = destination_instance_op.getReactorType();
             mlir::SymbolTable symbol_table(module);
-            auto destination_reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(symbol_table.lookup(destination_reactor_str_type));
+            auto destination_reactor_op =
+                llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(symbol_table.lookup(destination_reactor_str_type));
             llvm::errs() << "Found defining reactor!!\n";
             destination_instance_op.dump();
             destination_reactor_op.dump();
-            //TODO: improve using methods auto port = destination_reactor_op.getOutputPorts()[port_index];
+            // TODO: improve using methods auto port = destination_reactor_op.getOutputPorts()[port_index];
             mlir::Region& bodyRegion = destination_reactor_op.getRegion();
-            mlir::Block &entryBlock = bodyRegion.front();
+            mlir::Block& entryBlock = bodyRegion.front();
             mlir::BlockArgument inputPort = entryBlock.getArgument(port_index);
             mlir::Type portType = inputPort.getType(); // returns !rflow.input<i32>
-            findUpstreamReactions(inputPort, destination_reactor_op, destination_instance_op, module);
+            findUpstreamReactions(inputPort, destination_reactor_op, destination_instance_op, module, output);
           }
         }
       }
@@ -189,8 +239,6 @@ std::vector<UpstreamReaction> findUpstreamReactions(mlir::Value port,
   } else {
     llvm::errs() << "WTF!\n\n\n";
   }
-
-  return std::vector<UpstreamReaction>();
 }
 
 } // namespace mlir::rflow::analysis

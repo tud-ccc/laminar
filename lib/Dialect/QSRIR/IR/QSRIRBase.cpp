@@ -7,6 +7,4 @@ using namespace mlir::qsrir;
 
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIRBase.cpp.inc"
 
-void QSRIRDialect::initialize() {
-  registerOps();
-}
+void QSRIRDialect::initialize() { registerOps(); }
