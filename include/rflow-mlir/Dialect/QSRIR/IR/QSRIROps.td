@@ -28,12 +28,12 @@ def QSRIR_DelayUntilOp : QSRIR_Op<"delay_until", []> {
     }];
 
     let arguments = (ins
-       RFlow_TimeType:$time_val,
-       I64Attr:$offset
+       I64:$time_val,
+       I64:$offset
     );
 
     let assemblyFormat = [{
-      $time_val `,` custom<TimeOffset>($offset) attr-dict
+      $time_val `,` $offset attr-dict
     }];
 
     let hasVerifier = 1;
