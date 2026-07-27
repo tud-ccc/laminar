@@ -114,11 +114,11 @@ void HyperperiodExplorer::analyze_reactor(mlir::rflow::ReactorOp reactor_op, mli
               if (auto blockArg = dyn_cast<mlir::BlockArgument>(src_val)) {
 
                 llvm::errs() << "Find Upstreams";
-                std::vector<rflow::analysis::UpstreamReaction> output;
-                rflow::analysis::findUpstreamReactions(blockArg, reactor_op, instance_op, *module_, output);
+                std::vector<rflow::analysis::UpstreamReaction> output =
+                    rflow::analysis::findUpstreamReactions(blockArg, reactor_op, instance_op, *module_);
                 llvm::errs() << "Number of Upsteams: " << output.size() << "\n";
                 for (auto upstream : output) {
-                  llvm::errs() << "Found Upstream Reaction:\n";
+                  llvm::errs() << "Found Upstream Reaction with delay:" << upstream.total_delay.count() << "\n";
                   upstream.reaction_op->dump();
                 }
               }
