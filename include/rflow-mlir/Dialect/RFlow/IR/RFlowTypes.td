@@ -16,36 +16,12 @@ include "mlir/IR/BuiltinAttributeInterfaces.td"
 include "mlir/IR/AttrTypeBase.td"
 
 //===----------------------------------------------------------------------===//
-// TimeType
-//
-// Represents an opaque Lingua Franca time value (nanoseconds since epoch).
-// Used as a typed container wherever a time point needs to be passed as
-// an SSA value without further arithmetic at the dialect level.
-//===----------------------------------------------------------------------===//
-
-def RFlow_TimeType : RFlow_Type<"Time", []> {
-    let mnemonic = "time";
-    let summary = "Lingua Franca time value type";
-
-    let description = [{
-        An opaque time value expressed in nanoseconds. Produced by time-query
-        operations such as `rflow.time logical` and consumed by downstream
-        logic or lowering passes.
-
-        Example:
-```mlir
-        %t = rflow.time logical : i64
-```
-    }];
-}
-
-//===----------------------------------------------------------------------===//
 // InputType
 //
 // Wraps an element type T to mark a reactor block argument as an input port.
 // Block arguments of type `!rflow.input<T>` are produced by the ReactorOp
-// parser for each declared input port and passed into the reaction body.
-// Use `rflow.input` to unwrap the value inside a reaction.
+// parser for each declared input port and passed to reactions as a source or
+// observer.
 //===----------------------------------------------------------------------===//
 
 def RFlow_InputType : RFlow_Type<"Input", []> {
@@ -57,21 +33,12 @@ def RFlow_InputType : RFlow_Type<"Input", []> {
 
     let description = [{
         Marks a reactor block argument as a typed input port. The element
-        type T is the type of the value carried by the port. Reactions
-        receive the port as a block argument and read it with `rflow.load`.
+        type T is the type of the value carried by the port. Reactions receive
+        the port as a source or observer operand.
 
         Example:
 ```mlir
-        "rflow.reactor"() ({
-          ^bb0(%in: !rflow.input<i32> loc("in")):
-            "rflow.reaction"() ({
-              ^bb0(%in_arg: !rflow.input<i32>):
-                %v = rflow.load %in_arg : !rflow.input<i32> -> i32
-            }) {function_type = (!rflow.input<i32>) -> (),
-                sources = ["in"], observers = [], effects = [],
-                sym_name = "handle"} : () -> ()
-        }) {function_type = (!rflow.input<i32>) -> (),
-            input_names = ["in"], output_names = [], sym_name = "Receiver"} : () -> ()
+        %in: !rflow.input<i32>
 ```
     }];
 }
@@ -81,8 +48,7 @@ def RFlow_InputType : RFlow_Type<"Input", []> {
 //
 // Wraps an element type T to mark a reactor block argument as an output port.
 // Block arguments of type `!rflow.output<T>` are produced by the ReactorOp
-// parser for each declared output port. Use `rflow.output` at reactor scope
-// to route a reaction result to the port.
+// parser for each declared output port and passed to reactions as an effect.
 //===----------------------------------------------------------------------===//
 
 def RFlow_OutputType : RFlow_Type<"Output", []> {
@@ -94,22 +60,12 @@ def RFlow_OutputType : RFlow_Type<"Output", []> {
 
     let description = [{
         Marks a reactor block argument as a typed output port. The element
-        type T is the type of the value emitted on the port. Reactions write
-        output ports with `rflow.store`.
+        type T is the type of the value emitted on the port. Reactions receive
+        output ports as effect operands.
 
         Example:
 ```mlir
-        "rflow.reactor"() ({
-          ^bb0(%out: !rflow.output<i32> loc("out")):
-            "rflow.reaction"() ({
-              ^bb0(%out_arg: !rflow.output<i32>):
-                %c = arith.constant 42 : i32
-                rflow.store %out_arg, %c : !rflow.output<i32>, i32
-            }) {function_type = () -> (!rflow.output<i32>),
-                sources = [], observers = [], effects = ["out"],
-                sym_name = "send"} : () -> ()
-        }) {function_type = () -> (!rflow.output<i32>),
-            input_names = [], output_names = ["out"], sym_name = "Sender"} : () -> ()
+        %out: !rflow.output<i32>
 ```
     }];
 }
@@ -140,8 +96,7 @@ def RFlow_TimerType : RFlow_Type<"Timer", []> {
 // ActionType
 //
 // Represents an action SSA value inside a reactor body. Produced by
-// `rflow.action.logical` or `rflow.action.physical` and can be passed
-// to `rflow.schedule` or used as a reaction source.
+// `rflow.action` and passed to reactions as a source or effect.
 //===----------------------------------------------------------------------===//
 
 def RFlow_ActionType : RFlow_Type<"Action", []> {
@@ -150,12 +105,12 @@ def RFlow_ActionType : RFlow_Type<"Action", []> {
 
     let description = [{
         An opaque handle to a logical or physical action declared inside
-        a reactor. Produced by `rflow.action.logical` / `rflow.action.physical`
-        and consumed by `rflow.schedule` or used as a reaction source.
+        a reactor. Produced by `rflow.action` and used as a reaction source or
+        effect.
 
         Example:
 ```mlir
-        %a = rflow.action.logical : !rflow.action
+        %a = rflow.action logical : !rflow.action
 ```
     }];
 }

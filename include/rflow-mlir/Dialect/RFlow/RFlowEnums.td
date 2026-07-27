@@ -12,21 +12,6 @@
 include "mlir/IR/EnumAttr.td"
 
 //===----------------------------------------------------------------------===//
-// TimeKind
-//
-// Distinguishes logical time  from physical time (the wall-clock time). 
-// Used by time-query operations.
-//===----------------------------------------------------------------------===//
-
-def RFlow_TimeKindAttr : I32EnumAttr<"TimeKind",
-        "Selects logical or physical time for a time query", [
-    I32EnumAttrCase<"logical",  0, "logical">,
-    I32EnumAttrCase<"physical", 1, "physical">
-]> {
-    let cppNamespace = "::mlir::rflow";
-}
-
-//===----------------------------------------------------------------------===//
 // TriggerKind
 //
 // Selects the kind of a TriggerOp:
@@ -40,26 +25,6 @@ def RFlow_TriggerKindAttr : I32EnumAttr<"TriggerKind",
     I32EnumAttrCase<"startup",  0, "startup">,
     I32EnumAttrCase<"timer",    1, "timer">,
     I32EnumAttrCase<"shutdown", 2, "shutdown">
-]> {
-    let cppNamespace = "::mlir::rflow";
-}
-
-//===----------------------------------------------------------------------===//
-// TimeQueryKind
-//
-// Selects the variant of a TimeOp. This enum is used internally by the
-// custom parser/printer of TimeOp; the IR stores the kind as a StrAttr
-// because the "elapsed logical" / "elapsed physical" cases contain a space
-// and cannot be represented as a single I32EnumAttrCase mnemonic.
-//===----------------------------------------------------------------------===//
-
-def RFlow_TimeQueryKindAttr : I32EnumAttr<"TimeQueryKind",
-        "Kind of a unified time query", [
-    I32EnumAttrCase<"Logical",         0, "logical">,
-    I32EnumAttrCase<"Physical",        1, "physical">,
-    I32EnumAttrCase<"ElapsedLogical",  2, "elapsed_logical">,
-    I32EnumAttrCase<"ElapsedPhysical", 3, "elapsed_physical">,
-    I32EnumAttrCase<"Tag",             4, "tag">
 ]> {
     let cppNamespace = "::mlir::rflow";
 }

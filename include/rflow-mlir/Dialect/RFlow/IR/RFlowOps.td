@@ -45,13 +45,12 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
         "rflow.reactor"() ({
           ^bb0(%out: !rflow.output<i32> loc("out")):
             %t = rflow.timer (0, 1000000000) : !rflow.timer loc("t")
-            "rflow.reaction"() ({
-              ^bb0(%t_arg: !rflow.timer, %out_arg: !rflow.output<i32>):
-                %c = arith.constant 42 : i32
-                rflow.store %out_arg, %c : !rflow.output<i32>, i32
-            }) {function_type = (!rflow.timer) -> (!rflow.output<i32>),
-                sources = ["t"], observers = [], effects = ["out"],
-                sym_name = "send"} : () -> ()
+            "rflow.reaction"(%t, %out) {
+                effects = ["out"], observers = [],
+                operand_segment_sizes = array<i32: 1, 0, 1>,
+                sourceblock = dense<0> : tensor<1xui8>,
+                sources = ["t"], sym_name = "send"
+            } : (!rflow.timer, !rflow.output<i32>) -> ()
         }) {function_type = () -> (!rflow.output<i32>),
             input_names = [], output_names = ["out"], sym_name = "Sender"} : () -> ()
 ```
@@ -467,8 +466,8 @@ def RFlow_ReactionOp : RFlow_Op<"reaction", [
 // StateOp
 //
 // Declares a named persistent state variable inside a reactor.
-// State persists across reaction firings and can be read with `rflow.load`
-// and written with `rflow.store`. An optional initial value can be provided.
+// State persists across reaction firings and can be referenced by reactions.
+// An optional initial value can be provided.
 //===----------------------------------------------------------------------===//
 
 def RFlow_StateOp : RFlow_Op<"state", [
@@ -478,9 +477,9 @@ def RFlow_StateOp : RFlow_Op<"state", [
     let summary = "A state variable within a reactor";
 
     let description = [{
-        Declares a typed state variable that persists across reactions.
-        Produces an SSA value used with `rflow.load` and `rflow.store`.
-        An optional initial value is specified after `=`.
+        Declares a typed state variable that persists across reactions and
+        produces an SSA value that can be passed to them as an observer or
+        effect. An initial value is specified as the operation operand.
 
         Syntax:
 ```mlir
@@ -513,9 +512,8 @@ def RFlow_ActionOp : RFlow_Op<"action", [
 
     let description = [{
         Declares a logical or physical action. Produces an SSA value of type
-        `!rflow.action` that can be passed to `rflow.schedule` or used as a
-        reaction source. An optional payload type and minimum delay can be
-        specified.
+        `!rflow.action` that can be used as a reaction source or effect. An
+        optional payload type and minimum delay can be specified.
 
         Syntax:
 ```mlir
@@ -541,95 +539,6 @@ def RFlow_ActionOp : RFlow_Op<"action", [
     //let hasCustomAssemblyFormat = 1;
     //let hasVerifier = 1;
     let hasCanonicalizer = 1;
-}
-
-//===----------------------------------------------------------------------===//
-// LoadOp
-//
-// Reads the current value of a state variable passed as an SSA value.
-//===----------------------------------------------------------------------===//
-
-def RFlow_LoadOp : RFlow_Op<"load", []> {
-    let summary = "Load the value of a state variable";
-
-    let description = [{
-        Reads the current value from a state variable SSA handle.
-
-        Example:
-```mlir
-        %val = rflow.load %state : i32 -> i32
-```
-    }];
-
-    let arguments = (ins AnyType:$state);
-    let results = (outs AnyType:$result);
-
-    let assemblyFormat = [{
-        $state `:` type($state) `->` type($result) attr-dict
-    }];
-
-    let hasVerifier = 1;
-}
-
-//===----------------------------------------------------------------------===//
-// StoreOp
-//
-// Writes a value to a state variable passed as an SSA value.
-//===----------------------------------------------------------------------===//
-
-def RFlow_StoreOp : RFlow_Op<"store", []> {
-    let summary = "Store a value to a state variable or output port";
-    let description = [{
-        Writes an SSA value to a target, which can be either a state
-        variable handle or an output port. The target comes first,
-        followed by the value.
-        Example:
-```mlir
-        rflow.store %state, %new : index, index
-        rflow.store %out, %val : !rflow.output<i32>, i32
-```
-    }];
-    let arguments = (ins AnyType:$target, AnyType:$value);
-    let assemblyFormat = [{
-        $target `,` $value `:` type($target) `,` type($value) attr-dict
-    }];
-    let hasVerifier = 1;
-}
-
-//===----------------------------------------------------------------------===//
-// ScheduleOp
-//
-// Schedules a logical or physical action for a future logical time.
-// An optional payload value and an optional delay (in nanoseconds) may
-// be specified.
-//===----------------------------------------------------------------------===//
-
-def RFlow_ScheduleOp : RFlow_Op<"schedule", []> {
-    let summary = "Schedule an action for a future logical time";
-
-    let description = [{
-        Schedules an action SSA value, optionally with a payload value and/or
-        a delay in nanoseconds relative to the current logical time.
-
-        Syntax:
-```mlir
-        rflow.schedule %a
-        rflow.schedule %a(%val : i32)
-        rflow.schedule %a(%val : i32) delay = 1000000000
-```
-    }];
-
-    let arguments = (ins
-        RFlow_ActionType:$action,
-        Optional<AnyType>:$value,
-        OptionalAttr<I64Attr>:$delay
-    );
-
-    let assemblyFormat = [{
-        $action (`(` $value^ `:` type($value) `)`)? (`delay` `=` $delay^)? attr-dict
-    }];
-
-    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
@@ -661,41 +570,6 @@ def RFlow_ParameterOp : RFlow_Op<"parameter", [ ]> {
 
     let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
-}
-
-//===----------------------------------------------------------------------===//
-// TimeOp
-//
-// Unified time query operation. Replaces the former GetTimeOp, ElapsedOp,
-// and TagOp with a single op whose behaviour is selected by a keyword.
-//===----------------------------------------------------------------------===//
-
-def RFlow_TimeOp : RFlow_Op<"time", []> {
-    let summary = "Query logical time, physical time, elapsed time, or tag";
-
-    let description = [{
-        Queries the current time in one of five modes selected by keywords:
-          - `logical`          : current logical time (i64, nanoseconds)
-          - `physical`         : current physical time (i64, nanoseconds)
-          - `elapsed logical`  : elapsed logical time since startup (i64)
-          - `elapsed physical` : elapsed physical time since startup (i64)
-          - `tag`              : current tag as (time: i64, microstep: i32)
-
-        Syntax:
-```mlir
-        %t      = rflow.time logical : i64
-        %t      = rflow.time physical : i64
-        %t      = rflow.time elapsed logical : i64
-        %t      = rflow.time elapsed physical : i64
-        %t, %m  = rflow.time tag : i64, i32
-```
-    }];
-
-    let arguments = (ins StrAttr:$kind);
-
-    let results = (outs I64:$time, Optional<I32>:$microstep);
-
-    let hasCustomAssemblyFormat = 1;
 }
 
 #endif// RFLOW_OPS
