@@ -101,8 +101,9 @@ static void traceThroughConnectionSource(ReactorInstance reactor_instance, Conne
   mlir::BlockArgument inputPort = entryBlock.getArgument(port_index);
   mlir::Type portType = inputPort.getType(); // returns !rflow.input<i32>
   auto conn_delay = std::chrono::nanoseconds(conn.getAfter().value_or(0));
-  auto upstream_instance = reactor_instance;
-  upstream_instance.add(source_instance_op, source_reactor_op);
+  // The source lives at the same hierarchy level as the current instance (siblings),
+  // so build a sibling ReactorInstance rather than appending a child level.
+  auto upstream_instance = reactor_instance.sibling(source_instance_op, source_reactor_op);
   findUpstreamReactionsInternal(upstream_instance, inputPort, current_delay + conn_delay, module, output);
 }
 

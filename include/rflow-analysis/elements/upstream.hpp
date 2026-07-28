@@ -40,6 +40,16 @@ public:
 
   auto parent_reactor() noexcept -> mlir::rflow::ReactorOp { return (hierarchy_.end() - 1)->second; }
 
+  /// Return a new ReactorInstance at the same hierarchy level with a different
+  /// leaf instance — i.e., the source of a sibling connection.
+  auto sibling(mlir::rflow::InstanceOp instance_op, mlir::rflow::ReactorOp reactor_op) const -> ReactorInstance {
+    ReactorInstance result;
+    for (std::size_t i = 0; i + 1 < hierarchy_.size(); ++i)
+      result.hierarchy_.push_back(hierarchy_[i]);
+    result.add(instance_op, reactor_op);
+    return result;
+  }
+
   auto operator==(const ReactorInstance& a) const noexcept -> bool {
     if (a.hierarchy_.size() != hierarchy_.size()) {
       return false;

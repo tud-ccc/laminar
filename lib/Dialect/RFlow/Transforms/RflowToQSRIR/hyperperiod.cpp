@@ -63,21 +63,29 @@ void HyperperiodExplorer::analyze_add_connections() {
       auto reactor_instance = node->get_reactor_instance();
       auto reaction_op = std::get<rflow::ReactionOp>(node->get_value());
       llvm::errs() << reactor_instance.to_string() << "\n";
-      for (auto upstream_reactions :
+      for (auto& upstream_reaction :
            rflow::analysis::findUpstreamReactionsFromReaction(reactor_instance, reaction_op, *module_)) {
-        upstream_reactions.reaction_op->dump();
-        auto test = new (allocator_) SSFANode(reactor_instance, reaction_op);
-        auto source_node = *program_dag_.findNode(*test);
+        upstream_reaction.reaction_op->dump();
+
+        auto upstream_reaction_op = mlir::dyn_cast<rflow::ReactionOp>(upstream_reaction.reaction_op);
+        if (!upstream_reaction_op) {
+          llvm::errs() << "WARNING: upstream is not a ReactionOp, skipping\n";
+          continue;
+        }
+
+        SSFANode key(upstream_reaction.reactor_instance, upstream_reaction_op);
+        auto source_it = program_dag_.findNode(key);
+        if (source_it == program_dag_.end()) {
+          llvm::errs() << "WARNING: upstream node not found in DAG: " << upstream_reaction.reactor_instance.to_string()
+                       << "\n";
+          continue;
+        }
+
         auto edge = new (allocator_) SSFAEdge(*node);
-        edge->set_delay(upstream_reactions.total_delay);
-        program_dag_.connect(*source_node, *node, *edge);
-        llvm::errs() << upstream_reactions.reactor_instance.to_string() << "\n";
+        edge->set_delay(upstream_reaction.total_delay);
+        program_dag_.connect(**source_it, *node, *edge);
+        llvm::errs() << upstream_reaction.reactor_instance.to_string() << "\n";
       }
-    } else if (node->is_startup()) {
-
-    } else if (node->is_shutdown()) {
-
-    } else if (node->is_timer()) {
     }
   }
 }
