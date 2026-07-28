@@ -53,6 +53,20 @@ unsigned countEffects(ReactionOp reaction) {
   return reaction.getEffects().size();
 }
 
+auto getTimerSources(ReactionOp reaction_op) -> std::vector<TimerOp> {
+  std::vector<TimerOp> timer_sources;
+  auto sources = reaction_op.getSources();
+  auto source_types = reaction_op.getSourcetypes();
+  for (auto [src_attr, src_val] : llvm::zip(sources, source_types)) {
+    auto src_type = src_val.getType();
+    if (isa<mlir::rflow::TimerType>(src_type)) {
+      auto timer_op = llvm::dyn_cast<TimerOp>(src_val.getDefiningOp());
+      timer_sources.push_back(timer_op);
+    }
+  }
+  return timer_sources;
+}
+
 unsigned countStartupEffects(mlir::Value startupVal, ReactorOp reactor) {
   unsigned count = 0;
   auto startupName = getValueName(startupVal);

@@ -21,7 +21,7 @@ public:
   void runOnOperation() override {
     auto moduleOp = dyn_cast<mlir::ModuleOp>(getOperation());
     std::unique_ptr<HyperperiodExplorer> hyperperiod_explorer_ = std::make_unique<HyperperiodExplorer>(&moduleOp);
-    llvm::errs() << "Hyperperiod:" << std::to_string(hyperperiod_explorer_->find_hyperperiod().count());
+    hyperperiod_explorer_->analyze();
   }
 };
 

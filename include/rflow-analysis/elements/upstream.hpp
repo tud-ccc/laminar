@@ -18,14 +18,61 @@
 
 namespace mlir::rflow::analysis {
 
-/// An upstream reaction found by tracing connections backward.
-struct UpstreamReaction {
-  mlir::Operation* reaction_op;         ///< The producing (upstream) reaction
-  std::chrono::nanoseconds total_delay; ///< Cumulative 'after' delay along the chain
+class ReactorInstance {
+private:
+  std::vector<std::pair<mlir::rflow::InstanceOp, mlir::rflow::ReactorOp>> hierarchy_;
+
+public:
+  ReactorInstance() noexcept {}
+
+  void add(mlir::rflow::InstanceOp instance_op, mlir::rflow::ReactorOp reactor_op) {
+    if (!hierarchy_.empty()) {
+      // assert(instance_op.getParentOp() == reactor_op);
+    } else {
+      // assert(instance_op.getParentOp<mlir::rflow::DeploymentOp>());
+    }
+    hierarchy_.push_back(std::make_pair(instance_op, reactor_op));
+  }
+
+  auto current_instance() noexcept -> mlir::rflow::InstanceOp { return hierarchy_.back().first; }
+
+  auto current_reactor() noexcept -> mlir::rflow::ReactorOp { return hierarchy_.back().second; }
+
+  auto parent_reactor() noexcept -> mlir::rflow::ReactorOp { return (hierarchy_.end() - 1)->second; }
+
+  auto operator==(const ReactorInstance& a) const noexcept -> bool {
+    if (a.hierarchy_.size() != hierarchy_.size()) {
+      return false;
+    }
+    for (std::size_t i = 0; i < hierarchy_.size(); ++i) {
+      if (hierarchy_[i].first != a.hierarchy_[i].first || hierarchy_[i].second != a.hierarchy_[i].second) {
+        return false;
+      }
+    }
+    return true;
+  }
+  auto to_string() const noexcept -> std::string {
+    std::string out;
+    for (auto hierarchy : hierarchy_) {
+      out += hierarchy.second.getSymName();
+      out += ".";
+    }
+    return out;
+  }
 };
 
-auto findUpstreamReactions(mlir::Value port, mlir::rflow::ReactorOp reactor_op, mlir::rflow::InstanceOp instance_op,
-                           mlir::ModuleOp module) -> std::vector<UpstreamReaction>;
+/// An upstream reaction found by tracing connections backward.
+struct UpstreamReaction {
+  mlir::Operation* reaction_op;
+  std::chrono::nanoseconds total_delay;
+  ReactorInstance reactor_instance;
+};
+
+auto findUpstreamReactionsFromPort(ReactorInstance reactor_instance, mlir::Value port, mlir::ModuleOp module)
+    -> std::vector<UpstreamReaction>;
+
+auto findUpstreamReactionsFromReaction(ReactorInstance reactor_instance, mlir::rflow::ReactionOp reaction_op,
+                                       mlir::ModuleOp module) -> std::vector<UpstreamReaction>;
 
 } // namespace mlir::rflow::analysis
 

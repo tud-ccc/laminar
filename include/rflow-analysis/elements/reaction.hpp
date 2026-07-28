@@ -9,6 +9,8 @@
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
 
+#include <mlir/Support/Timing.h>
+
 namespace mlir {
 namespace rflow {
 namespace analysis {
@@ -37,6 +39,8 @@ unsigned countShutdownObservers(mlir::Value shutdownVal, ReactorOp reactor);
 
 /// @brief Count how many reactions are activated by a given timer value.
 unsigned countTimerEffects(mlir::Value timerVal, ReactorOp reactor);
+
+auto getTimerSources(ReactionOp reaction_op) -> std::vector<TimerOp>;
 
 /// @brief Count how many reactions observe a timer without being activated by it.
 unsigned countTimerObservers(mlir::Value timerVal, ReactorOp reactor);
