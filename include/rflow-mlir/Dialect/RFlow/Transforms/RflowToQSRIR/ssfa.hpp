@@ -6,7 +6,6 @@
 #define RFLOW_MLIR_SSFA_HPP
 
 #include "rflow-analysis/elements/upstream.hpp"
-#include "rflow-mlir/Target/ReactorUC/elements/reaction.hpp"
 
 #include <chrono>
 #include <variant>
@@ -27,21 +26,13 @@ private:
   ValueType contained_;
 
 public:
-  explicit SSFANode(const ReactorInstance& reactor_instance, const mlir::rflow::ReactionOp reaction_op) noexcept
+  template <class T>
+  explicit SSFANode(const ReactorInstance& reactor_instance, const T operation) noexcept
       : reactor_instance_(reactor_instance)
-      , contained_(reaction_op) {};
-
-  explicit SSFANode(const ReactorInstance& reactor_instance, const mlir::rflow::TimerOp timer_op) noexcept
-      : reactor_instance_(reactor_instance)
-      , contained_(timer_op) {};
-
-  explicit SSFANode(const ReactorInstance& reactor_instance, const mlir::rflow::StartupOp startup_op) noexcept
-      : reactor_instance_(reactor_instance)
-      , contained_(startup_op) {};
-
-  explicit SSFANode(const ReactorInstance& reactor_instance, const mlir::rflow::ShutdownOp shutdown_op) noexcept
-      : reactor_instance_(reactor_instance)
-      , contained_(shutdown_op) {};
+      , contained_(operation) {
+    assert((std::is_same_v<T, mlir::rflow::ReactionOp> || std::is_same_v<T, mlir::rflow::TimerOp> ||
+            std::is_same_v<T, mlir::rflow::StartupOp> || std::is_same_v<T, mlir::rflow::ShutdownOp>));
+  };
 
   auto is_reaction() const noexcept -> bool { return contained_.index() == 0; }
   auto is_timer() const noexcept -> bool { return contained_.index() == 1; }

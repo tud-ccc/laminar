@@ -38,8 +38,6 @@ public:
 
   auto current_reactor() noexcept -> mlir::rflow::ReactorOp { return hierarchy_.back().second; }
 
-  auto parent_reactor() noexcept -> mlir::rflow::ReactorOp { return (hierarchy_.end() - 1)->second; }
-
   /// Return a new ReactorInstance at the same hierarchy level with a different
   /// leaf instance — i.e., the source of a sibling connection.
   auto sibling(mlir::rflow::InstanceOp instance_op, mlir::rflow::ReactorOp reactor_op) const -> ReactorInstance {
@@ -63,8 +61,8 @@ public:
   }
   auto to_string() const noexcept -> std::string {
     std::string out;
-    for (auto hierarchy : hierarchy_) {
-      out += hierarchy.second.getSymName();
+    for (const auto& hierarchy : hierarchy_) {
+      out += hierarchy.second->getAttrOfType<StringAttr>("sym_name").str();
       out += ".";
     }
     return out;
