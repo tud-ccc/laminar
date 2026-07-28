@@ -5,71 +5,7 @@
 #include "rflow-analysis/elements/upstream.hpp"
 #include "mlir/IR/SymbolTable.h"
 
-#include <set>
-
 namespace mlir::rflow::analysis {
-
-// --- internal helpers ---
-
-/// Split a dotted path into (parent_path, instance_name).
-/// "A.B.C" → ("A.B", "C");  "A" → ("", "A").
-static std::pair<std::string, std::string> splitPath(llvm::StringRef path) {
-  auto pos = path.rfind('.');
-  if (pos == llvm::StringRef::npos)
-    return {"", path.str()};
-  return {path.substr(0, pos).str(), path.substr(pos + 1).str()};
-}
-
-/// Resolve a dotted instance path to the ReactorOp that defines the type
-/// of the instance at that path.
-/// "federate.child" → DeploymentOp → @FederateType → @ChildType.
-static ReactorOp resolveInstanceType(llvm::StringRef path, ModuleOp module) {
-  if (path.empty())
-    return {};
-
-  DeploymentOp deployment;
-  module.walk([&](DeploymentOp dep) { deployment = dep; });
-  if (!deployment)
-    return {};
-
-  llvm::SmallVector<llvm::StringRef, 4> components;
-  path.split(components, '.');
-
-  Operation* container = deployment;
-  ReactorOp result;
-
-  for (auto component : components) {
-    Block* body = nullptr;
-    if (auto dep = dyn_cast<DeploymentOp>(container))
-      body = &dep.getBody().front();
-    else if (auto reactor = dyn_cast<ReactorOp>(container))
-      body = &reactor.getBody().front();
-    else
-      return {};
-
-    InstanceOp inst;
-    for (auto& op : *body) {
-      auto candidate = dyn_cast<InstanceOp>(&op);
-      if (!candidate)
-        continue;
-      auto nameLoc = dyn_cast<NameLoc>(candidate.getLoc());
-      if (nameLoc && nameLoc.getName() == component) {
-        inst = candidate;
-        break;
-      }
-    }
-    if (!inst)
-      return {};
-
-    auto* resolved = SymbolTable::lookupSymbolIn(module, inst.getReactorTypeAttr());
-    result = dyn_cast_or_null<ReactorOp>(resolved);
-    if (!result)
-      return {};
-    container = result;
-  }
-
-  return result;
-}
 
 /// Get the block of a container (DeploymentOp or ReactorOp).
 static Block* getBody(Operation* container) {
@@ -100,8 +36,6 @@ static void traceThroughConnectionSource(ReactorInstance reactor_instance, Conne
   // Block args are laid out as: [parameters..., inputs..., outputs...].
   // conn.getSourcePort() is the output port index of the source reactor, so
   // we must skip past parameters and inputs to reach the right block arg.
-  // Using the caller's destination port_index here is wrong when the source
-  // reactor has inputs (they occupy lower block arg slots).
   unsigned num_params = source_reactor_op.getParametertypes().size();
   unsigned num_inputs = source_reactor_op.getInputNames().size();
   mlir::BlockArgument sourcePort = entryBlock.getArgument(num_params + num_inputs + conn.getSourcePort());
@@ -134,7 +68,6 @@ void findUpstreamReactionsInternal(ReactorInstance reactor_instance, mlir::Value
         }
       }
       if (auto conn = llvm::dyn_cast<ConnectOp>(&op)) {
-        // Check if this connection points to the given reactor type at portIdx
         if (static_cast<int>(conn.getSourcePort()) == port_index && conn.getDest() == instance_op) {
           traceThroughConnectionSource(reactor_instance, conn, module, current_delay, output);
         }
@@ -148,13 +81,12 @@ void findUpstreamReactionsInternal(ReactorInstance reactor_instance, mlir::Value
     if (Block* body = getBody(parent)) {
       for (auto& op : *body) {
         if (auto conn = llvm::dyn_cast<ConnectOp>(&op)) {
-          // Check if this connection points to the given reactor type at portIdx
           if (static_cast<int>(conn.getDestPort()) == port_index && conn.getDest() == instance_op) {
             traceThroughConnectionSource(reactor_instance, conn, module, current_delay, output);
           }
         }
 
-        // This checks if a reaction is triggered by the nested
+        // A parent reaction can have a child's input port as an effect.
         if (auto reaction_op = llvm::dyn_cast<mlir::rflow::ReactionOp>(&op)) {
           for (auto effects : reaction_op.getEffects()) {
             auto reactor_port_name = llvm::dyn_cast<StringAttr>(reactor_op.getInputNames()[port_index]);
@@ -182,29 +114,14 @@ auto findUpstreamReactionsFromReaction(ReactorInstance reactor_instance, mlir::r
   std::vector<UpstreamReaction> output;
 
   for (auto [src_attr, src_val] : llvm::zip(sources, source_types)) {
-    // auto src_name = cast<StringAttr>(src_attr).getValue();
     auto src_type = src_val.getType();
 
-    if (isa<mlir::rflow::TimerType>(src_type)) {
-      // auto it = timer_ids.find(src_name.str());
-      // if (it != timer_ids.end())
-      //   simulator_.declare_trigger_dependency(it->second, id);
-    } else if (isa<mlir::rflow::InputType>(src_type)) {
+    if (isa<mlir::rflow::InputType>(src_type) || isa<mlir::rflow::OutputType>(src_type)) {
       if (auto blockArg = dyn_cast<mlir::BlockArgument>(src_val)) {
-        auto reactor_instance_copy = reactor_instance;
-        llvm::errs() << reactor_instance_copy.to_string() << "\n";
-        rflow::analysis::findUpstreamReactionsInternal(reactor_instance_copy, blockArg,
-                                                       std::chrono::nanoseconds::zero(), module, output);
-      }
-    } else if (isa<mlir::rflow::OutputType>(src_type)) {
-      if (auto blockArg = dyn_cast<mlir::BlockArgument>(src_val)) {
-        auto reactor_instance_copy = reactor_instance;
-        llvm::errs() << reactor_instance_copy.to_string() << "\n";
-        rflow::analysis::findUpstreamReactionsInternal(reactor_instance_copy, blockArg,
-                                                       std::chrono::nanoseconds::zero(), module, output);
+        findUpstreamReactionsInternal(reactor_instance, blockArg, std::chrono::nanoseconds::zero(), module, output);
       }
     }
-    // ActionType, TriggerType (startup/shutdown) → skip.
+    // TimerType, ActionType, TriggerType (startup/shutdown) → handled separately or skipped.
   }
 
   return output;
