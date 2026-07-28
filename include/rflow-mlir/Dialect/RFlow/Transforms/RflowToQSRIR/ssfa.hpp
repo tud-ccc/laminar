@@ -47,9 +47,9 @@ public:
   auto get_reactor_instance() const noexcept -> const ReactorInstance& { return reactor_instance_; }
   auto get_value() const noexcept -> const ValueType& { return contained_; }
 
-  // auto operator==(const SSFANode& a) const noexcept -> bool {
-  //   return reactor_instance_ == a.reactor_instance_ && contained_ == a.contained_;
-  // }
+  bool isEqualTo(const SSFANode& N) const {
+    return reactor_instance_ == N.reactor_instance_ && contained_ == N.contained_;
+  }
 };
 
 class SSFAEdge : public llvm::DGEdge<SSFANode, SSFAEdge> {
