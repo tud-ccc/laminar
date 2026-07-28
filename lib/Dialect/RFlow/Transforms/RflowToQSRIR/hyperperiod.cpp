@@ -5,12 +5,7 @@
 #include "rflow-mlir/Dialect/RFlow/Transforms/RflowToQSRIR/hyperperiod.hpp"
 
 #include "mlir/IR/SymbolTable.h"
-#include "rflow-analysis/elements/reaction.hpp"
-
 #include "llvm/ADT/TypeSwitch.h"
-
-#include <limits>
-#include <numeric>
 
 using namespace mlir;
 
@@ -19,8 +14,6 @@ void HyperperiodExplorer::analyze_add_nodes(ReactorInstance reactor_instance) {
   auto instance_op = reactor_instance.current_instance();
 
   for (auto& op : reactor_op.getBody().front()) {
-    llvm::errs() << "handeling:\n";
-    op.dump();
     llvm::TypeSwitch<mlir::Operation*>(&op)
         .Case<mlir::rflow::TimerOp>([&](auto timer_op) {
           auto node = new (allocator_) SSFANode(reactor_instance, timer_op);
@@ -59,8 +52,8 @@ void HyperperiodExplorer::analyze_add_nodes(ReactorInstance reactor_instance) {
 }
 void HyperperiodExplorer::analyze_add_connections() {
   for (SSFANode* node : program_dag_) {
+    auto reactor_instance = node->get_reactor_instance();
     if (node->is_reaction()) {
-      auto reactor_instance = node->get_reactor_instance();
       auto reaction_op = std::get<rflow::ReactionOp>(node->get_value());
       llvm::errs() << reactor_instance.to_string() << "\n";
       for (auto& upstream_reaction :
@@ -68,24 +61,49 @@ void HyperperiodExplorer::analyze_add_connections() {
         upstream_reaction.reaction_op->dump();
 
         auto upstream_reaction_op = mlir::dyn_cast<rflow::ReactionOp>(upstream_reaction.reaction_op);
-        if (!upstream_reaction_op) {
-          llvm::errs() << "WARNING: upstream is not a ReactionOp, skipping\n";
-          continue;
-        }
+        assert(upstream_reaction_op != NULL);
 
         SSFANode key(upstream_reaction.reactor_instance, upstream_reaction_op);
         auto source_it = program_dag_.findNode(key);
-        if (source_it == program_dag_.end()) {
-          llvm::errs() << "WARNING: upstream node not found in DAG: " << upstream_reaction.reactor_instance.to_string()
-                       << "\n";
-          continue;
-        }
+        assert(source_it != program_dag_.end()); // WARNING: upstream node not found in DAG
 
         auto edge = new (allocator_) SSFAEdge(*node);
         edge->set_delay(upstream_reaction.total_delay);
         program_dag_.connect(**source_it, *node, *edge);
-        llvm::errs() << upstream_reaction.reactor_instance.to_string() << "\n";
       }
+
+      auto sources = reaction_op.getSources();
+      auto source_types = reaction_op.getSourcetypes();
+
+      auto dependency_generator = [&](auto operation) {
+        SSFANode key(node->get_reactor_instance(), operation);
+        auto source_it = program_dag_.findNode(key);
+        assert(source_it != program_dag_.end()); // WARNING: upstream node not found in DAG
+
+        auto edge = new (allocator_) SSFAEdge(*node);
+        edge->set_delay(std::chrono::nanoseconds::zero());
+        program_dag_.connect(**source_it, *node, *edge);
+      };
+
+      for (auto [src_attr, src_val] : llvm::zip(sources, source_types)) {
+        auto src_type = src_val.getType();
+        src_type.dump();
+        if (isa<mlir::rflow::TimerType>(src_type)) {
+          auto timer_op = llvm::dyn_cast<mlir::rflow::TimerOp>(src_val.getDefiningOp());
+          dependency_generator(timer_op);
+        } else if (isa<mlir::rflow::TriggerType>(src_type)) {
+          auto trigger_type = llvm::dyn_cast<mlir::rflow::TriggerType>(src_type);
+          if (auto startup_op = llvm::dyn_cast<mlir::rflow::StartupOp>(src_val.getDefiningOp())) {
+            dependency_generator(startup_op);
+          } else if (auto shutdown_op = llvm::dyn_cast<mlir::rflow::ShutdownOp>(src_val.getDefiningOp())) {
+            dependency_generator(shutdown_op);
+          }
+        }
+      }
+
+    } else if (node->is_timer()) {
+      auto timer_op = std::get<rflow::TimerOp>(node->get_value());
+      assert(timer_op != NULL);
     }
   }
 }
@@ -96,7 +114,6 @@ void HyperperiodExplorer::analyze() {
     for (auto& region : deployment_op->getRegions()) {
       for (auto& block : region.getBlocks()) {
         for (auto& op : block.getOperations()) {
-          op.dump();
           if (auto instance_op = llvm::dyn_cast<mlir::rflow::InstanceOp>(&op)) {
             auto target_reference = instance_op.getReactorTypeAttr();
             mlir::Operation* resolvedOp = symbolTable.lookup(target_reference.getValue());
@@ -110,5 +127,6 @@ void HyperperiodExplorer::analyze() {
       }
     }
     analyze_add_connections();
+    llvm::errs() << program_dag_.generate_dot_file();
   });
 }

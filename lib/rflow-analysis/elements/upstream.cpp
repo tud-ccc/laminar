@@ -85,26 +85,32 @@ void findUpstreamReactionsInternal(ReactorInstance reactor_instance, mlir::Value
                                    std::vector<UpstreamReaction>& output);
 
 /// Resolve the source instance of a connection and recurse upstream through
-/// its block argument at `port_index`. Shared by the OutputType branch
-/// (following child→self output forwarding) and the InputType branch
-/// (following incoming connections to this instance).
+/// the source reactor's output port block argument.
 static void traceThroughConnectionSource(ReactorInstance reactor_instance, ConnectOp conn, ModuleOp module,
-                                         unsigned port_index, std::chrono::nanoseconds current_delay,
+                                         std::chrono::nanoseconds current_delay,
                                          std::vector<UpstreamReaction>& output) {
   auto source_instance_op = llvm::dyn_cast<mlir::rflow::InstanceOp>(conn.getSource().getDefiningOp());
   auto source_reactor_str_type = source_instance_op.getReactorType();
   mlir::SymbolTable symbol_table(module);
   auto source_reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(symbol_table.lookup(source_reactor_str_type));
-  // TODO: improve using methods auto port = source_reactor_op.getOutputPorts()[port_index];
+
   mlir::Region& bodyRegion = source_reactor_op.getRegion();
   mlir::Block& entryBlock = bodyRegion.front();
-  mlir::BlockArgument inputPort = entryBlock.getArgument(port_index);
-  mlir::Type portType = inputPort.getType(); // returns !rflow.input<i32>
+
+  // Block args are laid out as: [parameters..., inputs..., outputs...].
+  // conn.getSourcePort() is the output port index of the source reactor, so
+  // we must skip past parameters and inputs to reach the right block arg.
+  // Using the caller's destination port_index here is wrong when the source
+  // reactor has inputs (they occupy lower block arg slots).
+  unsigned num_params = source_reactor_op.getParametertypes().size();
+  unsigned num_inputs = source_reactor_op.getInputNames().size();
+  mlir::BlockArgument sourcePort = entryBlock.getArgument(num_params + num_inputs + conn.getSourcePort());
+
   auto conn_delay = std::chrono::nanoseconds(conn.getAfter().value_or(0));
   // The source lives at the same hierarchy level as the current instance (siblings),
   // so build a sibling ReactorInstance rather than appending a child level.
   auto upstream_instance = reactor_instance.sibling(source_instance_op, source_reactor_op);
-  findUpstreamReactionsInternal(upstream_instance, inputPort, current_delay + conn_delay, module, output);
+  findUpstreamReactionsInternal(upstream_instance, sourcePort, current_delay + conn_delay, module, output);
 }
 
 void findUpstreamReactionsInternal(ReactorInstance reactor_instance, mlir::Value port,
@@ -113,8 +119,6 @@ void findUpstreamReactionsInternal(ReactorInstance reactor_instance, mlir::Value
 
   auto reactor_op = reactor_instance.current_reactor();
   auto instance_op = reactor_instance.current_instance();
-  reactor_op.dump();
-  instance_op.dump();
   auto port_name = mlir::dyn_cast<mlir::NameLoc>(port.getLoc()).getName().str();
 
   assert(isa<mlir::rflow::OutputType>(port.getType()) || isa<mlir::rflow::InputType>(port.getType()));
@@ -132,7 +136,7 @@ void findUpstreamReactionsInternal(ReactorInstance reactor_instance, mlir::Value
       if (auto conn = llvm::dyn_cast<ConnectOp>(&op)) {
         // Check if this connection points to the given reactor type at portIdx
         if (static_cast<int>(conn.getSourcePort()) == port_index && conn.getDest() == instance_op) {
-          traceThroughConnectionSource(reactor_instance, conn, module, port_index, current_delay, output);
+          traceThroughConnectionSource(reactor_instance, conn, module, current_delay, output);
         }
       }
     }
@@ -146,7 +150,7 @@ void findUpstreamReactionsInternal(ReactorInstance reactor_instance, mlir::Value
         if (auto conn = llvm::dyn_cast<ConnectOp>(&op)) {
           // Check if this connection points to the given reactor type at portIdx
           if (static_cast<int>(conn.getDestPort()) == port_index && conn.getDest() == instance_op) {
-            traceThroughConnectionSource(reactor_instance, conn, module, port_index, current_delay, output);
+            traceThroughConnectionSource(reactor_instance, conn, module, current_delay, output);
           }
         }
 
