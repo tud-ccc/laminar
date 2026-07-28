@@ -6,14 +6,7 @@
 #define RFLOW_MLIR_HYPERPERIOD_HPP
 
 #include "ssfa.hpp"
-#include "rflow-analysis/elements/upstream.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
-
-#include <chrono>
-#include <map>
-#include <string>
-#include <vector>
-#include <llvm/IR/Module.h>
 
 class HyperperiodExplorer {
 private:

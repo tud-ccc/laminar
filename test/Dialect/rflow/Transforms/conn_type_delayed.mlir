@@ -1,0 +1,44 @@
+// RUN: rflow-opt %s
+//
+// Test that ConnectOp::verify() accepts connections where source and
+// destination port types match. Parsing should succeed with no errors.
+
+"rflow.reactor"() ({
+    ^bb0(%out: !rflow.output<i32> loc("out")):
+        %t = rflow.timer (0, 1000000000) : !rflow.timer loc("t")
+        "rflow.reaction"(%t, %out) {
+            effects = ["out"], observers = [],
+            operand_segment_sizes = array<i32: 1, 0, 1>,
+            sourceblock = dense<0> : tensor<1xui8>,
+            sources = ["t"], sym_name = "send"
+        } : (!rflow.timer, !rflow.output<i32>) -> ()
+}) {function_type = () -> (!rflow.output<i32>), input_names = [], output_names = ["out"], parameter_names = [], parametertypes = [], sym_name = "Sender"} : () -> ()
+
+"rflow.reactor"() ({
+    ^bb0(%in: !rflow.input<i32> loc("in")):
+        "rflow.reaction"(%in) {
+            effects = [], observers = [],
+            operand_segment_sizes = array<i32: 1, 0, 0>,
+            sourceblock = dense<0> : tensor<1xui8>,
+            sources = ["in"], sym_name = "handle"
+        } : (!rflow.input<i32>) -> ()
+}) {function_type = (!rflow.input<i32>) -> (), input_names = ["in"], output_names = [], parameter_names = [], parametertypes = [], sym_name = "Receiver"} : () -> ()
+
+"rflow.reactor"() ({
+    ^bb0(%in: !rflow.input<i32> loc("in"), %out: !rflow.output<i32> loc("out")):
+        "rflow.reaction"(%in, %out) {
+            effects = ["out"], observers = [],
+            operand_segment_sizes = array<i32: 1, 0, 1>,
+            sourceblock = dense<0> : tensor<1xui8>,
+            sources = ["in"], sym_name = "process"
+        } : (!rflow.input<i32>, !rflow.output<i32>) -> ()
+}) {function_type = (!rflow.input<i32>) -> (!rflow.output<i32>), input_names = ["in"], output_names = ["out"], parameter_names = [], parametertypes = [], sym_name = "Filter"} : () -> ()
+
+"rflow.deployment"() ({
+    ^bb0():
+        %src = rflow.instance @Sender() : () -> !rflow.instance loc("src")
+        %filter = rflow.instance @Filter() : () -> !rflow.instance loc("f")
+        %sink = rflow.instance @Receiver() : () -> !rflow.instance loc("sink")
+        rflow.connect(%src:output(0), %filter:input(0)) {after = 1000}
+        rflow.connect(%filter:output(0), %sink:input(0)) {after = 9999}
+}) {function_type = () -> (), input_names = [], output_names = [], sym_name = "Main"} : () -> () loc("Main")
