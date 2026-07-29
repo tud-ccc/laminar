@@ -33,8 +33,8 @@ pub fn model_to_mlir<'i>(model: &Model<'i>, context: &'i Context) -> Module<'i> 
     }
 
     if let Some(dep) = &model.deployment {
-        //let op = emit_deployment(&context, dep);
-        //module.body().append_operation(op);
+        let op = dep.emit_mlir_with_model(&context, model, None);
+        module.body().append_operation(op);
     }
 
     module

@@ -50,6 +50,15 @@ pub trait EmitMLIR {
     ) -> Operation<'i> {
         panic!("Unimplemented");
     }
+    fn emit_mlir_with_model_and_deployment<'i>(
+        &self,
+        ctx: &'i Context,
+        model: &Model<'i>,
+        reactor: &Deployment<'i>,
+        block: Option<&Block<'i>>,
+    ) -> Operation<'i> {
+        panic!("Unimplemented");
+    }
 }
 
 impl<'a> EmitMLIR for Reactor<'a> {
@@ -365,6 +374,34 @@ impl<'a> EmitMLIR for Connection<'a> {
         reactor: &Reactor<'i>,
         block: Option<&Block<'i>>,
     ) -> Operation<'i> {
+        self.emit_mlir_with_model_and_reactor_or_deplyment(ctx, model, Some(&reactor), None, block)
+    }
+    fn emit_mlir_with_model_and_deployment<'i>(
+        &self,
+        ctx: &'i Context,
+        model: &Model<'i>,
+        deployment: &Deployment<'i>,
+        block: Option<&Block<'i>>,
+    ) -> Operation<'i> {
+        self.emit_mlir_with_model_and_reactor_or_deplyment(
+            ctx,
+            model,
+            None,
+            Some(&deployment),
+            block,
+        )
+    }
+}
+
+impl<'a> Connection<'a> {
+    fn emit_mlir_with_model_and_reactor_or_deplyment<'i>(
+        &self,
+        ctx: &'i Context,
+        model: &Model<'i>,
+        reactor: Option<&Reactor<'i>>,
+        deployment: Option<&Deployment<'i>>,
+        block: Option<&Block<'i>>,
+    ) -> Operation<'i> {
         let block = block.expect("connection : block required to be passed for emit_mlir");
         if self.lhs.ports.len() > 1 || self.rhs.len() > 1 {
             todo!("Multi input and output ports for connection needs to be handled");
@@ -383,15 +420,31 @@ impl<'a> EmitMLIR for Connection<'a> {
         let dest_port = extract_port(&self.rhs[0]);
         let mut src_reactor: Option<&str> = None;
         let mut dest_reactor: Option<&str> = None;
-        for item in &reactor.body {
-            if src_reactor.is_some() && dest_reactor.is_some() {
-                break;
+        if let Some(r) = reactor {
+            for item in &r.body {
+                if src_reactor.is_some() && dest_reactor.is_some() {
+                    break;
+                }
+                if let ReactorBodyItem::Instantiation(i) = item {
+                    if i.instance.value == src_port.0 {
+                        src_reactor = Some(i.reactor.value);
+                    } else if i.instance.value == dest_port.0 {
+                        dest_reactor = Some(i.reactor.value);
+                    }
+                }
             }
-            if let ReactorBodyItem::Instantiation(i) = item {
-                if i.instance.value == src_port.0 {
-                    src_reactor = Some(i.reactor.value);
-                } else if i.instance.value == dest_port.0 {
-                    dest_reactor = Some(i.reactor.value);
+        }
+        if let Some(d) = deployment {
+            for item in &d.body {
+                if src_reactor.is_some() && dest_reactor.is_some() {
+                    break;
+                }
+                if let DeploymentBodyItem::Instantiation(i) = item {
+                    if i.instance.value == src_port.0 {
+                        src_reactor = Some(i.reactor.value);
+                    } else if i.instance.value == dest_port.0 {
+                        dest_reactor = Some(i.reactor.value);
+                    }
                 }
             }
         }
@@ -443,9 +496,13 @@ impl<'a> EmitMLIR for Connection<'a> {
         .into()
     }
 }
-
 impl EmitMLIR for Deployment<'_> {
-    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
+    fn emit_mlir_with_model<'i>(
+        &self,
+        ctx: &'i Context,
+        model: &Model<'i>,
+        _: Option<&Block<'i>>,
+    ) -> Operation<'i> {
         let loc = Location::unknown(ctx);
         let name = self.name.as_ref().map(|id| id.value).unwrap_or("");
 
@@ -458,8 +515,9 @@ impl EmitMLIR for Deployment<'_> {
                     let op = instantiation.emit_mlir(ctx, Some(&block));
                     block.append_operation(op);
                 }
-                DeploymentBodyItem::Connection(connection) => {
-                    let op = connection.emit_mlir(ctx, None);
+                DeploymentBodyItem::Connection(conn) => {
+                    let op =
+                        conn.emit_mlir_with_model_and_deployment(ctx, model, &self, Some(&block));
                     block.append_operation(op);
                 }
             }

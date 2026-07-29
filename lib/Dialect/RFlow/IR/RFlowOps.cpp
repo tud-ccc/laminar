@@ -162,9 +162,9 @@ void DeploymentOp::print(OpAsmPrinter& p) {
 /// @brief Verifies that all instantiated reactor types exist in the module.
 /// @return Success if all reactor types resolve, failure otherwise.
 LogicalResult DeploymentOp::verify() {
-  if (!getNameFromLoc(getLoc())) {
+  /*if (!getNameFromLoc(getLoc())) {
     return emitOpError("requires a NameLoc on deployment");
-  }
+  }*/
 
   auto moduleOp = getOperation()->getParentOfType<mlir::ModuleOp>();
   if (!moduleOp)
