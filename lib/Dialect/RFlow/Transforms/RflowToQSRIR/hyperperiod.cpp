@@ -15,21 +15,21 @@ void HyperperiodExplorer::analyze_add_nodes(ReactorInstance reactor_instance) {
   for (auto& op : reactor_op.getBody().front()) {
     llvm::TypeSwitch<mlir::Operation*>(&op)
         .Case<mlir::rflow::TimerOp>([&](auto timer_op) {
-          auto node = new (allocator_) SSFANode(reactor_instance, timer_op);
+          auto node = new (allocator_) ReactorDAGNode(reactor_instance, timer_op);
           program_dag_.addNode(*node);
         })
         .Case<mlir::rflow::StartupOp>([&](auto startup_op) {
-          auto node = new (allocator_) SSFANode(reactor_instance, startup_op);
+          auto node = new (allocator_) ReactorDAGNode(reactor_instance, startup_op);
           program_dag_.addNode(*node);
         })
         .Case<mlir::rflow::ShutdownOp>([&](auto shutdown_op) {
-          auto node = new (allocator_) SSFANode(reactor_instance, shutdown_op);
+          auto node = new (allocator_) ReactorDAGNode(reactor_instance, shutdown_op);
           program_dag_.addNode(*node);
         })
         .Case<mlir::rflow::ActionOp>(
             [&](auto action) { action.emitWarning("actions are ignored in hyperperiod analysis"); })
         .Case<mlir::rflow::ReactionOp>([&](auto reaction_op) {
-          auto node = new (allocator_) SSFANode(reactor_instance, reaction_op);
+          auto node = new (allocator_) ReactorDAGNode(reactor_instance, reaction_op);
           program_dag_.addNode(*node);
         })
         .Case<mlir::rflow::InstanceOp>([&](auto inst) {
@@ -48,21 +48,21 @@ void HyperperiodExplorer::analyze_add_nodes(ReactorInstance reactor_instance) {
 }
 
 void HyperperiodExplorer::analyze_add_connections() {
-  for (SSFANode* node : program_dag_) {
+  for (ReactorDAGNode* node : program_dag_) {
     auto reactor_instance = node->get_reactor_instance();
     if (node->is_reaction()) {
-      auto reaction_op = std::get<rflow::ReactionOp>(node->get_value());
+      auto reaction_op = node->get_value<rflow::ReactionOp>();
 
       for (auto& upstream_reaction :
            rflow::analysis::findUpstreamReactionsFromReaction(reactor_instance, reaction_op, *module_)) {
         auto upstream_reaction_op = mlir::dyn_cast<rflow::ReactionOp>(upstream_reaction.reaction_op);
         assert(upstream_reaction_op != NULL);
 
-        SSFANode key(upstream_reaction.reactor_instance, upstream_reaction_op);
+        ReactorDAGNode key(upstream_reaction.reactor_instance, upstream_reaction_op);
         auto source_it = program_dag_.findNode(key);
         assert(source_it != program_dag_.end());
 
-        auto edge = new (allocator_) SSFAEdge(*node);
+        auto edge = new (allocator_) ReactorDAGEdge(*node);
         edge->set_delay(upstream_reaction.total_delay);
         program_dag_.connect(**source_it, *node, *edge);
       }
@@ -71,12 +71,12 @@ void HyperperiodExplorer::analyze_add_connections() {
       auto source_types = reaction_op.getSourcetypes();
 
       auto dependency_generator = [&](auto operation) {
-        SSFANode key(node->get_reactor_instance(), operation);
+        ReactorDAGNode key(node->get_reactor_instance(), operation);
         auto source_it = program_dag_.findNode(key);
         if (source_it == program_dag_.end())
           return;
 
-        auto edge = new (allocator_) SSFAEdge(*node);
+        auto edge = new (allocator_) ReactorDAGEdge(*node);
         edge->set_delay(std::chrono::nanoseconds::zero());
         program_dag_.connect(**source_it, *node, *edge);
       };
@@ -113,5 +113,7 @@ void HyperperiodExplorer::analyze() {
     }
     analyze_add_connections();
     llvm::errs() << program_dag_.generate_dot_file();
+    auto ssfa = program_dag_.simulate();
+    llvm::errs() << ssfa.generate_dot_file();
   });
 }

@@ -2,6 +2,7 @@ add_mlir_conversion_library(RFlowTransforms
     ReactorGraph.cpp
     RflowToQSRIR/RFlowToQSRIR.cpp
     RflowToQSRIR/hyperperiod.cpp
+    RflowToQSRIR/reactor_dag.cpp
     RflowToQSRIR/ssfa.cpp
 
     DEPENDS
