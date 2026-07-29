@@ -10,6 +10,7 @@
 #include "rflow-analysis/elements/connect.hpp"
 
 #include <memory>
+#include <mlir/IR/Location.h>
 #include <string>
 
 /// Code generator for connections
@@ -29,10 +30,15 @@ public:
       , rflow_context_(rflow_context) {
     auto parent_reactor = connect_op_->getParentOfType<mlir::rflow::ReactorOp>();
     reactor_name_ = mlir::dyn_cast<mlir::NameLoc>(parent_reactor.getLoc()).getName().str();
-    source_instance_name_ = connect_op_.getSourceInstance().str(); // "@ping"
-    uint64_t sourcePortIndex = connect_op_.getSourcePort();        // 0
+    if (auto connect_source_op = connect_op_.getSource().getDefiningOp())
+      if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(connect_source_op->getLoc()))
+        source_instance_name_ = name_loc.getName().str();   // "@ping"
+    uint64_t sourcePortIndex = connect_op_.getSourcePort(); // 0
 
-    std::string destInst = connect_op_.getDestInstance().str(); // "@pong"
+    std::string destInst = {};
+    if (auto connect_dest_op = connect_op_.getDest().getDefiningOp())
+      if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(connect_dest_op->getLoc()))
+        destInst = name_loc.getName().str(); // "@ping"
     // TODO: uint64_t destPort = connect_op_.getDestPort();              // 0
 
     number_of_downstreams_ = mlir::rflow::analysis::countInstanceOutputConnections(

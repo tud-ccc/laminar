@@ -44,4 +44,7 @@ reactor
 {
     instance ping:Ping = Ping(count=1000000);
     instance pong:Pong = Pong(expected=1000000);
+    ping.finished -> pong.finish;
+    ping.send -> pong.receive;
+    pong.send -> ping.receive;
 }

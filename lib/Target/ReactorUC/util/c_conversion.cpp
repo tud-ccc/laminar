@@ -17,6 +17,7 @@
 
 /// Convert RFlow operations to EmitC equivalents in the given region.
 /// Returns true if conversion succeeded.
+#if 0 // TODO: Safe for removal
 static bool convertRFlowToEmitC(mlir::Region& region, mlir::OpBuilder& builder) {
   llvm::SmallVector<mlir::Operation*, 16> opsToErase;
 
@@ -48,6 +49,7 @@ static bool convertRFlowToEmitC(mlir::Region& region, mlir::OpBuilder& builder) 
 
   return true;
 }
+#endif
 
 static auto convert_to_c(mlir::Region& sourceRegion, mlir::MLIRContext* ctx, llvm::raw_ostream& os)
     -> mlir::LogicalResult {
@@ -71,8 +73,8 @@ static auto convert_to_c(mlir::Region& sourceRegion, mlir::MLIRContext* ctx, llv
   sourceRegion.cloneInto(&funcOp.getRegion(), mapper);
 
   // 4. Convert RFlow operations to EmitC equivalents
-  if (!convertRFlowToEmitC(funcOp.getRegion(), builder))
-    return mlir::failure();
+  // if (!convertRFlowToEmitC(funcOp.getRegion(), builder))
+  //  return mlir::failure();
 
   // 5. Translate the Module to C++ string
   if (mlir::failed(mlir::emitc::translateToCpp(tempModule, os)))

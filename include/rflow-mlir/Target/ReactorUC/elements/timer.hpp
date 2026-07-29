@@ -28,8 +28,8 @@ public:
   CodeGenTimer(mlir::rflow::TimerOp timer_op, const std::shared_ptr<RFlowContext>& rflow_context)
       : timer_op_(timer_op)
       , rflow_context_(rflow_context)
-      , offset_(timer_op.getOffset())
-      , period_(timer_op.getPeriod()) {
+      , offset_(timer_op.getOffsetAttr())
+      , period_(timer_op.getPeriodAttr()) { // TODO: To be handled via analysis pass
     auto parent_reactor = timer_op_.getParentOp<mlir::rflow::ReactorOp>();
 
     reactor_name_ = mlir::dyn_cast<mlir::NameLoc>(parent_reactor.getLoc()).getName().str();

@@ -88,9 +88,16 @@ static void printReactor(ReactorOp reactor, llvm::raw_ostream& output) {
       output << "  Instance: @" << instName << " of @" << inst.getReactorType() << "\n";
     } else if (auto reaction = dyn_cast<ReactionOp>(&op))
       printReaction(reaction, output);
-    else if (auto conn = dyn_cast<ConnectOp>(&op))
-      output << "  Connect: @" << conn.getSourceInstance() << "." << conn.getSourcePort() << " -> @"
-             << conn.getDestInstance() << "." << conn.getDestPort() << "\n";
+    else if (auto conn = dyn_cast<ConnectOp>(&op)) {
+      if (auto conn_source_defining_op = conn.getSource().getDefiningOp(),
+          conn_dest_defining_op = conn.getDest().getDefiningOp();
+          conn_source_defining_op && conn_dest_defining_op)
+        if (auto src_name_loc = mlir::dyn_cast<mlir::NameLoc>(conn_source_defining_op->getLoc()),
+            dest_name_loc = mlir::dyn_cast<mlir::NameLoc>(conn_dest_defining_op->getLoc());
+            src_name_loc && dest_name_loc)
+          output << "  Connect: @" << src_name_loc.getName().str() << "." << conn.getSourcePort() << " -> @"
+                 << dest_name_loc.getName().str() << "." << conn.getDestPort() << "\n";
+    }
   }
   output << "\n";
 }

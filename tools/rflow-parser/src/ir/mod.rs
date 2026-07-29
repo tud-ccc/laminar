@@ -9,7 +9,7 @@ use melior::{
     Context,
 };
 
-use crate::ast::{Model, Reactor};
+use crate::ast::Model;
 
 use crate::ir::emission::EmitMLIR;
 
@@ -28,7 +28,7 @@ pub fn model_to_mlir<'i>(model: &Model<'i>, context: &'i Context) -> Module<'i> 
     let module = Module::new(loc);
 
     for reactor in &model.reactors {
-        let op = reactor.emit_mlir(&context, None);
+        let op = reactor.emit_mlir_with_model(&context, model, None);
         module.body().append_operation(op);
     }
 

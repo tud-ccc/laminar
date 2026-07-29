@@ -1,7 +1,7 @@
 use crate::{
     ast::{
-        Action, Connection, Deployment, DeploymentBodyItem, Initializer, Instantiation, Reaction,
-        Reactor, ReactorBodyItem, StateVar, Timer, VarRef,
+        Action, Connection, Deployment, DeploymentBodyItem, Initializer, Instantiation, Model,
+        Reaction, Reactor, ReactorBodyItem, StateVar, Timer, VarRef,
     },
     ir::{custom_attribute::DenseResourceElementsAttribute, utility},
 };
@@ -30,11 +30,35 @@ melior::dialect! {
 }
 
 pub trait EmitMLIR {
-    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i>;
+    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
+        panic!("Unimplemented");
+    }
+    fn emit_mlir_with_model<'i>(
+        &self,
+        ctx: &'i Context,
+        model: &Model<'i>,
+        block: Option<&Block<'i>>,
+    ) -> Operation<'i> {
+        panic!("Unimplemented");
+    }
+    fn emit_mlir_with_model_and_reactor<'i>(
+        &self,
+        ctx: &'i Context,
+        model: &Model<'i>,
+        reactor: &Reactor<'i>,
+        block: Option<&Block<'i>>,
+    ) -> Operation<'i> {
+        panic!("Unimplemented");
+    }
 }
 
 impl<'a> EmitMLIR for Reactor<'a> {
-    fn emit_mlir<'i>(&self, ctx: &'i Context, _: Option<&Block<'i>>) -> Operation<'i> {
+    fn emit_mlir_with_model<'i>(
+        &self,
+        ctx: &'i Context,
+        model: &Model<'i>,
+        _: Option<&Block<'i>>,
+    ) -> Operation<'i> {
         let loc = Location::unknown(ctx);
         let name = self.name.as_ref().map(|id| id.value).unwrap_or("");
 
@@ -142,7 +166,7 @@ impl<'a> EmitMLIR for Reactor<'a> {
                     block.append_operation(op);
                 }
                 ReactorBodyItem::Timer(t) => {
-                    let op = t.emit_mlir(ctx, None);
+                    let op = t.emit_mlir(ctx, Some(&block));
                     block.append_operation(op);
                 }
                 ReactorBodyItem::Reaction(a) => {
@@ -151,6 +175,10 @@ impl<'a> EmitMLIR for Reactor<'a> {
                 }
                 ReactorBodyItem::Instantiation(inst) => {
                     let op = inst.emit_mlir(ctx, Some(&block));
+                    block.append_operation(op);
+                }
+                ReactorBodyItem::Connection(conn) => {
+                    let op = conn.emit_mlir_with_model_and_reactor(ctx, model, &self, Some(&block));
                     block.append_operation(op);
                 }
                 _ => {}
@@ -260,20 +288,38 @@ impl<'a> EmitMLIR for Action<'a> {
 }
 
 impl EmitMLIR for Timer<'_> {
-    fn emit_mlir<'i>(&self, ctx: &'i Context, _block: Option<&Block<'i>>) -> Operation<'i> {
+    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
         let loc = Location::name(ctx, self.name.value, Location::unknown(ctx));
         let timer_type = Type::parse(ctx, "!rflow.timer").expect("valid !rflow.timer type");
+        let block = block.expect("timer: block required to be passed for emit_mlir");
         let i64_type = IntegerType::new(ctx, 64).into();
 
-        let (offset_val, _offset_unit) = crate::ir::utility::expr_to_time(self.offset.as_ref());
-        let (period_val, _period_unit) = crate::ir::utility::expr_to_time(self.period.as_ref());
+        let offset_val_ = crate::ir::utility::expr_to_ns(self.offset.as_ref().unwrap());
+        let period_val_ = crate::ir::utility::expr_to_ns(self.period.as_ref().unwrap());
+        let offset_val = block
+            .append_operation(arith::constant(
+                ctx,
+                IntegerAttribute::new(i64_type, offset_val_).into(),
+                Location::unknown(ctx),
+            ))
+            .result(0)
+            .unwrap();
+        let period_val = block
+            .append_operation(arith::constant(
+                ctx,
+                IntegerAttribute::new(i64_type, period_val_).into(),
+                Location::unknown(ctx),
+            ))
+            .result(0)
+            .unwrap();
 
         rflow::timer(
             ctx,
             timer_type,
-            StringAttribute::new(ctx, self.name.value),
-            IntegerAttribute::new(i64_type, offset_val),
-            IntegerAttribute::new(i64_type, period_val),
+            offset_val.into(),
+            period_val.into(),
+            IntegerAttribute::new(i64_type, offset_val_).into(),
+            IntegerAttribute::new(i64_type, period_val_).into(),
             loc,
         )
         .into()
@@ -311,9 +357,90 @@ impl<'a> EmitMLIR for Instantiation<'a> {
     }
 }
 
-impl EmitMLIR for Connection<'_> {
-    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
-        todo!()
+impl<'a> EmitMLIR for Connection<'a> {
+    fn emit_mlir_with_model_and_reactor<'i>(
+        &self,
+        ctx: &'i Context,
+        model: &Model<'i>,
+        reactor: &Reactor<'i>,
+        block: Option<&Block<'i>>,
+    ) -> Operation<'i> {
+        let block = block.expect("connection : block required to be passed for emit_mlir");
+        if self.lhs.ports.len() > 1 || self.rhs.len() > 1 {
+            todo!("Multi input and output ports for connection needs to be handled");
+        }
+        let extract_port = |var_ref: &VarRef<'a>| -> (&str, &str) {
+            let VarRef::Dotted(inst_dot_port) = var_ref else {
+                panic!("Ports details missing");
+            };
+            if inst_dot_port.alias.is_some() {
+                panic!("VarRef SimpleType aliases not supported for Connections");
+            }
+            (inst_dot_port.container.value, inst_dot_port.variable.value)
+        };
+
+        let src_port = extract_port(&self.lhs.ports[0]);
+        let dest_port = extract_port(&self.rhs[0]);
+        let mut src_reactor: Option<&str> = None;
+        let mut dest_reactor: Option<&str> = None;
+        for item in &reactor.body {
+            if src_reactor.is_some() && dest_reactor.is_some() {
+                break;
+            }
+            if let ReactorBodyItem::Instantiation(i) = item {
+                if i.instance.value == src_port.0 {
+                    src_reactor = Some(i.reactor.value);
+                } else if i.instance.value == dest_port.0 {
+                    dest_reactor = Some(i.reactor.value);
+                }
+            }
+        }
+
+        let src_reactor = src_reactor.expect("Connection Source Reactor not found");
+        let dest_reactor = dest_reactor.expect("Connection Destination Reactor not found");
+        let mut src_port_index: Option<usize> = None;
+        let mut dst_port_index: Option<usize> = None;
+
+        for reactor_i in &model.reactors {
+            if src_port_index.is_some() && dst_port_index.is_some() {
+                break;
+            }
+            let Some(nm) = &reactor_i.name else { continue };
+
+            if nm.value == src_reactor {
+                src_port_index = reactor_i
+                    .body
+                    .iter()
+                    .filter_map(|b| match b {
+                        ReactorBodyItem::OutputPort(op) => Some(op.name.value),
+                        _ => None,
+                    })
+                    .position(|name| name == src_port.1);
+            } else if nm.value == dest_reactor {
+                dst_port_index = reactor_i
+                    .body
+                    .iter()
+                    .filter_map(|b| match b {
+                        ReactorBodyItem::InputPort(ip) => Some(ip.name.value),
+                        _ => None,
+                    })
+                    .position(|name| name == dest_port.1);
+            }
+        }
+
+        let src_port_index = src_port_index.expect("src output port not found");
+        let dst_port_index = dst_port_index.expect("dst input port not found");
+        rflow::connect(
+            ctx,
+            search_value_in_block(src_port.0, block)
+                .expect(format!("Instance {} not found", src_port.1).as_str()),
+            search_value_in_block(dest_port.0, block)
+                .expect(format!("Instance {} not found", dest_port.1).as_str()),
+            IntegerAttribute::new(IntegerType::new(ctx, 64).into(), src_port_index as i64).into(),
+            IntegerAttribute::new(IntegerType::new(ctx, 64).into(), dst_port_index as i64).into(),
+            Location::unknown(ctx),
+        )
+        .into()
     }
 }
 

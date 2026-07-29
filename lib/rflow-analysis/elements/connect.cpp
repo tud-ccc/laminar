@@ -69,11 +69,11 @@ unsigned countUpstreams(unsigned portIdx, ReactorOp reactor, DeploymentOp deploy
 unsigned countInstanceOutputConnections(llvm::StringRef instanceName, unsigned portIdx, mlir::Block& container) {
   unsigned count = 0;
   for (auto& op : container) {
-    auto conn = dyn_cast<ConnectOp>(&op);
-    if (!conn)
-      continue;
-    if (conn.getSourceInstance() == instanceName && static_cast<unsigned>(conn.getSourcePort()) == portIdx)
-      count++;
+    if (auto conn = dyn_cast<ConnectOp>(&op))
+      if (auto conn_source_defining_op = conn.getSource().getDefiningOp())
+        if (auto src_name_loc = mlir::dyn_cast<mlir::NameLoc>(conn_source_defining_op->getLoc()))
+          if (src_name_loc.getName().str() == instanceName && static_cast<unsigned>(conn.getSourcePort()) == portIdx)
+            count++;
   }
   return count;
 }
@@ -81,11 +81,11 @@ unsigned countInstanceOutputConnections(llvm::StringRef instanceName, unsigned p
 unsigned countInstanceInputSources(llvm::StringRef instanceName, unsigned portIdx, DeploymentOp deployment) {
   unsigned count = 0;
   for (auto& op : deployment.getBody().front()) {
-    auto conn = dyn_cast<ConnectOp>(&op);
-    if (!conn)
-      continue;
-    if (conn.getDestInstance() == instanceName && static_cast<unsigned>(conn.getDestPort()) == portIdx)
-      count++;
+    if (auto conn = dyn_cast<ConnectOp>(&op))
+      if (auto conn_dest_defining_op = conn.getDest().getDefiningOp())
+        if (auto dest_name_loc = mlir::dyn_cast<mlir::NameLoc>(conn_dest_defining_op->getLoc()))
+          if (dest_name_loc.getName().str() == instanceName && static_cast<unsigned>(conn.getDestPort()) == portIdx)
+            count++;
   }
   return count;
 }

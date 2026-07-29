@@ -676,7 +676,7 @@ LogicalResult ReactorOp::verify() {
 //===----------------------------------------------------------------------===//
 // ConnectOp - Custom Parser/Printer
 //===----------------------------------------------------------------------===//
-
+#if 0
 /// @brief Parses a connect declaration:
 ///        `(%src:output(port), %dst:input(port)) [after = N]`
 /// @param parser The currently used parser.
@@ -846,7 +846,7 @@ LogicalResult ConnectOp::verify() {
 
   return success();
 }
-
+#endif
 /// @brief Prints a reactor definition using `inputs(...) outputs(...)` syntax.
 /// @param p The printer to use.
 void ReactorOp::print(OpAsmPrinter& p) {
@@ -1057,6 +1057,7 @@ static ParseResult parseTimerValue(OpAsmParser& parser, StringRef attrName, Oper
   return success();
 }
 
+#if 0
 /// @brief Parses a timer declaration: `(offset, period) : !rflow.timer loc("name")`.
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
@@ -1132,7 +1133,6 @@ void TimerOp::print(OpAsmPrinter& p) {
 //===----------------------------------------------------------------------===//
 // TimerOp - Verifier
 //===----------------------------------------------------------------------===//
-
 /// @brief Verifies that offset and period are non-negative.
 /// @return Success if all checks pass, failure with a diagnostic otherwise.
 LogicalResult TimerOp::verify() {
@@ -1161,6 +1161,7 @@ LogicalResult TimerOp::verify() {
     return emitOpError("timer period cannot be negative, got ") << constant.getSExtValue();
   return success();
 }
+#endif
 
 //===----------------------------------------------------------------------===//
 // Canonicalization Patterns

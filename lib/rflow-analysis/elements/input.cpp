@@ -6,6 +6,7 @@
 #include "rflow-analysis/elements/input.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
+#include <mlir/Support/LLVM.h>
 
 namespace mlir {
 namespace rflow {
@@ -53,11 +54,11 @@ unsigned countInputConnectionsOut(mlir::Value inputPort, ReactorOp reactor) {
   unsigned inputPortIndex = blockArg.getArgNumber();
   unsigned count = 0;
   for (auto& op : reactor.getBody().front()) {
-    auto conn = dyn_cast<ConnectOp>(&op);
-    if (!conn)
-      continue;
-    if (conn.getSourceInstance() == "self" && static_cast<unsigned>(conn.getSourcePort()) == inputPortIndex)
-      count++;
+    if (auto conn = dyn_cast<ConnectOp>(&op); conn && conn.getSource() && conn.getSource().getDefiningOp())
+      if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(conn.getSource().getDefiningOp()->getLoc());
+          name_loc && name_loc.getName().str() == "self" &&
+          static_cast<unsigned>(conn.getSourcePort()) == inputPortIndex)
+        count++;
   }
   return count;
 }

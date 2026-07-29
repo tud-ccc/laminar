@@ -293,19 +293,20 @@ def RFlow_ConnectOp : RFlow_Op<"connect", []> {
     let arguments = (ins
         RFlow_InstanceType:$source,
         RFlow_InstanceType:$dest,
-        FlatSymbolRefAttr:$source_instance,
         I64Attr:$source_port,
-        FlatSymbolRefAttr:$dest_instance,
         I64Attr:$dest_port,
+        UnitAttr:$is_physical_port,
         OptionalAttr<I64Attr>:$after,
         OptionalAttr<I64Attr>:$buffer,
         OptionalAttr<I64Attr>:$maxwait,
         OptionalAttr<StrAttr>:$link_left,
-        OptionalAttr<StrAttr>:$link_right
+        OptionalAttr<StrAttr>:$link_right,
+        OptionalAttr<DictionaryAttr>:$mapportname
     );
+    let assemblyFormat = "`(` $source `:` `output` `(` $source_port `)` `,`  $dest `:` `input` `(` $dest_port `)` `)` attr-dict";
 
-    let hasCustomAssemblyFormat = 1;
-    let hasVerifier = 1;
+    //let hasCustomAssemblyFormat = 1;
+    //let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
@@ -371,36 +372,37 @@ def RFlow_ShutdownOp : RFlow_Op<"shutdown", [
 
 def RFlow_TimerOp : RFlow_Op<"timer", [
     HasParent<"ReactorOp">,
-    AttrSizedOperandSegments
 ]> {
     let summary = "A periodic timer trigger";
 
     let description = [{
         Declares a timer with an offset and a period. Both values are normalized
-        to nanoseconds before entering the IR. Each value may be either a static
-        integer or a dynamic i64 SSA value, such as a reactor parameter.
+        to nanoseconds before entering the IR. Each value is a dynamic i64 SSA
+        value, such as a reactor parameter.
         Produces an SSA value of type `!rflow.timer` that can be passed as a
         source argument to `rflow.reaction`.
+        To make life easy for now offset and period are also supported as attr.
 
         Syntax:
 ```mlir
-        %t = rflow.timer (0, 1000000000) : !rflow.timer loc("t")
-        %u = rflow.timer (0, %period) : !rflow.timer loc("u")
+        %u = rflow.timer (%c0, %period) : !rflow.timer loc("u")
 ```
     }];
 
     let arguments = (ins
-        SymbolNameAttr:$sym_name,
-        OptionalAttr<I64Attr>:$static_offset,
-        OptionalAttr<I64Attr>:$static_period,
-        Optional<I64>:$dynamic_offset,
-        Optional<I64>:$dynamic_period
+        I64:$offset,
+        I64:$period,
+        I64Attr:$offset_attr,
+        I64Attr:$period_attr
     );
 
     let results = (outs RFlow_TimerType:$result);
 
-    let hasCustomAssemblyFormat = 1;
-    let hasVerifier = 1;
+    let assemblyFormat = [{
+      `(` $offset `,` $period `)` attr-dict `:` type($result)
+    }];
+    //let hasCustomAssemblyFormat = 1;
+    //let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//

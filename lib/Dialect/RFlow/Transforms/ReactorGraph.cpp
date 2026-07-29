@@ -9,6 +9,8 @@
 #include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h"
 
 #include "llvm/Support/raw_ostream.h"
+#include <mlir/IR/Location.h>
+#include <mlir/Support/LLVM.h>
 
 namespace mlir {
 namespace rflow {
@@ -123,7 +125,7 @@ private:
 
   /// Print each instance together with its port signature (looked up from
   /// the reactor type definition in the module symbol table).
-  void printInstances(ReactorOp reactor, llvm::ArrayRef<InstanceOp> instances, ModuleOp moduleOp) {
+  void printInstances(ReactorOp, llvm::ArrayRef<InstanceOp> instances, ModuleOp moduleOp) {
     if (instances.empty())
       return;
 
@@ -157,9 +159,16 @@ private:
   void printConnections(llvm::ArrayRef<ConnectOp> connections) {
     llvm::outs() << "Connections:\n";
     for (auto conn : connections)
-      llvm::outs() << "  @" << conn.getSourceInstance() << "." << conn.getSourcePort() << " --> @"
-                   << conn.getDestInstance() << "." << conn.getDestPort() << "\n";
-    llvm::outs() << "\n";
+      if (Operation* conn_source_defining_op = conn.getSource().getDefiningOp(),
+          *conn_dest_defining_op = conn.getDest().getDefiningOp();
+          conn_source_defining_op && conn_dest_defining_op)
+        if (auto src_name_loc = mlir::dyn_cast<mlir::NameLoc>(conn_source_defining_op->getLoc()),
+            dest_name_loc = mlir::dyn_cast<mlir::NameLoc>(conn_dest_defining_op->getLoc());
+            src_name_loc && dest_name_loc) {
+          llvm::outs() << "  @" << src_name_loc.getName().str() << "." << conn.getSourcePort() << " --> @"
+                       << dest_name_loc.getName().str() << "." << conn.getDestPort() << "\n";
+          llvm::outs() << "\n";
+        }
   }
   /// Print an ASCII diagram showing data-flow direction between nodes.
   /// Nodes are either "self" (this reactor's own ports) or instance names.
@@ -170,15 +179,30 @@ private:
     // Determine whether any connection touches self (the parent reactor).
     bool hasSelf = false;
     for (auto conn : connections)
-      if (conn.getSourceInstance() == "self" || conn.getDestInstance() == "self")
-        hasSelf = true;
+      if (Operation* conn_source_defining_op = conn.getSource().getDefiningOp(),
+          *conn_dest_defining_op = conn.getDest().getDefiningOp();
+          conn_source_defining_op && conn_dest_defining_op)
+        if (auto src_name_loc = mlir::dyn_cast<mlir::NameLoc>(conn_source_defining_op->getLoc()),
+            dest_name_loc = mlir::dyn_cast<mlir::NameLoc>(conn_dest_defining_op->getLoc());
+            src_name_loc && dest_name_loc)
+          if (src_name_loc.getName().str() == "self" || dest_name_loc.getName().str() == "self")
+            hasSelf = true;
 
     // Build adjacency list: src node name -> list of dst node names.
     // Duplicate edges (multiple ports between the same pair) are merged.
     llvm::StringMap<llvm::SmallVector<std::string>> adjacency;
     for (auto conn : connections) {
-      std::string src = conn.getSourceInstance().str();
-      std::string dst = conn.getDestInstance().str();
+      std::string src = "";
+      std::string dst = "";
+      if (Operation* conn_source_defining_op = conn.getSource().getDefiningOp(),
+          *conn_dest_defining_op = conn.getDest().getDefiningOp();
+          conn_source_defining_op && conn_dest_defining_op)
+        if (auto src_name_loc = mlir::dyn_cast<mlir::NameLoc>(conn_source_defining_op->getLoc()),
+            dest_name_loc = mlir::dyn_cast<mlir::NameLoc>(conn_dest_defining_op->getLoc());
+            src_name_loc && dest_name_loc) {
+          src = src_name_loc.getName().str();
+          dst = dest_name_loc.getName().str();
+        }
       auto& dsts = adjacency[src];
       if (llvm::find(dsts, dst) == dsts.end())
         dsts.push_back(dst);
