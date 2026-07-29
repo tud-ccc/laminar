@@ -1,16 +1,15 @@
 reactor Ping(count: size_t = 1000000) {
   input receive: size_t
-  input start: bool
   output send: size_t
   output finished: bool
   state pingsLeft: size_t = count
   logical action serve
 
-  reaction(start, serve) -> send {=
+  reaction do_send(startup, serve) -> send {=
     lf_set(send, self->pingsLeft--);
   =}
 
-  reaction(receive) -> serve, finished {=
+  reaction on_receive(receive) -> serve, finished {=
     if (self->pingsLeft > 0) {
         lf_schedule(serve, 0);
     } else {
@@ -27,13 +26,13 @@ reactor Pong(expected: size_t = 1000000) {
   input finish: bool
   state count: size_t = 0
 
-  reaction(receive) -> send {=
+  reaction on_receive(receive) -> send {=
     self->count++;
     // printf("Received %zu\n", receive->value);
     lf_set(send, receive->value);
   =}
 
-  reaction(finish) {=
+  reaction on_finish(finish) {=
     validate(self->count == self->expected);
     printf("Success.\n");
     self->count = 0;
@@ -49,7 +48,7 @@ reactor PingPong
     pong.send -> ping.receive;
 }
 
-deployment 
+deployment DeployPingPong 
 {
     instance pingpong:PingPong = PingPong();
 }

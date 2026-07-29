@@ -4,23 +4,45 @@
 
 #include "rflow-mlir/Target/ReactorUC/elements/reactor.hpp"
 
+#include "mlir/Dialect/Arith/IR/Arith.h"
+
 #include "llvm/ADT/TypeSwitch.h"
 #include "llvm/Support/Debug.h"
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/FormatVariadic.h"
 #include "llvm/Support/raw_ostream.h"
+#include <llvm/ADT/STLExtras.h>
+#include <mlir/IR/BuiltinAttributeInterfaces.h>
+#include <mlir/IR/BuiltinTypeInterfaces.h>
+#include <mlir/IR/BuiltinTypes.h>
+#include <string>
 
 #define DEBUG_TYPE "rflow-codegen"
 
 auto CodeGenReactor::analyze() -> mlir::LogicalResult {
   // Parameter definitions come from the instantiation site and must be
   // collected before parameter generators are created.
-  std::map<std::string, mlir::Attribute> parameter_definitions;
+  std::map<std::string, std::string> parameter_definitions;
   // TODO: resolve parameter_definitions from walk?? or just convert to emit-c and use??
-  /*if (instance_op_.getParameters().has_value()) {
-    for (auto parameter : instance_op_.getParametersAttr())
-      parameter_definitions[parameter.getName().str()] = parameter.getValue();
-  }*/
+  for (auto parameter : instance_op_.getArguments()) {
+    if (auto def_op = dyn_cast<mlir::arith::ConstantOp>(parameter.getDefiningOp()))
+      if (auto def_op_name = dyn_cast<mlir::NameLoc>(def_op.getLoc()))
+        if (auto def_op_typed_attr = dyn_cast<mlir::TypedAttr>(def_op.getValue()))
+          if (auto def_op_typed_attr_type = def_op_typed_attr.getType();
+              llvm::isa<mlir::IntegerType, mlir::FloatType, mlir::IndexType>(def_op_typed_attr_type)) {
+            std::string value_str =
+                llvm::TypeSwitch<mlir::Attribute&, std::string>(def_op_typed_attr)
+                    .Case<mlir::IntegerAttr>([](mlir::IntegerAttr intAttr) { return std::to_string(intAttr.getInt()); })
+                    .Case<mlir::FloatAttr>(
+                        [](mlir::FloatAttr floatAttr) { return std::to_string(floatAttr.getValue().convertToFloat()); })
+                    .Default([](mlir::Attribute) {
+                      llvm_unreachable("Unexpected Attribute Type");
+                      return "";
+                    });
+            parameter_generators_.push_back(std::make_unique<CodeGenParameter>(
+                rflow_context_, def_op_name.getName().str(), to_c_type(def_op_typed_attr_type), value_str));
+          }
+  }
 
   // Ports are block arguments, not ops — collect them directly.
   for (auto& port : reactor_op_.getInputPorts())
@@ -50,20 +72,20 @@ auto CodeGenReactor::analyze() -> mlir::LogicalResult {
         .Case<mlir::rflow::ConnectOp>(
             [&](auto op) { connect_generators_.push_back(std::make_unique<CodeGenConnect>(op, rflow_context_)); })
         .Case<mlir::rflow::ParameterOp>([&](auto op) { param_ops.push_back(op); })
+        .Case<mlir::arith::ConstantOp>([](auto) { (void)0; })
         .Default([&](mlir::Operation* op) {
           op->emitWarning("unhandled op in reactor body: '") << op->getName().getStringRef() << "'";
         });
   }
 
-  for (auto& param_op : param_ops) {
+  /*for (auto& param_op : param_ops) {
     auto name = mlir::dyn_cast<mlir::NameLoc>(param_op.getLoc()).getName().str();
     if (!parameter_definitions.contains(name)) {
       param_op.emitError("unknown parameter '") << name << "' has no definition at instantiation site";
       return mlir::failure();
     }
-    parameter_generators_.push_back(
-        std::make_unique<CodeGenParameter>(param_op, rflow_context_, parameter_definitions.at(name)));
-  }
+    parameter_generators_.push_back(std::make_unique<CodeGenParameter>(rflow_context_, parameter_definitions.at(name)));
+  }*/
 
   return mlir::success();
 }

@@ -674,6 +674,7 @@ impl<'a> EmitMLIR for Reaction<'a> {
 
         reaction_custom_builder(
             ctx,
+            self.name.as_ref().map(|id| id.value).unwrap_or(""),
             &sourcetypes,
             &observertypes,
             &effecttypes,
@@ -781,6 +782,7 @@ where
 //the melior based builder
 fn reaction_custom_builder<'c>(
     ctx: &'c Context,
+    name: &str,
     sourcetypes: &[::melior::ir::Value<'c, '_>],
     observertypes: &[::melior::ir::Value<'c, '_>],
     effecttypes: &[::melior::ir::Value<'c, '_>],
@@ -820,6 +822,10 @@ fn reaction_custom_builder<'c>(
         (
             ::melior::ir::Identifier::new(ctx, "sourceblock"),
             sourceblock.into(),
+        ),
+        (
+            ::melior::ir::Identifier::new(ctx, "sym_name"),
+            StringAttribute::new(ctx, name).into(),
         ),
     ]);
     builder = builder

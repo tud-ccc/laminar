@@ -22,9 +22,9 @@ auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size
       if (mlir::dyn_cast<mlir::NameLoc>(instance_op.getLoc()).getName().str() != source_instance)
         continue;
 
-      auto target_reference = instance_op.getReactorTypeAttr();
+      auto target_reference = instance_op.getReactorType();
       mlir::SymbolTable symbolTable(rflow_context_->get_module_op());
-      mlir::Operation* resolvedOp = symbolTable.lookup(target_reference.getValue());
+      mlir::Operation* resolvedOp = symbolTable.lookup(target_reference);
 
       if (auto reactorOp = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp)) {
         if (is_output) {

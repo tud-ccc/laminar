@@ -33,6 +33,12 @@ public:
 
     mlir::failed(this->analyze());
   };
+  CodeGenParameter(const std::shared_ptr<RFlowContext>& rflow_context, const std::string state_nm,
+                   const std::string data_type, const std::string value_string)
+      : rflow_context_(rflow_context)
+      , state_name_(state_nm)
+      , data_type_(data_type)
+      , value_string_(value_string) {};
 
   auto analyze() -> mlir::LogicalResult;
   auto generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult final;

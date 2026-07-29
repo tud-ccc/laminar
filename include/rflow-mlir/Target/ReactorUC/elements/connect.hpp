@@ -5,6 +5,7 @@
 #ifndef RFLOW_MLIR_CONNECT_HPP
 #define RFLOW_MLIR_CONNECT_HPP
 
+#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Target/ReactorUC/element_interface.hpp"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 #include "rflow-analysis/elements/connect.hpp"
@@ -28,11 +29,11 @@ public:
   CodeGenConnect(mlir::rflow::ConnectOp connect_op, const std::shared_ptr<RFlowContext>& rflow_context)
       : connect_op_(connect_op)
       , rflow_context_(rflow_context) {
-    auto parent_reactor = connect_op_->getParentOfType<mlir::rflow::ReactorOp>();
-    reactor_name_ = mlir::dyn_cast<mlir::NameLoc>(parent_reactor.getLoc()).getName().str();
-    if (auto connect_source_op = connect_op_.getSource().getDefiningOp())
-      if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(connect_source_op->getLoc()))
-        source_instance_name_ = name_loc.getName().str();   // "@ping"
+    if (auto connect_src_instance = dyn_cast<mlir::rflow::InstanceOp>(connect_op_.getSource().getDefiningOp())) {
+      reactor_name_ = connect_src_instance.getReactorType();
+      if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(connect_src_instance->getLoc()))
+        source_instance_name_ = name_loc.getName().str(); // "@ping"
+    }
     uint64_t sourcePortIndex = connect_op_.getSourcePort(); // 0
 
     std::string destInst = {};
@@ -41,8 +42,9 @@ public:
         destInst = name_loc.getName().str(); // "@ping"
     // TODO: uint64_t destPort = connect_op_.getDestPort();              // 0
 
-    number_of_downstreams_ = mlir::rflow::analysis::countInstanceOutputConnections(
-        source_instance_name_, sourcePortIndex, parent_reactor.getBody().front());
+    if (auto parent_reactor = connect_op_->getParentOfType<mlir::rflow::ReactorOp>())
+      number_of_downstreams_ = mlir::rflow::analysis::countInstanceOutputConnections(
+          source_instance_name_, sourcePortIndex, parent_reactor.getBody().front());
     port_width_ = 1;
 
     source_port_name_ = get_port_name(source_instance_name_, sourcePortIndex, false);

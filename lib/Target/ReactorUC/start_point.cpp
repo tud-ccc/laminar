@@ -21,7 +21,7 @@ mlir::LogicalResult emitReactorUC(mlir::Operation* op, llvm::raw_ostream& output
   output << "// WARNING: Do not edit manually\n\n";
 
   moduleOp->walk([&](mlir::rflow::DeploymentOp deployment) {
-    auto deployment_name = mlir::dyn_cast<mlir::NameLoc>(deployment.getLoc()).getName().str();
+    auto deployment_name = deployment.getSymName().str();
 
     auto home_path = std::filesystem::current_path();
     auto source_gen_folder = std::filesystem::current_path().append("src-gen");

@@ -57,7 +57,7 @@ auto CodeGenFederate::generate_lf_start_c() -> mlir::LogicalResult {
   auto number_of_reactions =
       mlir::rflow::analysis::countContainedReactions(instance_op_, rflow_context_->get_module_op());
   auto number_of_events = mlir::rflow::analysis::countContainedEvents(instance_op_, rflow_context_->get_module_op());
-  auto reactor_name = mlir::dyn_cast<mlir::NameLoc>(reactor_op_.getLoc()).getName().str();
+  auto reactor_name = reactor_op_.getSymName();
 
   lf_start_file << "#include \"reactor-uc/reactor-uc.h\"\n";
   lf_start_file << "#include \"reactor-uc/schedulers/dynamic/scheduler.h\"\n";

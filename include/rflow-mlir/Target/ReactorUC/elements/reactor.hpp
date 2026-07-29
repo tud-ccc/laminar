@@ -56,7 +56,7 @@ public:
       , rflow_context_(rflow_context)
       , base_path_(base_path) {
 
-    reactor_name_ = mlir::dyn_cast<mlir::NameLoc>(reactor_op_.getLoc()).getName().str();
+    reactor_name_ = reactor_op_.getSymName();
     instance_name_ = mlir::dyn_cast<mlir::NameLoc>(instance_op_.getLoc()).getName();
     this->analyze();
   };
