@@ -115,5 +115,7 @@ void HyperperiodExplorer::analyze() {
     llvm::errs() << program_dag_.generate_dot_file();
     auto ssfa = program_dag_.simulate();
     llvm::errs() << ssfa.generate_dot_file();
+    auto static_schedule = ssfa.generate_static_schedule();
+    llvm::errs() << static_schedule.generate_dot_file();
   });
 }

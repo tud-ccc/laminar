@@ -16,13 +16,6 @@ auto ReactorDAG::generate_dot_file() -> std::string {
   return out;
 }
 
-auto SSFA::generate_dot_file() -> std::string {
-  std::string out;
-  llvm::raw_string_ostream os(out);
-  llvm::WriteGraph(os, this, /*ShortNames=*/false, "SSFA");
-  return out;
-}
-
 auto ReactorDAG::simulate() -> SSFA {
   struct Event {
     std::chrono::nanoseconds time_value_;
