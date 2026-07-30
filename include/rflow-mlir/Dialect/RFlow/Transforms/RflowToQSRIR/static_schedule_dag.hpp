@@ -41,7 +41,13 @@ public:
     return std::get<std::pair<mlir::rflow::ReactionOp, ReactorInstance>>(contained_);
   }
 
-  bool isEqualTo(const StaticScheduleNode& N) const { return type_ == N.type_ && contained_ == N.contained_; }
+  bool isEqualTo(const StaticScheduleNode& N) const {
+    // TASK nodes represent individual firings — each object is distinct even
+    // if the same reaction fires again at a later logical time step.
+    if (type_ == StaticScheduleNodeType::TASK)
+      return this == &N;
+    return type_ == N.type_ && contained_ == N.contained_;
+  }
 };
 
 class StaticScheduleEdge : public llvm::DGEdge<StaticScheduleNode, StaticScheduleEdge> {
@@ -71,8 +77,11 @@ public:
     return node;
   }
 
-  // Creates a directed edge source → target and registers it with source.
+  // Creates a directed edge source → target; deduplicates by target pointer.
   StaticScheduleEdge* makeEdge(StaticScheduleNode& source, StaticScheduleNode& target) {
+    for (StaticScheduleEdge* e : source.getEdges())
+      if (&e->getTargetNode() == &target)
+        return e;
     owned_edges_.push_back(std::make_unique<StaticScheduleEdge>(target));
     auto* edge = owned_edges_.back().get();
     source.addEdge(*edge);
@@ -80,7 +89,7 @@ public:
   }
 
   auto generate_dot_file() -> std::string;
-  auto generate_files() -> std::string;
+  auto emit_qsrir() -> mlir::ModuleOp;
 };
 
 // ---------------------------------------------------------------------------

@@ -3,6 +3,9 @@
 //
 
 #include "rflow-mlir/Dialect/RFlow/Transforms/RflowToQSRIR/static_schedule_dag.hpp"
+
+#include "../../../../../../llvm-project/llvm/include/llvm/IR/Module.h"
+
 #include "llvm/Support/GraphWriter.h"
 
 auto StaticSchedule::generate_dot_file() -> std::string {
@@ -12,4 +15,8 @@ auto StaticSchedule::generate_dot_file() -> std::string {
   return out;
 }
 
-auto StaticSchedule::generate_files() -> std::string { return {}; }
+auto StaticSchedule::emit_qsrir() -> mlir::ModuleOp {
+  mlir::ModuleOp moduleOp;
+
+  return moduleOp;
+}
