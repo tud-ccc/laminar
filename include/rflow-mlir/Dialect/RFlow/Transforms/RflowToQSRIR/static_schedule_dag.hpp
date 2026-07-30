@@ -7,7 +7,9 @@
 
 #include "rflow-analysis/elements/upstream.hpp"
 #include <chrono>
+#include <deque>
 #include <memory>
+#include <unordered_map>
 #include <variant>
 #include <vector>
 #include <llvm/ADT/DirectedGraph.h>
@@ -18,7 +20,7 @@ using ReactorInstance = mlir::rflow::analysis::ReactorInstance;
 
 class StaticScheduleNode;
 class StaticScheduleEdge;
-
+class TopologicalIterator;
 enum class StaticScheduleNodeType { TASK = 1, SYNC = 2, DUMMY = 3 };
 
 class StaticScheduleNode : public llvm::DGNode<StaticScheduleNode, StaticScheduleEdge> {
@@ -26,6 +28,7 @@ private:
   using SSNodeData = std::variant<std::chrono::nanoseconds, std::pair<mlir::rflow::ReactionOp, ReactorInstance>>;
   StaticScheduleNodeType type_;
   SSNodeData contained_;
+  std::size_t assigned_core_ = 0;
 
 public:
   explicit StaticScheduleNode(std::chrono::nanoseconds time)
@@ -37,9 +40,11 @@ public:
 
   auto get_type() const -> StaticScheduleNodeType { return type_; }
   auto get_time() const -> std::chrono::nanoseconds { return std::get<std::chrono::nanoseconds>(contained_); }
+  auto get_core() const -> std::size_t { return assigned_core_; }
   auto get_reaction() -> std::pair<mlir::rflow::ReactionOp, ReactorInstance>& {
     return std::get<std::pair<mlir::rflow::ReactionOp, ReactorInstance>>(contained_);
   }
+  void assign_core(std::size_t core) { assigned_core_ = core; }
 
   bool isEqualTo(const StaticScheduleNode& N) const {
     // TASK nodes represent individual firings — each object is distinct even
@@ -63,6 +68,75 @@ class StaticSchedule : public llvm::DirectedGraph<StaticScheduleNode, StaticSche
   std::vector<std::unique_ptr<StaticScheduleEdge>> owned_edges_;
 
 public:
+  class TopologicalIterator {
+  public:
+    using iterator_category = std::input_iterator_tag;
+    using value_type = StaticScheduleNode;
+    using difference_type = std::ptrdiff_t;
+    using pointer = StaticScheduleNode*;
+    using reference = StaticScheduleNode&;
+
+    TopologicalIterator()
+        : static_schedule_(nullptr)
+        , current_(nullptr)
+        , current_core_(-1) {}
+
+    explicit TopologicalIterator(const StaticSchedule& g, std::size_t core)
+        : static_schedule_(&g)
+        , current_(nullptr)
+        , current_core_(core) {
+      // Kahn's algorithm: seed in-degree map
+      for (auto* node : g)
+        in_degree_[node] = 0;
+      for (auto* node : g)
+        for (auto* edge : node->getEdges())
+          in_degree_[&edge->getTargetNode()]++;
+      for (auto& [node, deg] : in_degree_)
+        if (deg == 0)
+          ready_.push_back(node);
+      advance();
+    }
+
+    reference operator*() const { return *current_; }
+    pointer operator->() const { return current_; }
+
+    TopologicalIterator& operator++() {
+      advance();
+      return *this;
+    }
+
+    TopologicalIterator operator++(int) {
+      TopologicalIterator tmp = *this;
+      ++(*this);
+      return tmp;
+    }
+
+    bool operator==(const TopologicalIterator& other) const { return current_ == other.current_; }
+
+    bool operator!=(const TopologicalIterator& other) const { return !(*this == other); }
+
+  private:
+    void advance() {
+      if (ready_.empty()) {
+        current_ = nullptr;
+        return;
+      }
+      current_ = ready_.front();
+      ready_.pop_front();
+      for (auto* edge : current_->getEdges()) {
+        auto* succ = &edge->getTargetNode();
+        if (--in_degree_[succ] == 0)
+          ready_.push_back(succ);
+      }
+    }
+
+    const StaticSchedule* static_schedule_;
+    StaticScheduleNode* current_;
+    std::deque<StaticScheduleNode*> ready_;
+    std::unordered_map<StaticScheduleNode*, int> in_degree_;
+    std::size_t current_core_;
+  };
+
   StaticScheduleNode* makeSyncNode(std::chrono::nanoseconds offset) {
     owned_nodes_.push_back(std::make_unique<StaticScheduleNode>(offset));
     auto* node = owned_nodes_.back().get();
@@ -88,8 +162,12 @@ public:
     return edge;
   }
 
+  auto topo_begin(std::size_t core) const -> TopologicalIterator { return TopologicalIterator(*this, core); }
+  auto topo_end() const -> TopologicalIterator { return TopologicalIterator(); }
+
+  void assign_cores();
   auto generate_dot_file() -> std::string;
-  auto emit_qsrir() -> mlir::ModuleOp;
+  auto emit_qsrir(mlir::MLIRContext& context) -> mlir::ModuleOp;
 };
 
 // ---------------------------------------------------------------------------
