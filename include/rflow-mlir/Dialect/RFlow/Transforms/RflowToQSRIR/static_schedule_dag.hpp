@@ -8,15 +8,13 @@
 #include "rflow-analysis/elements/upstream.hpp"
 #include <chrono>
 #include <memory>
-#include <vector>
 #include <variant>
+#include <vector>
 #include <llvm/ADT/DirectedGraph.h>
 #include <llvm/ADT/STLExtras.h>
 #include <llvm/Support/DOTGraphTraits.h>
 
 using ReactorInstance = mlir::rflow::analysis::ReactorInstance;
-
-class ReactorDAGNode;
 
 class StaticScheduleNode;
 class StaticScheduleEdge;
@@ -35,12 +33,15 @@ public:
       , contained_(time) {}
   explicit StaticScheduleNode(std::pair<mlir::rflow::ReactionOp, ReactorInstance> reaction)
       : type_(StaticScheduleNodeType::TASK)
-      , contained_(reaction) {}
+      , contained_(std::move(reaction)) {}
 
-  auto get_type() -> StaticScheduleNodeType { return type_; }
-  auto get_reaction() -> std::pair<mlir::rflow::ReactionOp, ReactorInstance> {
+  auto get_type() const -> StaticScheduleNodeType { return type_; }
+  auto get_time() const -> std::chrono::nanoseconds { return std::get<std::chrono::nanoseconds>(contained_); }
+  auto get_reaction() -> std::pair<mlir::rflow::ReactionOp, ReactorInstance>& {
     return std::get<std::pair<mlir::rflow::ReactionOp, ReactorInstance>>(contained_);
   }
+
+  bool isEqualTo(const StaticScheduleNode& N) const { return type_ == N.type_ && contained_ == N.contained_; }
 };
 
 class StaticScheduleEdge : public llvm::DGEdge<StaticScheduleNode, StaticScheduleEdge> {
@@ -49,28 +50,91 @@ public:
       : DGEdge<StaticScheduleNode, StaticScheduleEdge>(target) {}
 };
 
+// All make* methods register nodes/edges immediately — callers do not need
+// separate addNode() / addEdge() calls.
 class StaticSchedule : public llvm::DirectedGraph<StaticScheduleNode, StaticScheduleEdge> {
-private:
   std::vector<std::unique_ptr<StaticScheduleNode>> owned_nodes_;
   std::vector<std::unique_ptr<StaticScheduleEdge>> owned_edges_;
 
 public:
   StaticScheduleNode* makeSyncNode(std::chrono::nanoseconds offset) {
     owned_nodes_.push_back(std::make_unique<StaticScheduleNode>(offset));
-    return owned_nodes_.back().get();
-  }
-  StaticScheduleNode* makeReactionNode(std::pair<mlir::rflow::ReactionOp, ReactorInstance> reaction) {
-    owned_nodes_.push_back(std::make_unique<StaticScheduleNode>(reaction));
-    return owned_nodes_.back().get();
+    auto* node = owned_nodes_.back().get();
+    addNode(*node);
+    return node;
   }
 
+  StaticScheduleNode* makeTaskNode(std::pair<mlir::rflow::ReactionOp, ReactorInstance> reaction) {
+    owned_nodes_.push_back(std::make_unique<StaticScheduleNode>(std::move(reaction)));
+    auto* node = owned_nodes_.back().get();
+    addNode(*node);
+    return node;
+  }
+
+  // Creates a directed edge source → target and registers it with source.
   StaticScheduleEdge* makeEdge(StaticScheduleNode& source, StaticScheduleNode& target) {
     owned_edges_.push_back(std::make_unique<StaticScheduleEdge>(target));
-    return owned_edges_.back().get();
+    auto* edge = owned_edges_.back().get();
+    source.addEdge(*edge);
+    return edge;
   }
 
   auto generate_dot_file() -> std::string;
   auto generate_files() -> std::string;
 };
+
+// ---------------------------------------------------------------------------
+// GraphTraits + DOTGraphTraits — same infrastructure as ReactorDAG / SSFA
+// ---------------------------------------------------------------------------
+
+namespace llvm {
+
+template <> struct GraphTraits<StaticScheduleNode*> {
+  using NodeRef = StaticScheduleNode*;
+
+  struct EdgeToNode {
+    NodeRef operator()(StaticScheduleEdge* E) const { return &E->getTargetNode(); }
+  };
+  using ChildIteratorType = llvm::mapped_iterator<StaticScheduleNode::iterator, EdgeToNode>;
+
+  static NodeRef getEntryNode(StaticScheduleNode* N) { return N; }
+  static ChildIteratorType child_begin(NodeRef N) { return map_iterator(N->begin(), EdgeToNode{}); }
+  static ChildIteratorType child_end(NodeRef N) { return map_iterator(N->end(), EdgeToNode{}); }
+};
+
+template <> struct GraphTraits<StaticSchedule*> : public GraphTraits<StaticScheduleNode*> {
+  using nodes_iterator = llvm::DirectedGraph<StaticScheduleNode, StaticScheduleEdge>::iterator;
+
+  static NodeRef getEntryNode(StaticSchedule* G) { return G->begin() != G->end() ? *G->begin() : nullptr; }
+  static nodes_iterator nodes_begin(StaticSchedule* G) { return G->begin(); }
+  static nodes_iterator nodes_end(StaticSchedule* G) { return G->end(); }
+  static unsigned size(StaticSchedule* G) { return G->size(); }
+};
+
+template <> struct DOTGraphTraits<StaticSchedule*> : public DefaultDOTGraphTraits {
+  using DefaultDOTGraphTraits::DefaultDOTGraphTraits;
+
+  static std::string getGraphName(const StaticSchedule*) { return "Static Schedule"; }
+
+  static std::string getNodeLabel(StaticScheduleNode* N, StaticSchedule*) {
+    if (N->get_type() == StaticScheduleNodeType::SYNC)
+      return "SYNC\\nt=" + std::to_string(N->get_time().count()) + "ns";
+    auto& [reaction_op, ri] = N->get_reaction();
+    std::string label = ri.to_string();
+    if (auto sym = reaction_op.getSymName())
+      label += sym->str();
+    else
+      label += "reaction";
+    return label;
+  }
+
+  static std::string getNodeAttributes(StaticScheduleNode* N, StaticSchedule*) {
+    if (N->get_type() == StaticScheduleNodeType::SYNC)
+      return "shape=box,style=filled,fillcolor=lightblue";
+    return "shape=ellipse";
+  }
+};
+
+} // namespace llvm
 
 #endif // RFLOW_MLIR_RFLOW_DAG_HPP

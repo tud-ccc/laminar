@@ -34,9 +34,9 @@ public:
     hierarchy_.push_back(std::make_pair(instance_op, reactor_op));
   }
 
-  auto current_instance() noexcept -> mlir::rflow::InstanceOp { return hierarchy_.back().first; }
+  auto current_instance() const noexcept -> mlir::rflow::InstanceOp { return hierarchy_.back().first; }
 
-  auto current_reactor() noexcept -> mlir::rflow::ReactorOp { return hierarchy_.back().second; }
+  auto current_reactor() const noexcept -> mlir::rflow::ReactorOp { return hierarchy_.back().second; }
 
   /// Return a new ReactorInstance at the same hierarchy level with a different
   /// leaf instance — i.e., the source of a sibling connection.
