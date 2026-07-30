@@ -23,8 +23,8 @@ class SSFAEdge;
 class SSFANode : public llvm::DGNode<SSFANode, SSFAEdge> {
 private:
   using Nodes = std::vector<const ReactorDAGNode*>;
-  std::chrono::nanoseconds offset_ = std::chrono::nanoseconds::zero();
   Nodes nodes_;
+  std::chrono::nanoseconds offset_ = std::chrono::nanoseconds::zero();
 
 public:
   explicit SSFANode(const Nodes& nodes, std::chrono::nanoseconds offset) noexcept

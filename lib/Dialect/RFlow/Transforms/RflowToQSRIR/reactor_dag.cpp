@@ -6,6 +6,7 @@
 #include "llvm/Support/GraphWriter.h"
 
 #include <algorithm>
+#include <map>
 #include <ranges>
 #include <set>
 
