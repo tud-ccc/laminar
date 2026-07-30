@@ -51,6 +51,8 @@ def RFlowToQSRIRPass : Pass<"rflow-to-qsrir"> {
     }];
 
     let constructor = "mlir::rflow::createRFlowToQSRIRPass()";
+
+    let dependentDialects = ["mlir::LLVM::LLVMDialect", "mlir::qsrir::QSRIRDialect"];
 }
 
 

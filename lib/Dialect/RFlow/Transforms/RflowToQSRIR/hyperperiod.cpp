@@ -97,7 +97,8 @@ void HyperperiodExplorer::analyze_add_connections() {
   }
 }
 
-void HyperperiodExplorer::analyze() {
+auto HyperperiodExplorer::analyze() -> StaticSchedule {
+  StaticSchedule static_schedule;
   module_->walk([&](mlir::rflow::DeploymentOp deployment_op) {
     mlir::SymbolTable symbolTable(*module_);
     for (auto& op : deployment_op.getBody().front()) {
@@ -115,7 +116,9 @@ void HyperperiodExplorer::analyze() {
     llvm::errs() << program_dag_.generate_dot_file();
     auto ssfa = program_dag_.simulate();
     llvm::errs() << ssfa.generate_dot_file();
-    auto static_schedule = ssfa.generate_static_schedule();
-    llvm::errs() << static_schedule.generate_dot_file();
+    static_schedule = ssfa.generate_static_schedule();
   });
+
+  llvm::errs() << static_schedule.generate_dot_file();
+  return static_schedule;
 }

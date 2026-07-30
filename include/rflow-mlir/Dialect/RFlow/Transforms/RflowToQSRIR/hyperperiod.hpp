@@ -21,7 +21,7 @@ public:
   explicit HyperperiodExplorer(mlir::ModuleOp* module) noexcept
       : module_(module) {}
 
-  void analyze();
+  auto analyze() -> StaticSchedule;
 };
 
 #endif // RFLOW_MLIR_HYPERPERIOD_HPP

@@ -39,7 +39,7 @@ def QSRIR_DelayUntilOp : QSRIR_Op<"delay_until", []> {
     let hasVerifier = 1;
 }
 
-def QSRIR_WaitUntilLess : QSRIR_Op<"wait_until_less", []> {
+def QSRIR_WaitUntilLessOp : QSRIR_Op<"wait_until_less", []> {
     let summary = "operation that halts the execution until the specified variable is less than the operand";
 
     let description = [{
@@ -63,7 +63,7 @@ def QSRIR_WaitUntilLess : QSRIR_Op<"wait_until_less", []> {
     let hasVerifier = 1;
 }
 
-def QSRIR_WaitUntilGreater : QSRIR_Op<"wait_until_greater", []> {
+def QSRIR_WaitUntilGreaterOp : QSRIR_Op<"wait_until_greater", []> {
     let summary = "operation that halts the execution until the specified variable is greater than the operand";
 
     let description = [{

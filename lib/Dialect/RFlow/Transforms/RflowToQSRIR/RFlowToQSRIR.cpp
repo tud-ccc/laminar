@@ -1,3 +1,4 @@
+#include "mlir/Dialect/LLVMIR/LLVMDialect.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/Pass/Pass.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
@@ -21,7 +22,9 @@ public:
   void runOnOperation() override {
     auto moduleOp = dyn_cast<mlir::ModuleOp>(getOperation());
     std::unique_ptr<HyperperiodExplorer> hyperperiod_explorer_ = std::make_unique<HyperperiodExplorer>(&moduleOp);
-    hyperperiod_explorer_->analyze();
+    auto static_schedule = hyperperiod_explorer_->analyze();
+    auto qsrir = static_schedule.emit_qsrir(getContext());
+    qsrir.dump();
   }
 };
 
