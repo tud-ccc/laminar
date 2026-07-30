@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <ranges>
+#include <unordered_map>
 
 auto SSFA::generate_dot_file() -> std::string {
   std::string out;
@@ -32,80 +33,85 @@ auto SSFA::generate_static_schedule() -> StaticSchedule {
   auto last_offset = owned_nodes_.back()->getOffset() + std::chrono::nanoseconds{1};
   sync_nodes.push_back(static_schedule.makeSyncNode(last_offset));
 
+  // Per-time-step map: ReactorDAGNode* → task node for that firing.
+  // Keyed by dag_node pointer (unique within a time step).
+  using TaskMap = std::unordered_map<const ReactorDAGNode*, StaticScheduleNode*>;
+  std::vector<TaskMap> task_maps(owned_nodes_.size());
+
   // Pass 1: task nodes, sync→task→sync edges, direct sync→sync edges.
-  std::size_t idx = 0;
-  for (const auto& node : owned_nodes_) {
+  for (std::size_t idx = 0; idx < owned_nodes_.size(); idx++) {
     auto* leading = sync_nodes[idx];
     auto* trailing = sync_nodes[idx + 1];
 
-    for (const ReactorDAGNode* dag_node : node->getNodes()) {
+    for (const ReactorDAGNode* dag_node : owned_nodes_[idx]->getNodes()) {
       if (!dag_node->is_reaction())
         continue;
       auto* task = static_schedule.makeTaskNode(
           {dag_node->get_value<mlir::rflow::ReactionOp>(), dag_node->get_reactor_instance()});
+      task_maps[idx][dag_node] = task;
       static_schedule.makeEdge(*leading, *task);
       static_schedule.makeEdge(*task, *trailing);
     }
 
     // Direct edge ensures sync nodes are connected even when no reactions fire.
     static_schedule.makeEdge(*leading, *trailing);
-    idx++;
   }
 
   // Pass 2: intra-reactor ordering and data dependencies.
-  idx = 0;
-  for (const auto& node : owned_nodes_) {
-    std::vector<ReactorInstance> handled_reactors;
+  for (std::size_t idx = 0; idx < owned_nodes_.size(); idx++) {
+    auto& task_map = task_maps[idx];
 
-    for (const ReactorDAGNode* dag_node : node->getNodes()) {
+    // Group reaction dag_nodes by reactor instance (linear search — small N).
+    using Group = std::pair<ReactorInstance, std::vector<const ReactorDAGNode*>>;
+    std::vector<Group> reactor_groups;
+    for (const ReactorDAGNode* dag_node : owned_nodes_[idx]->getNodes()) {
       if (!dag_node->is_reaction())
         continue;
+      const auto& ri = dag_node->get_reactor_instance();
+      auto it =
+          std::find_if(reactor_groups.begin(), reactor_groups.end(), [&ri](const Group& g) { return g.first == ri; });
+      if (it == reactor_groups.end())
+        reactor_groups.push_back({ri, {dag_node}});
+      else
+        it->second.push_back(dag_node);
+    }
 
-      const auto& reactor_instance = dag_node->get_reactor_instance();
-
-      // Intra-reactor ordering: enforce body-declaration order among reactions
-      // of the same reactor that are both present in this time step.
-      if (std::find(handled_reactors.begin(), handled_reactors.end(), reactor_instance) == handled_reactors.end()) {
-        handled_reactors.push_back(reactor_instance);
-
-        // Collect body-ordered reactions from the reactor definition.
-        std::vector<mlir::rflow::ReactionOp> body_reactions;
-        for (auto reaction_op : reactor_instance.current_reactor().getBody().front().getOps<mlir::rflow::ReactionOp>())
-          body_reactions.push_back(reaction_op);
-
-        // Filter to those that are actually in the static schedule (this time step).
-        std::vector<StaticScheduleNode*> ordered_tasks;
-        for (auto reaction_op : body_reactions) {
-          StaticScheduleNode key({reaction_op, reactor_instance});
-          auto it = static_schedule.findNode(key);
-          if (it != static_schedule.end())
-            ordered_tasks.push_back(*it);
-        }
-
-        // Chain them in declaration order.
-        for (std::size_t j = 0; j + 1 < ordered_tasks.size(); j++)
-          static_schedule.makeEdge(*ordered_tasks[j], *ordered_tasks[j + 1]);
+    // Intra-reactor ordering: sort by body-declaration order, then chain.
+    for (auto& [ri, dag_nodes] : reactor_groups) {
+      if (dag_nodes.size() < 2)
+        continue;
+      std::stable_sort(dag_nodes.begin(), dag_nodes.end(), [](const ReactorDAGNode* a, const ReactorDAGNode* b) {
+        auto op_a = a->get_value<mlir::rflow::ReactionOp>();
+        auto op_b = b->get_value<mlir::rflow::ReactionOp>();
+        return op_a.getOperation()->isBeforeInBlock(op_b.getOperation());
+      });
+      for (std::size_t j = 0; j + 1 < dag_nodes.size(); j++) {
+        auto* src = task_map.count(dag_nodes[j]) ? task_map[dag_nodes[j]] : nullptr;
+        auto* tgt = task_map.count(dag_nodes[j + 1]) ? task_map[dag_nodes[j + 1]] : nullptr;
+        if (src && tgt)
+          static_schedule.makeEdge(*src, *tgt);
       }
+    }
 
-      // Data dependencies: copy ReactorDAG producer→consumer edges.
-      auto reaction_op = dag_node->get_value<mlir::rflow::ReactionOp>();
-      StaticScheduleNode source_key({reaction_op, reactor_instance});
-      auto source_it = static_schedule.findNode(source_key);
-      if (source_it == static_schedule.end())
+    // Data dependencies: copy ReactorDAG producer→consumer edges within this
+    // time step (cross-step ordering is already handled by sync nodes).
+    for (const ReactorDAGNode* dag_node : owned_nodes_[idx]->getNodes()) {
+      if (!dag_node->is_reaction())
+        continue;
+      auto src_it = task_map.find(dag_node);
+      if (src_it == task_map.end())
         continue;
 
       for (auto* edge : dag_node->getEdges()) {
         const ReactorDAGNode& target = edge->getTargetNode();
         if (!target.is_reaction())
           continue;
-        StaticScheduleNode target_key({target.get_value<mlir::rflow::ReactionOp>(), target.get_reactor_instance()});
-        auto target_it = static_schedule.findNode(target_key);
-        if (target_it == static_schedule.end())
+        auto tgt_it = task_map.find(&target);
+        if (tgt_it == task_map.end())
           continue;
-        static_schedule.makeEdge(**source_it, **target_it);
+        static_schedule.makeEdge(*src_it->second, *tgt_it->second);
       }
     }
-    idx++;
   }
 
   return static_schedule;
