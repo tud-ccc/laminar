@@ -5,6 +5,8 @@
 #ifndef RFLOW_MLIR_SSFA_HPP
 #define RFLOW_MLIR_SSFA_HPP
 
+#include "static_schedule_dag.hpp"
+
 #include <chrono>
 #include <memory>
 #include <vector>
@@ -29,7 +31,7 @@ public:
       : nodes_(nodes)
       , offset_(offset) {}
 
-  const Nodes& getNodes() const { return nodes_; }
+  Nodes& getNodes() { return nodes_; }
   std::chrono::nanoseconds getOffset() const { return offset_; }
 
   bool isEqualTo(const SSFANode& N) const { return nodes_ == N.nodes_; }
@@ -64,6 +66,7 @@ public:
   }
 
   auto generate_dot_file() -> std::string;
+  auto generate_static_schedule() -> StaticSchedule;
 };
 
 // ---------------------------------------------------------------------------
