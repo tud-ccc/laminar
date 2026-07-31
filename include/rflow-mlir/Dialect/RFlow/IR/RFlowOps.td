@@ -264,7 +264,7 @@ def RFlow_InstanceOp : RFlow_Op<"instance", [
     let assemblyFormat = "$reactor_type `(` $arguments `)` attr-dict `:` functional-type($arguments, results)";
 
     //let hasCustomAssemblyFormat = 1;
-    //let hasVerifier = 1;
+    let hasVerifier = 1;
 }
 
 
@@ -306,13 +306,13 @@ def RFlow_ConnectOp : RFlow_Op<"connect", []> {
     let assemblyFormat = "`(` $source `:` `output` `(` $source_port `)` `,`  $dest `:` `input` `(` $dest_port `)` `)` attr-dict";
 
     //let hasCustomAssemblyFormat = 1;
-    //let hasVerifier = 1;
+    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
 // StartupOp
 //
-// Produces an SSA value of type `!rflow.trigger` representing the startup
+// Produces an SSA value of type `!rflow.startup` representing the startup
 // trigger. Fires once at the very first logical time step.
 //===----------------------------------------------------------------------===//
 
@@ -327,11 +327,11 @@ def RFlow_StartupOp : RFlow_Op<"startup", [
 
         Syntax:
 ```mlir
-        %startup = rflow.startup : !rflow.trigger
+        %startup = rflow.startup : !rflow.startup
 ```
     }];
 
-    let results = (outs RFlow_TriggerType:$result);
+    let results = (outs RFlow_StartupType:$result);
 
     let assemblyFormat = [{ attr-dict `:` type($result) }];
 }
@@ -339,7 +339,7 @@ def RFlow_StartupOp : RFlow_Op<"startup", [
 //===----------------------------------------------------------------------===//
 // ShutdownOp
 //
-// Produces an SSA value of type `!rflow.trigger` representing the shutdown
+// Produces an SSA value of type `!rflow.shutdown` representing the shutdown
 // trigger. Fires once when the program is about to terminate.
 //===----------------------------------------------------------------------===//
 
@@ -354,11 +354,11 @@ def RFlow_ShutdownOp : RFlow_Op<"shutdown", [
 
         Syntax:
 ```mlir
-        %shutdown = rflow.shutdown : !rflow.trigger
+        %shutdown = rflow.shutdown : !rflow.shutdown
 ```
     }];
 
-    let results = (outs RFlow_TriggerType:$result);
+    let results = (outs RFlow_ShutdownType:$result);
 
     let assemblyFormat = [{ attr-dict `:` type($result) }];
 }
@@ -402,7 +402,7 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
       `(` $offset `,` $period `)` attr-dict `:` type($result)
     }];
     //let hasCustomAssemblyFormat = 1;
-    //let hasVerifier = 1;
+    let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//

@@ -116,26 +116,45 @@ def RFlow_ActionType : RFlow_Type<"Action", []> {
 }
 
 //===----------------------------------------------------------------------===//
-// TriggerType
+// StartupType
 //
-// Represents a startup or shutdown trigger SSA value inside a reactor body.
-// Produced by `rflow.startup` or `rflow.shutdown` and passed as a source
-// argument to reactions.
+// Represents a startup event SSA value inside a reactor body. Produced by
+// `rflow.startup` and passed as a source argument to reactions.
 //===----------------------------------------------------------------------===//
 
-def RFlow_TriggerType : RFlow_Type<"Trigger", []> {
-    let mnemonic = "trigger";
-    let summary = "Startup or shutdown trigger value type";
+def RFlow_StartupType : RFlow_Type<"Startup", []> {
+    let mnemonic = "startup";
+    let summary = "Startup event value type";
 
     let description = [{
-        An opaque handle to a startup or shutdown trigger. Produced by
-        `rflow.startup` or `rflow.shutdown` and used as a source argument
-        in `rflow.reaction`.
+        An opaque handle to a startup event. Produced by `rflow.startup` and
+        used as a source argument in `rflow.reaction`.
 
         Example:
 ```mlir
-        %startup  = rflow.startup  : !rflow.trigger
-        %shutdown = rflow.shutdown : !rflow.trigger
+        %startup = rflow.startup : !rflow.startup
+```
+    }];
+}
+
+//===----------------------------------------------------------------------===//
+// ShutdownType
+//
+// Represents a shutdown event SSA value inside a reactor body. Produced by
+// `rflow.shutdown` and passed as a source argument to reactions.
+//===----------------------------------------------------------------------===//
+
+def RFlow_ShutdownType : RFlow_Type<"Shutdown", []> {
+    let mnemonic = "shutdown";
+    let summary = "Shutdown event value type";
+
+    let description = [{
+        An opaque handle to a shutdown event. Produced by `rflow.shutdown` and
+        used as a source argument in `rflow.reaction`.
+
+        Example:
+```mlir
+        %shutdown = rflow.shutdown : !rflow.shutdown
 ```
     }];
 }

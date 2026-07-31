@@ -112,7 +112,7 @@ Add triggers/observes/sources into reactionop
   it seems like
   ```mlir
   %send_val = rflow.reaction @do_send
-        triggers(%boot: !rflow.trigger, %serve: !rflow.action)
+        triggers(%boot: !rflow.startup, %serve: !rflow.action)
         observes()
         sources()
         -> index {

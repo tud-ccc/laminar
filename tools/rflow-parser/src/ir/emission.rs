@@ -546,8 +546,8 @@ impl<'a> EmitMLIR for Reaction<'a> {
                         "startup" => {
                             let op = rflow::startup(
                                 &ctx,
-                                Type::parse(ctx, "!rflow.trigger")
-                                    .expect("valid rflow.input type syntax"),
+                                Type::parse(ctx, "!rflow.startup")
+                                    .expect("valid rflow.startup type syntax"),
                                 Location::name(
                                     &ctx,
                                     blt.trigger.span.as_str(),
@@ -560,8 +560,8 @@ impl<'a> EmitMLIR for Reaction<'a> {
                         "shutdown" => {
                             let op = rflow::shutdown(
                                 &ctx,
-                                Type::parse(ctx, "!rflow.trigger")
-                                    .expect("valid rflow.input type syntax"),
+                                Type::parse(ctx, "!rflow.shutdown")
+                                    .expect("valid rflow.shutdown type syntax"),
                                 Location::name(
                                     &ctx,
                                     blt.trigger.span.as_str(),

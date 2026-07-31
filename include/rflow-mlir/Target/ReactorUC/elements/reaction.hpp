@@ -16,7 +16,7 @@
 #include <memory>
 
 class CodeGenReaction : public CodeGenElementInterface {
-  typedef enum { PORT = 0, ACTION = 1, TIMER = 2, STARTUP = 3 } ReactionInputType;
+  typedef enum { PORT = 0, ACTION = 1, TIMER = 2, STARTUP = 3, SHUTDOWN = 4 } ReactionInputType;
 
   typedef struct {
     ReactionInputType type;
@@ -41,8 +41,10 @@ private:
 
     if (llvm::isa<mlir::rflow::ActionType>(type)) {
       input.type = ACTION;
-    } else if (llvm::isa<mlir::rflow::TriggerType>(type)) {
+    } else if (llvm::isa<mlir::rflow::StartupType>(type)) {
       input.type = STARTUP;
+    } else if (llvm::isa<mlir::rflow::ShutdownType>(type)) {
+      input.type = SHUTDOWN;
     } else if (llvm::isa<mlir::rflow::TimerType>(type)) {
       input.type = TIMER;
     } else {
@@ -74,10 +76,15 @@ private:
         input.type = ACTION;
         return input;
       }
-      // Startup / Shutdown: trigger type — no field name required
-      if (llvm::isa<mlir::rflow::StartupOp>(defOp) || llvm::isa<mlir::rflow::ShutdownOp>(defOp)) {
+      // Startup / Shutdown: no field name required
+      if (llvm::isa<mlir::rflow::StartupOp>(defOp)) {
         input.name = "";
         input.type = STARTUP;
+        return input;
+      }
+      if (llvm::isa<mlir::rflow::ShutdownOp>(defOp)) {
+        input.name = "";
+        input.type = SHUTDOWN;
         return input;
       }
     } else if (auto blockArg = llvm::dyn_cast<mlir::BlockArgument>(value)) {
@@ -99,8 +106,10 @@ private:
       auto ty = value.getType();
       if (llvm::isa<mlir::rflow::ActionType>(ty)) {
         input.type = ACTION;
-      } else if (llvm::isa<mlir::rflow::TriggerType>(ty)) {
+      } else if (llvm::isa<mlir::rflow::StartupType>(ty)) {
         input.type = STARTUP;
+      } else if (llvm::isa<mlir::rflow::ShutdownType>(ty)) {
+        input.type = SHUTDOWN;
       } else if (llvm::isa<mlir::rflow::TimerType>(ty)) {
         input.type = TIMER;
       } else {
@@ -123,9 +132,9 @@ public:
     reactor_name_ = parent_reactor.getSymName().str();
     reaction_name_ = reaction_op_.getSymName().value_or("").str();
 
-    //auto functionType = mlir::cast<mlir::FunctionType>(reaction_op_.getFunctionType());
-    //auto inputs = functionType.getInputs();
-    //auto results = functionType.getResults();
+    // auto functionType = mlir::cast<mlir::FunctionType>(reaction_op_.getFunctionType());
+    // auto inputs = functionType.getInputs();
+    // auto results = functionType.getResults();
 
     auto sources = getNameList(reaction_op_.getSources());
     auto sourcetypes = reaction_op_.getSourcetypes();

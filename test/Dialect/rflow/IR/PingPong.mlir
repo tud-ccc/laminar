@@ -13,8 +13,8 @@ module {
   ^bb0(%arg0: i64 loc("count"), %arg1: !rflow.input<i64> loc("receive"), %arg2: !rflow.output<i64> loc("send"), %arg3: !rflow.output<i1> loc("finished")):
     %0 = "rflow.state"(%arg0) : (i64) -> i64 loc(#loc5)
     %1 = "rflow.action"() {is_logical} : () -> !rflow.action loc(#loc6)
-    %2 = "rflow.startup"() : () -> !rflow.trigger loc(#loc7)
-    "rflow.reaction"(%2, %1, %arg2) {effects = ["send"], observers = [], operand_segment_sizes = array<i32: 2, 0, 1>, sourceblock = dense_resource<do_send> : tensor<40xui8>, sources = ["startup", "serve"], sym_name = "do_send"} : (!rflow.trigger, !rflow.action, !rflow.output<i64>) -> () loc(#loc8)
+    %2 = "rflow.startup"() : () -> !rflow.startup loc(#loc7)
+    "rflow.reaction"(%2, %1, %arg2) {effects = ["send"], observers = [], operand_segment_sizes = array<i32: 2, 0, 1>, sourceblock = dense_resource<do_send> : tensor<40xui8>, sources = ["startup", "serve"], sym_name = "do_send"} : (!rflow.startup, !rflow.action, !rflow.output<i64>) -> () loc(#loc8)
     "rflow.reaction"(%arg1, %1, %arg3) {effects = ["serve", "finished"], observers = [], operand_segment_sizes = array<i32: 1, 0, 2>, sourceblock = dense_resource<on_receive> : tensor<201xui8>, sources = ["receive"], sym_name = "on_receive"} : (!rflow.input<i64>, !rflow.action, !rflow.output<i1>) -> () loc(#loc9)
   }) {function_type = (!rflow.input<i64>) -> (!rflow.output<i64>, !rflow.output<i1>), input_names = ["receive"], output_names = ["send", "finished"], parameter_names = ["count"], parametertypes = [i64], sym_name = "Ping"} : () -> () loc(#loc)
   "rflow.reactor"() ({
@@ -63,8 +63,8 @@ module {
 //  rflow.reactor @Ping inputs(%receive: !rflow.input<i64>) outputs(%send: !rflow.output<i64>, %finished: !rflow.output<i1>) attributes {parameter_names = ["count"], parametertypes = [i64]} {
 //    %pingsLeft = rflow.state %count : i64
 //    %serve = rflow.action logical : !rflow.action
-//    %startup = rflow.startup : !rflow.trigger
-//    rflow.reaction sources(%startup, %serve : !rflow.trigger, !rflow.action) effects(%send : !rflow.output<i64>) {effects = ["send"], observers = [], sourceblock = dense_resource<sourceelement_40> : tensor<40xui8>, sources = ["startup", "serve"]}
+//    %startup = rflow.startup : !rflow.startup
+//    rflow.reaction sources(%startup, %serve : !rflow.startup, !rflow.action) effects(%send : !rflow.output<i64>) {effects = ["send"], observers = [], sourceblock = dense_resource<sourceelement_40> : tensor<40xui8>, sources = ["startup", "serve"]}
 //    rflow.reaction sources(%receive : !rflow.input<i64>) effects(%serve, %finished : !rflow.action, !rflow.output<i1>) {effects = ["serve", "finished"], observers = [], sourceblock = dense_resource<sourceelement_201> : tensor<201xui8>, sources = ["receive"]}
 //  }
 //  rflow.reactor @Pong inputs(%receive: !rflow.input<i64>, %finish: !rflow.input<i1>) outputs(%send: !rflow.output<i64>) attributes {parameter_names = ["expected"], parametertypes = [i64]} {

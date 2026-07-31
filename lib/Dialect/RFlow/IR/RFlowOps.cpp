@@ -334,6 +334,7 @@ void InstanceOp::print(OpAsmPrinter& p) {
   p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
   printLocName(p, getLoc());
 }
+#endif
 
 //===----------------------------------------------------------------------===//
 // InstanceOp - Verifier
@@ -341,9 +342,9 @@ void InstanceOp::print(OpAsmPrinter& p) {
 // Checks that the reactor type symbol is non-empty.
 //
 //===----------------------------------------------------------------------===//
-///TODO: This will be verified by the parser
-/// @brief Verifies that the reactor type symbol reference is non-empty.
-/// @return Success if the reactor type is valid, failure otherwise.
+/// TODO: This will be verified by the parser
+///  @brief Verifies that the reactor type symbol reference is non-empty.
+///  @return Success if the reactor type is valid, failure otherwise.
 LogicalResult InstanceOp::verify() {
   if (getReactorType().empty())
     return emitOpError("requires a reactor type");
@@ -380,26 +381,21 @@ LogicalResult InstanceOp::verify() {
   if (!reactorOp)
     return emitOpError("references unknown reactor '") << getReactorType() << "'";
 
-  SmallVector<std::pair<StringAttr, Type>> declared;
-  auto funcType = mlir::cast<FunctionType>(reactorOp.getFunctionType());
-  auto& entryBlock = reactorOp.getBody().front();
-  unsigned portArgCount = funcType.getNumInputs() + funcType.getNumResults();
-  for (unsigned i = portArgCount; i < entryBlock.getNumArguments(); ++i) {
-    auto arg = entryBlock.getArgument(i);
-    auto name = getNameFromLoc(arg.getLoc());
-    if (!name)
-      return reactorOp.emitOpError("parameter block argument requires a NameLoc");
-    declared.emplace_back(name, arg.getType());
-  }
+  auto parameterNames = reactorOp.getParameterNames();
+  auto parameterTypes = reactorOp.getParametertypes();
+  if (parameterNames.size() != parameterTypes.size())
+    return reactorOp.emitOpError("parameter_names and parametertypes must have the same size");
 
   auto operands = getArguments();
-  if (operands.size() != declared.size()) {
-    return emitOpError("expected ") << declared.size() << " parameter operand" << (declared.size() == 1 ? "" : "s")
-                                    << " for reactor '" << getReactorType() << "', got " << operands.size();
+  if (operands.size() != parameterTypes.size()) {
+    return emitOpError("expected ") << parameterTypes.size() << " parameter operand"
+                                    << (parameterTypes.size() == 1 ? "" : "s") << " for reactor '" << getReactorType()
+                                    << "', got " << operands.size();
   }
 
   for (auto [index, operand] : llvm::enumerate(operands)) {
-    auto [name, type] = declared[index];
+    auto name = mlir::cast<StringAttr>(parameterNames[index]);
+    auto type = mlir::cast<TypeAttr>(parameterTypes[index]).getValue();
     if (operand.getType() != type)
       return emitOpError("parameter operand '")
              << name.getValue() << "' has type " << operand.getType() << " but reactor declares " << type;
@@ -407,7 +403,6 @@ LogicalResult InstanceOp::verify() {
 
   return success();
 }
-#endif
 #if 0
 //===----------------------------------------------------------------------===//
 // ReactionOp - Verifier
@@ -757,6 +752,7 @@ void ConnectOp::print(OpAsmPrinter& p) {
   SmallVector<StringRef> elidedAttrs = {"source_instance", "source_port", "dest_instance", "dest_port", "after"};
   p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
 }
+#endif
 
 //===----------------------------------------------------------------------===//
 // ConnectOp - Verifier
@@ -846,7 +842,6 @@ LogicalResult ConnectOp::verify() {
 
   return success();
 }
-#endif
 /// @brief Prints a reactor definition using `inputs(...) outputs(...)` syntax.
 /// @param p The printer to use.
 void ReactorOp::print(OpAsmPrinter& p) {
@@ -1129,6 +1124,7 @@ void TimerOp::print(OpAsmPrinter& p) {
   p << " : " << getResult().getType();
   printLocName(p, getLoc());
 }
+#endif
 
 //===----------------------------------------------------------------------===//
 // TimerOp - Verifier
@@ -1139,29 +1135,18 @@ LogicalResult TimerOp::verify() {
   if (!getNameFromLoc(getLoc()))
     return emitOpError("requires a NameLoc");
 
-  bool hasStaticOffset = getStaticOffset().has_value();
-  bool hasDynamicOffset = static_cast<bool>(getDynamicOffset());
-  bool hasStaticPeriod = getStaticPeriod().has_value();
-  bool hasDynamicPeriod = static_cast<bool>(getDynamicPeriod());
-
-  if (hasStaticOffset == hasDynamicOffset)
-    return emitOpError("requires exactly one static or dynamic offset");
-  if (hasStaticPeriod == hasDynamicPeriod)
-    return emitOpError("requires exactly one static or dynamic period");
-
-  if (auto offset = getStaticOffsetAttr(); offset && offset.getInt() < 0)
-    return emitOpError("timer offset cannot be negative, got ") << offset.getInt();
-  if (auto period = getStaticPeriodAttr(); period && period.getInt() < 0)
-    return emitOpError("timer period cannot be negative, got ") << period.getInt();
+  if (getOffsetAttr() < 0)
+    return emitOpError("timer offset cannot be negative, got ") << getOffsetAttr();
+  if (getPeriodAttr() < 0)
+    return emitOpError("timer period cannot be negative, got ") << getPeriodAttr();
 
   APInt constant;
-  if (hasDynamicOffset && matchPattern(getDynamicOffset(), m_ConstantInt(&constant)) && constant.isNegative())
+  if (matchPattern(getOffset(), m_ConstantInt(&constant)) && constant.isNegative())
     return emitOpError("timer offset cannot be negative, got ") << constant.getSExtValue();
-  if (hasDynamicPeriod && matchPattern(getDynamicPeriod(), m_ConstantInt(&constant)) && constant.isNegative())
+  if (matchPattern(getPeriod(), m_ConstantInt(&constant)) && constant.isNegative())
     return emitOpError("timer period cannot be negative, got ") << constant.getSExtValue();
   return success();
 }
-#endif
 
 //===----------------------------------------------------------------------===//
 // Canonicalization Patterns

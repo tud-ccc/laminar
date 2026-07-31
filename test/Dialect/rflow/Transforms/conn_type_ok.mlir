@@ -5,7 +5,9 @@
 
 "rflow.reactor"() ({
     ^bb0(%out: !rflow.output<i32> loc("out")):
-        %t = rflow.timer (0, 1000000000) : !rflow.timer loc("t")
+        %timer_offset = arith.constant 0 : i64
+        %timer_period = arith.constant 1000000000 : i64
+        %t = rflow.timer (%timer_offset, %timer_period) {offset_attr = 0 : i64, period_attr = 1000000000 : i64} : !rflow.timer loc("t")
         "rflow.reaction"(%t, %out) {
             effects = ["out"], observers = [],
             operand_segment_sizes = array<i32: 1, 0, 1>,

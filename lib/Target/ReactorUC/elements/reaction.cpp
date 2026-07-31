@@ -36,6 +36,9 @@ auto CodeGenReaction::generate_constructor(llvm::raw_ostream& stream) -> mlir::L
     case STARTUP:
       stream << llvm::formatv("    LF_SCOPE_STARTUP({0});\n", reactor_name_);
       break;
+    case SHUTDOWN:
+      stream << llvm::formatv("    LF_SCOPE_SHUTDOWN({0});\n", reactor_name_);
+      break;
     }
   };
   for (auto effect : effects_) {
@@ -82,6 +85,9 @@ auto CodeGenReaction::generate_dependencies(llvm::raw_ostream& stream) -> mlir::
     case STARTUP:
       stream << llvm::formatv("    LF_STARTUP_REGISTER_EFFECT(self->{0});\n", reaction_name_);
       break;
+    case SHUTDOWN:
+      stream << llvm::formatv("    LF_SHUTDOWN_REGISTER_EFFECT(self->{0});\n", reaction_name_);
+      break;
     }
   }
 
@@ -115,6 +121,9 @@ auto CodeGenReaction::generate_dependencies(llvm::raw_ostream& stream) -> mlir::
       break;
     case STARTUP:
       stream << llvm::formatv("    LF_STARTUP_REGISTER_OBSERVER(self->{0});\n", reaction_name_);
+      break;
+    case SHUTDOWN:
+      stream << llvm::formatv("    LF_SHUTDOWN_REGISTER_OBSERVER(self->{0});\n", reaction_name_);
       break;
     }
   }
