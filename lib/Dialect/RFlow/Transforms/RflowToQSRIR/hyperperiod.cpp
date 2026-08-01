@@ -86,10 +86,11 @@ void HyperperiodExplorer::analyze_add_connections() {
         if (isa<mlir::rflow::TimerType>(src_type)) {
           if (auto timer_op = llvm::dyn_cast<mlir::rflow::TimerOp>(src_val.getDefiningOp()))
             dependency_generator(timer_op);
-        } else if (isa<mlir::rflow::TriggerType>(src_type)) {
+        } else if (isa<mlir::rflow::StartupType>(src_type)) {
           if (auto startup_op = llvm::dyn_cast<mlir::rflow::StartupOp>(src_val.getDefiningOp()))
             dependency_generator(startup_op);
-          else if (auto shutdown_op = llvm::dyn_cast<mlir::rflow::ShutdownOp>(src_val.getDefiningOp()))
+        } else if (isa<mlir::rflow::ShutdownType>(src_type)) {
+          if (auto shutdown_op = llvm::dyn_cast<mlir::rflow::ShutdownOp>(src_val.getDefiningOp()))
             dependency_generator(shutdown_op);
         }
       }
