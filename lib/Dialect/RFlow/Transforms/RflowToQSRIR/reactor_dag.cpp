@@ -38,7 +38,7 @@ auto ReactorDAG::simulate() -> SSFA {
   for (const auto* node : *this) {
     if (node->is_timer()) {
       auto timer_op = node->get_value<mlir::rflow::TimerOp>();
-      events.push_back({std::chrono::nanoseconds{timer_op.getStaticOffset().value_or(0)}, node});
+      events.push_back({std::chrono::nanoseconds{timer_op.getOffsetAttr()}, node});
     } else if (node->is_startup()) {
       events.push_back({std::chrono::nanoseconds{0}, node});
     }
@@ -65,7 +65,7 @@ auto ReactorDAG::simulate() -> SSFA {
     // Periodic timers reschedule at their period.
     if (event.node_->is_timer()) {
       auto timer_op = event.node_->get_value<mlir::rflow::TimerOp>();
-      auto period = std::chrono::nanoseconds{timer_op.getStaticPeriod().value_or(0)};
+      auto period = std::chrono::nanoseconds{timer_op.getPeriodAttr()};
       if (period.count() > 0)
         events.push_back({current_time + period, event.node_});
     }
