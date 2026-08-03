@@ -25,10 +25,12 @@ enum class StaticScheduleNodeType { TASK = 1, SYNC = 2, DUMMY = 3 };
 
 class StaticScheduleNode : public llvm::DGNode<StaticScheduleNode, StaticScheduleEdge> {
 private:
+  std::vector<StaticScheduleNode*> upstream_nodes_;
   using SSNodeData = std::variant<std::chrono::nanoseconds, std::pair<mlir::rflow::ReactionOp, ReactorInstance>>;
   StaticScheduleNodeType type_;
   SSNodeData contained_;
   std::size_t assigned_core_ = 0;
+  std::chrono::nanoseconds logical_time_ = std::chrono::nanoseconds::zero();
 
 public:
   explicit StaticScheduleNode(std::chrono::nanoseconds time)
@@ -41,10 +43,14 @@ public:
   auto get_type() const -> StaticScheduleNodeType { return type_; }
   auto get_time() const -> std::chrono::nanoseconds { return std::get<std::chrono::nanoseconds>(contained_); }
   auto get_core() const -> std::size_t { return assigned_core_; }
+  auto get_logical_time() const -> std::chrono::nanoseconds { return logical_time_; }
   auto get_reaction() -> std::pair<mlir::rflow::ReactionOp, ReactorInstance>& {
     return std::get<std::pair<mlir::rflow::ReactionOp, ReactorInstance>>(contained_);
   }
+  void assign_logical_time(std::chrono::nanoseconds logical_time) { logical_time_ = logical_time; }
   void assign_core(std::size_t core) { assigned_core_ = core; }
+  void register_upstream_node(StaticScheduleNode* upstream) { upstream_nodes_.push_back(upstream); }
+  auto get_upstreams() -> std::vector<StaticScheduleNode*>& { return upstream_nodes_; }
 
   bool isEqualTo(const StaticScheduleNode& N) const {
     // TASK nodes represent individual firings — each object is distinct even
@@ -159,6 +165,7 @@ public:
     owned_edges_.push_back(std::make_unique<StaticScheduleEdge>(target));
     auto* edge = owned_edges_.back().get();
     source.addEdge(*edge);
+    target.register_upstream_node(&source);
     return edge;
   }
 

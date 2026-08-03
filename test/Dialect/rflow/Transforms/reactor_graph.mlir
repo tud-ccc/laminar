@@ -47,7 +47,7 @@
         %sink1 = rflow.instance @Receiver() : () -> !rflow.instance loc("sink1")
         %sink2 = rflow.instance @Receiver() : () -> !rflow.instance loc("sink2")
         rflow.connect(%src:output(0), %f1:input(0))
-        rflow.connect(%f1:output(0), %sink1:input(0))
+        rflow.connect(%f1:output(0), %sink1:input(0)) {after = 1000}
         rflow.connect(%src:output(0), %f2:input(0))
-        rflow.connect(%f2:output(0), %sink2:input(0))
+        rflow.connect(%f2:output(0), %sink2:input(0)) {after = 1000}
 }) {function_type = () -> (), input_names = [], output_names = [], sym_name = "Main"} : () -> () loc("Main")
