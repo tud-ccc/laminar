@@ -23,6 +23,7 @@ public:
     auto moduleOp = dyn_cast<mlir::ModuleOp>(getOperation());
     std::unique_ptr<HyperperiodExplorer> hyperperiod_explorer_ = std::make_unique<HyperperiodExplorer>(&moduleOp);
     auto static_schedule = hyperperiod_explorer_->analyze();
+    static_schedule.assign_cores();
     auto qsrir = static_schedule.emit_qsrir(getContext());
     qsrir.dump();
   }

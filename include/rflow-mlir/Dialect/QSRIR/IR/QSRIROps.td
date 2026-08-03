@@ -87,4 +87,28 @@ def QSRIR_WaitUntilGreaterOp : QSRIR_Op<"wait_until_greater", []> {
     let hasVerifier = 1;
 }
 
+
+def QSRIR_ExecuteOp : QSRIR_Op<"execute", []> {
+    let summary = "operand that invokes the execution of a reaction";
+
+    let description = [{
+        Executes as a reaction
+
+        Syntax:
+```mlir
+        qsrir.execute %x
+```
+    }];
+
+    let arguments = (ins
+       SymbolRefAttr:$reaction
+    );
+
+    let assemblyFormat = [{
+      $reaction attr-dict
+    }];
+
+    //let hasVerifier = 1;
+}
+
 #endif// QSRIR_OPS

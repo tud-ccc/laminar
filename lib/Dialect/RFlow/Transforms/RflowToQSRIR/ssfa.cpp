@@ -26,9 +26,11 @@ auto SSFA::generate_static_schedule() -> StaticSchedule {
   // Create N+1 sync nodes — one before and one after each time step — so that
   // every reaction is bounded: sync_t → reaction → sync_{t+1}.
   std::vector<StaticScheduleNode*> sync_nodes;
-  for (const auto& node : owned_nodes_)
-    sync_nodes.push_back(static_schedule.makeSyncNode(node->getOffset()));
-
+  for (const auto& node : owned_nodes_) {
+    auto static_schedule_node = static_schedule.makeSyncNode(node->getOffset());
+    static_schedule_node->assign_logical_time(node->getOffset());
+    sync_nodes.push_back(static_schedule_node);
+  }
   // Trailing fence node after the last time step.
   auto last_offset = owned_nodes_.back()->getOffset() + std::chrono::nanoseconds{1};
   sync_nodes.push_back(static_schedule.makeSyncNode(last_offset));
@@ -49,6 +51,7 @@ auto SSFA::generate_static_schedule() -> StaticSchedule {
       auto* task = static_schedule.makeTaskNode(
           {dag_node->get_value<mlir::rflow::ReactionOp>(), dag_node->get_reactor_instance()});
       task_maps[idx][dag_node] = task;
+      task->assign_logical_time(leading->get_logical_time());
       static_schedule.makeEdge(*leading, *task);
       static_schedule.makeEdge(*task, *trailing);
     }
