@@ -59,11 +59,11 @@ public:
     }
     return true;
   }
-  auto to_string() const noexcept -> std::string {
+  auto to_string(const char* delimiter = ".") const noexcept -> std::string {
     std::string out;
     for (const auto& hierarchy : hierarchy_) {
       out += hierarchy.second->getAttrOfType<StringAttr>("sym_name").str();
-      out += ".";
+      out += delimiter;
     }
     return out;
   }
