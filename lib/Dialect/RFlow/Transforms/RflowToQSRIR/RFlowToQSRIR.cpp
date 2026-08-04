@@ -8,6 +8,10 @@
 
 #include "llvm/ADT/DirectedGraph.h"
 
+#include "mlir/Pass/Pass.h"
+#include "mlir/IR/BuiltinOps.h"
+#include "mlir/Dialect/Func/IR/FuncOps.h"
+
 namespace mlir {
 namespace rflow {
 

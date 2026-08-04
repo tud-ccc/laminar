@@ -15,6 +15,7 @@ add_mlir_conversion_library(RFlowTransforms
 
     LINK_LIBS PUBLIC
     MLIRLLVMDialect
+    MLIRFuncDialect
     MLIRDialectUtils
     MLIRTransformUtils
     MLIRBufferizationDialect
