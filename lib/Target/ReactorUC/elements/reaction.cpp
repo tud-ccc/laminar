@@ -51,7 +51,13 @@ auto CodeGenReaction::generate_constructor(llvm::raw_ostream& stream) -> mlir::L
     generate_scope_string(effect);
   }
 
-  stream << "    // Start of the user code\n}\n";
+  stream << "    // Start of the user code\n    ";
+  if (mlir::ElementsAttr attr = reaction_op_.getSourceblockAttr()) {
+    if (auto denseResource = dyn_cast<mlir::DenseResourceElementsAttr>(attr)) {
+      stream << denseResource.getData().data();
+    }
+  }
+  stream << "\n}\n";
 
   stream << llvm::formatv("LF_DEFINE_REACTION_CTOR(Reactor_{0}, {1}, {2}, NULL, NULL);\n", reactor_name_,
                           reaction_name_, priority_);

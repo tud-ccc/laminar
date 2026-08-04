@@ -646,10 +646,11 @@ impl<'a> EmitMLIR for Reaction<'a> {
         let observers = ArrayAttribute::new(ctx, &observers);
         let effects = ArrayAttribute::new(ctx, &effects);
         let codeblock = if let Some(code) = &self.body {
-            code.body.as_str()
+            code.body.as_str().trim()
         } else {
             ""
         };
+
         let u8_type = IntegerType::unsigned(ctx, 8);
         /*let codeblock = DenseElementsAttribute::new(
             RankedTensorType::new(&[codeblock.len() as u64], u8_type.into(), None).into(),
@@ -660,7 +661,7 @@ impl<'a> EmitMLIR for Reaction<'a> {
                 .collect::<Vec<_>>(),
         )
         .unwrap();*/
-        let denseresourcename = format!("sourceelement_{}", codeblock.len()); //TODO: Check if a dynamic uniquename be
+        let denseresourcename = format!("sourceelement_{}", &codeblock.len()); //TODO: Check if a dynamic uniquename be
         let denseresourcename = if let Some(nm) = &self.name {
             nm.value
         } else {
