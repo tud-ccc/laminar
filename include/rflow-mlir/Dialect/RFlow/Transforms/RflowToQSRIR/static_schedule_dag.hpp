@@ -29,7 +29,7 @@ private:
   using SSNodeData = std::variant<std::chrono::nanoseconds, std::pair<mlir::rflow::ReactionOp, ReactorInstance>>;
   StaticScheduleNodeType type_;
   SSNodeData contained_;
-  std::size_t assigned_core_ = 0;
+  int assigned_core_ = -1;
   std::chrono::nanoseconds logical_time_ = std::chrono::nanoseconds::zero();
 
 public:
@@ -42,13 +42,16 @@ public:
 
   auto get_type() const -> StaticScheduleNodeType { return type_; }
   auto get_time() const -> std::chrono::nanoseconds { return std::get<std::chrono::nanoseconds>(contained_); }
-  auto get_core() const -> std::size_t { return assigned_core_; }
+  auto get_core() const -> int { return assigned_core_; }
   auto get_logical_time() const -> std::chrono::nanoseconds { return logical_time_; }
   auto get_reaction() -> std::pair<mlir::rflow::ReactionOp, ReactorInstance>& {
     return std::get<std::pair<mlir::rflow::ReactionOp, ReactorInstance>>(contained_);
   }
   void assign_logical_time(std::chrono::nanoseconds logical_time) { logical_time_ = logical_time; }
-  void assign_core(std::size_t core) { assigned_core_ = core; }
+  void assign_core(std::size_t core) {
+    assert(type_ == StaticScheduleNodeType::TASK);
+    assigned_core_ = core;
+  }
   void register_upstream_node(StaticScheduleNode* upstream) { upstream_nodes_.push_back(upstream); }
   auto get_upstreams() -> std::vector<StaticScheduleNode*>& { return upstream_nodes_; }
 
@@ -172,7 +175,7 @@ public:
   auto topo_begin(std::size_t core) const -> TopologicalIterator { return TopologicalIterator(*this, core); }
   auto topo_end() const -> TopologicalIterator { return TopologicalIterator(); }
 
-  void assign_cores();
+  void assign_cores(std::size_t max_cores);
   auto generate_dot_file() -> std::string;
   auto emit_qsrir(mlir::MLIRContext& context) -> mlir::ModuleOp;
 };

@@ -14,15 +14,33 @@
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RflowToQSRIR/ssfa.hpp"
 
 #include <mlir/Dialect/Func/IR/FuncOps.h.inc>
 
-void StaticSchedule::assign_cores() {
+void StaticSchedule::assign_cores(std::size_t max_cores) {
+  std::function<void(StaticScheduleNode*, std::size_t)> greed_assigned_decent = [&](StaticScheduleNode* node,
+                                                                                    std::size_t core) {
+    for (auto edge : node->getEdges()) {
+      auto downstream_node = edge->getTargetNode();
+
+      if (downstream_node.get_core() == -1 && downstream_node.get_type() == StaticScheduleNodeType::TASK) {
+        auto reaction_name = downstream_node.get_reaction().second.to_string("_") +
+                             downstream_node.get_reaction().first.getSymName()->str();
+        llvm::errs() << "assigning core:" << reaction_name << " = " << core << "\n";
+        downstream_node.assign_core(core);
+        greed_assigned_decent(&downstream_node, core);
+        break;
+      }
+    }
+  };
+
+  std::size_t current_core = 0;
   for (auto node : *this) {
-    int core = rand() % 2;
-    llvm::errs() << "Assigned Core:" << core << "\n";
-    node->assign_core(core);
-    // node->assign_core(0);
+    if (node->get_core() == -1) {
+      greed_assigned_decent(node, current_core);
+      current_core = (current_core + 1) % max_cores;
+    }
   }
 }
 auto StaticSchedule::generate_dot_file() -> std::string {
@@ -128,19 +146,16 @@ auto StaticSchedule::emit_qsrir(mlir::MLIRContext& context) -> mlir::ModuleOp {
         auto source_types = reaction_op.getSourcetypes();
 
         // we need to figure out how many other threads need to finish executing before this reaction is ready to
-        // execute
+        // execute, to this we add the wait_until_greater instruction which wake up if the other thread writes a
+        // value signaling its ready to execute
         std::chrono::nanoseconds previous_largest_time = std::chrono::nanoseconds::zero();
+        bool global_sync_needed = false;
         for (auto upstream_node : current_node.get_upstreams()) {
           if (upstream_node->get_type() == StaticScheduleNodeType::TASK) {
             previous_largest_time = std::max(upstream_node->get_logical_time(), previous_largest_time);
             auto upstream_core = upstream_node->get_core();
             if (upstream_core != reaction_core) {
-              bool global_sync_needed = (previous_largest_time < current_node.get_logical_time());
-              llvm::errs() << "s:" << upstream_node->get_core() << ":" << reaction_core << "\n";
-              llvm::errs() << "contained: " << sync_values.contains(std::make_pair(upstream_core, reaction_core))
-                           << "\n";
-              // std::size_t upstream_cores =
-              //     source_cores.contains(reaction_core) ? (source_cores.size() - 1) : source_cores.size();
+              global_sync_needed = (previous_largest_time < current_node.get_logical_time());
               auto compared = mlir::LLVM::ConstantOp::create(builder, loc, i64Type, 1);
               auto sync_variable = sync_values[std::make_pair(upstream_core, reaction_core)]->getResult(0);
               mlir::qsrir::WaitUntilGreaterOp::create(builder, loc,
@@ -150,12 +165,43 @@ auto StaticSchedule::emit_qsrir(mlir::MLIRContext& context) -> mlir::ModuleOp {
           }
         }
 
+        // now we can execute the reaction
         auto reaction_name = reactor_instance.to_string("_") + reaction_op.getSymName()->str();
         auto function_op = llvm::dyn_cast<mlir::func::FuncOp>(reactions_[reaction_name]);
         mlir::FlatSymbolRefAttr symbolRef =
             mlir::FlatSymbolRefAttr::get(function_op.getContext(), function_op.getName());
         mlir::qsrir::ExecuteOp::create(builder, loc, symbolRef);
 
+        // Here we cleanup the synchronization variables, by writing a zero
+        for (auto upstream_node : current_node.get_upstreams()) {
+          if (upstream_node->get_type() == StaticScheduleNodeType::TASK) {
+            auto upstream_core = upstream_node->get_core();
+            if (upstream_core != reaction_core) {
+              auto sync_variable = sync_values[std::make_pair(upstream_core, reaction_core)]->getResult(0);
+              mlir::Type llvmPtrType = mlir::LLVM::LLVMPointerType::get(builder.getContext());
+              mlir::Value nullPtr = builder.create<mlir::LLVM::ZeroOp>(loc, llvmPtrType);
+
+              mlir::LLVM::StoreOp::create(builder, loc,
+                                          sync_variable, // mlir::Value from Operation*
+                                          nullPtr);
+            }
+          }
+        }
+        for (auto downstream_edge : current_node.getEdges()) {
+          auto downstream_node = downstream_edge->getTargetNode();
+          if (downstream_node.get_type() == StaticScheduleNodeType::TASK) {
+            auto downstream_core = downstream_node.get_core();
+
+            if (downstream_core != reaction_core) {
+
+              auto sync_variable = sync_values[std::make_pair(reaction_core, downstream_core)]->getResult(0);
+              auto store_value = mlir::LLVM::ConstantOp::create(builder, loc, i64Type, 1);
+              mlir::LLVM::StoreOp::create(builder, loc,
+                                          sync_variable, // mlir::Value from Operation*
+                                          store_value);
+            }
+          }
+        }
         // auto op = builder.create<mlir::LLVM::ConstantOp>(loc, i32Type, 0);
         // builder.create<mlir::qsrir::WaitUntilGreaterOp>(loc, synchronization->getResult(0), op.getResult());
 
