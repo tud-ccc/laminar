@@ -33,6 +33,14 @@ pub trait EmitMLIR {
     fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
         panic!("Unimplemented");
     }
+    fn emit_mlir_i<'i>(
+        &self,
+        ctx: &'i Context,
+        block: Option<&Block<'i>>,
+        index: u32,
+    ) -> Operation<'i> {
+        panic!("Unimplemented");
+    }
     fn emit_mlir_with_model<'i>(
         &self,
         ctx: &'i Context,
@@ -164,6 +172,7 @@ impl<'a> EmitMLIR for Reactor<'a> {
         let parameter_name_attrs = ArrayAttribute::new(ctx, &parameter_name_attrs);
         let parameter_typesattr = ArrayAttribute::new(ctx, &parameter_typesattr);
 
+        let mut counter_reaction: u32 = 0;
         for item in &self.body {
             match item {
                 ReactorBodyItem::StateVar(s) => {
@@ -179,8 +188,9 @@ impl<'a> EmitMLIR for Reactor<'a> {
                     block.append_operation(op);
                 }
                 ReactorBodyItem::Reaction(a) => {
-                    let op = a.emit_mlir(ctx, Some(&block));
+                    let op = a.emit_mlir_i(ctx, Some(&block), counter_reaction);
                     block.append_operation(op);
+                    counter_reaction += 1;
                 }
                 ReactorBodyItem::Instantiation(inst) => {
                     let op = inst.emit_mlir(ctx, Some(&block));
@@ -529,7 +539,12 @@ impl EmitMLIR for Deployment<'_> {
 }
 
 impl<'a> EmitMLIR for Reaction<'a> {
-    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
+    fn emit_mlir_i<'i>(
+        &self,
+        ctx: &'i Context,
+        block: Option<&Block<'i>>,
+        index_r: u32,
+    ) -> Operation<'i> {
         let loc = Location::unknown(&ctx);
         let block = block.expect("reaction : block required to be passed for emit_mlir");
 
@@ -675,7 +690,10 @@ impl<'a> EmitMLIR for Reaction<'a> {
 
         reaction_custom_builder(
             ctx,
-            self.name.as_ref().map(|id| id.value).unwrap_or(""),
+            self.name
+                .as_ref()
+                .map(|id| id.value)
+                .unwrap_or(&format!("reaction{}", index_r)),
             &sourcetypes,
             &observertypes,
             &effecttypes,

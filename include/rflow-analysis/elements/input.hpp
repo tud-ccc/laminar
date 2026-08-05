@@ -17,7 +17,7 @@ namespace analysis {
 /// @param inputPort The SSA value representing the input port.
 /// @param reactor The enclosing reactor to search within.
 /// @return Number of reactions that have this input port as a source.
-unsigned countInputEffects(mlir::Value inputPort, ReactorOp reactor);
+unsigned countInputSources(mlir::Value inputPort, ReactorOp reactor);
 
 /// @brief Count how many reactions observe a given input port without being
 ///        activating it (the port appears in a reaction's `observers` group).

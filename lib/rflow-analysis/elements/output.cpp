@@ -12,21 +12,9 @@ namespace rflow {
 namespace analysis {
 
 static llvm::StringRef getValueName(mlir::Value value) {
-  auto blockArg = dyn_cast<mlir::BlockArgument>(value);
-  if (!blockArg)
-    return {};
-  auto* parentOp = blockArg.getOwner()->getParentOp();
-  auto reactor = dyn_cast<ReactorOp>(parentOp);
-  if (!reactor)
-    return {};
-  unsigned argIndex = blockArg.getArgNumber();
-  auto inputNames = reactor.getInputNames();
-  if (argIndex < inputNames.size())
-    return {};
-  unsigned outputIndex = argIndex - static_cast<unsigned>(inputNames.size());
-  auto outputNames = reactor.getOutputNames();
-  if (outputIndex < outputNames.size())
-    return cast<StringAttr>(outputNames[outputIndex]).getValue();
+  if (auto blockArg = dyn_cast<mlir::BlockArgument>(value))
+    if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(blockArg.getLoc()))
+      return name_loc.getName();
   return {};
 }
 

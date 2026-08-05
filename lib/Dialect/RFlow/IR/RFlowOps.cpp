@@ -465,8 +465,13 @@ llvm::SmallVector<ReactorOp::PortInfo> ReactorOp::getInputPorts() {
   auto& entry = getBody().front();
   auto names = getInputNames();
   auto types = getInputTypes();
-  for (unsigned i = 0; i < names.size(); ++i) {
-    ports.push_back({entry.getArgument(i), mlir::cast<StringAttr>(names[i]).getValue(), types[i]});
+  for (unsigned i = 0, j = 0; i < names.size(); ++i) {
+    for (; j < entry.getNumArguments(); j++) {
+      if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(entry.getArgument(j).getLoc());
+          name_loc && !mlir::cast<StringAttr>(names[i]).compare(name_loc.getName()))
+        break;
+    }
+    ports.push_back({entry.getArgument(j), mlir::cast<StringAttr>(names[i]).getValue(), types[i]});
   }
   return ports;
 }
@@ -476,9 +481,13 @@ llvm::SmallVector<ReactorOp::PortInfo> ReactorOp::getOutputPorts() {
   auto& entry = getBody().front();
   auto names = getOutputNames();
   auto types = getOutputTypes();
-  unsigned offset = getInputTypes().size(); // outputs 在 inputs 之后
-  for (unsigned i = 0; i < names.size(); ++i) {
-    ports.push_back({entry.getArgument(offset + i), mlir::cast<StringAttr>(names[i]).getValue(), types[i]});
+  for (unsigned i = 0, j = 0; i < names.size(); ++i) {
+    for (; j < entry.getNumArguments(); j++) {
+      if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(entry.getArgument(j).getLoc());
+          name_loc && !mlir::cast<StringAttr>(names[i]).compare(name_loc.getName()))
+        break;
+    }
+    ports.push_back({entry.getArgument(j), mlir::cast<StringAttr>(names[i]).getValue(), types[i]});
   }
   return ports;
 }

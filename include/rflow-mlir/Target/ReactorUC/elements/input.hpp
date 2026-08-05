@@ -34,7 +34,7 @@ public:
       , rflow_context_(rflow_context) {
     reactor_name_ = parent_reactor.getName().str();
     input_name_ = port.name.str();
-    effect_size_ = mlir::rflow::analysis::countInputEffects(port.arg, parent_reactor);
+    effect_size_ = mlir::rflow::analysis::countInputSources(port.arg, parent_reactor);
     observers_size_ = mlir::rflow::analysis::countInputObservers(port.arg, parent_reactor);
     auto inputTy = mlir::cast<mlir::rflow::InputType>(port.type);
     data_type_ = to_c_type(inputTy.getElementType());

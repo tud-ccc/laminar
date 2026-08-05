@@ -6,6 +6,7 @@
 #include "rflow-analysis/elements/input.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
+#include <mlir/IR/BuiltinAttributes.h>
 #include <mlir/Support/LLVM.h>
 
 namespace mlir {
@@ -13,17 +14,9 @@ namespace rflow {
 namespace analysis {
 
 static llvm::StringRef getValueName(mlir::Value value) {
-  auto blockArg = dyn_cast<mlir::BlockArgument>(value);
-  if (!blockArg)
-    return {};
-  auto* parentOp = blockArg.getOwner()->getParentOp();
-  auto reactor = dyn_cast<ReactorOp>(parentOp);
-  if (!reactor)
-    return {};
-  unsigned argIndex = blockArg.getArgNumber();
-  auto inputNames = reactor.getInputNames();
-  if (argIndex < inputNames.size())
-    return cast<StringAttr>(inputNames[argIndex]).getValue();
+  if (auto blockArg = dyn_cast<mlir::BlockArgument>(value))
+    if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(blockArg.getLoc()))
+      return name_loc.getName();
   return {};
 }
 
@@ -34,25 +27,28 @@ static bool containsName(ArrayAttr names, llvm::StringRef name) {
   });
 }
 
-unsigned countInputEffects(mlir::Value inputPort, ReactorOp reactor) {
+unsigned countInputSources(mlir::Value inputPort, ReactorOp reactor) {
+  assert(isa<InputType>(inputPort.getType()));
   unsigned count = 0;
   auto inputName = getValueName(inputPort);
   for (auto& op : reactor.getBody().front()) {
-    auto reaction = dyn_cast<ReactionOp>(&op);
-    if (!reaction)
-      continue;
-    if (isa<InputType>(inputPort.getType()) && containsName(reaction.getSources(), inputName))
+    if (auto reaction = dyn_cast<ReactionOp>(&op); reaction && containsName(reaction.getSources(), inputName))
       count++;
   }
   return count;
 }
 
 unsigned countInputConnectionsOut(mlir::Value inputPort, ReactorOp reactor) {
-  auto blockArg = dyn_cast<mlir::BlockArgument>(inputPort);
-  if (!blockArg)
-    return 0;
-  unsigned inputPortIndex = blockArg.getArgNumber();
+  assert(isa<InputType>(inputPort.getType()));
   unsigned count = 0;
+  auto inputName = getValueName(inputPort);
+  unsigned inputPortIndex = 0;
+  for (auto [i, attr] : llvm::enumerate(reactor.getInputNames())) {
+    if (auto s = dyn_cast<StringAttr>(attr); s && s == inputName) {
+      inputPortIndex = i;
+      break;
+    }
+  }
   for (auto& op : reactor.getBody().front()) {
     if (auto conn = dyn_cast<ConnectOp>(&op); conn && conn.getSource() && conn.getSource().getDefiningOp())
       if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(conn.getSource().getDefiningOp()->getLoc());
@@ -64,13 +60,11 @@ unsigned countInputConnectionsOut(mlir::Value inputPort, ReactorOp reactor) {
 }
 
 unsigned countInputObservers(mlir::Value inputPort, ReactorOp reactor) {
+  assert(isa<InputType>(inputPort.getType()));
   unsigned count = 0;
   auto inputName = getValueName(inputPort);
   for (auto& op : reactor.getBody().front()) {
-    auto reaction = dyn_cast<ReactionOp>(&op);
-    if (!reaction)
-      continue;
-    if (isa<InputType>(inputPort.getType()) && containsName(reaction.getObservers(), inputName))
+    if (auto reaction = dyn_cast<ReactionOp>(&op); reaction && containsName(reaction.getObservers(), inputName))
       count++;
   }
   return count;

@@ -25,19 +25,19 @@ auto CodeGenReaction::generate_constructor(llvm::raw_ostream& stream) -> mlir::L
   auto generate_scope_string = [&](ReactionInput effect) {
     switch (effect.type) {
     case PORT:
-      stream << llvm::formatv("    LF_SCOPE_PORT({0}, {1});\n", reactor_name_, effect.name);
+      stream << llvm::formatv("    LF_SCOPE_PORT(Reactor_{0}, {1});\n", reactor_name_, effect.name);
       break;
     case ACTION:
-      stream << llvm::formatv("    LF_SCOPE_ACTION({0}, {1});\n", reactor_name_, effect.name);
+      stream << llvm::formatv("    LF_SCOPE_ACTION(Reactor_{0}, {1});\n", reactor_name_, effect.name);
       break;
     case TIMER:
-      stream << llvm::formatv("    LF_SCOPE_TIMER({0}, {1});\n", reactor_name_, effect.name);
+      stream << llvm::formatv("    LF_SCOPE_TIMER(Reactor_{0}, {1});\n", reactor_name_, effect.name);
       break;
     case STARTUP:
-      stream << llvm::formatv("    LF_SCOPE_STARTUP({0});\n", reactor_name_);
+      stream << llvm::formatv("    LF_SCOPE_STARTUP(Reactor_{0});\n", reactor_name_);
       break;
     case SHUTDOWN:
-      stream << llvm::formatv("    LF_SCOPE_SHUTDOWN({0});\n", reactor_name_);
+      stream << llvm::formatv("    LF_SCOPE_SHUTDOWN(Reactor_{0});\n", reactor_name_);
       break;
     }
   };
