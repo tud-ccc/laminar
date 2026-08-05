@@ -66,15 +66,16 @@ auto CodeGenInstance::generate_initialization(llvm::raw_ostream& stream) -> mlir
 
   auto out_ports = resolved_reactor_op_.getOutputPorts();
   auto in_ports = resolved_reactor_op_.getInputPorts();
+  stream << "\n"; // TODO: temporary fix
 
   for (auto& out : out_ports)
-    stream << llvm::formatv("LF_DEFINE_CHILD_OUTPUT_ARGS({0}, {1}, {2}, 1);\n", instance_name_, out.name.str(),
+    stream << llvm::formatv("    LF_DEFINE_CHILD_OUTPUT_ARGS({0}, {1}, {2}, 1);\n", instance_name_, out.name.str(),
                             bank_width_);
   for (auto& in : in_ports)
-    stream << llvm::formatv("LF_DEFINE_CHILD_INPUT_ARGS({0}, {1}, {2}, 1);\n", instance_name_, in.name.str(),
+    stream << llvm::formatv("    LF_DEFINE_CHILD_INPUT_ARGS({0}, {1}, {2}, 1);\n", instance_name_, in.name.str(),
                             bank_width_);
 
-  stream << llvm::formatv("LF_INITIALIZE_CHILD_REACTOR_WITH_PARAMETERS(Reactor_{0}, {1}, {2}", reactor_type_,
+  stream << llvm::formatv("    LF_INITIALIZE_CHILD_REACTOR_WITH_PARAMETERS(Reactor_{0}, {1}, {2});", reactor_type_,
                           instance_name_, bank_width_);
   for (auto& out : out_ports)
     stream << llvm::formatv(", _{0}_{1}_args[i]", instance_name_, out.name.str());

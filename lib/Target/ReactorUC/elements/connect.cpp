@@ -10,6 +10,7 @@
 #include "llvm/Support/FormatVariadic.h"
 
 #include <iostream>
+#include <mlir/Support/LogicalResult.h>
 
 auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size_t index, bool is_output)
     -> std::string {
@@ -28,9 +29,9 @@ auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size
 
       if (auto reactorOp = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp)) {
         if (is_output) {
-          return llvm::dyn_cast<mlir::StringAttr>(reactorOp.getInputNames()[index]).str();
+          return llvm::dyn_cast<mlir::StringAttr>(reactorOp.getOutputNames()[index]).str();
         }
-        return llvm::dyn_cast<mlir::StringAttr>(reactorOp.getOutputNames()[index]).str();
+        return llvm::dyn_cast<mlir::StringAttr>(reactorOp.getInputNames()[index]).str();
       }
 
       llvm::report_fatal_error("Could not find Type");
@@ -62,10 +63,21 @@ auto CodeGenConnect::generate_instantiation(llvm::raw_ostream& stream) -> mlir::
 }
 
 auto CodeGenConnect::generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult {
+
   stream << llvm::formatv("LF_INITIALIZE_LOGICAL_CONNECTION(Reactor_{0}, conn_{1}_{2}_{3}, {4}, "
                           "{5});\n",
                           reactor_name_, source_instance_name_, source_port_name_, 0, number_of_downstreams_,
                           port_width_);
+  return mlir::success();
+}
+
+auto CodeGenConnect::generate_connect_channel(llvm::raw_ostream& stream) -> mlir::LogicalResult {
+  stream << llvm::formatv("    lf_connect((Connection *)&self->conn_{0}_{1}_{2}[{3}][{4}], (Port *) "
+                          "$self->{0}[{3}].{1}[{4}],(Port *) $self->{5}[{6}].{7}[{8}]);\n",
+                          source_instance_name_, source_port_name_, 0, connect_op_.getSourceIndex().value_or(0),
+                          connect_op_.getSourcePortIndex().value_or(0), dest_instance_name_,
+                          connect_op_.getDestIndex().value_or(0), dest_port_name_,
+                          connect_op_.getDestPortIndex().value_or(0));
 
   return mlir::success();
 }

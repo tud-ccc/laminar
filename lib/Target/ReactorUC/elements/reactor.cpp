@@ -15,8 +15,9 @@
 #include <mlir/IR/BuiltinAttributeInterfaces.h>
 #include <mlir/IR/BuiltinTypeInterfaces.h>
 #include <mlir/IR/BuiltinTypes.h>
+#include "clang/Format/Format.h"
+#include "clang/Tooling/Core/Replacement.h"
 #include <string>
-
 #define DEBUG_TYPE "rflow-codegen"
 
 auto CodeGenReactor::analyze() -> mlir::LogicalResult {
@@ -157,10 +158,6 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> mlir::Logical
     RETURN_IF_FAILED(gen->generate_instantiation(reactor_os));
   }
 
-  reactor_os << llvm::formatv("LF_REACTOR_BOOKKEEPING_INSTANCES({0}, {1}, {2});\n", num_reactions, num_triggers,
-                              num_children);
-  reactor_os << "}" << llvm::formatv(" Reactor_{0};\n", reactor_name_);
-
   stream << comp_structs;
   stream << "\n";
   stream << reactor_struct;
@@ -248,6 +245,8 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> mlir::Lo
   // Dependencies phase: register trigger/effect/observer relationships.
   for (auto& gen : reaction_generators_)
     RETURN_IF_FAILED(gen->generate_dependencies(reactor_os));
+  for (auto& gen : connect_generators_)
+    RETURN_IF_FAILED(gen->generate_connect_channel(reactor_os));
 
   reactor_os << "}\n";
 

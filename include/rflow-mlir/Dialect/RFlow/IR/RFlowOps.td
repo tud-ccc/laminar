@@ -287,6 +287,7 @@ def RFlow_ConnectOp : RFlow_Op<"connect", []> {
 ```mlir
         rflow.connect(%sender:output(0), %receiver:input(0))
         rflow.connect(%sender:output(0), %receiver:input(0)) after = 1000000000
+        rflow.connect(%sender[0]:output(0)[0], %receiver[0]:input(0)[0])
 ```
     }];
 
@@ -296,6 +297,10 @@ def RFlow_ConnectOp : RFlow_Op<"connect", []> {
         I64Attr:$source_port,
         I64Attr:$dest_port,
         UnitAttr:$is_physical_port,
+        OptionalAttr<I64Attr>:$source_index,
+        OptionalAttr<I64Attr>:$dest_index,
+        OptionalAttr<I64Attr>:$source_port_index,
+        OptionalAttr<I64Attr>:$dest_port_index,
         OptionalAttr<I64Attr>:$after,
         OptionalAttr<I64Attr>:$buffer,
         OptionalAttr<I64Attr>:$maxwait,
@@ -303,8 +308,7 @@ def RFlow_ConnectOp : RFlow_Op<"connect", []> {
         OptionalAttr<StrAttr>:$link_right,
         OptionalAttr<DictionaryAttr>:$mapportname
     );
-    let assemblyFormat = "`(` $source `:` `output` `(` $source_port `)` `,`  $dest `:` `input` `(` $dest_port `)` `)` attr-dict";
-
+    let assemblyFormat = "`(` $source ( `[` $source_index^ `]` )? `:` `output` `(` $source_port `)` ( `[` $source_port_index^ `]` )? `,`  $dest ( `[` $dest_index^ `]` )? `:` `input` `(` $dest_port `)` ( `[` $dest_port_index^ `]` )? `)` attr-dict";
     //let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
 }
