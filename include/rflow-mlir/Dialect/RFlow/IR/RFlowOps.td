@@ -267,6 +267,50 @@ def RFlow_InstanceOp : RFlow_Op<"instance", [
     let hasVerifier = 1;
 }
 
+//===----------------------------------------------------------------------===//
+// GetPortOp
+//
+// Brings a port of a nested reactor instance into the enclosing reactor's SSA
+// scope. The port index is canonical; port_name and the NameLoc preserve the
+// source-level name and are checked by the verifier.
+//===----------------------------------------------------------------------===//
+
+def RFlow_GetPortOp : RFlow_Op<"get_port", [
+    HasParent<"ReactorOp">
+]> {
+    let summary = "Get a port from a nested reactor instance";
+
+    let description = [{
+        Resolves an input or output port of a nested reactor instance and
+        exposes it as an SSA value in the enclosing reactor. A present
+        `isoutput` attribute selects an output port; its absence selects an
+        input port.
+
+        Syntax:
+```mlir
+        %nested_out = rflow.get_port %nested:output(0) {
+          isoutput, port_name = "out"
+        } : (!rflow.instance) -> (!rflow.output<i32>) loc("nested.out")
+
+        %nested_in = rflow.get_port %nested:input(0) {
+          port_name = "in"
+        } : (!rflow.instance) -> (!rflow.input<i32>) loc("nested.in")
+```
+    }];
+
+    let arguments = (ins
+        RFlow_InstanceType:$instance,
+        I64Attr:$port,
+        UnitAttr:$isoutput,
+        StrAttr:$port_name
+    );
+
+    let results = (outs AnyType:$result);
+
+    let hasCustomAssemblyFormat = 1;
+    let hasVerifier = 1;
+}
+
 
 //===----------------------------------------------------------------------===//
 // ConnectionOp

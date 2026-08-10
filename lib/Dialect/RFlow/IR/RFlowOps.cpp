@@ -403,6 +403,117 @@ LogicalResult InstanceOp::verify() {
 
   return success();
 }
+
+//===----------------------------------------------------------------------===//
+// GetPortOp - Custom Parser/Printer/Verifier
+//===----------------------------------------------------------------------===//
+
+/// Parses `%port = rflow.get_port %instance:output(0) {...} :
+/// (!rflow.instance) -> (!rflow.output<T>) loc("instance.port")`.
+ParseResult GetPortOp::parse(OpAsmParser& parser, OperationState& result) {
+  OpAsmParser::UnresolvedOperand instance;
+  if (parser.parseOperand(instance) || parser.parseColon())
+    return failure();
+
+  StringRef direction;
+  if (parser.parseKeyword(&direction) || (direction != "input" && direction != "output"))
+    return parser.emitError(parser.getCurrentLocation(), "expected 'input' or 'output'");
+
+  int64_t port;
+  if (parser.parseLParen() || parser.parseInteger(port) || parser.parseRParen())
+    return failure();
+  result.addAttribute("port", parser.getBuilder().getI64IntegerAttr(port));
+
+  if (parser.parseOptionalAttrDict(result.attributes))
+    return failure();
+
+  bool isOutput = direction == "output";
+  bool hasOutputAttr = result.attributes.get("isoutput") != nullptr;
+  if (isOutput && !hasOutputAttr)
+    result.addAttribute("isoutput", parser.getBuilder().getUnitAttr());
+  if (!isOutput && hasOutputAttr)
+    return parser.emitError(parser.getCurrentLocation(), "input port cannot have the 'isoutput' attribute");
+
+  Type instanceType;
+  Type resultType;
+  if (parser.parseColon() || parser.parseLParen() || parser.parseType(instanceType) || parser.parseRParen() ||
+      parser.parseArrow() || parser.parseLParen() || parser.parseType(resultType) || parser.parseRParen())
+    return failure();
+
+  auto expectedInstanceType = InstanceType::get(parser.getContext());
+  if (instanceType != expectedInstanceType)
+    return parser.emitError(parser.getCurrentLocation(), "expected !rflow.instance operand type");
+
+  if (parser.resolveOperand(instance, instanceType, result.operands))
+    return failure();
+  result.addTypes(resultType);
+
+  return parseOptionalLoc(parser, result);
+}
+
+/// Prints a nested reactor port reference.
+void GetPortOp::print(OpAsmPrinter& p) {
+  p << " " << getInstance() << ":" << (getIsoutput() ? "output" : "input") << "(" << getPort() << ")";
+  p.printOptionalAttrDict((*this)->getAttrs(), {"port"});
+  p << " : (" << getInstance().getType() << ") -> (" << getResult().getType() << ")";
+  printLocName(p, getLoc());
+}
+
+/// Verifies that the selected port exists and matches its declared name, type,
+/// and fully qualified location.
+LogicalResult GetPortOp::verify() {
+  auto instanceOp = getInstance().getDefiningOp<InstanceOp>();
+  if (!instanceOp)
+    return emitOpError("instance operand must be defined by rflow.instance");
+
+  auto moduleOp = (*this)->getParentOfType<ModuleOp>();
+  if (!moduleOp)
+    return emitOpError("must be inside a module");
+
+  auto reactorOp = moduleOp.lookupSymbol<ReactorOp>(instanceOp.getReactorType());
+  if (!reactorOp)
+    return emitOpError("cannot resolve reactor '") << instanceOp.getReactorType() << "' for instance";
+
+  int64_t portIndex = getPort();
+  auto portTypes = getIsoutput() ? reactorOp.getOutputTypes() : reactorOp.getInputTypes();
+  auto portNames = getIsoutput() ? reactorOp.getOutputNames() : reactorOp.getInputNames();
+  StringRef direction = getIsoutput() ? "output" : "input";
+
+  if (portNames.size() != portTypes.size())
+    return emitOpError() << "cannot resolve " << direction << " ports of reactor '@" << reactorOp.getSymName()
+                         << "': name and type counts differ";
+
+  if (portIndex < 0 || portIndex >= static_cast<int64_t>(portTypes.size()))
+    return emitOpError() << direction << " port index " << portIndex << " out of bounds for reactor '@"
+                         << reactorOp.getSymName() << "' which has " << portTypes.size() << " " << direction
+                         << " port(s)";
+
+  auto expectedName = cast<StringAttr>(portNames[portIndex]).getValue();
+  if (getPortName() != expectedName)
+    return emitOpError() << "port_name '" << getPortName() << "' does not match " << direction << " port " << portIndex
+                         << " of reactor '@" << reactorOp.getSymName() << "', expected '" << expectedName << "'";
+
+  auto expectedType = portTypes[portIndex];
+  if (getResult().getType() != expectedType)
+    return emitOpError() << "result type " << getResult().getType() << " does not match " << direction << " port '"
+                         << expectedName << "' type " << expectedType;
+
+  auto portLocName = getNameFromLoc(getLoc());
+  if (!portLocName)
+    return emitOpError("requires a NameLoc in the form 'instance.port'");
+
+  std::string expectedSuffix = ("." + expectedName).str();
+  if (auto instanceName = getNameFromLoc(instanceOp.getLoc())) {
+    std::string expectedLocName = (instanceName.getValue() + expectedSuffix).str();
+    if (portLocName.getValue() != expectedLocName)
+      return emitOpError() << "location name '" << portLocName.getValue() << "' does not match expected port name '"
+                           << expectedLocName << "'";
+  } else if (!portLocName.getValue().ends_with(expectedSuffix)) {
+    return emitOpError() << "location name '" << portLocName.getValue() << "' must end with '" << expectedSuffix << "'";
+  }
+
+  return success();
+}
 #if 0
 //===----------------------------------------------------------------------===//
 // ReactionOp - Verifier
