@@ -38,8 +38,11 @@ void StaticSchedule::assign_cores(std::size_t max_cores) {
   std::size_t current_core = 0;
   for (auto node : *this) {
     if (node->get_core() == -1) {
-      greed_assigned_decent(node, current_core);
+      // greed_assigned_decent(node, current_core);
       current_core = (current_core + 1) % max_cores;
+      if (node->get_type() == StaticScheduleNodeType::TASK) {
+        node->assign_core(current_core);
+      }
     }
   }
 }
@@ -64,6 +67,9 @@ auto StaticSchedule::emit_qsrir(mlir::MLIRContext& context) -> mlir::ModuleOp {
     auto& [reaction_op, reactor_instance] = node.get_reaction();
     return reactor_instance.to_string("_") + reaction_op.getSymName()->str();
   };
+  for (auto& edge : owned_edges_) {
+    auto target_node = edge->getTargetNode();
+  }
 
   std::map<std::pair<std::size_t, std::size_t>, mlir::Operation*> sync_values{};
   auto get_sync_value = [&](std::size_t src, std::size_t dst) -> mlir::Value {
@@ -112,8 +118,7 @@ auto StaticSchedule::emit_qsrir(mlir::MLIRContext& context) -> mlir::ModuleOp {
   auto schedule_func_type = builder.getFunctionType(/*inputs=*/{}, /*results=*/{});
   for (auto core = 0; core < number_of_cores; ++core) {
     builder.setInsertionPointToEnd(module.getBody());
-    auto funcOp =
-        builder.create<mlir::func::FuncOp>(loc, "schedule_" + std::to_string(core), schedule_func_type);
+    auto funcOp = builder.create<mlir::func::FuncOp>(loc, "schedule_" + std::to_string(core), schedule_func_type);
 
     auto* entryBlock = new mlir::Block();
     funcOp.getBody().push_back(entryBlock);
@@ -136,15 +141,14 @@ auto StaticSchedule::emit_qsrir(mlir::MLIRContext& context) -> mlir::ModuleOp {
         if (upstream_core == reaction_core)
           continue;
         auto compared = mlir::LLVM::ConstantOp::create(builder, loc, i64Type, 1);
-        mlir::qsrir::WaitUntilGreaterOp::create(
-            builder, loc, get_sync_value(upstream_core, reaction_core), compared.getResult());
+        // mlir::qsrir::AwaitOp::create(
+        //     builder, loc, get_sync_value(upstream_core, reaction_core), compared.getResult());
       }
 
       // Execute the reaction.
       auto name = reaction_name(current_node);
       auto& function_op = reactions_.at(name);
-      mlir::FlatSymbolRefAttr symbolRef =
-          mlir::FlatSymbolRefAttr::get(function_op.getContext(), function_op.getName());
+      mlir::FlatSymbolRefAttr symbolRef = mlir::FlatSymbolRefAttr::get(function_op.getContext(), function_op.getName());
       mlir::qsrir::ExecuteOp::create(builder, loc, symbolRef);
 
       // Reset cross-core upstream sync variables.
@@ -168,8 +172,7 @@ auto StaticSchedule::emit_qsrir(mlir::MLIRContext& context) -> mlir::ModuleOp {
         if (downstream_core == reaction_core)
           continue;
         auto store_value = mlir::LLVM::ConstantOp::create(builder, loc, i64Type, 1);
-        mlir::LLVM::StoreOp::create(builder, loc, get_sync_value(reaction_core, downstream_core),
-                                    store_value);
+        mlir::LLVM::StoreOp::create(builder, loc, get_sync_value(reaction_core, downstream_core), store_value);
       }
     }
 
