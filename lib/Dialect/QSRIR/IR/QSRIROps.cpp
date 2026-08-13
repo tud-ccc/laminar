@@ -28,6 +28,6 @@ void QSRIRDialect::registerOps() {
 
 LogicalResult DelayUntilOp::verify() { return success(); }
 
-LogicalResult WaitUntilLessOp::verify() { return success(); }
+LogicalResult NeedsExecutionOp::verify() { return success(); }
 
-LogicalResult WaitUntilGreaterOp::verify() { return success(); }
+LogicalResult IsSomeOp::verify() { return success(); }

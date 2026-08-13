@@ -64,10 +64,21 @@ public:
   }
 };
 
+enum class StaticScheduleEdgeType { DATA_DEP = 1, ORDERING_DEP = 2, SYNC_DEP = 3 };
+
 class StaticScheduleEdge : public llvm::DGEdge<StaticScheduleNode, StaticScheduleEdge> {
+  StaticScheduleNode* source_node_ = nullptr;
+  StaticScheduleEdgeType type_;
+  mlir::Type data_type_;
+
 public:
-  explicit StaticScheduleEdge(StaticScheduleNode& target)
-      : DGEdge<StaticScheduleNode, StaticScheduleEdge>(target) {}
+  explicit StaticScheduleEdge(StaticScheduleNode& target, StaticScheduleNode& source, StaticScheduleEdgeType type)
+      : DGEdge<StaticScheduleNode, StaticScheduleEdge>(target)
+      , source_node_(&source)
+      , type_(type) {}
+
+  auto get_type() const -> StaticScheduleEdgeType { return type_; }
+  auto get_source() -> StaticScheduleNode* { return source_node_; }
 };
 
 // All make* methods register nodes/edges immediately — callers do not need
@@ -161,11 +172,11 @@ public:
   }
 
   // Creates a directed edge source → target; deduplicates by target pointer.
-  StaticScheduleEdge* makeEdge(StaticScheduleNode& source, StaticScheduleNode& target) {
+  StaticScheduleEdge* makeEdge(StaticScheduleNode& source, StaticScheduleNode& target, StaticScheduleEdgeType type) {
     for (StaticScheduleEdge* e : source.getEdges())
       if (&e->getTargetNode() == &target)
         return e;
-    owned_edges_.push_back(std::make_unique<StaticScheduleEdge>(target));
+    owned_edges_.push_back(std::make_unique<StaticScheduleEdge>(target, source, type));
     auto* edge = owned_edges_.back().get();
     source.addEdge(*edge);
     target.register_upstream_node(&source);

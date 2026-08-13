@@ -52,12 +52,12 @@ auto SSFA::generate_static_schedule() -> StaticSchedule {
           {dag_node->get_value<mlir::rflow::ReactionOp>(), dag_node->get_reactor_instance()});
       task_maps[idx][dag_node] = task;
       task->assign_logical_time(leading->get_logical_time());
-      static_schedule.makeEdge(*leading, *task);
-      static_schedule.makeEdge(*task, *trailing);
+      static_schedule.makeEdge(*leading, *task, StaticScheduleEdgeType::SYNC_DEP);
+      static_schedule.makeEdge(*task, *trailing, StaticScheduleEdgeType::SYNC_DEP);
     }
 
     // Direct edge ensures sync nodes are connected even when no reactions fire.
-    static_schedule.makeEdge(*leading, *trailing);
+    static_schedule.makeEdge(*leading, *trailing, StaticScheduleEdgeType::SYNC_DEP);
   }
 
   // Pass 2: intra-reactor ordering and data dependencies.
@@ -92,7 +92,7 @@ auto SSFA::generate_static_schedule() -> StaticSchedule {
         auto* src = task_map.count(dag_nodes[j]) ? task_map[dag_nodes[j]] : nullptr;
         auto* tgt = task_map.count(dag_nodes[j + 1]) ? task_map[dag_nodes[j + 1]] : nullptr;
         if (src && tgt)
-          static_schedule.makeEdge(*src, *tgt);
+          static_schedule.makeEdge(*src, *tgt, StaticScheduleEdgeType::ORDERING_DEP);
       }
     }
 
@@ -112,7 +112,7 @@ auto SSFA::generate_static_schedule() -> StaticSchedule {
         auto tgt_it = task_map.find(&target);
         if (tgt_it == task_map.end())
           continue;
-        static_schedule.makeEdge(*src_it->second, *tgt_it->second);
+        static_schedule.makeEdge(*src_it->second, *tgt_it->second, StaticScheduleEdgeType::DATA_DEP);
       }
     }
   }
