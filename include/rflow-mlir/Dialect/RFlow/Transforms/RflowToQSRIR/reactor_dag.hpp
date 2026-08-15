@@ -54,12 +54,16 @@ public:
 class ReactorDAGEdge : public llvm::DGEdge<ReactorDAGNode, ReactorDAGEdge> {
 private:
   std::chrono::nanoseconds time_delay_ = std::chrono::nanoseconds::zero();
+  mlir::Type data_type_;
 
 public:
   explicit ReactorDAGEdge(ReactorDAGNode& TargetNode)
       : DGEdge<ReactorDAGNode, ReactorDAGEdge>(TargetNode) {}
   void set_delay(std::chrono::nanoseconds delay) { time_delay_ = delay; }
   auto get_delay() const noexcept -> std::chrono::nanoseconds { return time_delay_; }
+
+  void set_data_type(mlir::Type data_type) { data_type_ = data_type; }
+  auto get_data_type() -> mlir::Type { return data_type_; }
 };
 
 class ReactorDAG : public llvm::DirectedGraph<ReactorDAGNode, ReactorDAGEdge> {

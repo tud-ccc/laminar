@@ -21,6 +21,8 @@ def QSRIR_Dialect : Dialect {
     let name = "qsrir";
     let cppNamespace = "::mlir::qsrir";
 
+    let useDefaultTypePrinterParser = 1;
+
     let extraClassDeclaration = [{
         void registerOps();
         void registerTypes();

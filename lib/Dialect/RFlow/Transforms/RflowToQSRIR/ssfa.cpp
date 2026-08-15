@@ -112,7 +112,9 @@ auto SSFA::generate_static_schedule() -> StaticSchedule {
         auto tgt_it = task_map.find(&target);
         if (tgt_it == task_map.end())
           continue;
-        static_schedule.makeEdge(*src_it->second, *tgt_it->second, StaticScheduleEdgeType::DATA_DEP);
+        auto static_schedule_edge =
+            static_schedule.makeEdge(*src_it->second, *tgt_it->second, StaticScheduleEdgeType::DATA_DEP);
+        static_schedule_edge->set_mlir_type(edge->get_data_type());
       }
     }
   }

@@ -48,6 +48,28 @@ void HyperperiodExplorer::analyze_add_nodes(ReactorInstance reactor_instance) {
 }
 
 void HyperperiodExplorer::analyze_add_connections() {
+
+  auto find_data_type = [](rflow::ReactionOp& upstream_reaction_op,
+                           rflow::ReactionOp& downstream_reaction_op) -> mlir::Type {
+    for (auto upstream_type : upstream_reaction_op.getEffecttypes()) {
+      if (auto output_port_type = llvm::dyn_cast<rflow::OutputType>(upstream_type.getType())) {
+        auto output_port_element_type = output_port_type.getElementType();
+        for (auto downstream_type : downstream_reaction_op.getSourcetypes()) {
+          if (auto input_port_type = llvm::dyn_cast<rflow::InputType>(downstream_type.getType())) {
+            auto input_port_element_type = input_port_type.getElementType();
+
+            if (input_port_element_type == output_port_element_type) {
+              return input_port_element_type;
+            }
+          }
+        }
+      }
+    }
+    upstream_reaction_op.dump();
+    downstream_reaction_op.dump();
+    assert(false && "unknown reaction type");
+  };
+
   for (ReactorDAGNode* node : program_dag_) {
     auto reactor_instance = node->get_reactor_instance();
     if (node->is_reaction()) {
@@ -56,7 +78,7 @@ void HyperperiodExplorer::analyze_add_connections() {
       for (auto& upstream_reaction :
            rflow::analysis::findUpstreamReactionsFromReaction(reactor_instance, reaction_op, *module_)) {
         auto upstream_reaction_op = mlir::dyn_cast<rflow::ReactionOp>(upstream_reaction.reaction_op);
-        assert(upstream_reaction_op != NULL);
+        assert(upstream_reaction_op != nullptr);
 
         ReactorDAGNode key(upstream_reaction.reactor_instance, upstream_reaction_op);
         auto source_it = program_dag_.findNode(key);
@@ -64,6 +86,7 @@ void HyperperiodExplorer::analyze_add_connections() {
 
         auto edge = new (allocator_) ReactorDAGEdge(*node);
         edge->set_delay(upstream_reaction.total_delay);
+        edge->set_data_type(find_data_type(upstream_reaction_op, reaction_op));
         program_dag_.connect(**source_it, *node, *edge);
       }
 
@@ -77,6 +100,7 @@ void HyperperiodExplorer::analyze_add_connections() {
           return;
 
         auto edge = new (allocator_) ReactorDAGEdge(*node);
+
         edge->set_delay(std::chrono::nanoseconds::zero());
         program_dag_.connect(**source_it, *node, *edge);
       };

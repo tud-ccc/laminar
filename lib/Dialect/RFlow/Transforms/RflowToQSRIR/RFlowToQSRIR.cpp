@@ -11,6 +11,7 @@
 #include "mlir/Pass/Pass.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RflowToQSRIR/qsrir_emitter.hpp"
 
 namespace mlir {
 namespace rflow {
@@ -27,9 +28,11 @@ public:
     auto moduleOp = dyn_cast<mlir::ModuleOp>(getOperation());
     std::unique_ptr<HyperperiodExplorer> hyperperiod_explorer_ = std::make_unique<HyperperiodExplorer>(&moduleOp);
     auto static_schedule = hyperperiod_explorer_->analyze();
-    static_schedule.assign_cores(2);
-    auto qsrir = static_schedule.emit_qsrir(getContext());
-    qsrir.dump();
+    const std::size_t num_cores = 2;
+    static_schedule.assign_cores(num_cores);
+    auto emitter = QSRIREmitter(static_schedule, getContext(), num_cores);
+    auto qsrir_module = emitter.emit_qsrir();
+    qsrir_module.dump();
   }
 };
 

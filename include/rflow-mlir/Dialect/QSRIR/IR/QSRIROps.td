@@ -76,10 +76,6 @@ def QSRIR_ContainerOp : QSRIR_Op<"container", []> {
 
     let results = (outs QSRIR_ContainerType:$res);
 
-    let arguments = (ins
-       SymbolRefAttr:$reaction
-    );
-
     //let hasVerifier = 1;
 }
 
@@ -183,16 +179,14 @@ def QSRIR_NeedsExecutionOp : QSRIR_Op<"needs_exec"> {
 }
 
 def QSRIR_IsSomeOp : QSRIR_Op<"is_some"> {
-  let summary = "Operation taking a fixed number of dynamic boolean operands";
+  let summary = "Check if a container has a value, returning i1";
 
-  // Takes 0 or more i1 operands
-  let arguments = (ins Variadic<I1>:$bool_args);
+  let arguments = (ins QSRIR_ContainerType:$container);
+  let results = (outs I1:$res);
 
-  // Enable custom verification
   let hasVerifier = 1;
 
-  // Syntax: my_ir.bool_op(%b0, %b1, %b2)
-  let assemblyFormat = "`(` $bool_args `)` attr-dict";
+  let assemblyFormat = "$container attr-dict `:` type($container)";
 }
 
 #endif// QSRIR_OPS

@@ -79,15 +79,17 @@ public:
 
   auto get_type() const -> StaticScheduleEdgeType { return type_; }
   auto get_source() -> StaticScheduleNode* { return source_node_; }
+  auto get_mlir_type() -> mlir::Type { return data_type_; }
+  void set_mlir_type(mlir::Type type) { data_type_ = type; }
 };
 
 // All make* methods register nodes/edges immediately — callers do not need
 // separate addNode() / addEdge() calls.
 class StaticSchedule : public llvm::DirectedGraph<StaticScheduleNode, StaticScheduleEdge> {
+public:
   std::vector<std::unique_ptr<StaticScheduleNode>> owned_nodes_;
   std::vector<std::unique_ptr<StaticScheduleEdge>> owned_edges_;
 
-public:
   class TopologicalIterator {
   public:
     using iterator_category = std::input_iterator_tag;
@@ -188,7 +190,6 @@ public:
 
   void assign_cores(std::size_t max_cores);
   auto generate_dot_file() -> std::string;
-  auto emit_qsrir(mlir::MLIRContext& context) -> mlir::ModuleOp;
 };
 
 // ---------------------------------------------------------------------------
