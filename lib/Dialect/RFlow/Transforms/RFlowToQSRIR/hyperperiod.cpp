@@ -2,7 +2,7 @@
 // Created by tanneberger on 7/22/26.
 //
 
-#include "rflow-mlir/Dialect/RFlow/Transforms/RflowToQSRIR/hyperperiod.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/hyperperiod.hpp"
 
 #include "mlir/IR/SymbolTable.h"
 #include "llvm/ADT/TypeSwitch.h"

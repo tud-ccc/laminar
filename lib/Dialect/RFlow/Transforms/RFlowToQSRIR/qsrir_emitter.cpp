@@ -4,7 +4,7 @@
 
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIRTypes.h"
-#include "rflow-mlir/Dialect/RFlow/Transforms/RflowToQSRIR/qsrir_emitter.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/qsrir_emitter.hpp"
 
 #include <mlir/Dialect/Func/IR/FuncOps.h>
 #include <mlir/Dialect/LLVMIR/BasicPtxBuilderInterface.h>
@@ -109,7 +109,8 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core) {
 
   auto schedule_func_type = builder_.getFunctionType(/*inputs=*/{}, /*results=*/{});
   builder_.setInsertionPointToEnd(module_.getBody());
-  auto funcOp = mlir::func::FuncOp::create(builder_, loc, "schedule_" + std::to_string(current_core), schedule_func_type);
+  auto funcOp =
+      mlir::func::FuncOp::create(builder_, loc, "schedule_" + std::to_string(current_core), schedule_func_type);
 
   auto* entryBlock = funcOp.addEntryBlock();
   builder_.setInsertionPointToEnd(entryBlock);

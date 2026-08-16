@@ -3,8 +3,8 @@
 //
 
 #include "llvm/Support/GraphWriter.h"
-#include "rflow-mlir/Dialect/RFlow/Transforms/RflowToQSRIR/reactor_dag.hpp"
-#include "rflow-mlir/Dialect/RFlow/Transforms/RflowToQSRIR/ssfa.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/reactor_dag.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/ssfa.hpp"
 
 #include <algorithm>
 #include <ranges>
