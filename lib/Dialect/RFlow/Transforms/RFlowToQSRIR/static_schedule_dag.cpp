@@ -2,7 +2,9 @@
 // Created by tanneberger on 7/30/26.
 //
 
-#include "rflow-mlir/Dialect/RFlow/Transforms/RflowToQSRIR/static_schedule_dag.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/static_schedule_dag.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/ssfa.hpp"
+
 #include "llvm/Support/GraphWriter.h"
 
 #include "mlir/Dialect/LLVMIR/LLVMDialect.h"
@@ -14,7 +16,6 @@
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
-#include "rflow-mlir/Dialect/RFlow/Transforms/RflowToQSRIR/ssfa.hpp"
 
 #include <mlir/Dialect/Func/IR/FuncOps.h.inc>
 

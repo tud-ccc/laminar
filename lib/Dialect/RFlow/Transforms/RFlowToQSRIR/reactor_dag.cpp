@@ -2,7 +2,7 @@
 // Created by tanneberger on 7/28/26.
 //
 
-#include "rflow-mlir/Dialect/RFlow/Transforms/RflowToQSRIR/reactor_dag.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/reactor_dag.hpp"
 #include "llvm/Support/GraphWriter.h"
 
 #include <algorithm>

@@ -1,17 +1,9 @@
 #include "mlir/Dialect/LLVMIR/LLVMDialect.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/Pass/Pass.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
-#include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
 #include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h"
-#include "rflow-mlir/Dialect/RFlow/Transforms/RflowToQSRIR/hyperperiod.hpp"
-
-#include "llvm/ADT/DirectedGraph.h"
-
-#include "mlir/Pass/Pass.h"
-#include "mlir/IR/BuiltinOps.h"
-#include "mlir/Dialect/Func/IR/FuncOps.h"
-#include "rflow-mlir/Dialect/RFlow/Transforms/RflowToQSRIR/qsrir_emitter.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/hyperperiod.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/qsrir_emitter.hpp"
 
 namespace mlir {
 namespace rflow {
