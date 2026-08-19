@@ -10,6 +10,48 @@
 include "mlir/Pass/PassBase.td"
 
 //===----------------------------------------------------------------------===//
+// NoAwaitAfterSignal
+//===----------------------------------------------------------------------===//
+
+def NoAwaitAfterSignal: Pass<"no-await-after-signal"> {
+    let summary = "Removes signals and awaits on intra-thread sync points (sp_X_X)";
+
+    let description = [{
+        A thread never needs to synchronize with itself. Any qsrir.sync_point
+        whose name follows the sp_<n>_<n> pattern (same source and destination
+        core) can have all of its signal and await uses safely removed.
+    }];
+
+    let constructor = "mlir::qsrir::createNoAwaitAfterSignal()";
+
+    let dependentDialects = [
+        "mlir::LLVM::LLVMDialect",
+        "mlir::func::FuncDialect",
+        "mlir::qsrir::QSRIRDialect"
+    ];
+}
+
+//===----------------------------------------------------------------------===//
+// RedundantSignals
+//===----------------------------------------------------------------------===//
+
+def RedundantSignals: Pass<"redundant-signals"> {
+    let summary = "Removes all redundant signals to the same syncpoint";
+
+    let description = [{
+
+    }];
+
+    let constructor = "mlir::qsrir::createRedundantSignals()";
+
+    let dependentDialects = [
+        "mlir::LLVM::LLVMDialect",
+        "mlir::func::FuncDialect",
+        "mlir::qsrir::QSRIRDialect"
+    ];
+}
+
+//===----------------------------------------------------------------------===//
 // SignalBeforeAwait
 //===----------------------------------------------------------------------===//
 

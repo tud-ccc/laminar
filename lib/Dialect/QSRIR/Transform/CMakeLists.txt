@@ -1,8 +1,10 @@
 add_mlir_library(QSRIROptimizations
+    Optimizations/NoAwaitAfterSignal.cpp
     Optimizations/SignalBeforeAwait.cpp
     Optimizations/DeadSyncPoints.cpp
     Optimizations/StoreBeforeLoad.cpp
     Optimizations/DeadContainers.cpp
+    Optimizations/RedundantSignals.cpp
 
     DEPENDS
     QSRIRIncGen

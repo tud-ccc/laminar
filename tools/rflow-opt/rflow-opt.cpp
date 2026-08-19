@@ -8,6 +8,7 @@
 #include "mlir/InitAllDialects.h"
 #include "mlir/InitAllPasses.h"
 #include "mlir/Pass/PassManager.h"
+#include "mlir/Transforms/Passes.h"
 #include "mlir/Tools/mlir-opt/MlirOptMain.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIRBase.h"
@@ -43,7 +44,13 @@ int main(int argc, char* argv[]) {
       "Convert RFlow to QSRIR then run QSRIR optimizations",
       [](OpPassManager& pm) {
         pm.addPass(rflow::createRFlowToQSRIRPass());
+        pm.addPass(qsrir::createNoAwaitAfterSignal());
+        pm.addPass(qsrir::createRedundantSignals());
         pm.addPass(qsrir::createSignalBeforeAwait());
+        pm.addPass(mlir::createCSEPass());
+        pm.addPass(qsrir::createDeadContainers());
+        pm.addPass(mlir::createSymbolDCEPass());
+        pm.addPass(qsrir::createDeadSyncPoints());
       });
 
   registry.insert<rflow::RFlowDialect>();

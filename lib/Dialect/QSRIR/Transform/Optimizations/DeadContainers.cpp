@@ -14,7 +14,20 @@ namespace qsrir {
 namespace {
 class DeadContainersPass : public impl::DeadContainersBase<DeadContainersPass> {
 public:
-  void runOnOperation() override {}
+  void runOnOperation() override {
+    auto moduleOp = dyn_cast<mlir::ModuleOp>(getOperation());
+
+    llvm::SmallVector<mlir::Operation*> to_erase;
+
+    moduleOp->walk([&](mlir::qsrir::ContainerOp container_op) {
+      if (mlir::SymbolTable::symbolKnownUseEmpty(container_op, moduleOp)) {
+        to_erase.push_back(container_op);
+      }
+    });
+
+    for (auto* op : to_erase)
+      op->erase();
+  }
 };
 } // namespace
 

@@ -17,17 +17,22 @@ private:
   std::size_t number_of_cores_ = 1;
 
   std::map<std::string, mlir::func::FuncOp> reactions_{};
-  std::map<std::pair<std::size_t, std::size_t>, mlir::Operation*> sync_values_{};
-  std::map<std::pair<StaticScheduleNode*, StaticScheduleNode*>, mlir::Operation*> containers_{};
+  // sync_point symbol names: (src_core, dst_core) -> "@sp_<src>_<dst>"
+  std::map<std::pair<std::size_t, std::size_t>, std::string> sync_names_{};
+  // container info: (upstream_node, downstream_node) -> (sym_name, element_type)
+  std::map<std::pair<StaticScheduleNode*, StaticScheduleNode*>, std::pair<std::string, mlir::Type>> container_info_{};
+  std::size_t container_counter_ = 0;
 
   static auto get_reaction_name(StaticScheduleNode& node) -> std::string {
     auto& [reaction_op, reactor_instance] = node.get_reaction();
     return reactor_instance.to_string("_") + reaction_op.getSymName()->str();
   };
 
-  auto get_sync_value(std::size_t src, std::size_t dst) const -> mlir::Value {
-    return sync_values_.at({src, dst})->getResult(0);
-  };
+  // Emit a get_sync_point op at the current insertion point and return its result.
+  auto emit_get_sync(std::size_t src, std::size_t dst) -> mlir::Value;
+  // Emit a get_container op at the current insertion point and return its result.
+  auto emit_get_container(StaticScheduleNode* upstream, StaticScheduleNode* downstream, mlir::OpBuilder& b)
+      -> mlir::Value;
 
   void emit_reactions();
   void emit_sync_points();
