@@ -7,9 +7,8 @@
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
 #include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/qsrir_emitter.hpp"
 
-#include <mlir/Dialect/ArmSME/IR/ArmSME.h>
 #include <mlir/Dialect/Func/IR/FuncOps.h>
-#include <mlir/Dialect/LLVMIR/BasicPtxBuilderInterface.h>
+#include <mlir/Dialect/SCF/IR/SCF.h>
 
 void QSRIREmitter::emit_reactions() {
   mlir::Location loc = builder_.getUnknownLoc();
@@ -59,45 +58,65 @@ void QSRIREmitter::emit_reactions() {
 void QSRIREmitter::emit_sync_points() {
   mlir::Location loc = builder_.getUnknownLoc();
   builder_.setInsertionPointToEnd(module_.getBody());
+  auto* ctx = builder_.getContext();
 
   for (std::size_t src = 0; src < number_of_cores_; ++src) {
     for (std::size_t dst = 0; dst < number_of_cores_; ++dst) {
-      auto sync_op =
-          mlir::qsrir::SyncPointOp::create(builder_, loc, mlir::qsrir::SyncPointType::get(builder_.getContext()));
-      sync_values_[{src, dst}] = sync_op.getOperation();
+      std::string sym = "sp_" + std::to_string(src) + "_" + std::to_string(dst);
+      mlir::qsrir::SyncPointOp::create(builder_, loc, mlir::StringAttr::get(ctx, sym));
+      sync_names_[{src, dst}] = sym;
     }
   }
+}
+
+auto QSRIREmitter::emit_get_sync(std::size_t src, std::size_t dst) -> mlir::Value {
+  mlir::Location loc = builder_.getUnknownLoc();
+  auto* ctx = builder_.getContext();
+  const auto& sym = sync_names_.at({src, dst});
+  auto ref = mlir::FlatSymbolRefAttr::get(ctx, sym);
+  return mlir::qsrir::GetSyncPointOp::create(builder_, loc, mlir::qsrir::SyncPointType::get(ctx), ref).getResult();
 }
 
 void QSRIREmitter::emit_container() {
   mlir::Location loc = builder_.getUnknownLoc();
   builder_.setInsertionPointToEnd(module_.getBody());
+  auto* ctx = builder_.getContext();
 
   for (auto& edge : schedule_.owned_edges_) {
     if (edge->get_type() == StaticScheduleEdgeType::DATA_DEP) {
-      mlir::Type connection_type = edge->get_mlir_type();
-      auto container = mlir::qsrir::ContainerOp::create(
-          builder_, loc, mlir::qsrir::ContainerType::get(builder_.getContext(), connection_type), connection_type);
+      mlir::Type element_type = edge->get_mlir_type();
+      std::string sym = "c" + std::to_string(container_counter_++);
+      mlir::qsrir::ContainerOp::create(builder_, loc, mlir::StringAttr::get(ctx, sym),
+                                       mlir::TypeAttr::get(element_type));
       StaticScheduleNode* upstream_node = edge->get_source();
       StaticScheduleNode* downstream_node = &edge->getTargetNode();
-      containers_[{upstream_node, downstream_node}] = container;
+      container_info_[{upstream_node, downstream_node}] = {sym, element_type};
     }
   }
 }
 
+auto QSRIREmitter::emit_get_container(StaticScheduleNode* upstream, StaticScheduleNode* downstream, mlir::OpBuilder& b)
+    -> mlir::Value {
+  mlir::Location loc = b.getUnknownLoc();
+  auto* ctx = b.getContext();
+  auto& [sym, element_type] = container_info_.at({upstream, downstream});
+  auto ref = mlir::FlatSymbolRefAttr::get(ctx, sym);
+  auto container_type = mlir::qsrir::ContainerType::get(ctx, element_type);
+  return mlir::qsrir::GetContainerOp::create(b, loc, container_type, ref).getResult();
+}
+
 void QSRIREmitter::emit_single_reaction(StaticScheduleNode& current_node) {
   mlir::Location loc = builder_.getUnknownLoc();
-  auto current_reaction_op = current_node.get_reaction().first;
 
   assert(current_node.get_type() == StaticScheduleNodeType::TASK);
   auto reaction_core = current_node.get_core();
 
-  // Wait on cross-core upstream tasks before executing, by utilizing the await op
+  // Wait on cross-core upstream tasks before executing.
   for (auto* upstream_node : current_node.get_upstreams()) {
     if (upstream_node->get_type() != StaticScheduleNodeType::TASK)
       continue;
     auto upstream_core = upstream_node->get_core();
-    mlir::qsrir::AwaitOp::create(builder_, loc, get_sync_value(upstream_core, reaction_core));
+    mlir::qsrir::AwaitOp::create(builder_, loc, emit_get_sync(upstream_core, reaction_core));
   }
 
   // Check each upstream container for a value and collect the i1 results.
@@ -105,31 +124,27 @@ void QSRIREmitter::emit_single_reaction(StaticScheduleNode& current_node) {
   for (auto* upstream_node : current_node.get_upstreams()) {
     if (upstream_node->get_type() != StaticScheduleNodeType::TASK)
       continue;
-    auto it = containers_.find({upstream_node, &current_node});
-    if (it == containers_.end())
-      continue; // no DATA_DEP edge between these two reactions
-    auto is_some = mlir::qsrir::IsSomeOp::create(builder_, loc, builder_.getI1Type(), it->second->getResult(0));
+    if (container_info_.find({upstream_node, &current_node}) == container_info_.end())
+      continue;
+    auto container_val = emit_get_container(upstream_node, &current_node, builder_);
+    auto is_some = mlir::qsrir::IsSomeOp::create(builder_, loc, builder_.getI1Type(), container_val);
     is_some_results.push_back(is_some->getResult(0));
   }
 
   auto needs_exec = mlir::qsrir::NeedsExecutionOp::create(builder_, loc, builder_.getI1Type(), is_some_results);
 
-  mlir::scf::IfOp::create(builder_, loc, needs_exec, [&](mlir::OpBuilder& builder, mlir::Location scoped_loc) {
-    // Load Values from Containers
-
+  mlir::scf::IfOp::create(builder_, loc, needs_exec, [&](mlir::OpBuilder& b, mlir::Location scoped_loc) {
+    // Load values from upstream containers.
     llvm::SmallVector<mlir::Value> loaded_values;
     for (auto* upstream_node : current_node.get_upstreams()) {
       if (upstream_node->get_type() != StaticScheduleNodeType::TASK)
         continue;
-      auto it = containers_.find({upstream_node, &current_node});
-      if (it == containers_.end())
-        continue; // no DATA_DEP edge between these two reactions
-
-      auto element_type = getElementTypeOrSelf(it->second->getResult(0));
-      // auto element_type =
-      // mlir::cast<mlir::qsrir::ContainerType>(it->second->getResult(0).getType()).getElementType();
-      auto load_op = mlir::qsrir::LoadOp::create(
-          builder, scoped_loc, mlir::qsrir::OptionType::get(&context_, element_type), it->second->getResult(0));
+      auto it = container_info_.find({upstream_node, &current_node});
+      if (it == container_info_.end())
+        continue;
+      auto container_val = emit_get_container(upstream_node, &current_node, b);
+      auto option_type = mlir::qsrir::OptionType::get(&context_, it->second.second);
+      auto load_op = mlir::qsrir::LoadOp::create(b, scoped_loc, option_type, container_val);
       loaded_values.push_back(load_op.getResult());
     }
 
@@ -139,9 +154,9 @@ void QSRIREmitter::emit_single_reaction(StaticScheduleNode& current_node) {
     mlir::FlatSymbolRefAttr symbolRef = mlir::FlatSymbolRefAttr::get(function_op.getContext(), function_op.getName());
     llvm::SmallVector<mlir::Type> result_types(function_op.getResultTypes().begin(),
                                                function_op.getResultTypes().end());
-    auto execute_result = mlir::qsrir::ExecuteOp::create(builder, scoped_loc, result_types, symbolRef, loaded_values);
+    auto execute_result = mlir::qsrir::ExecuteOp::create(b, scoped_loc, result_types, symbolRef, loaded_values);
 
-    // Store each output of the reaction into the corresponding downstream container.
+    // Store each output into the corresponding downstream container.
     auto output_it = execute_result.getOutputs().begin();
     for (auto* edge : llvm::make_range(current_node.begin(), current_node.end())) {
       if (output_it == execute_result.getOutputs().end())
@@ -149,21 +164,23 @@ void QSRIREmitter::emit_single_reaction(StaticScheduleNode& current_node) {
       if (edge->get_type() != StaticScheduleEdgeType::DATA_DEP)
         continue;
       auto* downstream_node = &edge->getTargetNode();
-      auto it = containers_.find({&current_node, downstream_node});
-      if (it == containers_.end())
+      auto it = container_info_.find({&current_node, downstream_node});
+      if (it == container_info_.end())
         continue;
-      mlir::qsrir::StoreOp::create(builder, scoped_loc, it->second->getResult(0), *output_it);
+      auto container_val = emit_get_container(&current_node, downstream_node, b);
+      mlir::qsrir::StoreOp::create(b, scoped_loc, container_val, *output_it);
       ++output_it;
     }
+
+    mlir::scf::YieldOp::create(b, scoped_loc);
   });
 
-  // Reset cross-core upstream sync variables.
+  // Signal cross-core downstream tasks.
   for (auto* upstream_node : current_node.get_upstreams()) {
     if (upstream_node->get_type() != StaticScheduleNodeType::TASK)
       continue;
     auto upstream_core = upstream_node->get_core();
-
-    mlir::qsrir::SignalOp::create(builder_, loc, get_sync_value(upstream_core, reaction_core));
+    mlir::qsrir::SignalOp::create(builder_, loc, emit_get_sync(upstream_core, reaction_core));
   }
 }
 void QSRIREmitter::emit_schedule_for_core(std::size_t current_core) {
@@ -185,7 +202,7 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core) {
     }
   }
 
-  mlir::LLVM::ReturnOp::create(builder_, loc, mlir::ValueRange{});
+  mlir::func::ReturnOp::create(builder_, loc, mlir::ValueRange{});
 }
 
 void QSRIREmitter::emit_schedule() {

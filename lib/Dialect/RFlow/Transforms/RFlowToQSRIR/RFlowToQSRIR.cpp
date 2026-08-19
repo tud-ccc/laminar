@@ -30,9 +30,7 @@ public:
     // Replace the original module's content with the generated QSRIR ops so
     // downstream passes in the same pipeline see the QSRIR IR.
     moduleOp.getBody()->clear();
-    moduleOp.getBody()->getOperations().splice(
-        moduleOp.getBody()->end(),
-        qsrir_module.getBody()->getOperations());
+    moduleOp.getBody()->getOperations().splice(moduleOp.getBody()->end(), qsrir_module.getBody()->getOperations());
   }
 };
 

@@ -14,7 +14,22 @@ namespace qsrir {
 namespace {
 class DeadSyncPointsPass : public impl::DeadSyncPointsBase<DeadSyncPointsPass> {
 public:
-  void runOnOperation() override {}
+  void runOnOperation() override {
+    auto moduleOp = dyn_cast<mlir::ModuleOp>(getOperation());
+    llvm::errs() << "\n====Signal Before Await ===========\n";
+
+    llvm::SmallDenseSet<mlir::Operation*> deletable_ops;
+
+    moduleOp->walk([&](mlir::qsrir::SyncPointOp sync_point_op) {
+      if (mlir::SymbolTable::symbolKnownUseEmpty(sync_point_op, moduleOp)) {
+        deletable_ops.insert(sync_point_op);
+      }
+    });
+
+    for (auto* op : deletable_ops) {
+      op->erase();
+    }
+  }
 };
 } // namespace
 

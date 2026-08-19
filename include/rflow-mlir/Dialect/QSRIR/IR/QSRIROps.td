@@ -63,40 +63,58 @@ def QSRIR_ExecuteOp : QSRIR_Op<"execute", []> {
 }
 
 
-def QSRIR_ContainerOp : QSRIR_Op<"container", []> {
-    let summary = "operand that declares a channel, which can be used by two seperate schedules to communicate";
+def QSRIR_ContainerOp : QSRIR_Op<"container", [Symbol]> {
+    let summary = "Global container declaration for inter-thread data sharing";
 
     let description = [{
-        Declares a container used to communicate
+        Declares a named global container. Use qsrir.get_container inside
+        functions to obtain a typed SSA reference to it.
 
         Syntax:
 ```mlir
-        @x0 = qsrir.container<float>
+        qsrir.container @c0 : i64
 ```
     }];
 
-    let arguments = (ins TypeAttr:$type_param);
+    let arguments = (ins SymbolNameAttr:$sym_name, TypeAttr:$type_param);
 
-    let results = (outs QSRIR_ContainerType:$res);
-
-    //let hasVerifier = 1;
+    let assemblyFormat = "$sym_name attr-dict `:` $type_param";
 }
 
-def QSRIR_SyncPointOp : QSRIR_Op<"sync_point", []> {
-    let summary = "operand that declares a sync_chronisation point between two channels";
+def QSRIR_GetContainerOp : QSRIR_Op<"get_container", [Pure]> {
+    let summary = "Obtain a typed reference to a named container inside a function";
+
+    let arguments = (ins FlatSymbolRefAttr:$container);
+    let results = (outs QSRIR_ContainerType:$res);
+
+    let assemblyFormat = "$container attr-dict `:` type($res)";
+}
+
+def QSRIR_SyncPointOp : QSRIR_Op<"sync_point", [Symbol]> {
+    let summary = "Global sync-point declaration for inter-thread synchronisation";
 
     let description = [{
-        Declares a channel
+        Declares a named global sync point. Use qsrir.get_sync_point inside
+        functions to obtain a typed SSA reference to it.
 
         Syntax:
 ```mlir
-        @x0 = qsrir.sync_point
+        qsrir.sync_point @sp0
 ```
     }];
 
+    let arguments = (ins SymbolNameAttr:$sym_name);
+
+    let assemblyFormat = "$sym_name attr-dict";
+}
+
+def QSRIR_GetSyncPointOp : QSRIR_Op<"get_sync_point", [Pure]> {
+    let summary = "Obtain a typed reference to a named sync point inside a function";
+
+    let arguments = (ins FlatSymbolRefAttr:$sync_point);
     let results = (outs QSRIR_SyncPointType:$res);
 
-    //let hasVerifier = 1;
+    let assemblyFormat = "$sync_point attr-dict `:` type($res)";
 }
 
 def QSRIR_SignalOp : QSRIR_Op<"signal", []> {

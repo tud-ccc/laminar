@@ -18,6 +18,8 @@ namespace qsrir {
 // Pass declarations
 //===----------------------------------------------------------------------===//
 
+std::unique_ptr<Pass> createNoAwaitAfterSignal();
+std::unique_ptr<Pass> createRedundantSignals();
 std::unique_ptr<Pass> createSignalBeforeAwait();
 std::unique_ptr<Pass> createDeadSyncPoints();
 std::unique_ptr<Pass> createStoreBeforeLoad();
