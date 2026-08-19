@@ -37,26 +37,29 @@ def QSRIR_DelayUntilOp : QSRIR_Op<"delay_until", []> {
 }
 
 def QSRIR_ExecuteOp : QSRIR_Op<"execute", []> {
-    let summary = "operand that invokes the execution of a reaction";
+    let summary = "Invoke a reaction function with optional-typed inputs and outputs";
 
     let description = [{
-        Executes as a reaction
+        Calls a named reaction function, passing zero or more !qsrir.option<T>
+        values as inputs and returning zero or more !qsrir.option<T> values.
+        Modelled after func.call.
 
         Syntax:
 ```mlir
-        qsrir.execute %x
+        %r0, %r1 = qsrir.execute @foo(%a, %b) : (!qsrir.option<i32>, !qsrir.option<i64>) -> (!qsrir.option<i32>)
 ```
     }];
 
     let arguments = (ins
-       SymbolRefAttr:$reaction
+       SymbolRefAttr:$reaction,
+       Variadic<QSRIR_OptionalType>:$inputs
     );
 
-    let assemblyFormat = [{
-      $reaction attr-dict
-    }];
+    let results = (outs Variadic<QSRIR_OptionalType>:$outputs);
 
-    //let hasVerifier = 1;
+    let assemblyFormat = [{
+      $reaction `(` $inputs `)` attr-dict `:` functional-type($inputs, results)
+    }];
 }
 
 
@@ -185,8 +188,36 @@ def QSRIR_IsSomeOp : QSRIR_Op<"is_some"> {
   let results = (outs I1:$res);
 
   let hasVerifier = 1;
-
   let assemblyFormat = "$container attr-dict `:` type($container)";
+}
+
+def QSRIR_StoreOp : QSRIR_Op<"store"> {
+    let summary = "Stores a value inside a container";
+
+    let description = [{
+        Syntax:
+```mlir
+        qsrir.store %x0, %x1
+```
+    }];
+
+  let arguments = (ins QSRIR_ContainerType:$container, QSRIR_OptionalType:$value);
+  let assemblyFormat = "$value `->` $container attr-dict `:` type($value) `,` type($container)";
+}
+
+def QSRIR_LoadOp : QSRIR_Op<"load"> {
+    let summary = "Load a value from a container";
+
+    let description = [{
+        Syntax:
+```mlir
+        %x1 = qsrir.load %x0 : qsrir.container<i1> -> qsrir.option<i1>
+```
+    }];
+
+  let arguments = (ins QSRIR_ContainerType:$container);
+  let results = (outs QSRIR_OptionalType:$res);
+  let assemblyFormat = "$container attr-dict `:` type($container) `->` type($res)";
 }
 
 #endif// QSRIR_OPS

@@ -4,8 +4,10 @@
 
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIRTypes.h"
+#include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
 #include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/qsrir_emitter.hpp"
 
+#include <mlir/Dialect/ArmSME/IR/ArmSME.h>
 #include <mlir/Dialect/Func/IR/FuncOps.h>
 #include <mlir/Dialect/LLVMIR/BasicPtxBuilderInterface.h>
 
@@ -17,7 +19,26 @@ void QSRIREmitter::emit_reactions() {
       continue;
     }
 
-    auto reaction_func_type = builder_.getFunctionType(/*inputs=*/{}, /*results=*/{});
+    auto& [reaction_op, reactor_instance] = node->get_reaction();
+
+    llvm::SmallVector<mlir::Type> input_types;
+    llvm::SmallVector<mlir::Type> result_types;
+
+    auto* ctx = builder_.getContext();
+    for (mlir::Type ty : reaction_op.getSourcetypes().getTypes()) {
+      if (auto input_ty = mlir::dyn_cast<mlir::rflow::InputType>(ty))
+        input_types.push_back(mlir::qsrir::OptionType::get(ctx, input_ty.getElementType()));
+    }
+    for (mlir::Type ty : reaction_op.getObservertypes().getTypes()) {
+      if (auto input_ty = mlir::dyn_cast<mlir::rflow::InputType>(ty))
+        input_types.push_back(mlir::qsrir::OptionType::get(ctx, input_ty.getElementType()));
+    }
+    for (mlir::Type ty : reaction_op.getEffecttypes().getTypes()) {
+      if (auto output_ty = mlir::dyn_cast<mlir::rflow::OutputType>(ty))
+        result_types.push_back(mlir::qsrir::OptionType::get(ctx, output_ty.getElementType()));
+    }
+
+    auto reaction_func_type = builder_.getFunctionType(input_types, result_types);
     builder_.setInsertionPointToEnd(module_.getBody());
 
     auto name = get_reaction_name(*node);
@@ -25,7 +46,11 @@ void QSRIREmitter::emit_reactions() {
 
     auto* entryBlock = funcOp.addEntryBlock();
     builder_.setInsertionPointToEnd(entryBlock);
-    mlir::LLVM::ReturnOp::create(builder_, loc, mlir::ValueRange{});
+
+    llvm::SmallVector<mlir::Value> return_vals;
+    for (mlir::Type result_type : result_types)
+      return_vals.push_back(mlir::qsrir::NoneOp::create(builder_, loc, result_type).getResult());
+    mlir::func::ReturnOp::create(builder_, loc, return_vals);
 
     reactions_[name] = funcOp;
   }
@@ -52,7 +77,7 @@ void QSRIREmitter::emit_container() {
     if (edge->get_type() == StaticScheduleEdgeType::DATA_DEP) {
       mlir::Type connection_type = edge->get_mlir_type();
       auto container = mlir::qsrir::ContainerOp::create(
-          builder_, loc, connection_type, mlir::qsrir::ContainerType::get(builder_.getContext(), connection_type));
+          builder_, loc, mlir::qsrir::ContainerType::get(builder_.getContext(), connection_type), connection_type);
       StaticScheduleNode* upstream_node = edge->get_source();
       StaticScheduleNode* downstream_node = &edge->getTargetNode();
       containers_[{upstream_node, downstream_node}] = container;
@@ -89,11 +114,48 @@ void QSRIREmitter::emit_single_reaction(StaticScheduleNode& current_node) {
 
   auto needs_exec = mlir::qsrir::NeedsExecutionOp::create(builder_, loc, builder_.getI1Type(), is_some_results);
 
-  // Execute the reaction.
-  auto name = get_reaction_name(current_node);
-  auto& function_op = reactions_.at(name);
-  mlir::FlatSymbolRefAttr symbolRef = mlir::FlatSymbolRefAttr::get(function_op.getContext(), function_op.getName());
-  mlir::qsrir::ExecuteOp::create(builder_, loc, symbolRef);
+  mlir::scf::IfOp::create(builder_, loc, needs_exec, [&](mlir::OpBuilder& builder, mlir::Location scoped_loc) {
+    // Load Values from Containers
+
+    llvm::SmallVector<mlir::Value> loaded_values;
+    for (auto* upstream_node : current_node.get_upstreams()) {
+      if (upstream_node->get_type() != StaticScheduleNodeType::TASK)
+        continue;
+      auto it = containers_.find({upstream_node, &current_node});
+      if (it == containers_.end())
+        continue; // no DATA_DEP edge between these two reactions
+
+      auto element_type = getElementTypeOrSelf(it->second->getResult(0));
+      // auto element_type =
+      // mlir::cast<mlir::qsrir::ContainerType>(it->second->getResult(0).getType()).getElementType();
+      auto load_op = mlir::qsrir::LoadOp::create(
+          builder, scoped_loc, mlir::qsrir::OptionType::get(&context_, element_type), it->second->getResult(0));
+      loaded_values.push_back(load_op.getResult());
+    }
+
+    // Execute the reaction.
+    auto name = get_reaction_name(current_node);
+    auto& function_op = reactions_.at(name);
+    mlir::FlatSymbolRefAttr symbolRef = mlir::FlatSymbolRefAttr::get(function_op.getContext(), function_op.getName());
+    llvm::SmallVector<mlir::Type> result_types(function_op.getResultTypes().begin(),
+                                               function_op.getResultTypes().end());
+    auto execute_result = mlir::qsrir::ExecuteOp::create(builder, scoped_loc, result_types, symbolRef, loaded_values);
+
+    // Store each output of the reaction into the corresponding downstream container.
+    auto output_it = execute_result.getOutputs().begin();
+    for (auto* edge : llvm::make_range(current_node.begin(), current_node.end())) {
+      if (output_it == execute_result.getOutputs().end())
+        break;
+      if (edge->get_type() != StaticScheduleEdgeType::DATA_DEP)
+        continue;
+      auto* downstream_node = &edge->getTargetNode();
+      auto it = containers_.find({&current_node, downstream_node});
+      if (it == containers_.end())
+        continue;
+      mlir::qsrir::StoreOp::create(builder, scoped_loc, it->second->getResult(0), *output_it);
+      ++output_it;
+    }
+  });
 
   // Reset cross-core upstream sync variables.
   for (auto* upstream_node : current_node.get_upstreams()) {

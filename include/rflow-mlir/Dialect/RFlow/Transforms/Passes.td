@@ -26,6 +26,7 @@ def RFlowToQSRIRPass : Pass<"rflow-to-qsrir"> {
     let dependentDialects = [
         "mlir::LLVM::LLVMDialect",
         "mlir::func::FuncDialect",
+        "mlir::scf::SCFDialect",
         "mlir::qsrir::QSRIRDialect"
     ];
 }
