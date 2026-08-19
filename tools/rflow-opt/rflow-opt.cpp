@@ -7,18 +7,23 @@
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/InitAllDialects.h"
 #include "mlir/InitAllPasses.h"
+#include "mlir/Pass/PassManager.h"
 #include "mlir/Tools/mlir-opt/MlirOptMain.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIRBase.h"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h"
 #include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h"
 
-// Expand the generated per-pass registration functions inside the rflow
-// namespace so that registerMLIRRFlowPasses() is callable as rflow::...
 namespace mlir {
 namespace rflow {
 #define GEN_PASS_REGISTRATION
 #include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h.inc"
 } // namespace rflow
+
+namespace qsrir {
+#define GEN_PASS_REGISTRATION
+#include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h.inc"
+} // namespace qsrir
 } // namespace mlir
 
 using namespace mlir;
@@ -32,6 +37,14 @@ int main(int argc, char* argv[]) {
   // Register rflow-specific passes so they are available on the command line,
   // e.g. --rflow-dump-reactors, --rflow-reactor-graph, --rflow-dce.
   rflow::registerRFlowPasses();
+  qsrir::registerQSRIRPasses();
+
+  PassPipelineRegistration<>("rflow-to-qsrir-optimized",
+      "Convert RFlow to QSRIR then run QSRIR optimizations",
+      [](OpPassManager& pm) {
+        pm.addPass(rflow::createRFlowToQSRIRPass());
+        pm.addPass(qsrir::createSignalBeforeAwait());
+      });
 
   registry.insert<rflow::RFlowDialect>();
   registry.insert<qsrir::QSRIRDialect>();

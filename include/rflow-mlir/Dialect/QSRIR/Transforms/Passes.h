@@ -1,4 +1,4 @@
-/// Declaration of the rflow dialect transformation passes.
+/// Declaration of the qsrir dialect transformation passes.
 ///
 /// @file
 /// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
@@ -8,13 +8,20 @@
 namespace mlir {
 namespace rflow {
 
+std::unique_ptr<Pass> createQSRIRToCPass();
+
+} // namespace rflow
+
+namespace qsrir {
+
 //===----------------------------------------------------------------------===//
 // Pass declarations
 //===----------------------------------------------------------------------===//
 
-/// @brief Creates a pass that converts QSRIR dialect to C Lang.
-/// @return A unique pointer to the created pass.
-std::unique_ptr<Pass> createQSRIRToCPass();
+std::unique_ptr<Pass> createSignalBeforeAwait();
+std::unique_ptr<Pass> createDeadSyncPoints();
+std::unique_ptr<Pass> createStoreBeforeLoad();
+std::unique_ptr<Pass> createDeadContainers();
 
-} // namespace rflow
+} // namespace qsrir
 } // namespace mlir

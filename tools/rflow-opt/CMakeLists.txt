@@ -22,4 +22,5 @@ target_link_libraries(${PROJECT_NAME}
     MLIRTransforms
     MLIRRegisterAllDialects
     MLIRRegisterAllPasses
+    QSRIROptimizations
 )
