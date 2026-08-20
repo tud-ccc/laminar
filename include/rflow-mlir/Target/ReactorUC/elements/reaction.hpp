@@ -14,7 +14,7 @@
 #include <string>
 
 #include <memory>
-
+class CodeGenReactor;
 class CodeGenReaction : public CodeGenElementInterface {
   typedef enum { PORT = 0, ACTION = 1, TIMER = 2, STARTUP = 3, SHUTDOWN = 4 } ReactionInputType;
 
@@ -34,6 +34,7 @@ private:
   std::vector<ReactionInput> sources_{};
   std::vector<ReactionInput> effects_{};
   std::vector<ReactionInput> observers_{};
+  friend class CodeGenReactor;
 
   ReactionInput makeReactionInput(llvm::StringRef name, mlir::Type type) {
     ReactionInput input;

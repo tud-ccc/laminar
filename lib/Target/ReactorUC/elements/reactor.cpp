@@ -20,6 +20,7 @@
 #include <string>
 #define DEBUG_TYPE "rflow-codegen"
 
+llvm::LogicalResult runCinmPipelineOnFile(std::string filename, std::string output_path);
 auto CodeGenReactor::analyze() -> mlir::LogicalResult {
   // Parameter definitions come from the instantiation site and must be
   // collected before parameter generators are created.
@@ -235,6 +236,18 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> mlir::Lo
     RETURN_IF_FAILED(gen->generate_constructor(comp_os));
     reactor_os << "    ";
     RETURN_IF_FAILED(gen->generate_initialization(reactor_os));
+    // TODO: Needs to be changed once ir file is not the input , but the LF file
+    if (auto backend = gen->reaction_op_->getAttrOfType<mlir::StringAttr>("backend.0")) {
+      if (backend.getValue().str() == "alpine") {
+        if (auto kernel = gen->reaction_op_->getAttrOfType<mlir::StringAttr>("backend.kernel")) {
+          std::string cinmfilebasepath = "";
+          if (auto fileLoc = gen->reaction_op_->getLoc()->findInstanceOf<mlir::FileLineColLoc>())
+            cinmfilebasepath = fileLoc.getFilename().str();
+          cinmfilebasepath.append(kernel.str());
+          runCinmPipelineOnFile(cinmfilebasepath, base_path_);
+        }
+      }
+    }
   }
   for (auto& gen : state_generators_) {
     reactor_os << "    ";

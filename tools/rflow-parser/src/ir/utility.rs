@@ -180,7 +180,7 @@ fn trigger_ref_to_str(tr: &crate::ast::TriggerRef<'_>) -> String {
     }
 }
 
-fn attr_parm_val_to_str(val: &crate::ast::AttrParmValue<'_>) -> String {
+pub(super) fn attr_parm_val_to_str(val: &crate::ast::AttrParmValue<'_>) -> String {
     use crate::ast::AttrParmValue::*;
     match val {
         Time(tv) => time_val_to_str(tv),

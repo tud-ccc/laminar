@@ -1,3 +1,5 @@
 add_subdirectory(rflow-lsp-server)
 add_subdirectory(rflow-opt)
 add_subdirectory(rflow-translate) 
+add_subdirectory(cinm-opt)
+add_subdirectory(cinm-translate)

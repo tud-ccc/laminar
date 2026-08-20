@@ -6,6 +6,19 @@ cmake-build-debug
 .idea
 settings.json
 
+### CMake ###
+CMakeLists.txt.user
+CMakeCache.txt
+CMakeFiles
+CMakeScripts
+Testing
+Makefile
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+CTestTestfile.cmake
+_deps
+
 # VS Code
 .vscode/
 
@@ -13,3 +26,18 @@ settings.json
 .cache/
 **/.cache/
 git rm -r --cached build .vscode .cache
+
+### CMake Patch ###
+# External projects
+*-prefix/
+
+# End of https://www.toptal.com/developers/gitignore/api/cmake
+build-*
+build
+llvm
+.cache
+sandbox
+
+python/cinnamon/_resources
+.env
+**/__pycache__

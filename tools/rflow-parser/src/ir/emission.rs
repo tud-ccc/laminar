@@ -14,7 +14,9 @@ use melior::{
             FlatSymbolRefAttribute, FloatAttribute, IntegerAttribute, StringAttribute,
             TypeAttribute,
         },
-        operation::{OperationBuilder, OperationLike, OperationRef, OperationResult},
+        operation::{
+            OperationBuilder, OperationLike, OperationMutLike, OperationRef, OperationResult,
+        },
         r#type::{FunctionType, IntegerType, RankedTensorType},
         Block, BlockLike, Identifier, Location, Operation, Region, RegionLike, Type, Value,
         ValueLike,
@@ -789,15 +791,6 @@ impl<'a> EmitMLIR for Reaction<'a> {
         };
 
         let u8_type = IntegerType::unsigned(ctx, 8);
-        /*let codeblock = DenseElementsAttribute::new(
-            RankedTensorType::new(&[codeblock.len() as u64], u8_type.into(), None).into(),
-            &codeblock
-                .as_bytes()
-                .iter()
-                .map(|value| IntegerAttribute::new(u8_type.into(), *value as i64).into())
-                .collect::<Vec<_>>(),
-        )
-        .unwrap();*/
         let denseresourcename = format!("sourceelement_{}", &codeblock.len()); //TODO: Check if a dynamic uniquename be
         let denseresourcename = if let Some(nm) = &self.name {
             nm.value
@@ -810,7 +803,7 @@ impl<'a> EmitMLIR for Reaction<'a> {
             &codeblock.as_bytes(),
         );
 
-        reaction_custom_builder(
+        let mut reaction_ = reaction_custom_builder(
             ctx,
             self.name
                 .as_ref()
@@ -824,7 +817,29 @@ impl<'a> EmitMLIR for Reaction<'a> {
             effects,
             codeblock,
             location_r,
-        )
+        );
+
+        for annotation in &self.annotations {
+            for (i, params) in annotation.params.iter().enumerate() {
+                let addparam = if let Some(nm) = &params.key {
+                    nm.value.to_string()
+                } else {
+                    i.to_string()
+                };
+                let attribute_name = format!("{ax}.{addparam}", ax = annotation.name.value);
+                let attrvalue = crate::ir::utility::attr_parm_val_to_str(&params.value);
+                let attrvalue = attrvalue
+                    .strip_prefix('"')
+                    .and_then(|s| s.strip_suffix('"'))
+                    .unwrap();
+
+                reaction_.set_attribute(
+                    attribute_name.as_str(),
+                    StringAttribute::new(ctx, attrvalue).into(),
+                );
+            }
+        }
+        reaction_
     }
 }
 

@@ -4,6 +4,7 @@ add_mlir_translation_library(RFlowTargetReactorUC
     elements/reactor.cpp
     elements/action.cpp
     elements/reaction.cpp
+    elements/reactioncinm.cpp
     elements/input.cpp
     elements/output.cpp
     elements/state.cpp

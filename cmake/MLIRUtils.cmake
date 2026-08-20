@@ -43,6 +43,10 @@ function(mlir_gen_ir prefix)
     mlir_tablegen(${prefix}Ops.h.inc -gen-op-decls -dialect=${filter})
     mlir_tablegen(${prefix}Ops.cpp.inc -gen-op-defs -dialect=${filter})
 
+    set(LLVM_TARGET_DEFINITIONS ${prefix}Attributes.td)
+    mlir_tablegen(${prefix}Enums.h.inc -gen-enum-decls)
+    mlir_tablegen(${prefix}Enums.cpp.inc -gen-enum-defs)
+
     add_public_tablegen_target(${prefix}IRIncGen)
     add_dependencies(${prefix}IncGen ${prefix}IRIncGen)
 
