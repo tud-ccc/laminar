@@ -32,7 +32,7 @@ public:
       , period_(timer_op.getPeriodAttr()) { // TODO: To be handled via analysis pass
     auto parent_reactor = timer_op_.getParentOp<mlir::rflow::ReactorOp>();
 
-    reactor_name_ = mlir::dyn_cast<mlir::NameLoc>(parent_reactor.getLoc()).getName().str();
+    reactor_name_ = parent_reactor.getName().str();
     timer_name_ = mlir::dyn_cast<mlir::NameLoc>(timer_op_.getLoc()).getName().str();
     effect_size_ = mlir::rflow::analysis::countTimerEffects(timer_op_.getResult(), parent_reactor);
     observers_size_ = mlir::rflow::analysis::countTimerObservers(timer_op_.getResult(), parent_reactor);

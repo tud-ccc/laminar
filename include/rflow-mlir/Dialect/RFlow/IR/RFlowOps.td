@@ -178,14 +178,14 @@ def RFlow_PreambleOp : RFlow_Op<"preamble", [
     }];
 
     let arguments = (ins
-        SymbolNameAttr:$sym_name,
-        RFlow_PreambleEmitAttr:$emit,
-        StrAttr:$code
+        OptionalAttr<SymbolNameAttr>:$sym_name,
+        ElementsAttr:$sourceblock
     );
 
-    let hasCustomAssemblyFormat = 1;
+    let assemblyFormat = "($sym_name^)? attr-dict";
+    //let hasCustomAssemblyFormat = 1;
 
-    let hasVerifier = 1;
+    //let hasVerifier = 1;
 }
 
 //===----------------------------------------------------------------------===//
@@ -248,6 +248,7 @@ def RFlow_InstanceOp : RFlow_Op<"instance", [
     let arguments = (ins
         FlatSymbolRefAttr:$reactor_type,
         Variadic<AnyType>:$arguments,
+        OptionalAttr<I64Attr>:$width,
         OptionalAttr<StrAttr>:$platform,
         OptionalAttr<StrAttr>:$logging,
         OptionalAttr<StrAttr>:$joining_policy,
@@ -341,8 +342,8 @@ def RFlow_ConnectOp : RFlow_Op<"connect", []> {
         I64Attr:$source_port,
         I64Attr:$dest_port,
         UnitAttr:$is_physical_port,
-        OptionalAttr<I64Attr>:$source_index,
-        OptionalAttr<I64Attr>:$dest_index,
+        OptionalAttr<I64Attr>:$source_bank_index,
+        OptionalAttr<I64Attr>:$dest_bank_index,
         OptionalAttr<I64Attr>:$source_port_index,
         OptionalAttr<I64Attr>:$dest_port_index,
         OptionalAttr<I64Attr>:$after,
@@ -350,9 +351,10 @@ def RFlow_ConnectOp : RFlow_Op<"connect", []> {
         OptionalAttr<I64Attr>:$maxwait,
         OptionalAttr<StrAttr>:$link_left,
         OptionalAttr<StrAttr>:$link_right,
-        OptionalAttr<DictionaryAttr>:$mapportname
+        OptionalAttr<DictionaryAttr>:$mapportname,
+        OptionalAttr<I64Attr>:$unique_id
     );
-    let assemblyFormat = "`(` $source ( `[` $source_index^ `]` )? `:` `output` `(` $source_port `)` ( `[` $source_port_index^ `]` )? `,`  $dest ( `[` $dest_index^ `]` )? `:` `input` `(` $dest_port `)` ( `[` $dest_port_index^ `]` )? `)` attr-dict";
+    let assemblyFormat = "`(` $source ( `[` $source_bank_index^ `]` )? `:` `output` `(` $source_port `)` ( `[` $source_port_index^ `]` )? `,`  $dest ( `[` $dest_bank_index^ `]` )? `:` `input` `(` $dest_port `)` ( `[` $dest_port_index^ `]` )? `)` attr-dict";
     //let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
 }

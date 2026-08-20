@@ -14,6 +14,7 @@
 #include <mlir/IR/Location.h>
 #include <string>
 
+class CodeGenReactor;
 /// Code generator for connections
 class CodeGenConnect : public CodeGenElementInterface {
   mlir::rflow::ConnectOp connect_op_;
@@ -26,6 +27,9 @@ class CodeGenConnect : public CodeGenElementInterface {
   std::string dest_port_name_;
   std::size_t number_of_downstreams_;
   std::size_t port_width_;
+  std::size_t source_bank_width;
+  int unique_id;
+  friend class CodeGenReactor;
 
 public:
   CodeGenConnect(mlir::rflow::ConnectOp connect_op, const std::shared_ptr<RFlowContext>& rflow_context)
@@ -33,9 +37,11 @@ public:
       , rflow_context_(rflow_context) {
     if (mlir::rflow::ReactorOp parent_reactor = connect_op_->getParentOfType<mlir::rflow::ReactorOp>())
       reactor_name_ = parent_reactor.getSymName();
+    unique_id = connect_op_.getUniqueId().value_or(0);
     if (auto connect_src_instance = dyn_cast<mlir::rflow::InstanceOp>(connect_op_.getSource().getDefiningOp())) {
       if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(connect_src_instance->getLoc()))
         source_instance_name_ = name_loc.getName().str(); // "@ping"
+      source_bank_width = connect_src_instance.getWidth().value_or(1);
     }
     if (auto connect_dest_instance = dyn_cast<mlir::rflow::InstanceOp>(connect_op_.getDest().getDefiningOp())) {
       if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(connect_dest_instance->getLoc()))
@@ -53,6 +59,7 @@ public:
     if (auto parent_reactor = connect_op_->getParentOfType<mlir::rflow::ReactorOp>())
       number_of_downstreams_ = mlir::rflow::analysis::countInstanceOutputConnections(
           source_instance_name_, sourcePortIndex, parent_reactor.getBody().front());
+
     port_width_ = 1;
 
     source_port_name_ = get_port_name(source_instance_name_, sourcePortIndex, true);

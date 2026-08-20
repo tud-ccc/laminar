@@ -26,7 +26,7 @@ public:
       , rflow_context_(rflow_context)
       , base_path_(std::move(base_path)) {
     federate_name_ = mlir::dyn_cast<mlir::NameLoc>(instance_op_.getLoc()).getName().str();
-    base_path_.append(federate_name_);
+    // base_path_.append(federate_name_);
   };
 
   auto generate() -> mlir::LogicalResult;

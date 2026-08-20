@@ -39,6 +39,7 @@ public:
   auto needs_folders() noexcept -> bool;
   auto generate_include(llvm::raw_ostream& stream) -> mlir::LogicalResult;
   auto generate_child() -> mlir::LogicalResult;
+  auto get_bank_width() -> std::size_t { return bank_width_; }
 };
 
 #endif // RFLOW_MLIR_INSTANCE_HPP

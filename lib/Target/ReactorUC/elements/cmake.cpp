@@ -13,7 +13,7 @@
 
 auto CodeGenCMakefile::generate(const std::string& federate_name) -> mlir::LogicalResult {
   auto base_path = rflow_context_->get_deployment_path();
-  base_path.append(federate_name);
+  // base_path.append(federate_name);
   auto cmakefile_path = base_path;
   cmakefile_path.append("Include.cmake");
 

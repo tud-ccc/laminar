@@ -317,7 +317,7 @@ code_expr           = { code }
 parameter_reference = ${ identifier }   // resolved in semantic pass
 
 time_val = { forever | never | time_val_variable }
-time_val_variable = ${ integer ~ time_unit }
+time_val_variable = ${ integer ~ " "? ~ time_unit }
 // time_unit is any identifier; validation happens in a semantic pass
 
 port = { input_port | output_port }

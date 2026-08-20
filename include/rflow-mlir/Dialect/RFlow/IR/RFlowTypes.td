@@ -28,8 +28,8 @@ def RFlow_InputType : RFlow_Type<"Input", []> {
     let mnemonic = "input";
     let summary = "Input port type wrapping element type T";
 
-    let parameters = (ins "mlir::Type":$elementType);
-    let assemblyFormat = "`<` $elementType `>`";
+    let parameters = (ins "mlir::Type":$elementType, DefaultValuedParameter<"std::optional<int>","1">:$width);
+    let assemblyFormat = "`<` $elementType ( `[` $width^ `]` )? `>`";
 
     let description = [{
         Marks a reactor block argument as a typed input port. The element
@@ -55,8 +55,8 @@ def RFlow_OutputType : RFlow_Type<"Output", []> {
     let mnemonic = "output";
     let summary = "Output port type wrapping element type T";
 
-    let parameters = (ins "mlir::Type":$elementType);
-    let assemblyFormat = "`<` $elementType `>`";
+    let parameters = (ins "mlir::Type":$elementType, DefaultValuedParameter<"std::optional<int>","1">:$width);
+    let assemblyFormat = "`<` $elementType ( `[` $width^ `]` )? `>`";
 
     let description = [{
         Marks a reactor block argument as a typed output port. The element

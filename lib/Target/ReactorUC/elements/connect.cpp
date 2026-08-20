@@ -43,21 +43,21 @@ auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size
 auto CodeGenConnect::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   stream << llvm::formatv("LF_DEFINE_LOGICAL_CONNECTION_STRUCT(Reactor_{0},  conn_{1}_{2}_{3}, "
                           "{4});\n",
-                          reactor_name_, source_instance_name_, source_port_name_, 0, number_of_downstreams_);
+                          reactor_name_, source_instance_name_, source_port_name_, unique_id, number_of_downstreams_);
   return mlir::success();
 }
 
 auto CodeGenConnect::generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   stream << llvm::formatv("LF_DEFINE_LOGICAL_CONNECTION_CTOR(Reactor_{0}, conn_{1}_{2}_{3}, "
                           "{4});\n",
-                          reactor_name_, source_instance_name_, source_port_name_, 0, number_of_downstreams_);
+                          reactor_name_, source_instance_name_, source_port_name_, unique_id, number_of_downstreams_);
   return mlir::success();
 }
 
 auto CodeGenConnect::generate_instantiation(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   stream << llvm::formatv("LF_LOGICAL_CONNECTION_INSTANCE(Reactor_{0}, conn_{1}_{2}_{3}, {4}, "
                           "{5});\n",
-                          reactor_name_, source_instance_name_, source_port_name_, 0, number_of_downstreams_,
+                          reactor_name_, source_instance_name_, source_port_name_, unique_id, source_bank_width,
                           port_width_);
   return mlir::success();
 }
@@ -66,17 +66,17 @@ auto CodeGenConnect::generate_initialization(llvm::raw_ostream& stream) -> mlir:
 
   stream << llvm::formatv("LF_INITIALIZE_LOGICAL_CONNECTION(Reactor_{0}, conn_{1}_{2}_{3}, {4}, "
                           "{5});\n",
-                          reactor_name_, source_instance_name_, source_port_name_, 0, number_of_downstreams_,
+                          reactor_name_, source_instance_name_, source_port_name_, unique_id, source_bank_width,
                           port_width_);
   return mlir::success();
 }
 
 auto CodeGenConnect::generate_connect_channel(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   stream << llvm::formatv("    lf_connect((Connection *)&self->conn_{0}_{1}_{2}[{3}][{4}], (Port *) "
-                          "$self->{0}[{3}].{1}[{4}],(Port *) $self->{5}[{6}].{7}[{8}]);\n",
-                          source_instance_name_, source_port_name_, 0, connect_op_.getSourceIndex().value_or(0),
-                          connect_op_.getSourcePortIndex().value_or(0), dest_instance_name_,
-                          connect_op_.getDestIndex().value_or(0), dest_port_name_,
+                          "&self->{0}[{3}].{1}[{4}],(Port *) &self->{5}[{6}].{7}[{8}]);\n",
+                          source_instance_name_, source_port_name_, unique_id,
+                          connect_op_.getSourceBankIndex().value_or(0), connect_op_.getSourcePortIndex().value_or(0),
+                          dest_instance_name_, connect_op_.getDestBankIndex().value_or(0), dest_port_name_,
                           connect_op_.getDestPortIndex().value_or(0));
 
   return mlir::success();

@@ -13,7 +13,7 @@
 
 auto CodeGenMakefile::generate(const std::string& federate_name) -> mlir::LogicalResult {
   auto base_path = rflow_context_->get_deployment_path();
-  base_path.append(federate_name);
+  // base_path.append(federate_name);
   auto makefile_path = base_path;
   makefile_path.append("Makefile");
 
@@ -31,8 +31,9 @@ auto CodeGenMakefile::generate(const std::string& federate_name) -> mlir::Logica
   for (auto source_path : rflow_context_->get_source_files(base_path))
     makefile << "    " << source_path.string() << " \\\n";
 
-  makefile << "    ./lf_start.c\n";
-  makefile << "LFC_GEN_COMPILE_DEFS = \\\n";
+  makefile << "    lf_start.c\n";
+  makefile << "LFC_GEN_MAIN = lf_main.c\n";
+  makefile << "LFC_GEN_COMPILE_DEFS = \\\n     \n";
   makefile << "RUNTIME_PATH = $(CURDIR)/reactor-uc";
 
   return mlir::success();

@@ -100,13 +100,13 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> mlir::Logical
   std::size_t num_reactions = 0, num_triggers = 0, num_children = 0;
 
   reactor_os << "typedef struct {\n";
-  reactor_os << "    Reactor super;\n";
+  reactor_os << "    Reactor super;\n\n";
 
   for (auto& gen : instance_generators_) {
     RETURN_IF_FAILED(gen->generate_struct(comp_os));
     reactor_os << "    ";
     RETURN_IF_FAILED(gen->generate_instantiation(reactor_os));
-    num_children++;
+    num_children += gen->get_bank_width();
   }
   for (auto& gen : startup_generators_) {
     RETURN_IF_FAILED(gen->generate_struct(comp_os));
@@ -130,13 +130,13 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> mlir::Logical
     RETURN_IF_FAILED(gen->generate_struct(comp_os));
     reactor_os << "    ";
     RETURN_IF_FAILED(gen->generate_instantiation(reactor_os));
-    num_triggers++;
+    num_triggers += gen->port_width_;
   }
   for (auto& gen : output_generators_) {
     RETURN_IF_FAILED(gen->generate_struct(comp_os));
     reactor_os << "    ";
     RETURN_IF_FAILED(gen->generate_instantiation(reactor_os));
-    num_triggers++;
+    num_triggers += gen->port_width_;
   }
   for (auto& gen : reaction_generators_) {
     RETURN_IF_FAILED(gen->generate_struct(comp_os));
@@ -152,11 +152,19 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> mlir::Logical
     reactor_os << "    ";
     RETURN_IF_FAILED(gen->generate_instantiation(reactor_os));
   }
+
+  int unique_id = -1;
   for (auto& gen : connect_generators_) {
-    RETURN_IF_FAILED(gen->generate_struct(comp_os));
-    reactor_os << "    ";
-    RETURN_IF_FAILED(gen->generate_instantiation(reactor_os));
+    if (gen->unique_id != unique_id) {
+      RETURN_IF_FAILED(gen->generate_struct(comp_os));
+      reactor_os << "    ";
+      RETURN_IF_FAILED(gen->generate_instantiation(reactor_os));
+      unique_id = gen->unique_id;
+    }
   }
+  reactor_os << llvm::formatv("    LF_REACTOR_BOOKKEEPING_INSTANCES({0}, {1}, {2} );\n", num_reactions, num_triggers,
+                              num_children);
+  reactor_os << llvm::formatv("}Reactor_{0};\n", reactor_name_);
 
   stream << comp_structs;
   stream << "\n";
@@ -236,10 +244,14 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> mlir::Lo
     reactor_os << "    ";
     RETURN_IF_FAILED(gen->generate_initialization(reactor_os));
   }
+  int unique_id = -1;
   for (auto& gen : connect_generators_) {
-    RETURN_IF_FAILED(gen->generate_constructor(comp_os));
-    reactor_os << "    ";
-    RETURN_IF_FAILED(gen->generate_initialization(reactor_os));
+    if (gen->unique_id != unique_id) {
+      RETURN_IF_FAILED(gen->generate_constructor(comp_os));
+      reactor_os << "    ";
+      RETURN_IF_FAILED(gen->generate_initialization(reactor_os));
+      unique_id = gen->unique_id;
+    }
   }
 
   // Dependencies phase: register trigger/effect/observer relationships.
@@ -286,7 +298,7 @@ auto CodeGenReactor::generate_constructor_declaration(llvm::raw_ostream& stream)
 
 auto CodeGenReactor::generate_header_file() -> mlir::LogicalResult {
   auto base_path = base_path_;
-  auto header_file_path = base_path.append(llvm::formatv("{0}.h", instance_name_).str());
+  auto header_file_path = base_path.append(llvm::formatv("{0}.h", reactor_name_).str());
   rflow_context_->register_header_file(header_file_path);
   LLVM_DEBUG(llvm::dbgs() << "Generating: " << header_file_path.string() << "\n");
 
@@ -302,11 +314,12 @@ auto CodeGenReactor::generate_header_file() -> mlir::LogicalResult {
   std::ranges::transform(capitalized_name, capitalized_name.begin(), ::toupper);
 
   header_file << llvm::formatv("#ifndef LFC_GEN_{0}_H", capitalized_name) << "\n"
-              << llvm::formatv("#define LFC_GEN_{0}_H", capitalized_name) << "\n"
+              << llvm::formatv("#define LFC_GEN_{0}_H", capitalized_name) << "\n\n\n"
               << "#include \"reactor-uc/reactor-uc.h\"\n";
 
   for (auto& gen : instance_generators_)
     RETURN_IF_FAILED(gen->generate_include(header_file));
+  header_file << "\n\n";
 
   RETURN_IF_FAILED(this->generate_struct(header_file));
   header_file << "\n";
@@ -319,7 +332,7 @@ auto CodeGenReactor::generate_header_file() -> mlir::LogicalResult {
 
 auto CodeGenReactor::generate_c_file() -> mlir::LogicalResult {
   auto base_path = base_path_;
-  auto c_file_path = base_path.append(llvm::formatv("{0}.c", instance_name_).str());
+  auto c_file_path = base_path.append(llvm::formatv("{0}.c", reactor_name_).str());
   rflow_context_->register_source_file(c_file_path);
 
   LLVM_DEBUG(llvm::dbgs() << "Generating: " << c_file_path.string() << "\n");
@@ -332,7 +345,7 @@ auto CodeGenReactor::generate_c_file() -> mlir::LogicalResult {
     return mlir::failure();
   }
 
-  c_file << llvm::formatv("#include \"./{0}.h\"\n", instance_name_);
+  c_file << llvm::formatv("#include \"{0}/{1}.h\"\n\n", base_path_.filename(), reactor_name_);
 
   RETURN_IF_FAILED(this->generate_constructor(c_file));
   c_file << "\n";

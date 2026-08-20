@@ -39,16 +39,20 @@ unsigned countContainedEvents(InstanceOp instance_op, const ModuleOp& module_op)
   if (auto reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp)) {
     for (auto& operation : reactor_op.getOps()) {
       if (auto child_instance_op = llvm::dyn_cast_or_null<mlir::rflow::InstanceOp>(operation)) {
-        count += countContainedEvents(child_instance_op, module_op);
+        if (auto width = child_instance_op.getWidth())
+          count += unsigned(*width) * countContainedEvents(child_instance_op, module_op);
+        else
+          count += countContainedEvents(child_instance_op, module_op);
       }
       if (auto action_op = llvm::dyn_cast_or_null<mlir::rflow::ActionOp>(operation)) {
-        count += action_op.getMaxPendingEvents().value_or(10);
+        count += action_op.getMaxPendingEvents().value_or(1);
       }
       if (auto _ = llvm::dyn_cast_or_null<mlir::rflow::TimerOp>(operation)) {
         count += 1;
       }
       if (auto connect_op = llvm::dyn_cast_or_null<mlir::rflow::ConnectOp>(operation)) {
-        count += connect_op.getBuffer().value_or(10);
+        count += connect_op.getBuffer().value_or(0);
+        count += 2; // BASE_NUMBER_OF_EVENTS = 2
       }
       if (auto _ = llvm::dyn_cast_or_null<mlir::rflow::StartupOp>(operation)) {
         count += 1;

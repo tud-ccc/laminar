@@ -75,7 +75,10 @@ unsigned countInstanceOutputConnections(llvm::StringRef instanceName, unsigned p
           if (src_name_loc.getName().str() == instanceName && static_cast<unsigned>(conn.getSourcePort()) == portIdx)
             count++;
   }
-  return count;
+
+  // return count;
+  // TODO: Need Discussion
+  return 1;
 }
 
 unsigned countInstanceInputSources(llvm::StringRef instanceName, unsigned portIdx, DeploymentOp deployment) {

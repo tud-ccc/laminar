@@ -13,6 +13,7 @@
 
 #include <memory>
 
+class CodeGenReactor;
 class CodeGenOutput : public CodeGenElementInterface {
 private:
   mlir::rflow::ReactorOp::PortInfo port_;
@@ -22,6 +23,7 @@ private:
   std::size_t sources_size_;
   std::string data_type_;
   std::size_t port_width_;
+  friend class CodeGenReactor;
 
 public:
   CodeGenOutput(mlir::rflow::ReactorOp::PortInfo port, mlir::rflow::ReactorOp parent_reactor,
@@ -33,7 +35,8 @@ public:
     sources_size_ = mlir::rflow::analysis::countOutputSources(port.arg, parent_reactor);
     auto outputTy = mlir::cast<mlir::rflow::OutputType>(port.type);
     data_type_ = to_c_type(outputTy.getElementType());
-    port_width_ = 1; // TODO:
+    if (auto inp = dyn_cast<mlir::rflow::OutputType>(port.type))
+      port_width_ = inp.getWidth().value_or(1);
   };
 
   auto generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult final;

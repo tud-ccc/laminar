@@ -54,7 +54,8 @@ auto CodeGenReaction::generate_constructor(llvm::raw_ostream& stream) -> mlir::L
   stream << "    // Start of the user code\n    ";
   if (mlir::ElementsAttr attr = reaction_op_.getSourceblockAttr()) {
     if (auto denseResource = dyn_cast<mlir::DenseResourceElementsAttr>(attr)) {
-      stream << denseResource.getData().data();
+      auto blob = denseResource.getData();
+      stream << llvm::StringRef(blob.data(), blob.size());
     }
   }
   stream << "\n}\n";

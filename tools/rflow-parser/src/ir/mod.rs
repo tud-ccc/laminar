@@ -27,6 +27,11 @@ pub fn model_to_mlir<'i>(model: &Model<'i>, context: &'i Context) -> Module<'i> 
     let loc = Location::unknown(&context);
     let module = Module::new(loc);
 
+    for (i, preamble) in model.preambles.iter().enumerate() {
+        let op = preamble.emit_mlir_i(&context, None, i as u32);
+        module.body().append_operation(op);
+    }
+
     for reactor in &model.reactors {
         let op = reactor.emit_mlir_with_model(&context, model, None);
         module.body().append_operation(op);

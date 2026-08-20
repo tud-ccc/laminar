@@ -57,11 +57,12 @@ auto CodeGenFederate::generate_lf_start_c() -> mlir::LogicalResult {
   auto number_of_reactions =
       mlir::rflow::analysis::countContainedReactions(instance_op_, rflow_context_->get_module_op());
   auto number_of_events = mlir::rflow::analysis::countContainedEvents(instance_op_, rflow_context_->get_module_op());
+  number_of_events += 2; // Account for Number of Connections for deployment Reactor
   auto reactor_name = reactor_op_.getSymName();
 
   lf_start_file << "#include \"reactor-uc/reactor-uc.h\"\n";
   lf_start_file << "#include \"reactor-uc/schedulers/dynamic/scheduler.h\"\n";
-  lf_start_file << llvm::formatv("#include \"{0}/{1}.h\"\n", federate_name_, federate_name_);
+  lf_start_file << llvm::formatv("#include \"{0}/{1}.h\"\n", reactor_name, reactor_name);
   lf_start_file << llvm::formatv("static Reactor_{0} main_reactor;\n", reactor_name);
   lf_start_file << "static Environment lf_environment;\n";
   lf_start_file << "Environment *_lf_environment = &lf_environment;\n";
@@ -80,7 +81,7 @@ auto CodeGenFederate::generate_lf_start_c() -> mlir::LogicalResult {
   lf_start_file << llvm::formatv("  LF_INITIALIZE_EVENT_QUEUE(Main_SystemEventQueue, {0})\n", 0);
   lf_start_file << llvm::formatv("  LF_INITIALIZE_REACTION_QUEUE(Main_ReactionQueue, {0})\n", number_of_reactions);
   lf_start_file << llvm::formatv("  DynamicScheduler_ctor(&_scheduler, _lf_environment, &Main_EventQueue.super, "
-                                 "&Main_SystemEventQueue.super, &Main_ReactionQueue.super, MSEC(100), false);\n");
+                                 "&Main_SystemEventQueue.super, &Main_ReactionQueue.super, FOREVER, false);\n");
   lf_start_file << llvm::formatv("  Environment_ctor(&lf_environment, (Reactor *)&main_reactor, scheduler, false);\n");
   lf_start_file << llvm::formatv("  Reactor_{}_ctor(&main_reactor, NULL, _lf_environment);\n", reactor_name);
   lf_start_file << "  _lf_environment->assemble(_lf_environment);\n";
