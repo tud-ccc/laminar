@@ -5,6 +5,7 @@
 #include "rflow-mlir/Target/ReactorUC/elements/instance.hpp"
 
 #include "rflow-mlir/Target/ReactorUC/elements/reactor.hpp"
+#include "rflow-mlir/Target/ReactorUC/elements/preamble.hpp"
 
 #include "mlir/IR/SymbolTable.h"
 #include "llvm/Support/FormatVariadic.h"
@@ -115,6 +116,10 @@ auto CodeGenInstance::generate_child() -> mlir::LogicalResult {
   if (mlir::rflow::analysis::countInstances(resolved_reactor_op_) > 0) {
     base_path.append(resolved_reactor_op_.getSymName().str());
     std::filesystem::create_directories(base_path);
+  }
+  for (auto preamble : rflow_context_->get_module_op().getOps<mlir::rflow::PreambleOp>()) {
+    auto preamble_generator = CodeGenPreamble(preamble, rflow_context_, base_path_);
+    preamble_generator.generate();
   }
 
   auto reactor_generator = CodeGenReactor(resolved_reactor_op_, instance_op_, rflow_context_, base_path);

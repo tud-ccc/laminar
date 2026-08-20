@@ -4,9 +4,7 @@
 
 #include "mlir/IR/BuiltinOps.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
 #include "rflow-mlir/Target/ReactorUC/elements/deployment.hpp"
-#include "rflow-mlir/Target/ReactorUC/elements/reactor.hpp"
 
 #include "llvm/Support/raw_ostream.h"
 

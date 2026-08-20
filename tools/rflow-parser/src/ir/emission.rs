@@ -533,6 +533,18 @@ impl<'a> Connection<'a> {
         let mut src_port_index: Option<(usize, u64)> = None;
         let mut dst_port_index: Option<(usize, u64)> = None;
 
+        let width_index_fn = |width: &Option<crate::ast::WidthSpec<'i>>| -> u64 {
+            let mut portindex: u64 = 0;
+            if let Some(width) = width {
+                if width.terms.len() > 0 {
+                    if let WidthTerm::Integer(i) = &width.terms[0] {
+                        portindex = i.value;
+                    }
+                }
+            }
+            portindex
+        };
+
         for reactor_i in &model.reactors {
             if src_port_index.is_some() && dst_port_index.is_some() {
                 break;
@@ -549,17 +561,7 @@ impl<'a> Connection<'a> {
                     })
                     .enumerate()
                     .find(|(_, op)| op.name.value == src_port.1)
-                    .map(|(pos, op)| {
-                        let mut portindex: u64 = 0;
-                        if let Some(width) = &op.width {
-                            if width.terms.len() > 0 {
-                                if let WidthTerm::Integer(i) = &width.terms[0] {
-                                    portindex = i.value
-                                }
-                            }
-                        }
-                        (pos, portindex)
-                    });
+                    .map(|(pos, op)| (pos, width_index_fn(&op.width)));
             } else if nm.value == dest_reactor.0 {
                 dst_port_index = reactor_i
                     .body
@@ -570,17 +572,7 @@ impl<'a> Connection<'a> {
                     })
                     .enumerate()
                     .find(|(_, op)| op.name.value == dest_port.1)
-                    .map(|(pos, op)| {
-                        let mut portindex: u64 = 0;
-                        if let Some(width) = &op.width {
-                            if width.terms.len() > 0 {
-                                if let WidthTerm::Integer(i) = &width.terms[0] {
-                                    portindex = i.value
-                                }
-                            }
-                        }
-                        (pos, portindex)
-                    });
+                    .map(|(pos, op)| (pos, width_index_fn(&op.width)));
             }
         }
 
@@ -598,190 +590,34 @@ impl<'a> Connection<'a> {
             IntegerAttribute::new(IntegerType::new(ctx, 64).into(), dst_port_index.0 as i64).into(),
             Location::unknown(ctx),
         );
-
-        if src_reactor.1 != 0 && src_port_index.1 == 0 {
-            let mut src_bank_curr_i: u64 = 0;
-            for i in 0..(src_reactor.1 - 1) {
-                if dest_reactor.1 == 0 && i < (dst_port_index.1 - 1) {
-                    let mut connect_op_c = connect_op_.clone();
-                    connect_op_c.set_source_bank_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        i as i64,
-                    ));
-                    connect_op_c.set_source_port_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        0 as i64,
-                    ));
-                    connect_op_c.set_dest_bank_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        0 as i64,
-                    ));
-                    connect_op_c.set_dest_port_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        i as i64,
-                    ));
-                    connect_op_c.set_unique_id(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        index_id as i64,
-                    ));
-                    block.append_operation(connect_op_c.into());
-                } else if dst_port_index.1 == 0 && i < (dest_reactor.1 - 1) {
-                    let mut connect_op_c = connect_op_.clone();
-                    connect_op_c.set_source_bank_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        i as i64,
-                    ));
-                    connect_op_c.set_source_port_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        0 as i64,
-                    ));
-                    connect_op_c.set_dest_bank_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        i as i64,
-                    ));
-                    connect_op_c.set_dest_port_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        0 as i64,
-                    ));
-                    connect_op_c.set_unique_id(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        index_id as i64,
-                    ));
-                    block.append_operation(connect_op_c.into());
-                } else {
-                    todo!("Case of Multiports and multibanks need to be handled");
-                }
-                src_bank_curr_i = i + 1;
-            }
-            if dest_reactor.1 == 0 && src_bank_curr_i < dst_port_index.1 {
-                connect_op_.set_source_bank_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    src_bank_curr_i as i64,
-                ));
-                connect_op_.set_source_port_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    0 as i64,
-                ));
-                connect_op_.set_dest_bank_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    0 as i64,
-                ));
-                connect_op_.set_dest_port_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    src_bank_curr_i as i64,
-                ));
-            } else if dst_port_index.1 == 0 && src_bank_curr_i < dest_reactor.1 {
-                connect_op_.set_source_bank_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    src_bank_curr_i as i64,
-                ));
-                connect_op_.set_source_port_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    0 as i64,
-                ));
-                connect_op_.set_dest_bank_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    src_bank_curr_i as i64,
-                ));
-                connect_op_.set_dest_port_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    0 as i64,
-                ));
-            }
-        } else if src_reactor.1 == 0 && src_port_index.1 != 0 {
-            let mut src_port_curr_i: u64 = 0;
-            for i in 0..(src_port_index.1 - 1) {
-                if dest_reactor.1 == 0 && i < (dst_port_index.1 - 1) {
-                    let mut connect_op_c = connect_op_.clone();
-                    connect_op_c.set_source_bank_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        0 as i64,
-                    ));
-                    connect_op_c.set_source_port_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        i as i64,
-                    ));
-                    connect_op_c.set_dest_bank_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        0 as i64,
-                    ));
-                    connect_op_c.set_dest_port_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        i as i64,
-                    ));
-                    connect_op_c.set_unique_id(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        index_id as i64,
-                    ));
-                    block.append_operation(connect_op_c.into());
-                } else if dst_port_index.1 == 0 && i < (dest_reactor.1 - 1) {
-                    let mut connect_op_c = connect_op_.clone();
-                    connect_op_c.set_source_bank_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        0 as i64,
-                    ));
-                    connect_op_c.set_source_port_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        i as i64,
-                    ));
-                    connect_op_c.set_dest_bank_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        i as i64,
-                    ));
-                    connect_op_c.set_dest_port_index(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        0 as i64,
-                    ));
-                    connect_op_c.set_unique_id(IntegerAttribute::new(
-                        IntegerType::new(ctx, 64).into(),
-                        index_id as i64,
-                    ));
-                    block.append_operation(connect_op_c.into());
-                } else {
-                    todo!("Case of Multiports and multibanks need to be handled");
-                }
-                src_port_curr_i = i + 1;
-            }
-            if dest_reactor.1 == 0 && src_port_curr_i < dst_port_index.1 {
-                connect_op_.set_source_bank_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    0 as i64,
-                ));
-                connect_op_.set_source_port_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    src_port_curr_i as i64,
-                ));
-                connect_op_.set_dest_bank_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    0 as i64,
-                ));
-                connect_op_.set_dest_port_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    src_port_curr_i as i64,
-                ));
-            } else if dst_port_index.1 == 0 && src_port_curr_i < dest_reactor.1 {
-                connect_op_.set_source_bank_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    0 as i64,
-                ));
-                connect_op_.set_source_port_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    src_port_curr_i as i64,
-                ));
-                connect_op_.set_dest_bank_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    src_port_curr_i as i64,
-                ));
-                connect_op_.set_dest_port_index(IntegerAttribute::new(
-                    IntegerType::new(ctx, 64).into(),
-                    0 as i64,
-                ));
-            }
-        }
         connect_op_.set_unique_id(IntegerAttribute::new(
             IntegerType::new(ctx, 64).into(),
             index_id as i64,
         ));
+
+        if src_reactor.1 != 0 && src_port_index.1 == 0 {
+            emit_bank_or_port_connections(
+                ctx,
+                &block,
+                &mut connect_op_,
+                index_id,
+                src_reactor.1,
+                true,
+                dest_reactor.1,
+                dst_port_index.1,
+            );
+        } else if src_reactor.1 == 0 && src_port_index.1 != 0 {
+            emit_bank_or_port_connections(
+                ctx,
+                &block,
+                &mut connect_op_,
+                index_id,
+                src_port_index.1,
+                false,
+                dest_reactor.1,
+                dst_port_index.1,
+            );
+        }
         connect_op_.into()
     }
 }
@@ -1027,7 +863,54 @@ impl<'a> EmitMLIR for Preamble<'a> {
         builder.build().expect("valid operation")
     }
 }
+fn emit_bank_or_port_connections<'i>(
+    ctx: &'i Context,
+    block: &Block<'i>,
+    connect_op_: &mut rflow::ConnectOperation<'i>,
+    index_id: u32,
+    src_width: u64,
+    src_is_bank: bool,
+    dest_reactor_width: u64,
+    dest_port_width: u64,
+) {
+    let mk = |v: i64| IntegerAttribute::new(IntegerType::new(ctx, 64).into(), v);
+    let src_indices = |i: u64| if src_is_bank { (i, 0) } else { (0, i) };
 
+    let mut src_curr_i: u64 = 0;
+    for i in 0..(src_width - 1) {
+        let (dest_bank, dest_port) = if dest_reactor_width == 0 && i < dest_port_width - 1 {
+            (0, i)
+        } else if dest_port_width == 0 && i < dest_reactor_width - 1 {
+            (i, 0)
+        } else {
+            todo!("Case of Multiports and multibanks need to be handled");
+        };
+
+        let (src_bank, src_port) = src_indices(i);
+        let mut connect_op_c = connect_op_.clone();
+        connect_op_c.set_source_bank_index(mk(src_bank as i64));
+        connect_op_c.set_source_port_index(mk(src_port as i64));
+        connect_op_c.set_dest_bank_index(mk(dest_bank as i64));
+        connect_op_c.set_dest_port_index(mk(dest_port as i64));
+        connect_op_c.set_unique_id(mk(index_id as i64));
+        block.append_operation(connect_op_c.into());
+
+        src_curr_i = i + 1;
+    }
+
+    let (src_bank, src_port) = src_indices(src_curr_i);
+    if dest_reactor_width == 0 && src_curr_i < dest_port_width {
+        connect_op_.set_source_bank_index(mk(src_bank as i64));
+        connect_op_.set_source_port_index(mk(src_port as i64));
+        connect_op_.set_dest_bank_index(mk(0));
+        connect_op_.set_dest_port_index(mk(src_curr_i as i64));
+    } else if dest_port_width == 0 && src_curr_i < dest_reactor_width {
+        connect_op_.set_source_bank_index(mk(src_bank as i64));
+        connect_op_.set_source_port_index(mk(src_port as i64));
+        connect_op_.set_dest_bank_index(mk(src_curr_i as i64));
+        connect_op_.set_dest_port_index(mk(0));
+    }
+}
 fn search_value_in_block<'a, 'b>(name: &str, block: &'b Block<'a>) -> Option<Value<'a, 'b>> {
     let mut referenced_value: Option<Value<'a, '_>> = None;
     for n in 0..block.argument_count() {
