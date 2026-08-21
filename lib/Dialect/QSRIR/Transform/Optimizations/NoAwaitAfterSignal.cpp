@@ -46,12 +46,14 @@ public:
       for (auto& op : func_op.getBody().front()) {
         if (auto await_op = dyn_cast<qsrir::AwaitOp>(&op)) {
           auto get_sp = await_op.getOperand().getDefiningOp<qsrir::GetSyncPointOp>();
-          if (get_sp && self_sync_names.count(get_sp.getSyncPoint()))
+          if (get_sp && self_sync_names.count(get_sp.getSyncPoint())) {
             to_erase.push_back(await_op.getOperation());
+          }
         } else if (auto signal_op = dyn_cast<qsrir::SignalOp>(&op)) {
           auto get_sp = signal_op.getOperand().getDefiningOp<qsrir::GetSyncPointOp>();
-          if (get_sp && self_sync_names.count(get_sp.getSyncPoint()))
+          if (get_sp && self_sync_names.count(get_sp.getSyncPoint())) {
             to_erase.push_back(signal_op.getOperation());
+          }
         }
       }
     });

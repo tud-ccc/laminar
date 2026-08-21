@@ -18,7 +18,6 @@ class RedundantSignalsPass : public impl::RedundantSignalsBase<RedundantSignalsP
 public:
   void runOnOperation() override {
     auto moduleOp = dyn_cast<mlir::ModuleOp>(getOperation());
-    llvm::errs() << "\n====Signal Before Await ===========\n";
 
     llvm::SmallDenseSet<mlir::Operation*> deletable_ops;
     llvm::SmallDenseSet<mlir::Operation*> get_sp_to_erase;
@@ -55,7 +54,6 @@ public:
 
           signal_ops.insert(signal_op.getOperation());
         } else if (auto executed_op = dyn_cast<mlir::scf::IfOp>(&op)) {
-          llvm::errs() << "Cleared.\n";
           signal_ops.clear();
           await_ops.clear();
         }
