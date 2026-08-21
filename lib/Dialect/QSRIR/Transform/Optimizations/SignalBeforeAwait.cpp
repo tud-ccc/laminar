@@ -22,7 +22,6 @@ class SignalBeforeAwaitPass : public impl::SignalBeforeAwaitBase<SignalBeforeAwa
 public:
   void runOnOperation() override {
     auto moduleOp = dyn_cast<mlir::ModuleOp>(getOperation());
-    llvm::errs() << "\n====Signal Before Await ===========\n";
 
     llvm::SmallDenseSet<mlir::Operation*> deletable_ops;
     llvm::SmallDenseSet<mlir::Operation*> get_sp_to_erase;
@@ -38,8 +37,6 @@ public:
         if (auto await_op = dyn_cast<qsrir::AwaitOp>(&op)) {
           auto operand = llvm::dyn_cast<GetSyncPointOp>(await_op.getOperand().getDefiningOp());
           if (llvm::is_contained(used_sync_points, operand.getSyncPointAttrName())) {
-            llvm::errs() << "Signal and Await Op can be removed.\n";
-
             deletable_ops.insert(await_op);
             deletable_ops.insert(used_sync_points[operand.getSyncPointAttrName()]);
             get_sp_to_erase.insert(operand);
@@ -49,7 +46,6 @@ public:
           auto operand = llvm::dyn_cast<GetSyncPointOp>(signal_op.getOperand().getDefiningOp());
           used_sync_points[operand.getSyncPointAttrName()] = signal_op;
         } else if (auto executed_op = dyn_cast<mlir::scf::IfOp>(&op)) {
-          llvm::errs() << "Cleared.\n";
           used_sync_points.clear();
         }
       }

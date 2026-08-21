@@ -136,4 +136,37 @@ def DeadContainers: Pass<"dead-containers"> {
     ];
 }
 
+
+//===----------------------------------------------------------------------===//
+// LowerQSRIR
+//===----------------------------------------------------------------------===//
+
+def LowerQSRIR: Pass<"lower-qsrir"> {
+    let summary = "Lower QSRIR ops to memref, arith, func, and scf dialects";
+
+    let description = [{
+        Lowers all QSRIR-specific ops to standard MLIR dialects:
+          - qsrir.container  → two memref.global ops (data + has_value flag)
+          - qsrir.sync_point → memref.global with an i32 counter (init 0)
+          - qsrir.signal     → memref.atomic_rmw addi on the counter
+          - qsrir.await      → scf.while spin-loop + memref.atomic_rmw decrement
+          - qsrir.is_some    → memref.load on the flag global
+          - qsrir.store      → memref.store to data + flag globals
+          - qsrir.load       → memref.load from the data global
+          - qsrir.execute    → func.call
+
+        Run mlir-opt --convert-scf-to-cf after this pass to finish lowering.
+    }];
+
+    let constructor = "mlir::qsrir::createLowerQSRIRPass()";
+
+    let dependentDialects = [
+        "mlir::arith::ArithDialect",
+        "mlir::func::FuncDialect",
+        "mlir::memref::MemRefDialect",
+        "mlir::scf::SCFDialect",
+        "mlir::qsrir::QSRIRDialect"
+    ];
+}
+
 #endif // QSRIR_PASSES_TD

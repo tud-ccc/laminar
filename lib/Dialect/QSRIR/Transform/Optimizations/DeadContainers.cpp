@@ -25,8 +25,9 @@ public:
       }
     });
 
-    for (auto* op : to_erase)
+    for (auto* op : to_erase) {
       op->erase();
+    }
   }
 };
 } // namespace

@@ -53,6 +53,13 @@ int main(int argc, char* argv[]) {
         pm.addPass(qsrir::createDeadSyncPoints());
       });
 
+  PassPipelineRegistration<>("qsrir-to-standard",
+      "Lower QSRIR ops to memref/arith/func/cf dialects",
+      [](OpPassManager& pm) {
+        pm.addPass(qsrir::createLowerQSRIRPass());
+        // Follow with --convert-scf-to-cf to finish lowering scf.while ops.
+      });
+
   registry.insert<rflow::RFlowDialect>();
   registry.insert<qsrir::QSRIRDialect>();
   registry.insert<mlir::scf::SCFDialect>();
