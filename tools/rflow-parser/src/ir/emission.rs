@@ -432,7 +432,7 @@ impl<'a> EmitMLIR for Connection<'a> {
         block: Option<&Block<'i>>,
         index: u32,
     ) -> Operation<'i> {
-        self.emit_mlir_with_model_and_reactor_or_deplyment(
+        self.emit_mlir_with_model_and_reactor_or_deployment(
             ctx,
             model,
             Some(&reactor),
@@ -449,7 +449,7 @@ impl<'a> EmitMLIR for Connection<'a> {
         block: Option<&Block<'i>>,
         index: u32,
     ) -> Operation<'i> {
-        self.emit_mlir_with_model_and_reactor_or_deplyment(
+        self.emit_mlir_with_model_and_reactor_or_deployment(
             ctx,
             model,
             None,
@@ -461,7 +461,7 @@ impl<'a> EmitMLIR for Connection<'a> {
 }
 
 impl<'a> Connection<'a> {
-    fn emit_mlir_with_model_and_reactor_or_deplyment<'i>(
+    fn emit_mlir_with_model_and_reactor_or_deployment<'i>(
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
@@ -486,50 +486,70 @@ impl<'a> Connection<'a> {
 
         let src_port = extract_port(&self.lhs.ports[0]);
         let dest_port = extract_port(&self.rhs[0]);
-        let mut src_reactor: Option<(&'i str, u64)> = None;
-        let mut dest_reactor: Option<(&'i str, u64)> = None;
-        let update_reactor_details_fn =
-            |i: &Instantiation<'i>,
-             src_reactor: &mut Option<(&'i str, u64)>,
-             dest_reactor: &mut Option<(&'i str, u64)>| {
-                let bank_width: u64 = i
-                    .width
-                    .as_ref()
-                    .and_then(|w| w.terms.first())
-                    .and_then(|term| match term {
-                        WidthTerm::Integer(ival) => Some(ival.value),
-                        _ => None,
-                    })
-                    .unwrap_or(0);
-                if i.instance.value == src_port.0 {
-                    *src_reactor = Some((i.reactor.value, bank_width));
-                } else if i.instance.value == dest_port.0 {
-                    *dest_reactor = Some((i.reactor.value, bank_width));
-                }
-            };
+        let src_reactor_instance: Option<(&'i str, u64)> = None;
+        let dest_reactor_instance: Option<(&'i str, u64)> = None;
+        let mut src_reactor_type: Option<(&str, u64)> = None;
+        let mut dest_reactor_type: Option<(&str, u64)> = None;
+
+        let find_reactor_type_fn = |i: &Instantiation<'i>,
+                                    reactor: &Option<(&'i str, u64)>,
+                                    port: (&str, &str)|
+         -> Option<(&str, u64)> {
+            let bank_width: u64 = i
+                .width
+                .as_ref()
+                .and_then(|w| w.terms.first())
+                .and_then(|term| match term {
+                    WidthTerm::Integer(ival) => Some(ival.value),
+                    _ => None,
+                })
+                .unwrap_or(0);
+            if i.instance.value == port.0 {
+                Some((i.reactor.value, bank_width))
+            } else {
+                None
+            }
+        };
+
         if let Some(r) = reactor {
             for item in &r.body {
-                if src_reactor.is_some() && dest_reactor.is_some() {
+                if src_reactor_instance.is_some() && dest_reactor_instance.is_some() {
                     break;
                 }
                 if let ReactorBodyItem::Instantiation(i) = item {
-                    update_reactor_details_fn(&i, &mut src_reactor, &mut dest_reactor);
+                    if i.instance.value == src_port.0 {
+                        src_reactor_type =
+                            find_reactor_type_fn(&i, &src_reactor_instance, src_port);
+                    }
+
+                    if i.instance.value == dest_port.0 {
+                        dest_reactor_type =
+                            find_reactor_type_fn(&i, &dest_reactor_instance, dest_port);
+                    }
                 }
             }
         }
         if let Some(d) = deployment {
             for item in &d.body {
-                if src_reactor.is_some() && dest_reactor.is_some() {
+                if src_reactor_instance.is_some() && dest_reactor_instance.is_some() {
                     break;
                 }
                 if let DeploymentBodyItem::Instantiation(i) = item {
-                    update_reactor_details_fn(&i, &mut src_reactor, &mut dest_reactor);
+                    if i.instance.value == src_port.0 {
+                        src_reactor_type =
+                            find_reactor_type_fn(&i, &src_reactor_instance, src_port);
+                    }
+
+                    if i.instance.value == dest_port.0 {
+                        dest_reactor_type =
+                            find_reactor_type_fn(&i, &dest_reactor_instance, dest_port);
+                    }
                 }
             }
         }
 
-        let src_reactor = src_reactor.expect("Connection Source Reactor not found");
-        let dest_reactor = dest_reactor.expect("Connection Destination Reactor not found");
+        let src_reactor = src_reactor_type.expect("Connection Source Reactor not found");
+        let dest_reactor = dest_reactor_type.expect("Connection Destination Reactor not found");
         let mut src_port_index: Option<(usize, u64)> = None;
         let mut dst_port_index: Option<(usize, u64)> = None;
 
@@ -550,7 +570,6 @@ impl<'a> Connection<'a> {
                 break;
             }
             let Some(nm) = &reactor_i.name else { continue };
-
             if nm.value == src_reactor.0 {
                 src_port_index = reactor_i
                     .body
@@ -562,7 +581,8 @@ impl<'a> Connection<'a> {
                     .enumerate()
                     .find(|(_, op)| op.name.value == src_port.1)
                     .map(|(pos, op)| (pos, width_index_fn(&op.width)));
-            } else if nm.value == dest_reactor.0 {
+            }
+            if nm.value == dest_reactor.0 {
                 dst_port_index = reactor_i
                     .body
                     .iter()
@@ -575,7 +595,6 @@ impl<'a> Connection<'a> {
                     .map(|(pos, op)| (pos, width_index_fn(&op.width)));
             }
         }
-
         let src_port_index = src_port_index.expect("src output port not found");
         let dst_port_index = dst_port_index.expect("dst input port not found");
 

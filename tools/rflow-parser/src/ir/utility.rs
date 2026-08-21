@@ -66,7 +66,10 @@ pub(super) fn expr_to_ns(expr: &Expression<'_>) -> i64 {
             Int(i) => i.value as i64,
             _ => panic!("Non-integer literal is not valid for a time expression"),
         },
-        other => panic!("Unsupported expression for time value: {:?}", other),
+        other => panic!(
+            "Unsupported expression for time value: {:?} {:?}",
+            other, expr
+        ),
     }
 }
 
