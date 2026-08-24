@@ -41,17 +41,20 @@ void QSRIREmitter::emit_reactions() {
     builder_.setInsertionPointToEnd(module_.getBody());
 
     auto name = get_reaction_name(*node);
-    auto funcOp = mlir::func::FuncOp::create(builder_, loc, name, reaction_func_type);
 
-    auto* entryBlock = funcOp.addEntryBlock();
-    builder_.setInsertionPointToEnd(entryBlock);
+    if (!reactions_.contains(name)) {
+      auto funcOp = mlir::func::FuncOp::create(builder_, loc, name, reaction_func_type);
 
-    llvm::SmallVector<mlir::Value> return_vals;
-    for (mlir::Type result_type : result_types)
-      return_vals.push_back(mlir::qsrir::NoneOp::create(builder_, loc, result_type).getResult());
-    mlir::func::ReturnOp::create(builder_, loc, return_vals);
+      auto* entryBlock = funcOp.addEntryBlock();
+      builder_.setInsertionPointToEnd(entryBlock);
 
-    reactions_[name] = funcOp;
+      llvm::SmallVector<mlir::Value> return_vals;
+      for (mlir::Type result_type : result_types)
+        return_vals.push_back(mlir::qsrir::NoneOp::create(builder_, loc, result_type).getResult());
+      mlir::func::ReturnOp::create(builder_, loc, return_vals);
+
+      reactions_[name] = funcOp;
+    }
   }
 }
 
@@ -134,6 +137,12 @@ void QSRIREmitter::emit_single_reaction(StaticScheduleNode& current_node) {
   auto needs_exec = mlir::qsrir::NeedsExecutionOp::create(builder_, loc, builder_.getI1Type(), is_some_results);
 
   mlir::scf::IfOp::create(builder_, loc, needs_exec, [&](mlir::OpBuilder& b, mlir::Location scoped_loc) {
+    auto name = get_reaction_name(current_node);
+    auto& function_op = reactions_.at(name);
+    mlir::FlatSymbolRefAttr symbolRef = mlir::FlatSymbolRefAttr::get(function_op.getContext(), function_op.getName());
+    llvm::SmallVector<mlir::Type> result_types(function_op.getResultTypes().begin(),
+                                               function_op.getResultTypes().end());
+
     // Load values from upstream containers.
     llvm::SmallVector<mlir::Value> loaded_values;
     for (auto* upstream_node : current_node.get_upstreams()) {
@@ -148,12 +157,13 @@ void QSRIREmitter::emit_single_reaction(StaticScheduleNode& current_node) {
       loaded_values.push_back(load_op.getResult());
     }
 
-    // Execute the reaction.
-    auto name = get_reaction_name(current_node);
-    auto& function_op = reactions_.at(name);
-    mlir::FlatSymbolRefAttr symbolRef = mlir::FlatSymbolRefAttr::get(function_op.getContext(), function_op.getName());
-    llvm::SmallVector<mlir::Type> result_types(function_op.getResultTypes().begin(),
-                                               function_op.getResultTypes().end());
+    // Pad with qsrir.none for any function arguments that have no upstream container
+    // (e.g. input ports when the reaction fires due to a timer rather than upstream data).
+    for (std::size_t i = loaded_values.size(); i < function_op.getNumArguments(); ++i) {
+      mlir::Type arg_type = function_op.getFunctionType().getInput(i);
+      loaded_values.push_back(mlir::qsrir::NoneOp::create(b, scoped_loc, arg_type).getResult());
+    }
+
     auto execute_result = mlir::qsrir::ExecuteOp::create(b, scoped_loc, result_types, symbolRef, loaded_values);
 
     // Store each output into the corresponding downstream container.
