@@ -23,9 +23,7 @@ struct LoadOpLowering : mlir::OpRewritePattern<mlir::qsrir::LoadOp> {
   using OpRewritePattern::OpRewritePattern;
 
   mlir::LogicalResult matchAndRewrite(mlir::qsrir::LoadOp op, mlir::PatternRewriter& rewriter) const override {
-    llvm::StringRef sym = containerSymOf(op.getContainer());
-    if (sym.empty())
-      return mlir::failure();
+    llvm::StringRef sym = op.getContainer(); //.getValue();
 
     mlir::Location loc = op.getLoc();
     auto option_type = mlir::cast<mlir::qsrir::OptionType>(op.getType());

@@ -29,9 +29,7 @@ struct StoreOpLowering : mlir::OpRewritePattern<mlir::qsrir::StoreOp> {
   using OpRewritePattern::OpRewritePattern;
 
   mlir::LogicalResult matchAndRewrite(mlir::qsrir::StoreOp op, mlir::PatternRewriter& rewriter) const override {
-    llvm::StringRef sym = containerSymOf(op.getContainer());
-    if (sym.empty())
-      return mlir::failure();
+    llvm::StringRef sym = op.getContainer(); //.getValue();
 
     auto* ctx = op.getContext();
     mlir::Location loc = op.getLoc();
@@ -58,7 +56,7 @@ struct StoreOpLowering : mlir::OpRewritePattern<mlir::qsrir::StoreOp> {
       rewriter.eraseOp(op);
       return mlir::success();
     }
-
+    llvm::errs() << "FAILURE\n";
     return mlir::failure();
   }
 };

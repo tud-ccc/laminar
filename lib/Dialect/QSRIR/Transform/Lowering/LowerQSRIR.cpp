@@ -14,6 +14,7 @@
 #include "mlir/Transforms/GreedyPatternRewriteDriver.h"
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/Lowering/GetContainerOp.hpp"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/Lowering/IsSomeOp.hpp"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/Lowering/LoadOp.hpp"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/Lowering/NeedsExecutionOp.hpp"
@@ -86,9 +87,8 @@ public:
     // After each use-site pattern fires, GetContainerOp/GetSyncPointOp become
     // dead (no SSA users) and are erased by their respective patterns.
     mlir::RewritePatternSet patterns(ctx);
-    patterns.add<ExecuteOpLowering, NeedsExecLowering, IsSomeOpLowering, LoadOpLowering, AwaitOpLowering,
-                 SignalOpLowering, StoreOpLowering>(ctx);
-    //            LoadOpLowering, GetContainerOpLowering, GetSyncPointOpLowering>(ctx);
+    patterns.add<ExecuteOpLowering, NeedsExecLowering, IsSomeOpLowering, AwaitOpLowering, SignalOpLowering,
+                 GetContainerOpLowering>(ctx);
 
     if (failed(mlir::applyPatternsGreedily(module_op, std::move(patterns))))
       return signalPassFailure();
