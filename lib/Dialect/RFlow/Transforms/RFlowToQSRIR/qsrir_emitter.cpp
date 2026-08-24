@@ -127,10 +127,11 @@ void QSRIREmitter::emit_single_reaction(StaticScheduleNode& current_node) {
   for (auto* upstream_node : current_node.get_upstreams()) {
     if (upstream_node->get_type() != StaticScheduleNodeType::TASK)
       continue;
-    if (container_info_.find({upstream_node, &current_node}) == container_info_.end())
+    auto it = container_info_.find({upstream_node, &current_node});
+    if (it == container_info_.end())
       continue;
-    auto container_val = emit_get_container(upstream_node, &current_node, builder_);
-    auto is_some = mlir::qsrir::IsSomeOp::create(builder_, loc, builder_.getI1Type(), container_val);
+    auto sym_ref = mlir::FlatSymbolRefAttr::get(&context_, it->second.first);
+    auto is_some = mlir::qsrir::IsSomeOp::create(builder_, loc, builder_.getI1Type(), sym_ref);
     is_some_results.push_back(is_some->getResult(0));
   }
 
@@ -151,9 +152,10 @@ void QSRIREmitter::emit_single_reaction(StaticScheduleNode& current_node) {
       auto it = container_info_.find({upstream_node, &current_node});
       if (it == container_info_.end())
         continue;
-      auto container_val = emit_get_container(upstream_node, &current_node, b);
-      auto option_type = mlir::qsrir::OptionType::get(&context_, it->second.second);
-      auto load_op = mlir::qsrir::LoadOp::create(b, scoped_loc, option_type, container_val);
+      auto& [sym, elem_ty] = it->second;
+      auto sym_ref = mlir::FlatSymbolRefAttr::get(&context_, sym);
+      auto option_type = mlir::qsrir::OptionType::get(&context_, elem_ty);
+      auto load_op = mlir::qsrir::LoadOp::create(b, scoped_loc, option_type, sym_ref);
       loaded_values.push_back(load_op.getResult());
     }
 
@@ -177,8 +179,8 @@ void QSRIREmitter::emit_single_reaction(StaticScheduleNode& current_node) {
       auto it = container_info_.find({&current_node, downstream_node});
       if (it == container_info_.end())
         continue;
-      auto container_val = emit_get_container(&current_node, downstream_node, b);
-      mlir::qsrir::StoreOp::create(b, scoped_loc, container_val, *output_it);
+      auto sym_ref = mlir::FlatSymbolRefAttr::get(&context_, it->second.first);
+      mlir::qsrir::StoreOp::create(b, scoped_loc, sym_ref, *output_it);
       ++output_it;
     }
 

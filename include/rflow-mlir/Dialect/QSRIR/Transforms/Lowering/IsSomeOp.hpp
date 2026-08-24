@@ -23,9 +23,7 @@ struct IsSomeOpLowering : mlir::OpRewritePattern<mlir::qsrir::IsSomeOp> {
   using OpRewritePattern::OpRewritePattern;
 
   mlir::LogicalResult matchAndRewrite(mlir::qsrir::IsSomeOp op, mlir::PatternRewriter& rewriter) const override {
-    llvm::StringRef sym = containerSymOf(op.getContainer());
-    if (sym.empty())
-      return mlir::failure();
+    llvm::StringRef sym = op.getContainer();
 
     auto* ctx = op.getContext();
     mlir::Location loc = op.getLoc();

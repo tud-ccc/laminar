@@ -202,11 +202,11 @@ def QSRIR_NeedsExecutionOp : QSRIR_Op<"needs_exec"> {
 def QSRIR_IsSomeOp : QSRIR_Op<"is_some"> {
   let summary = "Check if a container has a value, returning i1";
 
-  let arguments = (ins QSRIR_ContainerType:$container);
+  let arguments = (ins FlatSymbolRefAttr:$container);
   let results = (outs I1:$res);
 
   let hasVerifier = 1;
-  let assemblyFormat = "$container attr-dict `:` type($container)";
+  let assemblyFormat = "$container attr-dict";
 }
 
 def QSRIR_StoreOp : QSRIR_Op<"store"> {
@@ -219,8 +219,8 @@ def QSRIR_StoreOp : QSRIR_Op<"store"> {
 ```
     }];
 
-  let arguments = (ins QSRIR_ContainerType:$container, QSRIR_OptionalType:$value);
-  let assemblyFormat = "$value `->` $container attr-dict `:` type($value) `,` type($container)";
+  let arguments = (ins FlatSymbolRefAttr:$container, QSRIR_OptionalType:$value);
+  let assemblyFormat = "$value `->` $container attr-dict `:` type($value)";
 }
 
 def QSRIR_LoadOp : QSRIR_Op<"load"> {
@@ -233,9 +233,9 @@ def QSRIR_LoadOp : QSRIR_Op<"load"> {
 ```
     }];
 
-  let arguments = (ins QSRIR_ContainerType:$container);
+  let arguments = (ins FlatSymbolRefAttr:$container);
   let results = (outs QSRIR_OptionalType:$res);
-  let assemblyFormat = "$container attr-dict `:` type($container) `->` type($res)";
+  let assemblyFormat = "$container attr-dict `:` `->` type($res)";
 }
 
 #endif// QSRIR_OPS
