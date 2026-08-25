@@ -23,5 +23,6 @@ add_mlir_library(QSRIROptimizations
     MLIRMemRefDialect
     MLIRFuncDialect
     MLIRSCFDialect
+    MLIRLLVMDialect
     QSRIRIR
 )

@@ -6,6 +6,7 @@
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
+#include "mlir/Dialect/LLVMIR/LLVMDialect.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/IR/BuiltinOps.h"
@@ -43,7 +44,7 @@ public:
     // ContainerOp, so it never re-queues ContainerOp after GetContainerOp is
     // erased.  Creating the globals up-front means every memref.get_global
     // emitted by a use-site pattern finds a valid global immediately.
-    // The QSRIR symbol ops stay alive until Phase 3.
+    // The QSRIR symbol ops stay alive until Phase 5.
     module_op->walk([&](qsrir::ContainerOp op) {
       builder.setInsertionPoint(op);
       mlir::Location loc = op.getLoc();
@@ -83,19 +84,114 @@ public:
     for (auto* op : sync_to_erase)
       op->erase();
 
-    // Phase 2: Lower all use-site QSRIR ops to standard dialects.
-    // After each use-site pattern fires, GetContainerOp/GetSyncPointOp become
-    // dead (no SSA users) and are erased by their respective patterns.
-    mlir::RewritePatternSet patterns(ctx);
-    patterns.add<ExecuteOpLowering, NeedsExecLowering, IsSomeOpLowering, AwaitOpLowering, SignalOpLowering,
-                 GetContainerOpLowering>(ctx);
+    // Phase 2: Lower all sync/scheduling QSRIR ops to standard dialects.
+    // This covers await, signal, is_some, needs_exec, and get_container.
+    // Load, store, and execute are deferred to Phase 4 (after reaction bodies
+    // are updated in Phase 3).
+    mlir::RewritePatternSet phase2_patterns(ctx);
+    phase2_patterns.add<NeedsExecLowering, IsSomeOpLowering, AwaitOpLowering, SignalOpLowering, GetContainerOpLowering>(
+        ctx);
 
-    if (failed(mlir::applyPatternsGreedily(module_op, std::move(patterns))))
+    if (failed(mlir::applyPatternsGreedily(module_op, std::move(phase2_patterns))))
       return signalPassFailure();
 
-    // Phase 3: Erase ContainerOp symbols that became fully unused in Phase 2.
-    // Symbols still referenced by un-lowered uses (stub StoreOp / LoadOp) are
-    // left for a subsequent DeadContainers pass.
+    // Phase 3: Lower reaction function signatures and all qsrir.none/qsrir.some.
+    //
+    // Every func.func whose signature contains !qsrir.option<T> is updated to
+    // use !llvm.ptr (opaque pointer) instead.  This converts the Option<T>
+    // calling convention to a nullable-pointer convention:
+    //   Some(v)  → stack-allocate T, store v, pass the pointer
+    //   None     → pass null (!llvm.mlir.zero)
+    //
+    // qsrir.none and qsrir.some are lowered everywhere in the module (not only
+    // inside reaction bodies) so that all operands of qsrir.execute are already
+    // !llvm.ptr before Phase 4 runs.
+    auto ptr_ty = mlir::LLVM::LLVMPointerType::get(ctx);
+
+    // 3a: Update reaction function signatures.
+    module_op->walk([&](mlir::func::FuncOp func_op) {
+      auto func_ty = func_op.getFunctionType();
+      bool needs_change = false;
+
+      llvm::SmallVector<mlir::Type> new_args;
+      for (auto t : func_ty.getInputs()) {
+        if (mlir::isa<mlir::qsrir::OptionType>(t)) {
+          new_args.push_back(ptr_ty);
+          needs_change = true;
+        } else {
+          new_args.push_back(t);
+        }
+      }
+
+      llvm::SmallVector<mlir::Type> new_results;
+      for (auto t : func_ty.getResults()) {
+        if (mlir::isa<mlir::qsrir::OptionType>(t)) {
+          new_results.push_back(ptr_ty);
+          needs_change = true;
+        } else {
+          new_results.push_back(t);
+        }
+      }
+
+      if (!needs_change)
+        return;
+
+      func_op.setType(builder.getFunctionType(new_args, new_results));
+
+      // Update block argument types to match the new signature.
+      auto& entry_block = func_op.getBody().front();
+      for (unsigned i = 0; i < entry_block.getNumArguments(); ++i) {
+        auto arg = entry_block.getArgument(i);
+        if (mlir::isa<mlir::qsrir::OptionType>(arg.getType()))
+          arg.setType(ptr_ty);
+      }
+    });
+
+    // 3b: Lower qsrir.none → llvm.mlir.zero : !llvm.ptr everywhere.
+    llvm::SmallVector<mlir::qsrir::NoneOp> none_ops;
+    module_op->walk([&](mlir::qsrir::NoneOp op) { none_ops.push_back(op); });
+    for (auto op : none_ops) {
+      builder.setInsertionPoint(op);
+      auto zero = mlir::LLVM::ZeroOp::create(builder, op.getLoc(), ptr_ty);
+      op.replaceAllUsesWith(zero.getResult());
+      op.erase();
+    }
+
+    // 3c: Lower qsrir.some %val → llvm.alloca + llvm.store + pointer everywhere.
+    llvm::SmallVector<mlir::qsrir::SomeOp> some_ops;
+    module_op->walk([&](mlir::qsrir::SomeOp op) { some_ops.push_back(op); });
+    for (auto op : some_ops) {
+      builder.setInsertionPoint(op);
+      mlir::Location loc = op.getLoc();
+      mlir::Value val = op.getVal();
+      mlir::Type elem_ty = val.getType();
+      auto one = mlir::LLVM::ConstantOp::create(builder, loc, mlir::IntegerType::get(ctx, 64), (int64_t)1);
+      auto slot = mlir::LLVM::AllocaOp::create(builder, loc, ptr_ty, elem_ty, one.getResult());
+      mlir::LLVM::StoreOp::create(builder, loc, val, slot.getResult());
+      op.replaceAllUsesWith(slot.getResult());
+      op.erase();
+    }
+
+    // Phase 4: Lower qsrir.execute, qsrir.load, and qsrir.store.
+    //
+    // At this point reaction signatures use !llvm.ptr, and none/some are gone:
+    //   - execute  → func.call with result types from the callee's current signature
+    //   - load     → flag check + scf.if → !llvm.ptr (null or stack-allocated copy)
+    //   - store    → null check → memref.store to data/flag globals
+    //
+    // The greedy rewriter handles cascading correctly: when a load is lowered to
+    // produce !llvm.ptr, the dependent execute is re-queued; when execute is
+    // lowered to func.call with !llvm.ptr results, the dependent store is
+    // re-queued and matched by StoreOpLowering.
+    mlir::RewritePatternSet phase4_patterns(ctx);
+    phase4_patterns.add<ExecuteOpLowering, LoadOpLowering, StoreOpLowering>(ctx);
+
+    if (failed(mlir::applyPatternsGreedily(module_op, std::move(phase4_patterns))))
+      return signalPassFailure();
+
+    // Phase 5: Erase ContainerOp symbols that became fully unused.
+    // Symbols still referenced by un-lowered uses are left for a subsequent
+    // DeadContainers pass.
     llvm::SmallVector<mlir::Operation*> to_erase;
     module_op->walk([&](qsrir::ContainerOp op) {
       if (mlir::SymbolTable::symbolKnownUseEmpty(op, module_op))

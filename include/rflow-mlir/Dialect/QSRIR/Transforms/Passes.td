@@ -165,6 +165,7 @@ def LowerQSRIR: Pass<"lower-qsrir"> {
         "mlir::func::FuncDialect",
         "mlir::memref::MemRefDialect",
         "mlir::scf::SCFDialect",
+        "mlir::LLVM::LLVMDialect",
         "mlir::qsrir::QSRIRDialect"
     ];
 }

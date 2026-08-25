@@ -14,6 +14,12 @@
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIRBase.h"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h"
 #include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h"
+#include "mlir/Conversion/Passes.h"
+#include "mlir/Pass/PassManager.h"
+#include "mlir/Pass/PassRegistry.h"
+#include "mlir/Conversion/SCFToControlFlow/SCFToControlFlow.h"
+#include "mlir/Dialect/SCF/IR/SCF.h"
+#include "mlir/Dialect/ControlFlow/IR/ControlFlow.h"
 
 namespace mlir {
 namespace rflow {
@@ -51,12 +57,38 @@ int main(int argc, char* argv[]) {
         pm.addPass(qsrir::createDeadContainers());
         pm.addPass(mlir::createSymbolDCEPass());
         pm.addPass(qsrir::createDeadSyncPoints());
+        pm.addPass(mlir::createCSEPass());
+        pm.addPass(mlir::createCanonicalizerPass());
       });
 
-  PassPipelineRegistration<>("qsrir-to-standard",
+  PassPipelineRegistration<>("qsrir-to-mlir",
       "Lower QSRIR ops to memref/arith/func/cf dialects",
       [](OpPassManager& pm) {
         pm.addPass(qsrir::createLowerQSRIRPass());
+        pm.addPass(mlir::createCanonicalizerPass());
+        pm.addPass(mlir::createCSEPass());
+        pm.addPass(mlir::createSymbolDCEPass());
+        pm.addPass(mlir::createCanonicalizerPass());
+      });
+
+
+  PassPipelineRegistration<>("mlir-to-llvm",
+      "Lowers the generated MLIR to LLVM, performs scf->cf, arith->llvm, func->llvm",
+      [](OpPassManager& pm) {
+        // Stage 1: High-Level Optimizations
+        pm.addPass(mlir::createCanonicalizerPass()); // Constant folding & dead code elimination
+        pm.addPass(mlir::createCSEPass());           // Common Subexpression Elimination
+
+        // Stage 2: Progressive Lowering
+        pm.addPass(mlir::createSCFToControlFlowPass());
+
+        // Stage 3: Target Conversion to LLVM Dialect
+        pm.addPass(mlir::createArithToLLVMConversionPass());
+        pm.addPass(mlir::createConvertFuncToLLVMPass());
+
+        // Stage 4: Post-lowering Cleanups
+        pm.addPass(mlir::createCanonicalizerPass());
+        pm.addPass(mlir::createCSEPass());
         // Follow with --convert-scf-to-cf to finish lowering scf.while ops.
       });
 

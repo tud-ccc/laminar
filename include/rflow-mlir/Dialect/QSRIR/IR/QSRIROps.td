@@ -52,10 +52,10 @@ def QSRIR_ExecuteOp : QSRIR_Op<"execute", []> {
 
     let arguments = (ins
        SymbolRefAttr:$reaction,
-       Variadic<QSRIR_OptionalType>:$inputs
+       Variadic<AnyType>:$inputs
     );
 
-    let results = (outs Variadic<QSRIR_OptionalType>:$outputs);
+    let results = (outs Variadic<AnyType>:$outputs);
 
     let assemblyFormat = [{
       $reaction `(` $inputs `)` attr-dict `:` functional-type($inputs, results)
@@ -219,7 +219,7 @@ def QSRIR_StoreOp : QSRIR_Op<"store"> {
 ```
     }];
 
-  let arguments = (ins FlatSymbolRefAttr:$container, QSRIR_OptionalType:$value);
+  let arguments = (ins FlatSymbolRefAttr:$container, AnyType:$value);
   let assemblyFormat = "$value `->` $container attr-dict `:` type($value)";
 }
 
