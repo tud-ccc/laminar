@@ -86,3 +86,9 @@ To build the `Doxygen` and `Sphinx` documentation:
 ```bash
 cmake --build build --target rflow-mlir-doc
 ```
+
+To run the backend with PingPong Example:
+```bash
+./build/bin/rflow-translate test/Dialect/rflow/IR/PingPong.mlir --emit-reactor-uc
+```
+the Lingua Franca Source files are generated in src-gen folder
