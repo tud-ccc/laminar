@@ -38,6 +38,7 @@ private:
   void emit_sync_points();
   void emit_container();
   void emit_single_reaction(ReactionFiringNode& node);
+  auto emit_sync_node(ReactionFiringNode& current_node, mlir::Value current_time) -> mlir::Value;
   void emit_schedule_for_core(std::size_t current_core);
   void emit_schedule();
 

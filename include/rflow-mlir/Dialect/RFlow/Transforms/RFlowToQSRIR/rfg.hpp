@@ -159,7 +159,7 @@ public:
             ready_.push_back(succ);
         }
         // llvm::errs() << "Advance: Current Core: " << current_->get_core() << " / " << current_core_ << "\n";
-        if (current_->get_core() == current_core_ or current_->get_core() == -1) {
+        if (current_->get_core() == static_cast<int>(current_core_) or current_->get_core() == -1) {
           break;
         }
       }
@@ -255,7 +255,7 @@ template <> struct DOTGraphTraits<ReactionFiringGraph*> : public DefaultDOTGraph
       return "shape=box,style=filled,fillcolor=lightblue";
     }
     if (N->get_type() == StaticScheduleNodeType::TASK) {
-      char* colors[] = {"#ff0000", "#00ff00", "#0000ff"};
+      const char* colors[] = {"#ff0000", "#00ff00", "#0000ff"};
       llvm::errs() << "Color: " << N->get_core() << "\n";
       const char* color;
       if (N->get_core() == -1) {
