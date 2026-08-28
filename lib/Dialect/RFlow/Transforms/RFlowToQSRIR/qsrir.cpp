@@ -136,6 +136,26 @@ void QSRIREmitter::emit_single_reaction(ReactionFiringNode& current_node) {
     is_some_results.push_back(is_some->getResult(0));
   }
 
+  // here we will check if the reaction needs execution if its triggered by a timer
+  auto reaction_op = current_node.get_reaction().first;
+  auto sources = reaction_op.getSources();
+  auto source_types = reaction_op.getSourcetypes();
+  for (auto [src_attr, src_val] : llvm::zip(sources, source_types)) {
+    auto src_type = src_val.getType();
+    if (isa<mlir::rflow::TimerType>(src_type)) {
+      if (auto timer_op = llvm::dyn_cast<mlir::rflow::TimerOp>(src_val.getDefiningOp())) {
+        const auto period = static_cast<long long>(timer_op.getPeriodAttr());
+        const auto offset = static_cast<long long>(timer_op.getPeriodAttr());
+        auto current_logical_time = static_cast<long long>(current_node.get_logical_time().count());
+
+        if ((current_logical_time - offset) % period == 0) {
+          auto true_constant = mlir::arith::ConstantIntOp::create(builder_, loc, 1, 1);
+          is_some_results.push_back(true_constant->getResult(0));
+        }
+      }
+    }
+  }
+
   auto needs_exec = mlir::qsrir::NeedsExecutionOp::create(builder_, loc, builder_.getI1Type(), is_some_results);
 
   mlir::scf::IfOp::create(builder_, loc, needs_exec, [&](mlir::OpBuilder& b, mlir::Location scoped_loc) {
