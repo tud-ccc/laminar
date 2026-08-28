@@ -7,6 +7,7 @@
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
 #include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/qsrir.hpp"
 
+#include <mlir/InitAllDialects.h>
 #include <mlir/Dialect/Func/IR/FuncOps.h>
 #include <mlir/Dialect/SCF/IR/SCF.h>
 
@@ -195,6 +196,21 @@ void QSRIREmitter::emit_single_reaction(ReactionFiringNode& current_node) {
     mlir::qsrir::SignalOp::create(builder_, loc, emit_get_sync(upstream_core, reaction_core));
   }
 }
+
+auto QSRIREmitter::emit_sync_node(ReactionFiringNode& current_node, mlir::Value current_time) -> mlir::Value {
+  mlir::Location loc = builder_.getUnknownLoc();
+  assert(current_node.get_type() == StaticScheduleNodeType::SYNC);
+
+  int logical_time_of_sync_node = current_node.get_logical_time().count();
+  auto logical_time_const = mlir::arith::ConstantIntOp::create(
+      builder_, loc, mlir::IntegerType::get(builder_.getContext(), 64), logical_time_of_sync_node);
+  mlir::qsrir::DelayUntilOp::create(builder_, loc, current_time, logical_time_const.getResult());
+  auto increment_logical_time =
+      mlir::arith::AddIOp::create(builder_, loc, current_time, logical_time_const.getResult());
+
+  return increment_logical_time.getResult();
+}
+
 void QSRIREmitter::emit_schedule_for_core(std::size_t current_core) {
   mlir::Location loc = builder_.getUnknownLoc();
 
@@ -206,11 +222,17 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core) {
   auto* entryBlock = funcOp.addEntryBlock();
   builder_.setInsertionPointToEnd(entryBlock);
 
+  mlir::Value current_logical_time =
+      mlir::arith::ConstantIntOp::create(builder_, loc, mlir::IntegerType::get(builder_.getContext(), 64), 0)
+          .getResult();
+
   for (auto topo_iterator = schedule_.topo_begin(current_core); topo_iterator != schedule_.topo_end();
        ++topo_iterator) {
     auto& current_node = *topo_iterator;
     if (current_node.get_type() == StaticScheduleNodeType::TASK) {
       emit_single_reaction(current_node);
+    } else if (current_node.get_type() == StaticScheduleNodeType::SYNC) {
+      current_logical_time = emit_sync_node(current_node, current_logical_time);
     }
   }
 
