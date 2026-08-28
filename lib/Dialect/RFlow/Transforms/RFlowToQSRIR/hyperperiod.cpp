@@ -144,6 +144,5 @@ auto HyperperiodExplorer::analyze() -> StaticSchedule {
     static_schedule = ssfa.generate_static_schedule();
   });
 
-  llvm::errs() << static_schedule.generate_dot_file();
   return static_schedule;
 }

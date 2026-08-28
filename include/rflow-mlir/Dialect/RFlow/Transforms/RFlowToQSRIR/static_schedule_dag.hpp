@@ -108,14 +108,21 @@ public:
         , current_(nullptr)
         , current_core_(core) {
       // Kahn's algorithm: seed in-degree map
-      for (auto* node : g)
+      for (auto* node : g) {
         in_degree_[node] = 0;
-      for (auto* node : g)
-        for (auto* edge : node->getEdges())
+      }
+      for (auto* node : g) {
+        for (auto* edge : node->getEdges()) {
           in_degree_[&edge->getTargetNode()]++;
-      for (auto& [node, deg] : in_degree_)
-        if (deg == 0)
+        }
+      }
+
+      for (auto& [node, deg] : in_degree_) {
+        if (deg == 0) {
           ready_.push_back(node);
+        }
+      }
+
       advance();
     }
 
@@ -143,12 +150,18 @@ public:
         current_ = nullptr;
         return;
       }
-      current_ = ready_.front();
-      ready_.pop_front();
-      for (auto* edge : current_->getEdges()) {
-        auto* succ = &edge->getTargetNode();
-        if (--in_degree_[succ] == 0)
-          ready_.push_back(succ);
+      while (!ready_.empty()) {
+        current_ = ready_.front();
+        ready_.pop_front();
+        for (auto* edge : current_->getEdges()) {
+          auto* succ = &edge->getTargetNode();
+          if (--in_degree_[succ] == 0)
+            ready_.push_back(succ);
+        }
+        // llvm::errs() << "Advance: Current Core: " << current_->get_core() << " / " << current_core_ << "\n";
+        if (current_->get_core() == current_core_ or current_->get_core() == -1) {
+          break;
+        }
       }
     }
 
@@ -238,8 +251,20 @@ template <> struct DOTGraphTraits<StaticSchedule*> : public DefaultDOTGraphTrait
   }
 
   static std::string getNodeAttributes(StaticScheduleNode* N, StaticSchedule*) {
-    if (N->get_type() == StaticScheduleNodeType::SYNC)
+    if (N->get_type() == StaticScheduleNodeType::SYNC) {
       return "shape=box,style=filled,fillcolor=lightblue";
+    }
+    if (N->get_type() == StaticScheduleNodeType::TASK) {
+      char* colors[] = {"#ff0000", "#00ff00", "#0000ff"};
+      llvm::errs() << "Color: " << N->get_core() << "\n";
+      const char* color;
+      if (N->get_core() == -1) {
+        color = "#ff0000";
+      } else {
+        color = colors[N->get_core()];
+      }
+      return std::string("shape=ellipse,style=filled,fillcolor=\"") + color + "\"";
+    }
     return "shape=ellipse";
   }
 };

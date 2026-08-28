@@ -22,13 +22,12 @@ public:
     auto moduleOp = dyn_cast<mlir::ModuleOp>(getOperation());
     std::unique_ptr<HyperperiodExplorer> hyperperiod_explorer_ = std::make_unique<HyperperiodExplorer>(&moduleOp);
     auto static_schedule = hyperperiod_explorer_->analyze();
-    const std::size_t num_cores = 2;
+    constexpr std::size_t num_cores = 2;
     static_schedule.assign_cores(num_cores);
+    llvm::errs() << static_schedule.generate_dot_file();
     auto emitter = QSRIREmitter(static_schedule, getContext(), num_cores);
     auto qsrir_module = emitter.emit_qsrir();
 
-    // Replace the original module's content with the generated QSRIR ops so
-    // downstream passes in the same pipeline see the QSRIR IR.
     moduleOp.getBody()->clear();
     moduleOp.getBody()->getOperations().splice(moduleOp.getBody()->end(), qsrir_module.getBody()->getOperations());
   }
