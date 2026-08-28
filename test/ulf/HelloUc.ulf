@@ -2,60 +2,13 @@ preamble {=
   #include <stdio.h>
 =}
 
-
-reactor Source {
-  timer t(0, 1sec);
-  output out: int;
-
-  reaction (startup) {=
-
-  =}
-
-  reaction(t) -> out {=
-
-  =}
-}
-
-reactor Filter {
-  input in: int;
-  output out: int;
-
-  reaction(in) -> out {=
-
-  =}
-}
-
-reactor Sink {
-  input in: int;
-  timer t(0, 1sec);
+reactor HelloUC {
+  timer t(0sec, 1sec);
+  state counter: int = 0;
 
   reaction(t) {=
-
+    printf("Hello World! %i", self->counter++);
   =}
-
-  reaction(in) {=
-
-  =}
-}
-
-reactor Blinky {
-  instance source: Source = Source()
-  instance filter_0: Filter = Filter()
-  instance filter_1: Filter = Filter()
-  instance filter_2: Filter = Filter()
-  instance filter_3: Filter = Filter()
-  instance filter_4: Filter = Filter()
-  instance sink_0: Sink = Sink()
-  instance sink_1: Sink = Sink()
-
-  source.out -> filter_0.in;
-  filter_0.out -> filter_1.in after 10msec;
-  filter_0.out -> filter_2.in after 10msec;
-  filter_1.out -> filter_3.in;
-  filter_2.out -> filter_4.in;
-
-  filter_3.out -> sink_0.in;
-  filter_4.out -> sink_1.in;
 }
 
 deployment {
