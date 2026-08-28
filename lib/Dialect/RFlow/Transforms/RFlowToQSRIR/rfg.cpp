@@ -2,7 +2,7 @@
 // Created by tanneberger on 7/30/26.
 //
 
-#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/static_schedule_dag.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/rfg.hpp"
 #include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/ssfa.hpp"
 
 #include "llvm/Support/GraphWriter.h"
@@ -19,8 +19,8 @@
 
 #include <mlir/Dialect/Func/IR/FuncOps.h.inc>
 
-void StaticSchedule::assign_cores(std::size_t max_cores) {
-  std::function<void(StaticScheduleNode*, std::size_t)> greed_assigned_decent = [&](StaticScheduleNode* node,
+void ReactionFiringGraph::assign_cores(std::size_t max_cores) {
+  std::function<void(ReactionFiringNode*, std::size_t)> greed_assigned_decent = [&](ReactionFiringNode* node,
                                                                                     std::size_t core) {
     for (auto edge : node->getEdges()) {
       auto downstream_node = edge->getTargetNode();
@@ -47,7 +47,7 @@ void StaticSchedule::assign_cores(std::size_t max_cores) {
     }
   }
 }
-auto StaticSchedule::generate_dot_file() -> std::string {
+auto ReactionFiringGraph::generate_dot_file() -> std::string {
   std::string out;
   llvm::raw_string_ostream os(out);
   llvm::WriteGraph(os, this, /*ShortNames=*/false, "Static Schedule");

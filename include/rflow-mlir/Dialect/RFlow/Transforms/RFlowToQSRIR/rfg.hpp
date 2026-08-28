@@ -18,14 +18,14 @@
 
 using ReactorInstance = mlir::rflow::analysis::ReactorInstance;
 
-class StaticScheduleNode;
-class StaticScheduleEdge;
+class ReactionFiringNode;
+class ReactionFiringEdge;
 class TopologicalIterator;
 enum class StaticScheduleNodeType { TASK = 1, SYNC = 2, DUMMY = 3 };
 
-class StaticScheduleNode : public llvm::DGNode<StaticScheduleNode, StaticScheduleEdge> {
+class ReactionFiringNode : public llvm::DGNode<ReactionFiringNode, ReactionFiringEdge> {
 private:
-  std::vector<StaticScheduleNode*> upstream_nodes_;
+  std::vector<ReactionFiringNode*> upstream_nodes_;
   using SSNodeData = std::variant<std::chrono::nanoseconds, std::pair<mlir::rflow::ReactionOp, ReactorInstance>>;
   StaticScheduleNodeType type_;
   SSNodeData contained_;
@@ -33,10 +33,10 @@ private:
   std::chrono::nanoseconds logical_time_ = std::chrono::nanoseconds::zero();
 
 public:
-  explicit StaticScheduleNode(std::chrono::nanoseconds time)
+  explicit ReactionFiringNode(std::chrono::nanoseconds time)
       : type_(StaticScheduleNodeType::SYNC)
       , contained_(time) {}
-  explicit StaticScheduleNode(std::pair<mlir::rflow::ReactionOp, ReactorInstance> reaction)
+  explicit ReactionFiringNode(std::pair<mlir::rflow::ReactionOp, ReactorInstance> reaction)
       : type_(StaticScheduleNodeType::TASK)
       , contained_(std::move(reaction)) {}
 
@@ -52,10 +52,10 @@ public:
     assert(type_ == StaticScheduleNodeType::TASK);
     assigned_core_ = core;
   }
-  void register_upstream_node(StaticScheduleNode* upstream) { upstream_nodes_.push_back(upstream); }
-  auto get_upstreams() -> std::vector<StaticScheduleNode*>& { return upstream_nodes_; }
+  void register_upstream_node(ReactionFiringNode* upstream) { upstream_nodes_.push_back(upstream); }
+  auto get_upstreams() -> std::vector<ReactionFiringNode*>& { return upstream_nodes_; }
 
-  bool isEqualTo(const StaticScheduleNode& N) const {
+  bool isEqualTo(const ReactionFiringNode& N) const {
     // TASK nodes represent individual firings — each object is distinct even
     // if the same reaction fires again at a later logical time step.
     if (type_ == StaticScheduleNodeType::TASK)
@@ -64,47 +64,47 @@ public:
   }
 };
 
-enum class StaticScheduleEdgeType { DATA_DEP = 1, ORDERING_DEP = 2, SYNC_DEP = 3 };
+enum class ReactionFiringEdgeType { DATA_DEP = 1, ORDERING_DEP = 2, SYNC_DEP = 3 };
 
-class StaticScheduleEdge : public llvm::DGEdge<StaticScheduleNode, StaticScheduleEdge> {
-  StaticScheduleNode* source_node_ = nullptr;
-  StaticScheduleEdgeType type_;
+class ReactionFiringEdge : public llvm::DGEdge<ReactionFiringNode, ReactionFiringEdge> {
+  ReactionFiringNode* source_node_ = nullptr;
+  ReactionFiringEdgeType type_;
   mlir::Type data_type_;
 
 public:
-  explicit StaticScheduleEdge(StaticScheduleNode& target, StaticScheduleNode& source, StaticScheduleEdgeType type)
-      : DGEdge<StaticScheduleNode, StaticScheduleEdge>(target)
+  explicit ReactionFiringEdge(ReactionFiringNode& target, ReactionFiringNode& source, ReactionFiringEdgeType type)
+      : DGEdge<ReactionFiringNode, ReactionFiringEdge>(target)
       , source_node_(&source)
       , type_(type) {}
 
-  auto get_type() const -> StaticScheduleEdgeType { return type_; }
-  auto get_source() -> StaticScheduleNode* { return source_node_; }
+  auto get_type() const -> ReactionFiringEdgeType { return type_; }
+  auto get_source() -> ReactionFiringNode* { return source_node_; }
   auto get_mlir_type() -> mlir::Type { return data_type_; }
   void set_mlir_type(mlir::Type type) { data_type_ = type; }
 };
 
 // All make* methods register nodes/edges immediately — callers do not need
 // separate addNode() / addEdge() calls.
-class StaticSchedule : public llvm::DirectedGraph<StaticScheduleNode, StaticScheduleEdge> {
+class ReactionFiringGraph : public llvm::DirectedGraph<ReactionFiringNode, ReactionFiringEdge> {
 public:
-  std::vector<std::unique_ptr<StaticScheduleNode>> owned_nodes_;
-  std::vector<std::unique_ptr<StaticScheduleEdge>> owned_edges_;
+  std::vector<std::unique_ptr<ReactionFiringNode>> owned_nodes_;
+  std::vector<std::unique_ptr<ReactionFiringEdge>> owned_edges_;
 
   class TopologicalIterator {
   public:
     using iterator_category = std::input_iterator_tag;
-    using value_type = StaticScheduleNode;
+    using value_type = ReactionFiringNode;
     using difference_type = std::ptrdiff_t;
-    using pointer = StaticScheduleNode*;
-    using reference = StaticScheduleNode&;
+    using pointer = ReactionFiringNode*;
+    using reference = ReactionFiringNode&;
 
     TopologicalIterator()
-        : static_schedule_(nullptr)
+        : reaction_firing_graph_(nullptr)
         , current_(nullptr)
         , current_core_(-1) {}
 
-    explicit TopologicalIterator(const StaticSchedule& g, std::size_t core)
-        : static_schedule_(&g)
+    explicit TopologicalIterator(const ReactionFiringGraph& g, std::size_t core)
+        : reaction_firing_graph_(&g)
         , current_(nullptr)
         , current_core_(core) {
       // Kahn's algorithm: seed in-degree map
@@ -165,33 +165,33 @@ public:
       }
     }
 
-    const StaticSchedule* static_schedule_;
-    StaticScheduleNode* current_;
-    std::deque<StaticScheduleNode*> ready_;
-    std::unordered_map<StaticScheduleNode*, int> in_degree_;
-    std::size_t current_core_;
+    const ReactionFiringGraph* reaction_firing_graph_ = nullptr;
+    ReactionFiringNode* current_ = nullptr;
+    std::deque<ReactionFiringNode*> ready_;
+    std::unordered_map<ReactionFiringNode*, int> in_degree_;
+    std::size_t current_core_ = 0;
   };
 
-  StaticScheduleNode* makeSyncNode(std::chrono::nanoseconds offset) {
-    owned_nodes_.push_back(std::make_unique<StaticScheduleNode>(offset));
+  ReactionFiringNode* makeSyncNode(std::chrono::nanoseconds offset) {
+    owned_nodes_.push_back(std::make_unique<ReactionFiringNode>(offset));
     auto* node = owned_nodes_.back().get();
     addNode(*node);
     return node;
   }
 
-  StaticScheduleNode* makeTaskNode(std::pair<mlir::rflow::ReactionOp, ReactorInstance> reaction) {
-    owned_nodes_.push_back(std::make_unique<StaticScheduleNode>(std::move(reaction)));
+  ReactionFiringNode* makeTaskNode(std::pair<mlir::rflow::ReactionOp, ReactorInstance> reaction) {
+    owned_nodes_.push_back(std::make_unique<ReactionFiringNode>(std::move(reaction)));
     auto* node = owned_nodes_.back().get();
     addNode(*node);
     return node;
   }
 
   // Creates a directed edge source → target; deduplicates by target pointer.
-  StaticScheduleEdge* makeEdge(StaticScheduleNode& source, StaticScheduleNode& target, StaticScheduleEdgeType type) {
-    for (StaticScheduleEdge* e : source.getEdges())
+  ReactionFiringEdge* makeEdge(ReactionFiringNode& source, ReactionFiringNode& target, ReactionFiringEdgeType type) {
+    for (ReactionFiringEdge* e : source.getEdges())
       if (&e->getTargetNode() == &target)
         return e;
-    owned_edges_.push_back(std::make_unique<StaticScheduleEdge>(target, source, type));
+    owned_edges_.push_back(std::make_unique<ReactionFiringEdge>(target, source, type));
     auto* edge = owned_edges_.back().get();
     source.addEdge(*edge);
     target.register_upstream_node(&source);
@@ -211,34 +211,34 @@ public:
 
 namespace llvm {
 
-template <> struct GraphTraits<StaticScheduleNode*> {
-  using NodeRef = StaticScheduleNode*;
+template <> struct GraphTraits<ReactionFiringNode*> {
+  using NodeRef = ReactionFiringNode*;
 
   struct EdgeToNode {
-    NodeRef operator()(StaticScheduleEdge* E) const { return &E->getTargetNode(); }
+    NodeRef operator()(ReactionFiringEdge* E) const { return &E->getTargetNode(); }
   };
-  using ChildIteratorType = llvm::mapped_iterator<StaticScheduleNode::iterator, EdgeToNode>;
+  using ChildIteratorType = llvm::mapped_iterator<ReactionFiringNode::iterator, EdgeToNode>;
 
-  static NodeRef getEntryNode(StaticScheduleNode* N) { return N; }
+  static NodeRef getEntryNode(ReactionFiringNode* N) { return N; }
   static ChildIteratorType child_begin(NodeRef N) { return map_iterator(N->begin(), EdgeToNode{}); }
   static ChildIteratorType child_end(NodeRef N) { return map_iterator(N->end(), EdgeToNode{}); }
 };
 
-template <> struct GraphTraits<StaticSchedule*> : public GraphTraits<StaticScheduleNode*> {
-  using nodes_iterator = llvm::DirectedGraph<StaticScheduleNode, StaticScheduleEdge>::iterator;
+template <> struct GraphTraits<ReactionFiringGraph*> : public GraphTraits<ReactionFiringNode*> {
+  using nodes_iterator = llvm::DirectedGraph<ReactionFiringNode, ReactionFiringEdge>::iterator;
 
-  static NodeRef getEntryNode(StaticSchedule* G) { return G->begin() != G->end() ? *G->begin() : nullptr; }
-  static nodes_iterator nodes_begin(StaticSchedule* G) { return G->begin(); }
-  static nodes_iterator nodes_end(StaticSchedule* G) { return G->end(); }
-  static unsigned size(StaticSchedule* G) { return G->size(); }
+  static NodeRef getEntryNode(ReactionFiringGraph* G) { return G->begin() != G->end() ? *G->begin() : nullptr; }
+  static nodes_iterator nodes_begin(ReactionFiringGraph* G) { return G->begin(); }
+  static nodes_iterator nodes_end(ReactionFiringGraph* G) { return G->end(); }
+  static unsigned size(ReactionFiringGraph* G) { return G->size(); }
 };
 
-template <> struct DOTGraphTraits<StaticSchedule*> : public DefaultDOTGraphTraits {
+template <> struct DOTGraphTraits<ReactionFiringGraph*> : public DefaultDOTGraphTraits {
   using DefaultDOTGraphTraits::DefaultDOTGraphTraits;
 
-  static std::string getGraphName(const StaticSchedule*) { return "Static Schedule"; }
+  static std::string getGraphName(const ReactionFiringGraph*) { return "Static Schedule"; }
 
-  static std::string getNodeLabel(StaticScheduleNode* N, StaticSchedule*) {
+  static std::string getNodeLabel(ReactionFiringNode* N, ReactionFiringGraph*) {
     if (N->get_type() == StaticScheduleNodeType::SYNC)
       return "SYNC\\nt=" + std::to_string(N->get_time().count()) + "ns";
     auto& [reaction_op, ri] = N->get_reaction();
@@ -250,7 +250,7 @@ template <> struct DOTGraphTraits<StaticSchedule*> : public DefaultDOTGraphTrait
     return label;
   }
 
-  static std::string getNodeAttributes(StaticScheduleNode* N, StaticSchedule*) {
+  static std::string getNodeAttributes(ReactionFiringNode* N, ReactionFiringGraph*) {
     if (N->get_type() == StaticScheduleNodeType::SYNC) {
       return "shape=box,style=filled,fillcolor=lightblue";
     }

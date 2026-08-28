@@ -1,10 +1,10 @@
 add_mlir_conversion_library(RFlowTransforms
     RFlowToQSRIR/RFlowToQSRIR.cpp
-    RFlowToQSRIR/hyperperiod.cpp
-    RFlowToQSRIR/reactor_dag.cpp
+    RFlowToQSRIR/qsrir.cpp
+    RFlowToQSRIR/rfg.cpp
+    RFlowToQSRIR/rflow_analysis.cpp
+    RFlowToQSRIR/rsg.cpp
     RFlowToQSRIR/ssfa.cpp
-    RFlowToQSRIR/static_schedule_dag.cpp
-    RFlowToQSRIR/qsrir_emitter.cpp
 
     DEPENDS
     RFlowTransformsIncGen

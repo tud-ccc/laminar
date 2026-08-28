@@ -2,7 +2,7 @@
 // Created by tanneberger on 7/28/26.
 //
 
-#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/reactor_dag.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/rsg.hpp"
 #include "llvm/Support/GraphWriter.h"
 
 #include <algorithm>
@@ -10,17 +10,17 @@
 #include <ranges>
 #include <set>
 
-auto ReactorDAG::generate_dot_file() -> std::string {
+auto ReactorStructureGraph::generate_dot_file() -> std::string {
   std::string out;
   llvm::raw_string_ostream os(out);
   llvm::WriteGraph(os, this, /*ShortNames=*/false, "Program DAG");
   return out;
 }
 
-auto ReactorDAG::simulate() -> SSFA {
+auto ReactorStructureGraph::simulate() -> SSFA {
   struct Event {
     std::chrono::nanoseconds time_value_;
-    const ReactorDAGNode* node_;
+    const ReactorStructureNode* node_;
 
     // Descending by time so events.back() is always the earliest event.
     auto operator<=>(const Event& other) const {
@@ -46,7 +46,7 @@ auto ReactorDAG::simulate() -> SSFA {
 
   std::ranges::sort(events);
 
-  using Batch = std::vector<const ReactorDAGNode*>;
+  using Batch = std::vector<const ReactorStructureNode*>;
   std::set<Batch> seen_batches;
   Batch current_batch;
   std::chrono::nanoseconds current_time{};
