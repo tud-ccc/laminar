@@ -5,7 +5,7 @@
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIRTypes.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
-#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/qsrir_emitter.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/qsrir.hpp"
 
 #include <mlir/Dialect/Func/IR/FuncOps.h>
 #include <mlir/Dialect/SCF/IR/SCF.h>
@@ -86,19 +86,19 @@ void QSRIREmitter::emit_container() {
   auto* ctx = builder_.getContext();
 
   for (auto& edge : schedule_.owned_edges_) {
-    if (edge->get_type() == StaticScheduleEdgeType::DATA_DEP) {
+    if (edge->get_type() == ReactionFiringEdgeType::DATA_DEP) {
       mlir::Type element_type = edge->get_mlir_type();
       std::string sym = "c" + std::to_string(container_counter_++);
       mlir::qsrir::ContainerOp::create(builder_, loc, mlir::StringAttr::get(ctx, sym),
                                        mlir::TypeAttr::get(element_type));
-      StaticScheduleNode* upstream_node = edge->get_source();
-      StaticScheduleNode* downstream_node = &edge->getTargetNode();
+      ReactionFiringNode* upstream_node = edge->get_source();
+      ReactionFiringNode* downstream_node = &edge->getTargetNode();
       container_info_[{upstream_node, downstream_node}] = {sym, element_type};
     }
   }
 }
 
-auto QSRIREmitter::emit_get_container(StaticScheduleNode* upstream, StaticScheduleNode* downstream, mlir::OpBuilder& b)
+auto QSRIREmitter::emit_get_container(ReactionFiringNode* upstream, ReactionFiringNode* downstream, mlir::OpBuilder& b)
     -> mlir::Value {
   mlir::Location loc = b.getUnknownLoc();
   auto* ctx = b.getContext();
@@ -108,7 +108,7 @@ auto QSRIREmitter::emit_get_container(StaticScheduleNode* upstream, StaticSchedu
   return mlir::qsrir::GetContainerOp::create(b, loc, container_type, ref).getResult();
 }
 
-void QSRIREmitter::emit_single_reaction(StaticScheduleNode& current_node) {
+void QSRIREmitter::emit_single_reaction(ReactionFiringNode& current_node) {
   mlir::Location loc = builder_.getUnknownLoc();
 
   assert(current_node.get_type() == StaticScheduleNodeType::TASK);
@@ -173,7 +173,7 @@ void QSRIREmitter::emit_single_reaction(StaticScheduleNode& current_node) {
     for (auto* edge : llvm::make_range(current_node.begin(), current_node.end())) {
       if (output_it == execute_result.getOutputs().end())
         break;
-      if (edge->get_type() != StaticScheduleEdgeType::DATA_DEP)
+      if (edge->get_type() != ReactionFiringEdgeType::DATA_DEP)
         continue;
       auto* downstream_node = &edge->getTargetNode();
       auto it = container_info_.find({&current_node, downstream_node});

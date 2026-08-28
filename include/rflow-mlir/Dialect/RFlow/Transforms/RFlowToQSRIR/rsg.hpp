@@ -16,10 +16,10 @@
 
 using ReactorInstance = mlir::rflow::analysis::ReactorInstance;
 
-class ReactorDAGNode;
-class ReactorDAGEdge;
+class ReactorStructureNode;
+class ReactorStructureEdge;
 
-class ReactorDAGNode : public llvm::DGNode<ReactorDAGNode, ReactorDAGEdge> {
+class ReactorStructureNode : public llvm::DGNode<ReactorStructureNode, ReactorStructureEdge> {
 private:
   using ValueType =
       std::variant<mlir::rflow::ReactionOp, mlir::rflow::TimerOp, mlir::rflow::StartupOp, mlir::rflow::ShutdownOp>;
@@ -28,7 +28,7 @@ private:
 
 public:
   template <class T>
-  explicit ReactorDAGNode(const ReactorInstance& reactor_instance, const T operation) noexcept
+  explicit ReactorStructureNode(const ReactorInstance& reactor_instance, const T operation) noexcept
       : reactor_instance_(reactor_instance)
       , contained_(operation) {
     assert((std::is_same_v<T, mlir::rflow::ReactionOp> || std::is_same_v<T, mlir::rflow::TimerOp> ||
@@ -46,19 +46,19 @@ public:
     return std::get<T>(contained_);
   }
 
-  bool isEqualTo(const ReactorDAGNode& N) const {
+  bool isEqualTo(const ReactorStructureNode& N) const {
     return reactor_instance_ == N.reactor_instance_ && contained_ == N.contained_;
   }
 };
 
-class ReactorDAGEdge : public llvm::DGEdge<ReactorDAGNode, ReactorDAGEdge> {
+class ReactorStructureEdge : public llvm::DGEdge<ReactorStructureNode, ReactorStructureEdge> {
 private:
   std::chrono::nanoseconds time_delay_ = std::chrono::nanoseconds::zero();
   mlir::Type data_type_;
 
 public:
-  explicit ReactorDAGEdge(ReactorDAGNode& TargetNode)
-      : DGEdge<ReactorDAGNode, ReactorDAGEdge>(TargetNode) {}
+  explicit ReactorStructureEdge(ReactorStructureNode& TargetNode)
+      : DGEdge<ReactorStructureNode, ReactorStructureEdge>(TargetNode) {}
   void set_delay(std::chrono::nanoseconds delay) { time_delay_ = delay; }
   auto get_delay() const noexcept -> std::chrono::nanoseconds { return time_delay_; }
 
@@ -66,7 +66,7 @@ public:
   auto get_data_type() -> mlir::Type { return data_type_; }
 };
 
-class ReactorDAG : public llvm::DirectedGraph<ReactorDAGNode, ReactorDAGEdge> {
+class ReactorStructureGraph : public llvm::DirectedGraph<ReactorStructureNode, ReactorStructureEdge> {
 public:
   auto generate_dot_file() -> std::string;
   auto simulate() -> SSFA;
@@ -80,41 +80,41 @@ namespace llvm {
 
 // Specialize for a single node: describes how to reach its children.
 // DGNode::begin()/end() yields SSFAEdge* — map each to its target SSFANode*.
-template <> struct GraphTraits<ReactorDAGNode*> {
-  using NodeRef = ReactorDAGNode*;
+template <> struct GraphTraits<ReactorStructureNode*> {
+  using NodeRef = ReactorStructureNode*;
 
   struct EdgeToNode {
-    NodeRef operator()(ReactorDAGEdge* E) const { return &E->getTargetNode(); }
+    NodeRef operator()(ReactorStructureEdge* E) const { return &E->getTargetNode(); }
   };
-  using ChildIteratorType = llvm::mapped_iterator<ReactorDAGNode::iterator, EdgeToNode>;
+  using ChildIteratorType = llvm::mapped_iterator<ReactorStructureNode::iterator, EdgeToNode>;
 
-  static NodeRef getEntryNode(ReactorDAGNode* N) { return N; }
+  static NodeRef getEntryNode(ReactorStructureNode* N) { return N; }
   static ChildIteratorType child_begin(NodeRef N) { return map_iterator(N->begin(), EdgeToNode{}); }
   static ChildIteratorType child_end(NodeRef N) { return map_iterator(N->end(), EdgeToNode{}); }
 };
 
 // Specialize for the whole graph: reuse the per-node traversal and add
 // graph-level node iteration (DirectedGraph already exposes begin()/end()).
-template <> struct GraphTraits<ReactorDAG*> : public GraphTraits<ReactorDAGNode*> {
-  using nodes_iterator = llvm::DirectedGraph<ReactorDAGNode, ReactorDAGEdge>::iterator;
+template <> struct GraphTraits<ReactorStructureGraph*> : public GraphTraits<ReactorStructureNode*> {
+  using nodes_iterator = llvm::DirectedGraph<ReactorStructureNode, ReactorStructureEdge>::iterator;
 
-  static NodeRef getEntryNode(ReactorDAG* G) { return G->begin() != G->end() ? *G->begin() : nullptr; }
-  static nodes_iterator nodes_begin(ReactorDAG* G) { return G->begin(); }
-  static nodes_iterator nodes_end(ReactorDAG* G) { return G->end(); }
-  static unsigned size(ReactorDAG* G) { return G->size(); }
+  static NodeRef getEntryNode(ReactorStructureGraph* G) { return G->begin() != G->end() ? *G->begin() : nullptr; }
+  static nodes_iterator nodes_begin(ReactorStructureGraph* G) { return G->begin(); }
+  static nodes_iterator nodes_end(ReactorStructureGraph* G) { return G->end(); }
+  static unsigned size(ReactorStructureGraph* G) { return G->size(); }
 };
 
 // ---------------------------------------------------------------------------
 // DOTGraphTraits specialization — controls visual appearance
 // ---------------------------------------------------------------------------
 
-template <> struct DOTGraphTraits<ReactorDAG*> : public DefaultDOTGraphTraits {
+template <> struct DOTGraphTraits<ReactorStructureGraph*> : public DefaultDOTGraphTraits {
   using DefaultDOTGraphTraits::DefaultDOTGraphTraits;
 
-  static std::string getGraphName(const ReactorDAG*) { return "Program DAG"; }
+  static std::string getGraphName(const ReactorStructureGraph*) { return "Program DAG"; }
 
   // Node label: "<instance-path>:<kind>/<sym_name>"
-  static std::string getNodeLabel(ReactorDAGNode* N, ReactorDAG*) {
+  static std::string getNodeLabel(ReactorStructureNode* N, ReactorStructureGraph*) {
     std::string label = N->get_reactor_instance().to_string();
     if (N->is_reaction()) {
       auto op = N->get_value<mlir::rflow::ReactionOp>();
@@ -135,10 +135,11 @@ template <> struct DOTGraphTraits<ReactorDAG*> : public DefaultDOTGraphTraits {
   // Edge label: show delay in nanoseconds when non-zero.
   // EI is the child (node) iterator; walk the source node's edge list to find
   // the matching edge so we can read its delay.
-  static std::string getEdgeAttributes(ReactorDAGNode* Src, GraphTraits<ReactorDAG*>::ChildIteratorType EI,
-                                       ReactorDAG*) {
-    ReactorDAGNode* Target = *EI;
-    for (ReactorDAGEdge* E : Src->getEdges()) {
+  static std::string getEdgeAttributes(ReactorStructureNode* Src,
+                                       GraphTraits<ReactorStructureGraph*>::ChildIteratorType EI,
+                                       ReactorStructureGraph*) {
+    ReactorStructureNode* Target = *EI;
+    for (ReactorStructureEdge* E : Src->getEdges()) {
       if (&E->getTargetNode() == Target && E->get_delay().count() != 0) {
         return "label=\"" + std::to_string(E->get_delay().count()) + "ns\"";
       }
@@ -159,7 +160,7 @@ template <> struct DOTGraphTraits<SSFA*> : public DefaultDOTGraphTraits {
 
   static std::string getNodeLabel(SSFANode* N, SSFA*) {
     std::string label = "t=" + std::to_string(N->getOffset().count()) + "ns\\n";
-    for (const ReactorDAGNode* dag_node : N->getNodes()) {
+    for (const ReactorStructureNode* dag_node : N->getNodes()) {
       label += dag_node->get_reactor_instance().to_string();
       if (dag_node->is_reaction()) {
         auto op = dag_node->get_value<mlir::rflow::ReactionOp>();

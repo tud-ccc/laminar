@@ -2,35 +2,35 @@
 // Created by tanneberger on 7/22/26.
 //
 
-#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/hyperperiod.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/rflow_analysis.hpp"
 
 #include "mlir/IR/SymbolTable.h"
 #include "llvm/ADT/TypeSwitch.h"
 
 using namespace mlir;
 
-void HyperperiodExplorer::analyze_add_nodes(ReactorInstance reactor_instance) {
+void RFlowToRSG::analyze_add_nodes(ReactorInstance reactor_instance) {
   auto reactor_op = reactor_instance.current_reactor();
 
   for (auto& op : reactor_op.getBody().front()) {
     llvm::TypeSwitch<mlir::Operation*>(&op)
         .Case<mlir::rflow::TimerOp>([&](auto timer_op) {
-          auto node = new (allocator_) ReactorDAGNode(reactor_instance, timer_op);
-          program_dag_.addNode(*node);
+          auto node = new (allocator_) ReactorStructureNode(reactor_instance, timer_op);
+          rsg_.addNode(*node);
         })
         .Case<mlir::rflow::StartupOp>([&](auto startup_op) {
-          auto node = new (allocator_) ReactorDAGNode(reactor_instance, startup_op);
-          program_dag_.addNode(*node);
+          auto node = new (allocator_) ReactorStructureNode(reactor_instance, startup_op);
+          rsg_.addNode(*node);
         })
         .Case<mlir::rflow::ShutdownOp>([&](auto shutdown_op) {
-          auto node = new (allocator_) ReactorDAGNode(reactor_instance, shutdown_op);
-          program_dag_.addNode(*node);
+          auto node = new (allocator_) ReactorStructureNode(reactor_instance, shutdown_op);
+          rsg_.addNode(*node);
         })
         .Case<mlir::rflow::ActionOp>(
             [&](auto action) { action.emitWarning("actions are ignored in hyperperiod analysis"); })
         .Case<mlir::rflow::ReactionOp>([&](auto reaction_op) {
-          auto node = new (allocator_) ReactorDAGNode(reactor_instance, reaction_op);
-          program_dag_.addNode(*node);
+          auto node = new (allocator_) ReactorStructureNode(reactor_instance, reaction_op);
+          rsg_.addNode(*node);
         })
         .Case<mlir::rflow::InstanceOp>([&](auto inst) {
           auto* resolved = mlir::SymbolTable::lookupSymbolIn(*module_, inst.getReactorTypeAttr());
@@ -47,7 +47,7 @@ void HyperperiodExplorer::analyze_add_nodes(ReactorInstance reactor_instance) {
   }
 }
 
-void HyperperiodExplorer::analyze_add_connections() {
+void RFlowToRSG::analyze_add_connections() {
 
   auto find_data_type = [](rflow::ReactionOp& upstream_reaction_op,
                            rflow::ReactionOp& downstream_reaction_op) -> mlir::Type {
@@ -70,7 +70,7 @@ void HyperperiodExplorer::analyze_add_connections() {
     assert(false && "unknown reaction type");
   };
 
-  for (ReactorDAGNode* node : program_dag_) {
+  for (ReactorStructureNode* node : rsg_) {
     auto reactor_instance = node->get_reactor_instance();
     if (node->is_reaction()) {
       auto reaction_op = node->get_value<rflow::ReactionOp>();
@@ -80,29 +80,29 @@ void HyperperiodExplorer::analyze_add_connections() {
         auto upstream_reaction_op = mlir::dyn_cast<rflow::ReactionOp>(upstream_reaction.reaction_op);
         assert(upstream_reaction_op != nullptr);
 
-        ReactorDAGNode key(upstream_reaction.reactor_instance, upstream_reaction_op);
-        auto source_it = program_dag_.findNode(key);
-        assert(source_it != program_dag_.end());
+        ReactorStructureNode key(upstream_reaction.reactor_instance, upstream_reaction_op);
+        auto source_it = rsg_.findNode(key);
+        assert(source_it != rsg_.end());
 
-        auto edge = new (allocator_) ReactorDAGEdge(*node);
+        auto edge = new (allocator_) ReactorStructureEdge(*node);
         edge->set_delay(upstream_reaction.total_delay);
         edge->set_data_type(find_data_type(upstream_reaction_op, reaction_op));
-        program_dag_.connect(**source_it, *node, *edge);
+        rsg_.connect(**source_it, *node, *edge);
       }
 
       auto sources = reaction_op.getSources();
       auto source_types = reaction_op.getSourcetypes();
 
       auto dependency_generator = [&](auto operation) {
-        ReactorDAGNode key(node->get_reactor_instance(), operation);
-        auto source_it = program_dag_.findNode(key);
-        if (source_it == program_dag_.end())
+        ReactorStructureNode key(node->get_reactor_instance(), operation);
+        auto source_it = rsg_.findNode(key);
+        if (source_it == rsg_.end())
           return;
 
-        auto edge = new (allocator_) ReactorDAGEdge(*node);
+        auto edge = new (allocator_) ReactorStructureEdge(*node);
 
         edge->set_delay(std::chrono::nanoseconds::zero());
-        program_dag_.connect(**source_it, *node, *edge);
+        rsg_.connect(**source_it, *node, *edge);
       };
 
       for (auto [src_attr, src_val] : llvm::zip(sources, source_types)) {
@@ -122,8 +122,7 @@ void HyperperiodExplorer::analyze_add_connections() {
   }
 }
 
-auto HyperperiodExplorer::analyze() -> StaticSchedule {
-  StaticSchedule static_schedule;
+auto RFlowToRSG::analyze() -> ReactorStructureGraph {
   module_->walk([&](mlir::rflow::DeploymentOp deployment_op) {
     mlir::SymbolTable symbolTable(*module_);
     for (auto& op : deployment_op.getBody().front()) {
@@ -138,11 +137,7 @@ auto HyperperiodExplorer::analyze() -> StaticSchedule {
       }
     }
     analyze_add_connections();
-    llvm::errs() << program_dag_.generate_dot_file();
-    auto ssfa = program_dag_.simulate();
-    llvm::errs() << ssfa.generate_dot_file();
-    static_schedule = ssfa.generate_static_schedule();
   });
 
-  return static_schedule;
+  return rsg_;
 }

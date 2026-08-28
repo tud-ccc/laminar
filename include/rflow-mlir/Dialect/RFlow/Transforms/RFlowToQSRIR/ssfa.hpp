@@ -5,7 +5,7 @@
 #ifndef RFLOW_MLIR_SSFA_HPP
 #define RFLOW_MLIR_SSFA_HPP
 
-#include "static_schedule_dag.hpp"
+#include "rfg.hpp"
 
 #include <chrono>
 #include <memory>
@@ -15,14 +15,14 @@
 #include <llvm/Support/DOTGraphTraits.h>
 
 // Full definition lives in reactor_dag.hpp — only pointers stored here.
-class ReactorDAGNode;
+class ReactorStructureNode;
 
 class SSFANode;
 class SSFAEdge;
 
 class SSFANode : public llvm::DGNode<SSFANode, SSFAEdge> {
 private:
-  using Nodes = std::vector<const ReactorDAGNode*>;
+  using Nodes = std::vector<const ReactorStructureNode*>;
   Nodes nodes_;
   std::chrono::nanoseconds offset_ = std::chrono::nanoseconds::zero();
 
@@ -55,7 +55,7 @@ class SSFA : public llvm::DirectedGraph<SSFANode, SSFAEdge> {
   std::vector<std::unique_ptr<SSFAEdge>> owned_edges_;
 
 public:
-  SSFANode* makeNode(std::vector<const ReactorDAGNode*> nodes, std::chrono::nanoseconds offset) {
+  SSFANode* makeNode(std::vector<const ReactorStructureNode*> nodes, std::chrono::nanoseconds offset) {
     owned_nodes_.push_back(std::make_unique<SSFANode>(nodes, offset));
     return owned_nodes_.back().get();
   }
@@ -66,7 +66,7 @@ public:
   }
 
   auto generate_dot_file() -> std::string;
-  auto generate_static_schedule() -> StaticSchedule;
+  auto generate_static_schedule() -> ReactionFiringGraph;
 };
 
 // ---------------------------------------------------------------------------
