@@ -21,7 +21,7 @@ using ReactorInstance = mlir::rflow::analysis::ReactorInstance;
 class ReactionFiringNode;
 class ReactionFiringEdge;
 class TopologicalIterator;
-enum class StaticScheduleNodeType { TASK = 1, SYNC = 2, DUMMY = 3 };
+enum class StaticScheduleNodeType { TASK = 1, SYNC = 2, DELAY = 3 };
 
 class ReactionFiringNode : public llvm::DGNode<ReactionFiringNode, ReactionFiringEdge> {
 private:
@@ -33,9 +33,11 @@ private:
   std::chrono::nanoseconds logical_time_ = std::chrono::nanoseconds::zero();
 
 public:
-  explicit ReactionFiringNode(std::chrono::nanoseconds time)
-      : type_(StaticScheduleNodeType::SYNC)
-      , contained_(time) {}
+  explicit ReactionFiringNode(StaticScheduleNodeType type, std::chrono::nanoseconds time)
+      : type_(type)
+      , contained_(time) {
+    assert(type != StaticScheduleNodeType::TASK);
+  }
   explicit ReactionFiringNode(std::pair<mlir::rflow::ReactionOp, ReactorInstance> reaction)
       : type_(StaticScheduleNodeType::TASK)
       , contained_(std::move(reaction)) {}
@@ -173,7 +175,14 @@ public:
   };
 
   ReactionFiringNode* makeSyncNode(std::chrono::nanoseconds offset) {
-    owned_nodes_.push_back(std::make_unique<ReactionFiringNode>(offset));
+    owned_nodes_.push_back(std::make_unique<ReactionFiringNode>(StaticScheduleNodeType::SYNC, offset));
+    auto* node = owned_nodes_.back().get();
+    addNode(*node);
+    return node;
+  }
+
+  ReactionFiringNode* makeDelayNode(std::chrono::nanoseconds offset) {
+    owned_nodes_.push_back(std::make_unique<ReactionFiringNode>(StaticScheduleNodeType::DELAY, offset));
     auto* node = owned_nodes_.back().get();
     addNode(*node);
     return node;
@@ -239,8 +248,12 @@ template <> struct DOTGraphTraits<ReactionFiringGraph*> : public DefaultDOTGraph
   static std::string getGraphName(const ReactionFiringGraph*) { return "Static Schedule"; }
 
   static std::string getNodeLabel(ReactionFiringNode* N, ReactionFiringGraph*) {
-    if (N->get_type() == StaticScheduleNodeType::SYNC)
+    if (N->get_type() == StaticScheduleNodeType::SYNC) {
       return "SYNC\\nt=" + std::to_string(N->get_time().count()) + "ns";
+    }
+    if (N->get_type() == StaticScheduleNodeType::DELAY) {
+      return "DELAY\\nt=" + std::to_string(N->get_time().count()) + "ns";
+    }
     auto& [reaction_op, ri] = N->get_reaction();
     std::string label = ri.to_string();
     if (auto sym = reaction_op.getSymName())
