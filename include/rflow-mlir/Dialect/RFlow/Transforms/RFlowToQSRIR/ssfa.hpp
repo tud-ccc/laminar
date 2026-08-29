@@ -53,8 +53,12 @@ public:
 class SSFA : public llvm::DirectedGraph<SSFANode, SSFAEdge> {
   std::vector<std::unique_ptr<SSFANode>> owned_nodes_;
   std::vector<std::unique_ptr<SSFAEdge>> owned_edges_;
+  std::chrono::nanoseconds hyperperiod_ = std::chrono::nanoseconds::zero();
 
 public:
+  void set_hyperperiod(std::chrono::nanoseconds hyperperiod) { hyperperiod_ = hyperperiod; }
+  auto get_hyperperiod() -> std::chrono::nanoseconds { return hyperperiod_; }
+
   SSFANode* makeNode(std::vector<const ReactorStructureNode*> nodes, std::chrono::nanoseconds offset) {
     owned_nodes_.push_back(std::make_unique<SSFANode>(nodes, offset));
     return owned_nodes_.back().get();

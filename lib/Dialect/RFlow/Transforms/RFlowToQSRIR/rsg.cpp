@@ -83,6 +83,7 @@ auto ReactorStructureGraph::simulate() -> SSFA {
 
     if (seen_batches.contains(current_batch)) {
       llvm::errs() << "Hyperperiod found at t=" << current_time.count() << "ns\n";
+      graph.set_hyperperiod(current_time);
       break;
     }
 
