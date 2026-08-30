@@ -10,6 +10,7 @@
 namespace mlir {
 namespace rflow {
 
+#define GEN_PASS_DECL_RFLOWTOQSRIRPASS
 #define GEN_PASS_DEF_RFLOWTOQSRIRPASS
 #include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h.inc"
 
@@ -32,14 +33,13 @@ public:
 
     // 3.) From the symbolic execution we generate the reaction firing graph
     auto rfg = ssfa.generate_static_schedule();
-    constexpr std::size_t num_cores = 2;
 
     // 4.) Now the perform dag scheduling on this graph, assigning cores to the the reactions
-    rfg.assign_cores(num_cores);
+    rfg.assign_cores(cores);
     llvm::errs() << rfg.generate_dot_file();
 
     // 5.) lastly we emit qsrir instruction that implement that reaction firing graph
-    auto emitter = QSRIREmitter(rfg, getContext(), num_cores);
+    auto emitter = QSRIREmitter(rfg, getContext(), cores);
     auto qsrir_module = emitter.emit_qsrir();
 
     moduleOp.getBody()->clear();

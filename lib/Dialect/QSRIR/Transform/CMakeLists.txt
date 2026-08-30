@@ -5,7 +5,8 @@ add_mlir_library(QSRIROptimizations
     Optimizations/StoreBeforeLoad.cpp
     Optimizations/DeadContainers.cpp
     Optimizations/RedundantSignals.cpp
-    Lowering/LowerQSRIR.cpp
+    Lowering/QSRIRToMLIR.cpp
+    Lowering/QSRIRToReactorUC.cpp
 
     DEPENDS
     QSRIRIncGen

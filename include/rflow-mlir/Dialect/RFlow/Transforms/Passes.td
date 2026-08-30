@@ -29,6 +29,11 @@ def RFlowToQSRIRPass : Pass<"rflow-to-qsrir"> {
         "mlir::scf::SCFDialect",
         "mlir::qsrir::QSRIRDialect"
     ];
+
+    let options = [
+        Option<"cores", "cores", "std::size_t", /*default=*/"1",
+               "Number of cores to target when assigning reactions to the static schedule">
+    ];
 }
 
 
