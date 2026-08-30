@@ -25,6 +25,7 @@ std::unique_ptr<Pass> createDeadSyncPoints();
 std::unique_ptr<Pass> createStoreBeforeLoad();
 std::unique_ptr<Pass> createDeadContainers();
 std::unique_ptr<Pass> createLowerQSRIRPass();
+std::unique_ptr<Pass> createQSRIRToReactorUCPass();
 
 } // namespace qsrir
 } // namespace mlir

@@ -170,4 +170,25 @@ def LowerQSRIR: Pass<"lower-qsrir"> {
     ];
 }
 
+//===----------------------------------------------------------------------===//
+// LowerReactorUC
+//===----------------------------------------------------------------------===//
+
+def QSRIRToReactorUC: Pass<"qsrir-to-reactor-uc"> {
+    let summary = "Lower QSRIR ops to C code that can be feed into reactor-uc static scheduler";
+
+    let description = [{
+        Run mlir-opt --convert-scf-to-cf after this pass to finish lowering.
+    }];
+
+    let constructor = "mlir::qsrir::createQSRIRToReactorUCPass()";
+
+    let dependentDialects = [
+        "mlir::arith::ArithDialect",
+        "mlir::func::FuncDialect",
+        "mlir::scf::SCFDialect",
+        "mlir::qsrir::QSRIRDialect"
+    ];
+}
+
 #endif // QSRIR_PASSES_TD

@@ -2,7 +2,7 @@
 // Created by tanneberger on 8/24/26.
 //
 
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Lowering/utility.hpp"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/utility.hpp"
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/LLVMIR/LLVMDialect.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"

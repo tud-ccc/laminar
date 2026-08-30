@@ -1,8 +1,14 @@
 
 
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Lowering/utility.hpp"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Lowering/ExecuteOp.hpp"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Lowering/AwaitOp.hpp"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/utility.hpp"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/ExecuteOp.hpp"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/AwaitOp.hpp"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/GetContainerOp.hpp"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/IsSomeOp.hpp"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/LoadOp.hpp"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/NeedsExecutionOp.hpp"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/SignalOp.hpp"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/StoreOp.hpp"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
@@ -14,13 +20,6 @@
 #include "mlir/Pass/Pass.h"
 #include "mlir/Transforms/GreedyPatternRewriteDriver.h"
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Lowering/GetContainerOp.hpp"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Lowering/IsSomeOp.hpp"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Lowering/LoadOp.hpp"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Lowering/NeedsExecutionOp.hpp"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Lowering/SignalOp.hpp"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Lowering/StoreOp.hpp"
 
 namespace mlir {
 namespace qsrir {
