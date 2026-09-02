@@ -7,6 +7,7 @@ add_mlir_library(RFlowCodeGen
     reactor.cpp
     instance.cpp
     upstream.cpp
+    timer.cpp
     LINK_LIBS PUBLIC
     RFlowIR
     MLIRIR

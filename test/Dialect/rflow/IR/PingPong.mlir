@@ -16,6 +16,8 @@ module {
     "rflow.reaction"(%2, %1, %arg2) {effects = ["send"], observers = [], operand_segment_sizes = array<i32: 2, 0, 1>, sourceblock = dense_resource<do_send> : tensor<32xui8>, sources = ["startup", "serve"], sym_name = "do_send"} : (!rflow.startup, !rflow.action, !rflow.output<i64[1]>) -> () loc(#loc8)
     "rflow.reaction"(%arg1, %1, %arg3) {effects = ["serve", "finished"], observers = [], operand_segment_sizes = array<i32: 1, 0, 2>, sourceblock = dense_resource<on_receive> : tensor<193xui8>, sources = ["receive"], sym_name = "on_receive"} : (!rflow.input<i64[1]>, !rflow.action, !rflow.output<i1[1]>) -> () loc(#loc9)
   }) {function_type = (!rflow.input<i64[1]>) -> (!rflow.output<i64[1]>, !rflow.output<i1[1]>), input_names = ["receive"], output_names = ["send", "finished"], parameter_names = ["count"], parametertypes = [i64], sym_name = "Ping"} : () -> () loc(#loc)
+
+
   "rflow.reactor"() ({
   ^bb0(%arg0: i64 loc("expected"), %arg1: !rflow.input<i64[1]> loc("receive"), %arg2: !rflow.input<i1[1]> loc("finish"), %arg3: !rflow.output<i64[1]> loc("send")):
     %c0_i64 = arith.constant 0 : i64 loc(#loc)

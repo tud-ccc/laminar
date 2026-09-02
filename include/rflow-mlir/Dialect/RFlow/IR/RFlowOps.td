@@ -443,6 +443,15 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 
     let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
+
+    let extraClassDeclaration = [{
+        // Returns the offset in nanoseconds from the SSA operand.
+        // The operand must be a compile-time constant integer.
+        int64_t getOffsetNs();
+        // Returns the period in nanoseconds from the SSA operand.
+        // The operand must be a compile-time constant integer.
+        int64_t getPeriodNs();
+    }];
 }
 
 //===----------------------------------------------------------------------===//

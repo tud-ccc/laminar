@@ -8,6 +8,7 @@
 #include "../element_interface.hpp"
 #include "../util/time.hpp"
 #include "rflow-analysis/elements/reaction.hpp"
+#include "rflow-analysis/elements/timer.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
@@ -28,11 +29,12 @@ private:
   static auto get_time_expression(mlir::Value value) -> CodeGenTimeValue;
 
 public:
-  CodeGenTimer(mlir::rflow::TimerOp timer_op, const std::shared_ptr<RFlowContext>& rflow_context)
+  CodeGenTimer(mlir::rflow::TimerOp timer_op, mlir::rflow::InstanceOp instance_op,
+               const std::shared_ptr<RFlowContext>& rflow_context)
       : timer_op_(timer_op)
       , rflow_context_(rflow_context)
-      , offset_(get_time_expression(timer_op.getOffset()))
-      , period_(get_time_expression(timer_op.getPeriod())) {
+      , offset_(mlir::rflow::analysis::resolveTimerOperand(timer_op.getOffset(), instance_op))
+      , period_(mlir::rflow::analysis::resolveTimerOperand(timer_op.getPeriod(), instance_op)) {
     auto parent_reactor = timer_op_.getParentOp<mlir::rflow::ReactorOp>();
 
     reactor_name_ = parent_reactor.getName().str();

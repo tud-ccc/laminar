@@ -28,18 +28,34 @@ public:
     llvm::errs() << rsg.generate_dot_file();
 
     // 2.) next we perform the symbolic execution using the reactor structure graph
-    auto ssfa = rsg.simulate();
-    llvm::errs() << ssfa.generate_dot_file();
+    // Periodic must run first: its hyperperiod and offset are stored in the RSG
+    // and needed by startup (to know how long to extend) and shutdown (for seeding).
+    auto ssfa_periodic = rsg.simulate_periodic();
+    llvm::errs() << ssfa_periodic.generate_dot_file();
+
+    auto ssfa_startup = rsg.simulate_startup();
+    llvm::errs() << ssfa_startup.generate_dot_file();
+
+    auto ssfa_shutdown = rsg.simulate_shutdown();
+    llvm::errs() << ssfa_shutdown.generate_dot_file();
 
     // 3.) From the symbolic execution we generate the reaction firing graph
-    auto rfg = ssfa.generate_static_schedule();
+    auto rfg_periodic = ssfa_periodic.generate_static_schedule();
+
+    auto rfg_startup = ssfa_startup.generate_static_schedule();
+    auto rfg_shutdown = ssfa_shutdown.generate_static_schedule();
 
     // 4.) Now the perform dag scheduling on this graph, assigning cores to the the reactions
-    rfg.assign_cores(cores);
-    llvm::errs() << rfg.generate_dot_file();
+    rfg_startup.assign_cores(cores);
+    rfg_periodic.assign_cores(cores);
+    rfg_shutdown.assign_cores(cores);
+
+    llvm::errs() << rfg_startup.generate_dot_file();
+    llvm::errs() << rfg_periodic.generate_dot_file();
+    llvm::errs() << rfg_shutdown.generate_dot_file();
 
     // 5.) lastly we emit qsrir instruction that implement that reaction firing graph
-    auto emitter = QSRIREmitter(rfg, getContext(), cores);
+    auto emitter = QSRIREmitter(rfg_startup, rfg_periodic, rfg_shutdown, getContext(), cores);
     auto qsrir_module = emitter.emit_qsrir();
 
     moduleOp.getBody()->clear();
