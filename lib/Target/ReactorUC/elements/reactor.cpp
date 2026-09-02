@@ -39,8 +39,9 @@ auto CodeGenReactor::analyze() -> mlir::LogicalResult {
     llvm::TypeSwitch<mlir::Operation*>(&operation)
         .Case<mlir::rflow::ActionOp>(
             [&](auto op) { action_generators_.push_back(std::make_unique<CodeGenAction>(op, rflow_context_)); })
-        .Case<mlir::rflow::TimerOp>(
-            [&](auto op) { timer_generators_.push_back(std::make_unique<CodeGenTimer>(op, rflow_context_)); })
+        .Case<mlir::rflow::TimerOp>([&](auto op) {
+          timer_generators_.push_back(std::make_unique<CodeGenTimer>(op, instance_op_, rflow_context_));
+        })
         .Case<mlir::rflow::ReactionOp>(
             [&](auto op) { reaction_generators_.push_back(std::make_unique<CodeGenReaction>(op, rflow_context_)); })
         .Case<mlir::rflow::StateOp>([&](auto op) {

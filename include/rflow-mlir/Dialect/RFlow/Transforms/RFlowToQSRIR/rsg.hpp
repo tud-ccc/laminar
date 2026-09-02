@@ -19,6 +19,8 @@ using ReactorInstance = mlir::rflow::analysis::ReactorInstance;
 class ReactorStructureNode;
 class ReactorStructureEdge;
 
+enum Phase { STARTUP_PHASE = 0, PERIODIC_PHASE = 1, SHUTDOWN_PHASE = 2 };
+
 class ReactorStructureNode : public llvm::DGNode<ReactorStructureNode, ReactorStructureEdge> {
 private:
   using ValueType =
@@ -67,9 +69,16 @@ public:
 };
 
 class ReactorStructureGraph : public llvm::DirectedGraph<ReactorStructureNode, ReactorStructureEdge> {
+  std::chrono::nanoseconds duration_startup_ = std::chrono::nanoseconds::zero();
+  std::chrono::nanoseconds duration_periodic_phase_ = std::chrono::nanoseconds::zero();
+  std::chrono::nanoseconds offset_periodic_phase_ = std::chrono::nanoseconds::zero();
+
 public:
   auto generate_dot_file() -> std::string;
-  auto simulate() -> SSFA;
+  auto simulate_internal(Phase exploration_phase) -> SSFA;
+  auto simulate_startup() -> SSFA;
+  auto simulate_periodic() -> SSFA;
+  auto simulate_shutdown() -> SSFA;
 };
 
 // ---------------------------------------------------------------------------

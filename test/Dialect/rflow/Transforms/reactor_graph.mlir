@@ -27,6 +27,13 @@
 
 "rflow.reactor"() ({
     ^bb0(%in: !rflow.input<i32> loc("in"), %out: !rflow.output<i32> loc("out")):
+        %init = rflow.startup : !rflow.startup loc("init")
+        "rflow.reaction"(%init) {
+            effects = [], observers = [],
+            operand_segment_sizes = array<i32: 1, 0, 0>,
+            sourceblock = dense<0> : tensor<1xui8>,
+            sources = ["init"], sym_name = "on_init"
+        } : (!rflow.startup) -> ()
         "rflow.reaction"(%in, %out) {
             effects = ["out"], observers = [],
             operand_segment_sizes = array<i32: 1, 0, 1>,
