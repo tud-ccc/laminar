@@ -9,6 +9,14 @@ namespace mlir {
 namespace rflow {
 
 //===----------------------------------------------------------------------===//
+// Pass option structs
+//===----------------------------------------------------------------------===//
+
+struct RFlowToQSRIRPassOptions {
+  std::size_t cores = 1;
+};
+
+//===----------------------------------------------------------------------===//
 // Pass declarations
 //===----------------------------------------------------------------------===//
 
@@ -23,6 +31,7 @@ std::unique_ptr<Pass> createReactorGraphPass();
 /// @brief Creates a pass that converts RFlow dialect to QSRIR dialect.
 /// @return A unique pointer to the created pass.
 std::unique_ptr<Pass> createRFlowToQSRIRPass();
+std::unique_ptr<Pass> createRFlowToQSRIRPass(RFlowToQSRIRPassOptions options);
 
 } // namespace rflow
 } // namespace mlir

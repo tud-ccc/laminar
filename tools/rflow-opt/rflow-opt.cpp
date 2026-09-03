@@ -35,6 +35,13 @@ namespace qsrir {
 
 using namespace mlir;
 
+struct RFlowToQSRIROptimizedOptions
+    : public PassPipelineOptions<RFlowToQSRIROptimizedOptions> {
+  Option<std::size_t> cores{*this, "cores",
+      llvm::cl::desc("Number of cores to target when assigning reactions to the static schedule"),
+      llvm::cl::init(1)};
+};
+
 int main(int argc, char* argv[]) {
   DialectRegistry registry;
 
@@ -46,10 +53,13 @@ int main(int argc, char* argv[]) {
   rflow::registerRFlowPasses();
   qsrir::registerQSRIRPasses();
 
-  PassPipelineRegistration<>("rflow-to-qsrir-optimized",
+  PassPipelineRegistration<RFlowToQSRIROptimizedOptions>(
+      "rflow-to-qsrir-optimized",
       "Convert RFlow to QSRIR then run QSRIR optimizations",
-      [](OpPassManager& pm) {
-        pm.addPass(rflow::createRFlowToQSRIRPass());
+      [](OpPassManager& pm, const RFlowToQSRIROptimizedOptions& opts) {
+        rflow::RFlowToQSRIRPassOptions pass_opts;
+        pass_opts.cores = opts.cores;
+        pm.addPass(rflow::createRFlowToQSRIRPass(std::move(pass_opts)));
         pm.addPass(qsrir::createNoAwaitAfterSignal());
         pm.addPass(qsrir::createRedundantSignals());
         pm.addPass(qsrir::createSignalBeforeAwait());
@@ -58,6 +68,10 @@ int main(int argc, char* argv[]) {
         pm.addPass(mlir::createSymbolDCEPass());
         pm.addPass(qsrir::createDeadSyncPoints());
         pm.addPass(mlir::createCSEPass());
+        pm.addPass(mlir::createCanonicalizerPass());
+        pm.addPass(mlir::createSCCPPass());
+        pm.addPass(mlir::createSymbolDCEPass());
+        pm.addPass(mlir::createRemoveDeadValuesPass());
         pm.addPass(mlir::createCanonicalizerPass());
       });
 

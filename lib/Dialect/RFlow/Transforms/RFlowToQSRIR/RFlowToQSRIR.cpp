@@ -10,15 +10,15 @@
 namespace mlir {
 namespace rflow {
 
-#define GEN_PASS_DECL_RFLOWTOQSRIRPASS
 #define GEN_PASS_DEF_RFLOWTOQSRIRPASS
 #include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h.inc"
 
 namespace {
 
 class RFlowToQSRIRPass : public impl::RFlowToQSRIRPassBase<RFlowToQSRIRPass> {
-private:
 public:
+  using impl::RFlowToQSRIRPassBase<RFlowToQSRIRPass>::RFlowToQSRIRPassBase;
+
   void runOnOperation() override {
     auto moduleOp = dyn_cast<mlir::ModuleOp>(getOperation());
 
@@ -66,6 +66,10 @@ public:
 } // namespace
 
 std::unique_ptr<Pass> createRFlowToQSRIRPass() { return std::make_unique<RFlowToQSRIRPass>(); }
+
+std::unique_ptr<Pass> createRFlowToQSRIRPass(RFlowToQSRIRPassOptions options) {
+  return std::make_unique<RFlowToQSRIRPass>(std::move(options));
+}
 
 } // namespace rflow
 } // namespace mlir

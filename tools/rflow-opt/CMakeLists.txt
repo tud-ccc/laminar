@@ -10,6 +10,8 @@ add_executable(${PROJECT_NAME}
     rflow-opt.cpp
 )
 
+target_compile_options(${PROJECT_NAME} PRIVATE -fno-rtti)
+
 # Link all standard MLIR dialect and conversion libs.
 get_property(dialect_libs GLOBAL PROPERTY MLIR_DIALECT_LIBS)
 get_property(conversion_libs GLOBAL PROPERTY MLIR_CONVERSION_LIBS)
