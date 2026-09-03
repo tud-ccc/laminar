@@ -59,7 +59,7 @@ int main(int argc, char* argv[]) {
       [](OpPassManager& pm, const RFlowToQSRIROptimizedOptions& opts) {
         rflow::RFlowToQSRIRPassOptions pass_opts;
         pass_opts.cores = opts.cores;
-        pm.addPass(rflow::createRFlowToQSRIRPass(std::move(pass_opts)));
+        pm.addPass(rflow::createRFlowToQSRIRPass(pass_opts));
         pm.addPass(qsrir::createNoAwaitAfterSignal());
         pm.addPass(qsrir::createRedundantSignals());
         pm.addPass(qsrir::createSignalBeforeAwait());
@@ -98,12 +98,15 @@ int main(int argc, char* argv[]) {
 
         // Stage 3: Target Conversion to LLVM Dialect
         pm.addPass(mlir::createArithToLLVMConversionPass());
+        pm.addPass(mlir::createFinalizeMemRefToLLVMConversionPass());
+        pm.addPass(mlir::createConvertIndexToLLVMPass());
+        pm.addPass(mlir::createConvertControlFlowToLLVMPass());
         pm.addPass(mlir::createConvertFuncToLLVMPass());
 
         // Stage 4: Post-lowering Cleanups
         pm.addPass(mlir::createCanonicalizerPass());
         pm.addPass(mlir::createCSEPass());
-        // Follow with --convert-scf-to-cf to finish lowering scf.while ops.
+        pm.addPass(mlir::createReconcileUnrealizedCastsPass());
       });
 
   registry.insert<rflow::RFlowDialect>();
