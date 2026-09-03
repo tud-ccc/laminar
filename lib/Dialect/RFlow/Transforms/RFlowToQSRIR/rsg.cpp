@@ -75,6 +75,10 @@ auto ReactorStructureGraph::simulate_internal(Phase exploration_phase) -> SSFA {
     events.pop_back();
     current_time = event.time_value_;
 
+    if (exploration_phase == Phase::STARTUP_PHASE && startup_done && current_time >= startup_run_until) {
+      break;
+    }
+
     for (auto* edge : event.node_->getEdges())
       events.push_back({current_time + edge->get_delay(), &edge->getTargetNode(), event.source_});
 
@@ -90,8 +94,9 @@ auto ReactorStructureGraph::simulate_internal(Phase exploration_phase) -> SSFA {
     current_batch.push_back(event.node_);
 
     // Accumulate events at the same timestamp into one batch before processing.
-    if (!events.empty() && events.back().time_value_ == current_time)
+    if (!events.empty() && events.back().time_value_ == current_time) {
       continue;
+    }
 
     std::ranges::sort(current_batch);
 
@@ -117,7 +122,7 @@ auto ReactorStructureGraph::simulate_internal(Phase exploration_phase) -> SSFA {
       if (!has_pending_startup) {
         duration_startup_ = current_time;
         startup_run_until =
-            ((duration_startup_ / duration_periodic_phase_) + 1) * duration_periodic_phase_ + offset_periodic_phase_;
+            ((duration_startup_ / duration_periodic_phase_)) * duration_periodic_phase_ + offset_periodic_phase_;
         llvm::errs() << "Startup reactions end at t=" << current_time.count() << "ns, "
                      << "continuing until t=" << startup_run_until.count() << "ns\n";
         startup_done = true;
@@ -131,13 +136,16 @@ auto ReactorStructureGraph::simulate_internal(Phase exploration_phase) -> SSFA {
       }
     }
 
-    if (exploration_phase == Phase::STARTUP_PHASE && startup_done && current_time >= startup_run_until)
-      break;
-
     prev_time = current_time;
     prev_ssfa_node = ssfa_node;
     current_batch.clear();
   }
+
+  // Set the trailing sync point for the startup SSFA to startup_run_until so
+  // that generate_static_schedule places the final sync node at the right
+  // boundary (the start of the first full periodic hyperperiod).
+  if (exploration_phase == Phase::STARTUP_PHASE && startup_done)
+    graph.set_hyperperiod(startup_run_until);
 
   return graph;
 }

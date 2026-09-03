@@ -265,6 +265,8 @@ auto QSRIREmitter::emit_sync_node(ReactionFiringNode& current_node, mlir::Value 
 
 void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase phase) {
   mlir::Location loc = builder_.getUnknownLoc();
+  auto* ctx = builder_.getContext();
+  auto i64_ty = mlir::IntegerType::get(ctx, 64);
 
   auto schedule_func_type = builder_.getFunctionType(/*inputs=*/{}, /*results=*/{});
   builder_.setInsertionPointToEnd(module_.getBody());
@@ -274,17 +276,83 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
   auto* entryBlock = funcOp.addEntryBlock();
   builder_.setInsertionPointToEnd(entryBlock);
 
-  mlir::Value current_logical_time =
-      mlir::arith::ConstantIntOp::create(builder_, loc, mlir::IntegerType::get(builder_.getContext(), 64), 0)
-          .getResult();
-
   auto& rfg = get_rfg(phase);
-  for (auto topo_iterator = rfg.topo_begin(current_core); topo_iterator != rfg.topo_end(); ++topo_iterator) {
-    auto& current_node = *topo_iterator;
-    if (current_node.get_type() == StaticScheduleNodeType::TASK) {
-      emit_single_reaction(current_node, phase);
-    } else if (current_node.get_type() == StaticScheduleNodeType::SYNC) {
-      current_logical_time = emit_sync_node(current_node, current_logical_time);
+
+  if (phase == EmitterPhase::PERIODIC) {
+    // Determine the phase offset (start of first hyperperiod) and hyperperiod
+    // duration from the sync nodes so we can correctly advance logical time
+    // across while-loop iterations.
+    int64_t phase_offset = 0, phase_end = 0;
+    bool first_sync = true;
+    for (auto& node : rfg.owned_nodes_) {
+      if (node->get_type() != StaticScheduleNodeType::SYNC)
+        continue;
+      auto t = node->get_logical_time().count();
+      if (first_sync || t < phase_offset)
+        phase_offset = t;
+      if (first_sync || t > phase_end)
+        phase_end = t;
+      first_sync = false;
+    }
+    const int64_t hyperperiod_ns = phase_end - phase_offset;
+
+    auto initial_base = mlir::arith::ConstantIntOp::create(builder_, loc, i64_ty, phase_offset).getResult();
+    auto hyperperiod_val = mlir::arith::ConstantIntOp::create(builder_, loc, i64_ty, hyperperiod_ns).getResult();
+
+    // scf.while (%base_time = phase_offset) : (i64) -> i64
+    //   before: body + scf.condition(true) %next_base
+    //   after:  scf.yield %base_time  (do-while forward)
+    //
+    // Use the generic ODS builder (no callbacks), then create the before/after
+    // blocks explicitly. The callback-based overload would require passing a
+    // local OpBuilder into emit_single_reaction which uses builder_ directly.
+    auto while_op = mlir::scf::WhileOp::create(builder_, loc, mlir::TypeRange{i64_ty}, mlir::ValueRange{initial_base});
+    // builder_ is still at end of entryBlock (the generic build does not create blocks)
+
+    // --- Before block: create, add i64 arg, then emit body + condition ---
+    // createBlock sets builder_ to the new block.
+    builder_.createBlock(&while_op.getBefore(), while_op.getBefore().end(), mlir::TypeRange{i64_ty},
+                         llvm::SmallVector<mlir::Location>{loc});
+    mlir::Value base_time = while_op.getBefore().front().getArgument(0);
+
+    for (auto it = rfg.topo_begin(current_core); it != rfg.topo_end(); ++it) {
+      auto& node = *it;
+      if (node.get_type() == StaticScheduleNodeType::TASK) {
+        emit_single_reaction(node, phase);
+      } else if (node.get_type() == StaticScheduleNodeType::SYNC) {
+        // delay_until(base_time, relative_ns) waits until:
+        //   start_time + base_time + relative_ns
+        // which advances correctly across iterations as base_time grows.
+        int64_t relative_ns = node.get_logical_time().count() - phase_offset;
+        auto rel_val = mlir::arith::ConstantIntOp::create(builder_, loc, i64_ty, relative_ns).getResult();
+        mlir::qsrir::DelayUntilOp::create(builder_, loc, base_time, rel_val);
+      }
+    }
+
+    auto next_base = mlir::arith::AddIOp::create(builder_, loc, base_time, hyperperiod_val).getResult();
+    auto always_true = mlir::arith::ConstantIntOp::create(builder_, loc, 1, 1).getResult();
+    mlir::scf::ConditionOp::create(builder_, loc, always_true, mlir::ValueRange{next_base});
+
+    // --- After block: create, add i64 arg, then forward back into before ---
+    // createBlock sets builder_ to the new block.
+    builder_.createBlock(&while_op.getAfter(), while_op.getAfter().end(), mlir::TypeRange{i64_ty},
+                         llvm::SmallVector<mlir::Location>{loc});
+    mlir::scf::YieldOp::create(builder_, loc, while_op.getAfter().front().getArguments());
+
+    // Restore builder to the function body (after the while op).
+    builder_.setInsertionPointToEnd(entryBlock);
+
+  } else {
+    // Startup and shutdown: linear, single-pass schedule.
+    mlir::Value current_logical_time = mlir::arith::ConstantIntOp::create(builder_, loc, i64_ty, 0).getResult();
+
+    for (auto it = rfg.topo_begin(current_core); it != rfg.topo_end(); ++it) {
+      auto& node = *it;
+      if (node.get_type() == StaticScheduleNodeType::TASK) {
+        emit_single_reaction(node, phase);
+      } else if (node.get_type() == StaticScheduleNodeType::SYNC) {
+        current_logical_time = emit_sync_node(node, current_logical_time);
+      }
     }
   }
 
