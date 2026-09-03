@@ -1,8 +1,9 @@
 
 
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/utility.hpp"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/ExecuteOp.hpp"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/AwaitOp.hpp"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/DelayUntilOp.hpp"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/ExecuteOp.hpp"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/GetContainerOp.hpp"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/IsSomeOp.hpp"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/LoadOp.hpp"
@@ -88,8 +89,8 @@ public:
     // Load, store, and execute are deferred to Phase 4 (after reaction bodies
     // are updated in Phase 3).
     mlir::RewritePatternSet phase2_patterns(ctx);
-    phase2_patterns.add<NeedsExecLowering, IsSomeOpLowering, AwaitOpLowering, SignalOpLowering, GetContainerOpLowering>(
-        ctx);
+    phase2_patterns.add<NeedsExecLowering, IsSomeOpLowering, AwaitOpLowering, SignalOpLowering, GetContainerOpLowering,
+                        DelayUntilOpLowering>(ctx);
 
     if (failed(mlir::applyPatternsGreedily(module_op, std::move(phase2_patterns))))
       return signalPassFailure();
