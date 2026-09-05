@@ -69,7 +69,6 @@ def RFlow_ReactorOp : RFlow_Op<"reactor", [
 
     let regions = (region AnyRegion:$body);
 
-    let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
     let hasCanonicalizer = 1;
 
@@ -262,9 +261,7 @@ def RFlow_InstanceOp : RFlow_Op<"instance", [
     let results = (outs
         RFlow_InstanceType:$result
     );
-    let assemblyFormat = "$reactor_type `(` $arguments `)` attr-dict `:` functional-type($arguments, results)";
-
-    //let hasCustomAssemblyFormat = 1;
+    let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
 }
 
@@ -448,10 +445,7 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 
     let results = (outs RFlow_TimerType:$result);
 
-    let assemblyFormat = [{
-      `(` $offset `,` $period `)` attr-dict `:` type($result)
-    }];
-    //let hasCustomAssemblyFormat = 1;
+    let hasCustomAssemblyFormat = 1;
     let hasVerifier = 1;
 }
 

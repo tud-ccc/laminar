@@ -59,72 +59,6 @@ static void printLocName(OpAsmPrinter& p, Location loc) {
 }
 
 //===----------------------------------------------------------------------===//
-// ReactorOp - Custom Parser/Printer
-//
-// Parses/prints the reactor definition including named input/output port
-// block arguments and the reactor body region.
-//
-//===----------------------------------------------------------------------===//
-
-/// @brief Parses a reactor definition using `inputs(...) outputs(...)` syntax.
-/// @param parser The currently used parser.
-/// @param result The operation state to populate.
-/// @return Success if the reactor was parsed correctly, failure otherwise.
-ParseResult ReactorOp::parse(OpAsmParser& parser, OperationState& result) {
-  SmallVector<OpAsmParser::Argument> entryArgs;
-  SmallVector<DictionaryAttr> resultAttrs;
-  SmallVector<Type> resultTypes;
-  auto& builder = parser.getBuilder();
-
-  // Parse the name as a symbol.
-  StringAttr nameAttr;
-  if (parser.parseSymbolName(nameAttr, mlir::SymbolTable::getSymbolAttrName(), result.attributes))
-    return failure();
-
-  // Parse the function signature.
-  SMLoc signatureLocation = parser.getCurrentLocation();
-  bool isVariadic = false;
-  if (function_interface_impl::parseFunctionSignatureWithArguments(parser, true, entryArgs, isVariadic, resultTypes,
-                                                                   resultAttrs))
-    return failure();
-
-  std::string errorMessage;
-  SmallVector<Type> argTypes;
-  argTypes.reserve(entryArgs.size());
-  for (auto& arg : entryArgs)
-    argTypes.push_back(arg.type);
-  Type type = builder.getFunctionType(argTypes, resultTypes);
-  if (!type) {
-    return parser.emitError(signatureLocation)
-           << "failed to construct function type" << (errorMessage.empty() ? "" : ": ") << errorMessage;
-  }
-  result.addAttribute("function_type", TypeAttr::get(type));
-
-  // If function attributes are present, parse them.
-  NamedAttrList parsedAttributes;
-  SMLoc attributeDictLocation = parser.getCurrentLocation();
-  if (parser.parseOptionalAttrDictWithKeyword(parsedAttributes))
-    return parser.emitError(attributeDictLocation, "expected 'input_names' and 'output_names' attribute");
-
-  result.attributes.append(parsedAttributes);
-
-  // Parse the optional function body. The printer will not print the body if
-  // its empty, so disallow parsing of empty body in the parser.
-  auto* body = result.addRegion();
-  SMLoc loc = parser.getCurrentLocation();
-  OptionalParseResult parseResult = parser.parseOptionalRegion(*body, entryArgs,
-                                                               /*enableNameShadowing=*/false);
-  if (parseResult.has_value()) {
-    if (failed(*parseResult))
-      return failure();
-    // Function body was parsed, make sure its not empty.
-    if (body->empty())
-      return parser.emitError(loc, "expected non-empty function body");
-  }
-  return success();
-}
-
-//===----------------------------------------------------------------------===//
 // DeploymentOp - Custom Parser/Printer/Verifier
 //===----------------------------------------------------------------------===//
 
@@ -272,30 +206,24 @@ LogicalResult PreambleIncludeOp::verify() {
 // Parses/prints SSA reactor instantiation syntax.
 //
 //===----------------------------------------------------------------------===//
-#if 0
 /// @brief Parses `%inst = rflow.instance @ReactorType (%arg : type, ...) loc("name")`.
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
 /// @return Success if parsed correctly, failure otherwise.
 ParseResult InstanceOp::parse(OpAsmParser& parser, OperationState& result) {
   FlatSymbolRefAttr reactorTypeAttr;
-  // Parse reactor type: @Sender
   if (parser.parseAttribute(reactorTypeAttr, "reactor_type", result.attributes))
     return failure();
 
-  // Parse `@ReactorType (%arg : type, ...) loc("instance_name")`.
   SmallVector<OpAsmParser::UnresolvedOperand> operands;
-  SmallVector<Type> operandTypes;
   if (parser.parseLParen())
     return failure();
   if (failed(parser.parseOptionalRParen())) {
     do {
       OpAsmParser::UnresolvedOperand operand;
-      Type operandType;
-      if (parser.parseOperand(operand) || parser.parseColon() || parser.parseType(operandType))
+      if (parser.parseOperand(operand))
         return failure();
       operands.push_back(operand);
-      operandTypes.push_back(operandType);
     } while (succeeded(parser.parseOptionalComma()));
     if (parser.parseRParen())
       return failure();
@@ -304,37 +232,38 @@ ParseResult InstanceOp::parse(OpAsmParser& parser, OperationState& result) {
   if (parser.parseOptionalAttrDict(result.attributes))
     return failure();
 
-  if (parseOptionalLoc(parser, result))
+  if (parser.parseColon())
     return failure();
 
-  auto name = getNameFromLoc(result.location);
-  if (!name)
-    return parser.emitError(parser.getCurrentLocation(), "expected NameLoc for instance name");
-  result.addAttribute(mlir::SymbolTable::getSymbolAttrName(), name);
-
-  if (parser.resolveOperands(operands, operandTypes, parser.getCurrentLocation(), result.operands))
+  FunctionType functionType;
+  if (parser.parseType(functionType))
     return failure();
+  if (functionType.getNumInputs() != operands.size())
+    return parser.emitError(parser.getCurrentLocation(), "expected as many input types as instance operands");
+  if (functionType.getNumResults() != 1 || !isa<InstanceType>(functionType.getResult(0)))
+    return parser.emitError(parser.getCurrentLocation(), "expected one !rflow.instance result");
 
-  result.addTypes(InstanceType::get(parser.getContext()));
-  return success();
+  if (parser.resolveOperands(operands, functionType.getInputs(), parser.getCurrentLocation(), result.operands))
+    return failure();
+  result.addTypes(functionType.getResults());
+
+  return parseOptionalLoc(parser, result);
 }
 
 /// @brief Prints `%inst = rflow.instance @ReactorType (%arg : type, ...) loc("name")`.
 /// @param p The printer to use.
 void InstanceOp::print(OpAsmPrinter& p) {
   p << " @" << getReactorType();
-  p << " (";
-  llvm::interleaveComma(llvm::zip(getArguments(), getArguments().getTypes()), p,
-                        [&](auto pair) { p << std::get<0>(pair) << " : " << std::get<1>(pair); });
+  p << "(";
+  llvm::interleaveComma(getArguments(), p);
   p << ")";
 
-  SmallVector<StringRef> elidedAttrs = {"sym_name", "reactor_type"};
-  if (!getParameters())
-    elidedAttrs.push_back("parameters");
+  SmallVector<StringRef> elidedAttrs = {"reactor_type"};
   p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
+  p << " : ";
+  p.printFunctionalType(getArguments().getTypes(), (*this)->getResultTypes());
   printLocName(p, getLoc());
 }
-#endif
 
 //===----------------------------------------------------------------------===//
 // InstanceOp - Verifier
@@ -348,6 +277,8 @@ void InstanceOp::print(OpAsmPrinter& p) {
 LogicalResult InstanceOp::verify() {
   if (getReactorType().empty())
     return emitOpError("requires a reactor type");
+  if (!getNameFromLoc(getLoc()))
+    return emitOpError("requires a NameLoc");
 
   // Validate platform
   if (auto platform = getPlatform()) {
@@ -962,55 +893,6 @@ LogicalResult ConnectOp::verify() {
 
   return success();
 }
-/// @brief Prints a reactor definition using `inputs(...) outputs(...)` syntax.
-/// @param p The printer to use.
-void ReactorOp::print(OpAsmPrinter& p) {
-  p << " @" << getSymName();
-
-  auto funcType = mlir::cast<FunctionType>(getFunctionType());
-  auto inputTypes = funcType.getInputs();
-  auto outputTypes = funcType.getResults();
-  // auto& entryBlock = getBody().front();
-  ArrayAttr outputNamesAttr = getOutputNamesAttr();
-  ArrayAttr inputNamesAttr = getInputNamesAttr();
-  // Print inputs: inputs(%in: type, ...)
-  if (!inputTypes.empty()) {
-    p << " inputs(";
-    for (unsigned i = 0; i < inputTypes.size(); ++i) {
-      if (i > 0)
-        p << ", ";
-      auto name = mlir::cast<StringAttr>(inputNamesAttr[i]).getValue();
-      p << "%" << name << ": " << inputTypes[i];
-    }
-    p << ")";
-  }
-
-  // Print outputs: outputs(%out: type, ...)
-  if (!outputTypes.empty()) {
-    p << " outputs(";
-    for (unsigned i = 0; i < outputTypes.size(); ++i) {
-      if (i > 0)
-        p << ", ";
-      auto name = mlir::cast<StringAttr>(outputNamesAttr[i]).getValue();
-      p << "%" << name << ": " << outputTypes[i];
-    }
-    p << ")";
-  }
-
-  // Print main/federate marker
-  if (getIsMain())
-    p << " main";
-  else if (getIsFederate())
-    p << " federate";
-
-  // Print attributes
-  SmallVector<StringRef> elidedAttrs = {"sym_name", "function_type", "input_names", "output_names"};
-  p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
-
-  // Print body
-  p << " ";
-  p.printRegion(getBody(), /*printEntryBlockArgs=*/false);
-}
 #if 0
 //===----------------------------------------------------------------------===//
 // ReactionOp - Custom Parser/Printer
@@ -1056,32 +938,6 @@ void ReactionOp::print(OpAsmPrinter& p) {
   p.printOptionalAttrDict((*this)->getAttrs(), elidedAttrs);
 }
 #endif
-//===----------------------------------------------------------------------===//
-// TimerOp - Time Parsing Helpers
-//
-// Timer values in the IR are plain nanosecond integers. Source-level units
-// should be normalized before emitting rflow IR.
-//===----------------------------------------------------------------------===//
-
-/// @brief Parses a nanosecond time value of the form `<integer>`.
-/// @param parser The currently used parser.
-/// @param value  Output: the parsed integer value.
-/// @return Success if a valid nanosecond value was parsed, failure otherwise.
-static ParseResult parseTimeValue(OpAsmParser& parser, int64_t& value) {
-  // Handle optional negative sign
-  bool negative = false;
-  if (succeeded(parser.parseOptionalMinus()))
-    negative = true;
-
-  if (parser.parseInteger(value))
-    return failure();
-
-  if (negative)
-    value = -value;
-
-  return success();
-}
-
 //===----------------------------------------------------------------------===//
 // ParameterOp - Custom Parser/Printer
 //===----------------------------------------------------------------------===//
@@ -1154,25 +1010,6 @@ LogicalResult ParameterOp::verify() {
 // TimerOp - Custom Parser/Printer
 //===----------------------------------------------------------------------===//
 
-/// Parses one timer value as either an integer attribute or an i64 SSA operand.
-static ParseResult parseTimerValue(OpAsmParser& parser, StringRef attrName, OperationState& result,
-                                   SmallVectorImpl<OpAsmParser::UnresolvedOperand>& dynamicValues) {
-  OpAsmParser::UnresolvedOperand operand;
-  if (auto parsedOperand = parser.parseOptionalOperand(operand); parsedOperand.has_value()) {
-    if (failed(*parsedOperand))
-      return failure();
-    dynamicValues.push_back(operand);
-    return success();
-  }
-
-  int64_t staticValue;
-  if (parseTimeValue(parser, staticValue))
-    return failure();
-  result.addAttribute(attrName, parser.getBuilder().getI64IntegerAttr(staticValue));
-  return success();
-}
-
-#if 0
 /// @brief Parses a timer declaration: `(offset, period) : !rflow.timer loc("name")`.
 /// @param parser The currently used parser.
 /// @param result The operation state to populate.
@@ -1181,70 +1018,43 @@ ParseResult TimerOp::parse(OpAsmParser& parser, OperationState& result) {
   if (parser.parseLParen())
     return failure();
 
-  SmallVector<OpAsmParser::UnresolvedOperand> dynamicOffset;
-  SmallVector<OpAsmParser::UnresolvedOperand> dynamicPeriod;
-
-  if (parseTimerValue(parser, "static_offset", result, dynamicOffset))
+  OpAsmParser::UnresolvedOperand offset;
+  OpAsmParser::UnresolvedOperand period;
+  if (parser.parseOperand(offset))
     return failure();
   if (parser.parseComma())
     return failure();
-  if (parseTimerValue(parser, "static_period", result, dynamicPeriod))
+  if (parser.parseOperand(period))
     return failure();
   if (parser.parseRParen())
     return failure();
 
-  auto i64Type = parser.getBuilder().getI64Type();
-  if (parser.resolveOperands(dynamicOffset, i64Type, result.operands) ||
-      parser.resolveOperands(dynamicPeriod, i64Type, result.operands))
+  if (parser.parseOptionalAttrDict(result.attributes))
     return failure();
-  result.addAttribute("operand_segment_sizes",
-                      parser.getBuilder().getDenseI32ArrayAttr(
-                          {static_cast<int32_t>(dynamicOffset.size()), static_cast<int32_t>(dynamicPeriod.size())}));
-
-  if (parser.parseOptionalAttrDictWithKeyword(result.attributes))
-    return failure();
-
-  // Parse `: !rflow.timer`
   if (parser.parseColon())
     return failure();
+
   Type resultType;
   if (parser.parseType(resultType))
     return failure();
   result.addTypes(resultType);
 
-  if (parseOptionalLoc(parser, result))
+  auto i64Type = parser.getBuilder().getI64Type();
+  if (parser.resolveOperand(offset, i64Type, result.operands) ||
+      parser.resolveOperand(period, i64Type, result.operands))
     return failure();
 
-  auto name = getNameFromLoc(result.location);
-  if (!name)
-    return parser.emitError(parser.getCurrentLocation(), "expected loc-based timer name");
-  result.addAttribute(mlir::SymbolTable::getSymbolAttrName(), name);
-
-  return success();
+  return parseOptionalLoc(parser, result);
 }
 
 /// @brief Prints a timer declaration using the loc-based name.
 /// @param p The printer to use.
 void TimerOp::print(OpAsmPrinter& p) {
-  p << " (";
-  if (auto offset = getStaticOffsetAttr())
-    p << offset.getInt();
-  else
-    p << getDynamicOffset();
-  p << ", ";
-  if (auto period = getStaticPeriodAttr())
-    p << period.getInt();
-  else
-    p << getDynamicPeriod();
-  p << ")";
-
-  SmallVector<StringRef> elidedAttrs = {"sym_name", "static_offset", "static_period", "operand_segment_sizes",
-                                        "operandSegmentSizes"};
-  p.printOptionalAttrDictWithKeyword((*this)->getAttrs(), elidedAttrs);
+  p << "(" << getOffset() << ", " << getPeriod() << ")";
+  p.printOptionalAttrDict((*this)->getAttrs());
   p << " : " << getResult().getType();
   printLocName(p, getLoc());
 }
-#endif
 
 //===----------------------------------------------------------------------===//
 // TimerOp - Verifier

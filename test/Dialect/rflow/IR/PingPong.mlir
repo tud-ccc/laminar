@@ -1,3 +1,5 @@
+// RUN: rflow-opt %s
+
 #loc1 = loc("count")
 #loc2 = loc("receive")
 #loc3 = loc("send")
@@ -56,4 +58,3 @@ module {
     }
   }
 #-}
-
