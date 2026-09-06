@@ -15,12 +15,12 @@
 #include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h"
 
 // SignalOp:
-// qsrir.signal %sp  →  memref.atomic_rmw addi 1, @<sym>[0]
+// qsrir.signal @sp  →  memref.atomic_rmw addi 1, @<sym>[0]
 struct SignalOpLowering : mlir::OpRewritePattern<mlir::qsrir::SignalOp> {
   using OpRewritePattern::OpRewritePattern;
 
   mlir::LogicalResult matchAndRewrite(mlir::qsrir::SignalOp op, mlir::PatternRewriter& rewriter) const override {
-    llvm::StringRef sym = syncSymOf(op.getSyncPoint());
+    llvm::StringRef sym = op.getSyncPoint();
     if (sym.empty())
       return mlir::failure();
 

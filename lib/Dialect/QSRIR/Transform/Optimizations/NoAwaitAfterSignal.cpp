@@ -38,29 +38,24 @@ public:
       return;
     }
 
-    // Erase every signal/await whose get_sync_point names a self-sync.
+    // Erase every signal/await that names a self-sync point.
     llvm::SmallVector<mlir::Operation*> to_erase;
     moduleOp->walk([&](mlir::func::FuncOp func_op) {
       if (!func_op.getSymName().contains("schedule"))
         return;
       for (auto& op : func_op.getBody().front()) {
         if (auto await_op = dyn_cast<qsrir::AwaitOp>(&op)) {
-          auto get_sp = await_op.getOperand().getDefiningOp<qsrir::GetSyncPointOp>();
-          if (get_sp && self_sync_names.count(get_sp.getSyncPoint())) {
+          if (self_sync_names.count(await_op.getSyncPoint()))
             to_erase.push_back(await_op.getOperation());
-          }
         } else if (auto signal_op = dyn_cast<qsrir::SignalOp>(&op)) {
-          auto get_sp = signal_op.getOperand().getDefiningOp<qsrir::GetSyncPointOp>();
-          if (get_sp && self_sync_names.count(get_sp.getSyncPoint())) {
+          if (self_sync_names.count(signal_op.getSyncPoint()))
             to_erase.push_back(signal_op.getOperation());
-          }
         }
       }
     });
 
     for (auto* op : to_erase)
       op->erase();
-    // Dead get_sync_point ops are cleaned up by the CSE pass (Pure trait).
     // Dead qsrir.sync_point globals are cleaned up by DeadSyncPoints.
   }
 };

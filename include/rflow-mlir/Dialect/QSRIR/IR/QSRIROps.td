@@ -118,42 +118,39 @@ def QSRIR_GetSyncPointOp : QSRIR_Op<"get_sync_point", [Pure]> {
 }
 
 def QSRIR_SignalOp : QSRIR_Op<"signal", []> {
-    let summary = "operand that signal a sync_point so that the otherside can unblock";
+    let summary = "signal a sync_point by flat symbol name";
 
     let description = [{
-        signals a qsrir.sync_point
+        Increments the counter of a named qsrir.sync_point.
 
         Syntax:
 ```mlir
-        qsrir.signal @x0
+        qsrir.signal @sp_periodic_0_1
 ```
     }];
 
-    let arguments = (ins
-       QSRIR_SyncPointType:$sync_point
-    );
+    let arguments = (ins FlatSymbolRefAttr:$sync_point);
 
-    //let hasVerifier = 1;
+    let assemblyFormat = "$sync_point attr-dict";
 }
 
 
 def QSRIR_AwaitOp : QSRIR_Op<"await", []> {
-    let summary = "operand that blocks on a sync_block until the other side";
+    let summary = "block on a sync_point until it is signalled";
 
     let description = [{
-        waits on a qsrir.sync_point
+        Spin-waits until the counter of a named qsrir.sync_point is positive,
+        then atomically decrements it.
 
         Syntax:
 ```mlir
-        qsrir.await @x0
+        qsrir.await @sp_periodic_0_1
 ```
     }];
 
-    let arguments = (ins
-       QSRIR_SyncPointType:$sync_point
-    );
+    let arguments = (ins FlatSymbolRefAttr:$sync_point);
 
-    //let hasVerifier = 1;
+    let assemblyFormat = "$sync_point attr-dict";
 }
 
 // Op to create Some(val)

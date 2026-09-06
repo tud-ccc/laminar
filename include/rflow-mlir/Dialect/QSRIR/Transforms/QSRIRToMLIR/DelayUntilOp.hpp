@@ -14,9 +14,12 @@
 //   →  llvm.call @__rflow_delay_until(%time_val, %offset)
 //
 // @__rflow_delay_until(i64, i64) -> void must be supplied by a runtime object
-// (e.g. runtime.c).  It sleeps until physical monotonic time reaches
-// (program_start + time_val + offset) nanoseconds, where program_start is
-// recorded by __rflow_init() at program startup.
+// (e.g. runtime.c).  Both arguments are ABSOLUTE CLOCK_MONOTONIC nanoseconds;
+// it sleeps until physical time reaches (time_val + offset).  If the target
+// is already past, it returns immediately.
+//
+// The periodic loop seeds time_val with __rflow_get_physical_start() + phase_offset
+// so all cores share the same absolute logical-time base.
 struct DelayUntilOpLowering : mlir::OpRewritePattern<mlir::qsrir::DelayUntilOp> {
   using OpRewritePattern::OpRewritePattern;
 

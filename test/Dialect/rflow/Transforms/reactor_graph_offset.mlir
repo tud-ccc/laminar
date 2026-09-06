@@ -2,9 +2,41 @@
 //
 // Test for ReactorGraphPass - prints reactor instance topology
 
+// TODO(reaction-bodies): The declarations and func.func bodies below are
+// temporary print-only reaction implementations added for end-to-end testing.
+// Remove them once the rflow dialect supports inline reaction body regions.
+// The __rflow_print_* functions are implemented in runtime.c.
+
+func.func private @__rflow_print_sender_send()
+func.func private @__rflow_print_receiver_handle()
+func.func private @__rflow_print_filter_on_init()
+func.func private @__rflow_print_filter_process()
+
+func.func @Sender_send() -> !qsrir.option<i32> {
+  func.call @__rflow_print_sender_send() : () -> ()
+  %val = arith.constant 42 : i32
+  %result = qsrir.some %val : i32 -> !qsrir.option<i32>
+  return %result : !qsrir.option<i32>
+}
+
+func.func @Receiver_handle(%in: !qsrir.option<i32>) {
+  func.call @__rflow_print_receiver_handle() : () -> ()
+  return
+}
+
+func.func @Filter_on_init() {
+  func.call @__rflow_print_filter_on_init() : () -> ()
+  return
+}
+
+func.func @Filter_process(%in: !qsrir.option<i32>) -> !qsrir.option<i32> {
+  func.call @__rflow_print_filter_process() : () -> ()
+  return %in : !qsrir.option<i32>
+}
+
 "rflow.reactor"() ({
     ^bb0(%offset: i64 loc("offset"), %out: !rflow.output<i32> loc("out")):
-        %timer_period = arith.constant 1000000000 : i64
+        %timer_period = arith.constant 1 : i64
         %t = rflow.timer (%offset, %timer_period) {offset_attr = 0 : i64, period_attr = 1000000000 : i64} : !rflow.timer loc("t")
         "rflow.reaction"(%t, %out) {
             effects = ["out"], observers = [],

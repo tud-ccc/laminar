@@ -55,7 +55,7 @@ public:
     llvm::errs() << rfg_shutdown.generate_dot_file();
 
     // 5.) lastly we emit qsrir instruction that implement that reaction firing graph
-    auto emitter = QSRIREmitter(rfg_startup, rfg_periodic, rfg_shutdown, getContext(), cores);
+    auto emitter = QSRIREmitter(rfg_startup, rfg_periodic, rfg_shutdown, getContext(), cores, moduleOp);
     auto qsrir_module = emitter.emit_qsrir();
 
     moduleOp.getBody()->clear();

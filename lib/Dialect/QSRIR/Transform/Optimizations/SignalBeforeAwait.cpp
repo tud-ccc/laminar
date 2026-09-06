@@ -24,43 +24,30 @@ public:
     auto moduleOp = dyn_cast<mlir::ModuleOp>(getOperation());
 
     llvm::SmallDenseSet<mlir::Operation*> deletable_ops;
-    llvm::SmallDenseSet<mlir::Operation*> get_sp_to_erase;
 
     moduleOp->walk([&](mlir::func::FuncOp func_op) {
-      if (!func_op.getSymName().contains("schedule")) {
+      if (!func_op.getSymName().contains("schedule"))
         return;
-      }
 
-      llvm::DenseMap<mlir::StringAttr, mlir::Operation*> used_sync_points;
+      llvm::StringMap<mlir::Operation*> pending_signals;
 
       for (auto& op : func_op.getBody().front()) {
         if (auto await_op = dyn_cast<qsrir::AwaitOp>(&op)) {
-          auto operand = llvm::dyn_cast<GetSyncPointOp>(await_op.getOperand().getDefiningOp());
-          if (llvm::is_contained(used_sync_points, operand.getSyncPointAttrName())) {
-            deletable_ops.insert(await_op);
-            deletable_ops.insert(used_sync_points[operand.getSyncPointAttrName()]);
-            get_sp_to_erase.insert(operand);
+          auto it = pending_signals.find(await_op.getSyncPoint());
+          if (it != pending_signals.end()) {
+            deletable_ops.insert(await_op.getOperation());
+            deletable_ops.insert(it->second);
           }
         } else if (auto signal_op = dyn_cast<qsrir::SignalOp>(&op)) {
-
-          auto operand = llvm::dyn_cast<GetSyncPointOp>(signal_op.getOperand().getDefiningOp());
-          used_sync_points[operand.getSyncPointAttrName()] = signal_op;
-        } else if (auto executed_op = dyn_cast<mlir::scf::IfOp>(&op)) {
-          used_sync_points.clear();
+          pending_signals[signal_op.getSyncPoint()] = signal_op.getOperation();
+        } else if (dyn_cast<mlir::scf::IfOp>(&op)) {
+          pending_signals.clear();
         }
       }
     });
 
-    for (auto* op : deletable_ops) {
+    for (auto* op : deletable_ops)
       op->erase();
-    }
-
-    // Only erase the get_sync_point if nothing else uses its result anymore
-    for (auto* op : get_sp_to_erase) {
-      if (op->use_empty()) {
-        op->erase();
-      }
-    }
   }
 };
 
