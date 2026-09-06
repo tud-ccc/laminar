@@ -47,12 +47,12 @@ auto CodeGenAction::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalR
 
 auto CodeGenAction::generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   if (payload_type_ == "void")
-    stream << llvm::formatv("LF_DEFINE_ACTION_CTOR_VOID({0}, {1}, LogicalAction, ACTION_POLICY_DEFER, "
+    stream << llvm::formatv("LF_DEFINE_ACTION_CTOR_VOID(Reactor_{0}, {1}, LogicalAction, "
                             "{2}, {3}, {4}, {5});\n",
                             reactor_name_, action_name_, effect_size_, sources_size_, observers_size_,
                             max_pending_events_);
   else
-    stream << llvm::formatv("LF_DEFINE_ACTION_CTOR({0}, {1}, LogicalAction, ACTION_POLICY_DEFER, "
+    stream << llvm::formatv("LF_DEFINE_ACTION_CTOR(Reactor_{0}, {1}, LogicalAction, "
                             "{2}, {3}, {4}, {5}, {6});\n",
                             reactor_name_, action_name_, effect_size_, sources_size_, observers_size_,
                             max_pending_events_, payload_type_);
@@ -65,7 +65,7 @@ auto CodeGenAction::generate_instantiation(llvm::raw_ostream& stream) -> mlir::L
 }
 
 auto CodeGenAction::generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-  stream << llvm::formatv("LF_INITIALIZE_ACTION({0}, {1}, {2}, {3});\n", reactor_name_, action_name_,
-                          min_spacing_.emit_code(), min_delay_.emit_code());
+  stream << llvm::formatv("LF_INITIALIZE_ACTION(Reactor_{0}, {1}, {2}, {3});\n", reactor_name_, action_name_,
+                          min_delay_.emit_code(), min_spacing_.emit_code());
   return mlir::success();
 }
