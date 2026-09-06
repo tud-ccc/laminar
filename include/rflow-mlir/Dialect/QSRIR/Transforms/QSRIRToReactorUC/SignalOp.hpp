@@ -7,7 +7,7 @@
 
 #include "utility.hpp"
 
-// qsrir.signal %sp  →  ADDI (increment sync counter by 1)
+// qsrir.signal @sp  →  ADDI (increment sync counter by 1)
 //
 //   {.func=execute_inst_ADDI, .opcode=ADDI,
 //    .op1.reg=(reg_t*)&sync_<sym>,
@@ -16,7 +16,7 @@
 class SignalOpUCLowering : ReactorUCLowering<mlir::qsrir::SignalOp> {
 public:
   void emitReactorUCInstruction(mlir::qsrir::SignalOp op, llvm::raw_ostream& stream) override {
-    auto sym = syncSymFrom(op.getSyncPoint());
+    auto sym = op.getSyncPoint();
     stream << "{.func=execute_inst_ADDI, .opcode=ADDI, "
            << ".op1.reg=(reg_t*)&sync_" << sym << ", "
            << ".op2.reg=(reg_t*)&sync_" << sym << ", "

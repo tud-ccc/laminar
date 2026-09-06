@@ -73,6 +73,7 @@ int main(int argc, char* argv[]) {
         pm.addPass(mlir::createSymbolDCEPass());
         pm.addPass(mlir::createRemoveDeadValuesPass());
         pm.addPass(mlir::createCanonicalizerPass());
+        pm.addPass(qsrir::createSignalBeforeAwait());
       });
 
   PassPipelineRegistration<>("qsrir-to-mlir",

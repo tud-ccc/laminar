@@ -19,6 +19,8 @@ private:
 
   // MLIR infrastructure
   mlir::MLIRContext& context_;
+  mlir::ModuleOp source_module_; // TODO(reaction-bodies): input module for user-provided func bodies; remove once rflow
+                                 // supports inline reaction body regions
   mlir::ModuleOp module_;
   mlir::OpBuilder builder_;
   std::size_t number_of_cores_ = 1;
@@ -38,8 +40,8 @@ private:
   static auto phase_name(EmitterPhase phase) -> std::string;
   auto get_rfg(EmitterPhase phase) -> ReactionFiringGraph&;
 
-  // Emit a get_sync_point op for a given phase at the current insertion point.
-  auto emit_get_sync(EmitterPhase phase, std::size_t src, std::size_t dst) -> mlir::Value;
+  // Return the FlatSymbolRefAttr for a sync point (no op emitted).
+  auto sync_sym(EmitterPhase phase, std::size_t src, std::size_t dst) -> mlir::FlatSymbolRefAttr;
   // Emit a get_container op at the current insertion point and return its result.
   auto emit_get_container(ReactionFiringNode* upstream, ReactionFiringNode* downstream, mlir::OpBuilder& b)
       -> mlir::Value;
@@ -54,11 +56,12 @@ private:
 
 public:
   QSRIREmitter(ReactionFiringGraph& startup_rfg, ReactionFiringGraph& periodic_rfg, ReactionFiringGraph& shutdown_rfg,
-               mlir::MLIRContext& context, std::size_t number_of_cores)
+               mlir::MLIRContext& context, std::size_t number_of_cores, mlir::ModuleOp source_module = {})
       : periodic_rfg_(periodic_rfg)
       , startup_rfg_(startup_rfg)
       , shutdown_rfg_(shutdown_rfg)
       , context_(context)
+      , source_module_(source_module)
       , module_(mlir::ModuleOp::create(mlir::UnknownLoc::get(&context)))
       , builder_(&context)
       , number_of_cores_(number_of_cores) {};

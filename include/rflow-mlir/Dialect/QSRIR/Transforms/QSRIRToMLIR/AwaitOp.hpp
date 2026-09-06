@@ -15,16 +15,18 @@
 #include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h"
 
 // AwaitOp:
-// qsrir.await %sp
-//   →  scf.while spin-loop: load counter, exit when > 0,
-//      then atomically decrement (addi -1).
+// qsrir.await @sp
+//   →  scf.while spin-loop: spin while counter <= 0, exit when counter > 0;
+//      then atomically decrement (consume the signal).
 //
-// After this pass, run --convert-scf-to-cf to finish lowering scf.while.
+// The spin-check uses atomic_rmw addi 0 (not plain load) so that the loop
+// carries Write memory effects and is not eliminated by the greedy rewriter's
+// dead-code elimination pass.
 struct AwaitOpLowering : mlir::OpRewritePattern<mlir::qsrir::AwaitOp> {
   using OpRewritePattern::OpRewritePattern;
 
   mlir::LogicalResult matchAndRewrite(mlir::qsrir::AwaitOp op, mlir::PatternRewriter& rewriter) const override {
-    llvm::StringRef sym = syncSymOf(op.getSyncPoint());
+    llvm::StringRef sym = op.getSyncPoint();
     if (sym.empty())
       return mlir::failure();
 
@@ -37,22 +39,31 @@ struct AwaitOpLowering : mlir::OpRewritePattern<mlir::qsrir::AwaitOp> {
     auto zero = mlir::arith::ConstantOp::create(rewriter, loc, rewriter.getIntegerAttr(i32_ty, 0));
     auto neg1 = mlir::arith::ConstantOp::create(rewriter, loc, rewriter.getIntegerAttr(i32_ty, -1));
 
+    // Spin while counter <= 0 (no signal); exit when counter > 0 (signal received).
+    // Use atomic_rmw addi 0 as an atomic read — it has both Read and Write memory
+    // effects, which prevents the greedy rewriter from eliminating this spin loop
+    // as dead code (plain memref.load is read-only and gets DCE'd).
     mlir::scf::WhileOp::create(
         rewriter, loc,
         /*resultTypes=*/mlir::TypeRange{},
         /*inits=*/mlir::ValueRange{},
         /*beforeBuilder=*/
         [&](mlir::OpBuilder& b, mlir::Location l, mlir::ValueRange) {
-          auto val = mlir::memref::LoadOp::create(b, l, ptr, mlir::ValueRange{c0});
-          auto gt0 = mlir::arith::CmpIOp::create(b, l, mlir::arith::CmpIPredicate::sgt, val, zero);
-          mlir::scf::ConditionOp::create(b, l, gt0, mlir::ValueRange{});
+          auto val = mlir::memref::AtomicRMWOp::create(b, l, i32_ty,
+                                                       mlir::arith::AtomicRMWKind::addi,
+                                                       zero, ptr, mlir::ValueRange{c0});
+          auto lte0 = mlir::arith::CmpIOp::create(b, l, mlir::arith::CmpIPredicate::sle,
+                                                   val, zero);
+          mlir::scf::ConditionOp::create(b, l, lte0, mlir::ValueRange{});
         },
         /*afterBuilder=*/
         [&](mlir::OpBuilder& b, mlir::Location l, mlir::ValueRange) {
-          mlir::memref::AtomicRMWOp::create(b, l, i32_ty, mlir::arith::AtomicRMWKind::addi, neg1, ptr,
-                                            mlir::ValueRange{c0});
           mlir::scf::YieldOp::create(b, l);
         });
+
+    // Consume the signal by atomically decrementing the counter.
+    mlir::memref::AtomicRMWOp::create(rewriter, loc, i32_ty, mlir::arith::AtomicRMWKind::addi, neg1, ptr,
+                                      mlir::ValueRange{c0});
 
     rewriter.eraseOp(op);
     return mlir::success();

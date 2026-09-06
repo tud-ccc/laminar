@@ -10,6 +10,7 @@
 
 #include <mlir/InitAllDialects.h>
 #include <mlir/Dialect/Func/IR/FuncOps.h>
+#include <mlir/Dialect/LLVMIR/LLVMAttrs.h>
 #include <mlir/Dialect/SCF/IR/SCF.h>
 
 auto QSRIREmitter::phase_name(EmitterPhase phase) -> std::string {
@@ -70,17 +71,47 @@ void QSRIREmitter::emit_reactions() {
       auto name = get_reaction_name(*node);
 
       if (!reactions_.contains(name)) {
-        auto funcOp = mlir::func::FuncOp::create(builder_, loc, name, reaction_func_type);
+        // TODO(reaction-bodies): Remove this block once the rflow dialect
+        // supports inline reaction body regions.  If the source module already
+        // defines this function (e.g. for testing with explicit MLIR bodies),
+        // clone it (along with any private helpers it references) into the new
+        // output module instead of generating an empty stub.
+        bool cloned = false;
+        if (source_module_ && !module_.lookupSymbol<mlir::func::FuncOp>(name)) {
+          if (auto src_fn = source_module_.lookupSymbol<mlir::func::FuncOp>(name)) {
+            // Clone the reaction body into the output module.
+            mlir::OpBuilder::InsertionGuard guard(builder_);
+            builder_.setInsertionPointToEnd(module_.getBody());
+            auto cloned_fn = mlir::cast<mlir::func::FuncOp>(builder_.clone(*src_fn));
+            reactions_[name] = cloned_fn;
+            // Also clone any private func.func helpers referenced from this body
+            // that haven't been copied yet (e.g. __rflow_print_* declarations).
+            src_fn.walk([&](mlir::func::CallOp call) {
+              auto callee = call.getCallee();
+              if (!module_.lookupSymbol(callee)) {
+                if (auto helper = source_module_.lookupSymbol<mlir::func::FuncOp>(callee)) {
+                  builder_.setInsertionPointToStart(module_.getBody());
+                  builder_.clone(*helper);
+                }
+              }
+            });
+            cloned = true;
+          }
+        }
+        if (!cloned) {
+          builder_.setInsertionPointToEnd(module_.getBody());
+          auto funcOp = mlir::func::FuncOp::create(builder_, loc, name, reaction_func_type);
 
-        auto* entryBlock = funcOp.addEntryBlock();
-        builder_.setInsertionPointToEnd(entryBlock);
+          auto* entryBlock = funcOp.addEntryBlock();
+          builder_.setInsertionPointToEnd(entryBlock);
 
-        llvm::SmallVector<mlir::Value> return_vals;
-        for (mlir::Type result_type : result_types)
-          return_vals.push_back(mlir::qsrir::NoneOp::create(builder_, loc, result_type).getResult());
-        mlir::func::ReturnOp::create(builder_, loc, return_vals);
+          llvm::SmallVector<mlir::Value> return_vals;
+          for (mlir::Type result_type : result_types)
+            return_vals.push_back(mlir::qsrir::NoneOp::create(builder_, loc, result_type).getResult());
+          mlir::func::ReturnOp::create(builder_, loc, return_vals);
 
-        reactions_[name] = funcOp;
+          reactions_[name] = funcOp;
+        }
       }
     }
   }
@@ -102,12 +133,10 @@ void QSRIREmitter::emit_sync_points() {
   }
 }
 
-auto QSRIREmitter::emit_get_sync(EmitterPhase phase, std::size_t src, std::size_t dst) -> mlir::Value {
-  mlir::Location loc = builder_.getUnknownLoc();
+auto QSRIREmitter::sync_sym(EmitterPhase phase, std::size_t src, std::size_t dst) -> mlir::FlatSymbolRefAttr {
   auto* ctx = builder_.getContext();
   const auto& sym = sync_names_.at({phase, src, dst});
-  auto ref = mlir::FlatSymbolRefAttr::get(ctx, sym);
-  return mlir::qsrir::GetSyncPointOp::create(builder_, loc, mlir::qsrir::SyncPointType::get(ctx), ref).getResult();
+  return mlir::FlatSymbolRefAttr::get(ctx, sym);
 }
 
 void QSRIREmitter::emit_container() {
@@ -147,11 +176,19 @@ void QSRIREmitter::emit_single_reaction(ReactionFiringNode& current_node, Emitte
   auto reaction_core = current_node.get_core();
 
   // Wait on cross-core upstream tasks before executing.
+  // Only emit awaits for DATA_DEP upstreams (those with a container).
+  // Ordering-only (SYNC_DEP) upstreams have no corresponding signal, so
+  // generating an await for them causes deadlock in fan-out/full-mesh
+  // topologies where the scheduler adds ordering edges without data flow.
   for (auto* upstream_node : current_node.get_upstreams()) {
     if (upstream_node->get_type() != StaticScheduleNodeType::TASK)
       continue;
+    if (container_info_.find({upstream_node, &current_node}) == container_info_.end())
+      continue;
     auto upstream_core = upstream_node->get_core();
-    mlir::qsrir::AwaitOp::create(builder_, loc, emit_get_sync(phase, upstream_core, reaction_core));
+    if (upstream_core != reaction_core) {
+      mlir::qsrir::AwaitOp::create(builder_, loc, sync_sym(phase, upstream_core, reaction_core));
+    }
   }
 
   // Check each upstream container for a value and collect the i1 results.
@@ -240,12 +277,24 @@ void QSRIREmitter::emit_single_reaction(ReactionFiringNode& current_node, Emitte
     mlir::scf::YieldOp::create(b, scoped_loc);
   });
 
-  // Signal cross-core downstream tasks.
-  for (auto* upstream_node : current_node.get_upstreams()) {
-    if (upstream_node->get_type() != StaticScheduleNodeType::TASK)
+  // Signal each cross-core downstream node that this node's output is ready.
+  // Protocol: producer signals consumer (not consumer back to producer).
+  // This ensures bootstrap works: Sender signals sp_1_0 → f1 can start on iter 0.
+  //
+  // One signal is emitted PER DOWNSTREAM (not per downstream core), because each
+  // downstream issues exactly one await and the counter must match exactly.
+  // Example: if Source has two downstreams on core0 (w0 and w2), it emits
+  // sp_1_0 twice so each worker's await can consume one independently.
+  for (auto* edge : llvm::make_range(current_node.begin(), current_node.end())) {
+    if (edge->get_type() != ReactionFiringEdgeType::DATA_DEP)
       continue;
-    auto upstream_core = upstream_node->get_core();
-    mlir::qsrir::SignalOp::create(builder_, loc, emit_get_sync(phase, upstream_core, reaction_core));
+    auto* downstream_node = &edge->getTargetNode();
+    if (downstream_node->get_type() != StaticScheduleNodeType::TASK)
+      continue;
+    auto downstream_core = downstream_node->get_core();
+    if (downstream_core == reaction_core)
+      continue;
+    mlir::qsrir::SignalOp::create(builder_, loc, sync_sym(phase, reaction_core, downstream_core));
   }
 }
 
@@ -296,7 +345,27 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
     }
     const int64_t hyperperiod_ns = phase_end - phase_offset;
 
-    auto initial_base = mlir::arith::ConstantIntOp::create(builder_, loc, i64_ty, phase_offset).getResult();
+    // Declare __rflow_get_physical_start() -> i64 once at module scope.
+    // It returns the absolute CLOCK_MONOTONIC ns captured in main() before threads start,
+    // so all cores share the exact same base time.
+    if (!module_.lookupSymbol("__rflow_get_physical_start")) {
+      mlir::OpBuilder::InsertionGuard guard(builder_);
+      builder_.setInsertionPointToStart(module_.getBody());
+      auto fn_type = builder_.getFunctionType({}, mlir::TypeRange{i64_ty});
+      auto fn = mlir::func::FuncOp::create(builder_, module_.getLoc(), "__rflow_get_physical_start", fn_type);
+      fn.setPrivate();
+    }
+    // Read the physical start time at the beginning of the periodic function (once per core).
+    auto phys_start = mlir::func::CallOp::create(
+        builder_, loc, llvm::StringRef("__rflow_get_physical_start"),
+        mlir::TypeRange{i64_ty}, mlir::ValueRange{}).getResult(0);
+    // initial_base is absolute: physical_start_ns + phase_offset.
+    // delay_until(initial_base, relative_ns) then means "sleep until absolute time
+    // (physical_start + phase_offset + relative_ns)", which clock_nanosleep handles
+    // correctly — if the target is already past it returns immediately.
+    auto initial_base = mlir::arith::AddIOp::create(
+        builder_, loc, phys_start,
+        mlir::arith::ConstantIntOp::create(builder_, loc, i64_ty, phase_offset).getResult()).getResult();
     auto hyperperiod_val = mlir::arith::ConstantIntOp::create(builder_, loc, i64_ty, hyperperiod_ns).getResult();
 
     // scf.while (%base_time = phase_offset) : (i64) -> i64
