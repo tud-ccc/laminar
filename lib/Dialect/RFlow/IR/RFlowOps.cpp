@@ -939,6 +939,94 @@ void ReactionOp::print(OpAsmPrinter& p) {
 }
 #endif
 //===----------------------------------------------------------------------===//
+// StateOp - Custom Parser/Printer/Verifier
+//===----------------------------------------------------------------------===//
+
+/// Parses `%init {...} : type loc("name")`.
+ParseResult StateOp::parse(OpAsmParser& parser, OperationState& result) {
+  OpAsmParser::UnresolvedOperand initValue;
+  if (parser.parseOperand(initValue))
+    return failure();
+
+  if (parser.parseOptionalAttrDict(result.attributes) || parser.parseColon())
+    return failure();
+
+  Type resultType;
+  if (parser.parseType(resultType))
+    return failure();
+
+  if (parser.resolveOperand(initValue, resultType, result.operands))
+    return failure();
+  result.addTypes(resultType);
+
+  return parseOptionalLoc(parser, result);
+}
+
+/// Prints a state declaration while preserving its loc-based name.
+void StateOp::print(OpAsmPrinter& p) {
+  p << " " << getInitValue();
+  p.printOptionalAttrDict((*this)->getAttrs());
+  p << " : " << getResult().getType();
+  printLocName(p, getLoc());
+}
+
+/// Verifies that a state has the loc-based name required by codegen.
+LogicalResult StateOp::verify() {
+  if (!getNameFromLoc(getLoc()))
+    return emitOpError("requires a NameLoc");
+  return success();
+}
+
+//===----------------------------------------------------------------------===//
+// ActionOp - Custom Parser/Printer/Verifier
+//===----------------------------------------------------------------------===//
+
+/// Parses `logical|physical [min_delay = N] {...} : !rflow.action loc("name")`.
+ParseResult ActionOp::parse(OpAsmParser& parser, OperationState& result) {
+  StringRef kind;
+  if (parser.parseKeyword(&kind))
+    return failure();
+  if (kind == "logical")
+    result.addAttribute("is_logical", parser.getBuilder().getUnitAttr());
+  else if (kind != "physical")
+    return parser.emitError(parser.getCurrentLocation(), "expected 'logical' or 'physical'");
+
+  if (succeeded(parser.parseOptionalKeyword("min_delay"))) {
+    int64_t minDelay;
+    if (parser.parseEqual() || parser.parseInteger(minDelay))
+      return failure();
+    result.addAttribute("min_delay", parser.getBuilder().getI64IntegerAttr(minDelay));
+  }
+
+  if (parser.parseOptionalAttrDict(result.attributes) || parser.parseColon())
+    return failure();
+
+  Type resultType;
+  if (parser.parseType(resultType))
+    return failure();
+  result.addTypes(resultType);
+
+  return parseOptionalLoc(parser, result);
+}
+
+/// Prints an action declaration while preserving its loc-based name.
+void ActionOp::print(OpAsmPrinter& p) {
+  p << (getIsLogical() ? " logical" : " physical");
+  if (auto minDelay = getMinDelay())
+    p << " min_delay = " << *minDelay;
+  p.printOptionalAttrDict((*this)->getAttrs(), {"is_logical", "min_delay"});
+  p << " : " << getResult().getType();
+  printLocName(p, getLoc());
+}
+
+/// Verifies that an action has the loc-based name required by codegen.
+LogicalResult ActionOp::verify() {
+  if (!getNameFromLoc(getLoc()))
+    return emitOpError("requires a NameLoc");
+  return success();
+}
+
+//===----------------------------------------------------------------------===//
 // ParameterOp - Custom Parser/Printer
 //===----------------------------------------------------------------------===//
 
@@ -1064,11 +1152,6 @@ void TimerOp::print(OpAsmPrinter& p) {
 LogicalResult TimerOp::verify() {
   if (!getNameFromLoc(getLoc()))
     return emitOpError("requires a NameLoc");
-
-  if (getOffsetAttr() < 0)
-    return emitOpError("timer offset cannot be negative, got ") << getOffsetAttr();
-  if (getPeriodAttr() < 0)
-    return emitOpError("timer period cannot be negative, got ") << getPeriodAttr();
 
   APInt constant;
   if (matchPattern(getOffset(), m_ConstantInt(&constant)) && constant.isNegative())

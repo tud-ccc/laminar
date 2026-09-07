@@ -5,18 +5,21 @@
 #ifndef RFLOW_MLIR_TIME_HPP
 #define RFLOW_MLIR_TIME_HPP
 
-#include <format>
 #include <string>
+#include <utility>
 
 class CodeGenTimeValue {
 private:
-  std::size_t value_ns_ = 0;
+  std::string expression_;
 
 public:
   explicit CodeGenTimeValue(std::size_t value_ns)
-      : value_ns_(value_ns) {}
+      : expression_(std::to_string(value_ns)) {}
 
-  auto emit_code() const -> std::string { return std::format("{}", value_ns_); }
+  explicit CodeGenTimeValue(std::string expression)
+      : expression_(std::move(expression)) {}
+
+  auto emit_code() const -> const std::string& { return expression_; }
 };
 
 #endif // RFLOW_MLIR_TIME_HPP

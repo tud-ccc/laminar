@@ -5,7 +5,7 @@
 ^bb0():
   %zero = arith.constant 0 : i64
   %negative = arith.constant -1 : i64
-  %timer = rflow.timer (%zero, %negative) {offset_attr = 0 : i64, period_attr = 0 : i64} : !rflow.timer loc("timer")
+  %timer = rflow.timer (%zero, %negative) : !rflow.timer loc("timer")
 }) {
   function_type = () -> (),
   input_names = [],

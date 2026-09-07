@@ -424,12 +424,10 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 
     let description = [{
         Declares a timer with an offset and a period. Both values are normalized
-        to nanoseconds before entering the IR. Each value is a dynamic i64 SSA
-        value, such as a reactor parameter.
+        to nanoseconds before entering the IR. Each value is an i64 SSA value,
+        such as a constant or reactor parameter.
         Produces an SSA value of type `!rflow.timer` that can be passed as a
         source argument to `rflow.reaction`.
-        To make life easy for now offset and period are also supported as attr.
-
         Syntax:
 ```mlir
         %u = rflow.timer (%c0, %period) : !rflow.timer loc("u")
@@ -438,9 +436,7 @@ def RFlow_TimerOp : RFlow_Op<"timer", [
 
     let arguments = (ins
         I64:$offset,
-        I64:$period,
-        I64Attr:$offset_attr,
-        I64Attr:$period_attr
+        I64:$period
     );
 
     let results = (outs RFlow_TimerType:$result);
@@ -537,9 +533,8 @@ def RFlow_StateOp : RFlow_Op<"state", [
     let arguments = (ins AnyType:$initValue);
     let results = (outs AnyType:$result);
 
-    let assemblyFormat = [{
-      $initValue attr-dict `:` type($result)
-    }];
+    let hasCustomAssemblyFormat = 1;
+    let hasVerifier = 1;
     let hasCanonicalizer = 1;
 }
 
@@ -579,11 +574,8 @@ def RFlow_ActionOp : RFlow_Op<"action", [
 
     let results = (outs RFlow_ActionType:$result);
 
-    let assemblyFormat = [{
-      (`logical` $is_logical^):(`physical`)? (`min_delay` `=` $min_delay^)? attr-dict `:` type($result)
-    }];
-    //let hasCustomAssemblyFormat = 1;
-    //let hasVerifier = 1;
+    let hasCustomAssemblyFormat = 1;
+    let hasVerifier = 1;
     let hasCanonicalizer = 1;
 }
 

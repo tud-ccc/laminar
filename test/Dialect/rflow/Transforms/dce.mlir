@@ -5,7 +5,7 @@
     ^bb0(%in: !rflow.input<i32> loc("in"), %out: !rflow.output<i32> loc("out")):
         %timer_offset = arith.constant 0 : i64
         %timer_period = arith.constant 1000000000 : i64
-        %t = rflow.timer (%timer_offset, %timer_period) {offset_attr = 0 : i64, period_attr = 1000000000 : i64} : !rflow.timer loc("t")
+        %t = rflow.timer (%timer_offset, %timer_period) : !rflow.timer loc("t")
         "rflow.reaction"(%t, %in, %out) {
             effects = ["out"], observers = [],
             operand_segment_sizes = array<i32: 2, 0, 1>,
@@ -19,7 +19,7 @@
     ^bb0(%out: !rflow.output<i32> loc("out")):
         %timer_offset = arith.constant 0 : i64
         %timer_period = arith.constant 1000000000 : i64
-        %t = rflow.timer (%timer_offset, %timer_period) {offset_attr = 0 : i64, period_attr = 1000000000 : i64} : !rflow.timer loc("t")
+        %t = rflow.timer (%timer_offset, %timer_period) : !rflow.timer loc("t")
         %zero = arith.constant 0 : i32
         %counter = rflow.state %zero : i32 loc("counter")
         %ninety_nine = arith.constant 99 : i32

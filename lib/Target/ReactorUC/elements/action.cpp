@@ -3,6 +3,7 @@
 //
 
 #include "rflow-mlir/Target/ReactorUC/elements/action.hpp"
+#include "rflow-mlir/Target/ReactorUC/util/c_conversion.hpp"
 
 #include "llvm/Support/FormatVariadic.h"
 
@@ -13,9 +14,8 @@ auto CodeGenAction::get_max_pending_events() const -> std::size_t {
   return 1; // TODO: Previous value was set to 10
 }
 auto CodeGenAction::get_payload_type() const -> std::string {
-  if (action_op_->hasAttr("payload_type")) {
-    return action_op_->getAttrOfType<mlir::StringAttr>("payload_type").str();
-  }
+  if (auto payloadType = action_op_->getAttrOfType<mlir::TypeAttr>("payload_type"))
+    return to_c_type(payloadType.getValue());
   return "void";
 }
 

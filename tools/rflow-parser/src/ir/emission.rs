@@ -364,16 +364,7 @@ impl EmitMLIR for Timer<'_> {
             .result(0)
             .unwrap();
 
-        rflow::timer(
-            ctx,
-            timer_type,
-            offset_val.into(),
-            period_val.into(),
-            IntegerAttribute::new(i64_type, offset_val_).into(),
-            IntegerAttribute::new(i64_type, period_val_).into(),
-            loc,
-        )
-        .into()
+        rflow::timer(ctx, timer_type, offset_val.into(), period_val.into(), loc).into()
     }
 }
 

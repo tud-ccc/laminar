@@ -12,6 +12,7 @@
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
 
 #include <memory>
+#include <string>
 
 class CodeGenTimer : public CodeGenElementInterface {
 private:
@@ -24,12 +25,14 @@ private:
   CodeGenTimeValue offset_;
   CodeGenTimeValue period_;
 
+  static auto get_time_expression(mlir::Value value) -> CodeGenTimeValue;
+
 public:
   CodeGenTimer(mlir::rflow::TimerOp timer_op, const std::shared_ptr<RFlowContext>& rflow_context)
       : timer_op_(timer_op)
       , rflow_context_(rflow_context)
-      , offset_(timer_op.getOffsetAttr())
-      , period_(timer_op.getPeriodAttr()) { // TODO: To be handled via analysis pass
+      , offset_(get_time_expression(timer_op.getOffset()))
+      , period_(get_time_expression(timer_op.getPeriod())) {
     auto parent_reactor = timer_op_.getParentOp<mlir::rflow::ReactorOp>();
 
     reactor_name_ = parent_reactor.getName().str();
