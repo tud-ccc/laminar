@@ -29,6 +29,12 @@ unsigned countEffects(ReactionOp reaction);
 ///        value (the value appears in a reaction's `sources` group).
 unsigned countStartupEffects(mlir::Value startupVal, ReactorOp reactor);
 
+/// @brief Count how many reactions are activated by a given shutdown event.
+unsigned countShutdownEffects(mlir::Value shutdownVal, ReactorOp reactor);
+
+/// @brief Count how many reactions observe a shutdown event.
+unsigned countShutdownObservers(mlir::Value shutdownVal, ReactorOp reactor);
+
 /// @brief Count how many reactions are activated by a given timer value.
 unsigned countTimerEffects(mlir::Value timerVal, ReactorOp reactor);
 

@@ -639,7 +639,11 @@ impl EmitMLIR for Deployment<'_> {
         _: Option<&Block<'i>>,
     ) -> Operation<'i> {
         let loc = Location::unknown(ctx);
-        let name = self.name.as_ref().map(|id| id.value).unwrap_or("");
+        let name = self
+            .name
+            .as_ref()
+            .map(|id| id.value)
+            .unwrap_or("deployment");
 
         let region = Region::new();
         let block = Block::new(&[]);

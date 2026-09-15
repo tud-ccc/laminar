@@ -68,6 +68,8 @@ auto CodeGenReactor::analyze() -> mlir::LogicalResult {
         })
         .Case<mlir::rflow::StartupOp>(
             [&](auto op) { startup_generators_.push_back(std::make_unique<CodeGenStartup>(op, rflow_context_)); })
+        .Case<mlir::rflow::ShutdownOp>(
+            [&](auto op) { shutdown_generators_.push_back(std::make_unique<CodeGenShutdown>(op, rflow_context_)); })
         .Case<mlir::rflow::InstanceOp>([&](auto op) {
           instance_generators_.push_back(std::make_unique<CodeGenInstance>(op, rflow_context_, base_path_));
         })
@@ -109,6 +111,12 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> mlir::Logical
     num_children += gen->get_bank_width();
   }
   for (auto& gen : startup_generators_) {
+    RETURN_IF_FAILED(gen->generate_struct(comp_os));
+    reactor_os << "    ";
+    RETURN_IF_FAILED(gen->generate_instantiation(reactor_os));
+    num_triggers++;
+  }
+  for (auto& gen : shutdown_generators_) {
     RETURN_IF_FAILED(gen->generate_struct(comp_os));
     reactor_os << "    ";
     RETURN_IF_FAILED(gen->generate_instantiation(reactor_os));
@@ -207,6 +215,11 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> mlir::Lo
     RETURN_IF_FAILED(gen->generate_initialization(reactor_os));
   }
   for (auto& gen : startup_generators_) {
+    RETURN_IF_FAILED(gen->generate_constructor(comp_os));
+    reactor_os << "    ";
+    RETURN_IF_FAILED(gen->generate_initialization(reactor_os));
+  }
+  for (auto& gen : shutdown_generators_) {
     RETURN_IF_FAILED(gen->generate_constructor(comp_os));
     reactor_os << "    ";
     RETURN_IF_FAILED(gen->generate_initialization(reactor_os));
@@ -345,7 +358,7 @@ auto CodeGenReactor::generate_c_file() -> mlir::LogicalResult {
     return mlir::failure();
   }
 
-  c_file << llvm::formatv("#include \"{0}/{1}.h\"\n\n", base_path_.filename(), reactor_name_);
+  c_file << llvm::formatv("#include \"{0}.h\"\n\n", reactor_name_);
 
   RETURN_IF_FAILED(this->generate_constructor(c_file));
   c_file << "\n";

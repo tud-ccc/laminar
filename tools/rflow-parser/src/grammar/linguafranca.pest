@@ -179,14 +179,13 @@ output_port = {
     ~ ";"?
 }
 // Timing specification for a timer: (offset, period)
-// Can be empty, which means (0,0) = (NOW, ONCE).
-// E.g. (0) or (NOW) or (NOW, ONCE) or (100, 1000)
-// The latter means fire with period 1000, offset 100.
+// Both values are required. The latter determines the period, while the former
+// determines the initial offset.
 timer = {
     annotation*
     ~ "timer"
     ~ identifier
-    ~ ("(" ~ expression ~ "," ~ expression ~ ")")?
+    ~ "(" ~ expression ~ "," ~ expression ~ ")"
     ~ ";"?
 }
 

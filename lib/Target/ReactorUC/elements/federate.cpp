@@ -62,7 +62,10 @@ auto CodeGenFederate::generate_lf_start_c() -> mlir::LogicalResult {
 
   lf_start_file << "#include \"reactor-uc/reactor-uc.h\"\n";
   lf_start_file << "#include \"reactor-uc/schedulers/dynamic/scheduler.h\"\n";
-  lf_start_file << llvm::formatv("#include \"{0}/{1}.h\"\n", reactor_name, reactor_name);
+  if (mlir::rflow::analysis::countInstances(reactor_op_) > 0)
+    lf_start_file << llvm::formatv("#include \"{0}/{0}.h\"\n", reactor_name);
+  else
+    lf_start_file << llvm::formatv("#include \"{0}.h\"\n", reactor_name);
   lf_start_file << llvm::formatv("static Reactor_{0} main_reactor;\n", reactor_name);
   lf_start_file << "static Environment lf_environment;\n";
   lf_start_file << "Environment *_lf_environment = &lf_environment;\n";

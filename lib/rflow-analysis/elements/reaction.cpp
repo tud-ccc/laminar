@@ -26,6 +26,10 @@ static llvm::StringRef getValueName(mlir::Value value) {
     }
   }
   if (auto* defOp = value.getDefiningOp()) {
+    if (isa<StartupOp>(defOp))
+      return "startup";
+    if (isa<ShutdownOp>(defOp))
+      return "shutdown";
     if (auto nameLoc = dyn_cast<NameLoc>(defOp->getLoc()))
       return nameLoc.getName().getValue();
   }
@@ -57,6 +61,32 @@ unsigned countStartupEffects(mlir::Value startupVal, ReactorOp reactor) {
     if (!reaction)
       continue;
     if (containsName(reaction.getSources(), startupName))
+      count++;
+  }
+  return count;
+}
+
+unsigned countShutdownEffects(mlir::Value shutdownVal, ReactorOp reactor) {
+  unsigned count = 0;
+  auto shutdownName = getValueName(shutdownVal);
+  for (auto& op : reactor.getBody().front()) {
+    auto reaction = dyn_cast<ReactionOp>(&op);
+    if (!reaction)
+      continue;
+    if (containsName(reaction.getSources(), shutdownName))
+      count++;
+  }
+  return count;
+}
+
+unsigned countShutdownObservers(mlir::Value shutdownVal, ReactorOp reactor) {
+  unsigned count = 0;
+  auto shutdownName = getValueName(shutdownVal);
+  for (auto& op : reactor.getBody().front()) {
+    auto reaction = dyn_cast<ReactionOp>(&op);
+    if (!reaction)
+      continue;
+    if (containsName(reaction.getObservers(), shutdownName))
       count++;
   }
   return count;

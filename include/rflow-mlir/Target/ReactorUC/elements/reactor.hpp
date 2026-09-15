@@ -16,6 +16,7 @@
 #include "output.hpp"
 #include "parameter.hpp"
 #include "reaction.hpp"
+#include "shutdown.hpp"
 #include "startup.hpp"
 #include "state.hpp"
 #include "timer.hpp"
@@ -39,6 +40,7 @@ private:
   // Element generators — created once during analyze(), reused across all phases.
   std::vector<std::unique_ptr<CodeGenInstance>> instance_generators_;
   std::vector<std::unique_ptr<CodeGenStartup>> startup_generators_;
+  std::vector<std::unique_ptr<CodeGenShutdown>> shutdown_generators_;
   std::vector<std::unique_ptr<CodeGenTimer>> timer_generators_;
   std::vector<std::unique_ptr<CodeGenAction>> action_generators_;
   std::vector<std::unique_ptr<CodeGenInput>> input_generators_;
