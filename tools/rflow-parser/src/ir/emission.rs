@@ -216,7 +216,7 @@ impl<'a> EmitMLIR for Reactor<'a> {
                     counter_reaction += 1;
                 }
                 ReactorBodyItem::Instantiation(inst) => {
-                    let op = inst.emit_mlir(ctx, Some(&block));
+                    let op = inst.emit_mlir_with_model(ctx, model, Some(&block));
                     block.append_operation(op);
                 }
                 ReactorBodyItem::Connection(conn) => {
@@ -270,7 +270,7 @@ impl<'a> EmitMLIR for StateVar<'a> {
                 )
                 .expect("Expected Valid Type for State Variable");
                 let expression_value =
-                    add_initializer_as_mlirvalue(ctx, block, s, Some(&typekind), loc);
+                    add_initializer_as_mlirvalue(ctx, block, s, Some(typekind), loc);
                 rflow::state(
                     &ctx,
                     typekind,
@@ -328,6 +328,18 @@ impl<'a> EmitMLIR for Action<'a> {
             action.set_min_spacing(IntegerAttribute::new(i64_type, expr_to_ns(expr)));
         }
 
+        if let Some(annotation) = self
+            .annotations
+            .iter()
+            .find(|annotation| annotation.name.value == "max_pending_events")
+        {
+            if let Some(crate::ast::AttrParmValue::Literal(crate::ast::Literal::Int(value))) =
+                annotation.params.first().map(|parameter| &parameter.value)
+            {
+                action.set_max_pending_events(IntegerAttribute::new(i64_type, value.value));
+            }
+        }
+
         if let Some(ty) = self.type_ref.as_ref() {
             let mlir_type = Type::parse(ctx, &type_ref_to_mlir(Some(ty)))
                 .expect("valid payload type for action");
@@ -369,22 +381,75 @@ impl EmitMLIR for Timer<'_> {
 }
 
 impl<'a> EmitMLIR for Instantiation<'a> {
-    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
+    fn emit_mlir_with_model<'i>(
+        &self,
+        ctx: &'i Context,
+        model: &Model<'i>,
+        block: Option<&Block<'i>>,
+    ) -> Operation<'i> {
         let loc = Location::name(ctx, self.instance.value, Location::unknown(ctx));
         let block = block.expect("instance : block required to be passed for emit_mlir");
-
-        let entries: Vec<_> = self
-            .assignments
+        let reactor = model
+            .reactors
             .iter()
-            .map(|assignment| {
-                let location_assignment =
-                    Location::name(ctx, assignment.param.value, Location::unknown(ctx));
+            .find(|reactor| {
+                reactor
+                    .name
+                    .as_ref()
+                    .is_some_and(|name| name.value == self.reactor.value)
+            })
+            .unwrap_or_else(|| panic!("reactor '{}' not found", self.reactor.value));
+        let parameters = reactor
+            .params
+            .as_ref()
+            .map(|parameters| parameters.params.as_slice())
+            .unwrap_or_default();
+
+        for assignment in &self.assignments {
+            if !parameters
+                .iter()
+                .any(|parameter| parameter.name.value == assignment.param.value)
+            {
+                panic!(
+                    "parameter '{}' not found in reactor '{}'",
+                    assignment.param.value, self.reactor.value
+                );
+            }
+        }
+
+        let entries: Vec<_> = parameters
+            .iter()
+            .map(|parameter| {
+                let initializer = self
+                    .assignments
+                    .iter()
+                    .find(|assignment| assignment.param.value == parameter.name.value)
+                    .map(|assignment| &assignment.initializer)
+                    .or(parameter.initializer.as_ref())
+                    .unwrap_or_else(|| {
+                        panic!(
+                            "parameter '{}' in reactor '{}' requires a value",
+                            parameter.name.value, self.reactor.value
+                        )
+                    });
+                let parameter_loc =
+                    Location::name(ctx, parameter.name.value, Location::unknown(ctx));
+                let parameter_type = Type::parse(
+                    ctx,
+                    utility::type_ref_to_mlir(parameter.type_ref.as_ref()).as_str(),
+                )
+                .unwrap_or_else(|| {
+                    panic!(
+                        "invalid type for parameter '{}' in reactor '{}'",
+                        parameter.name.value, self.reactor.value
+                    )
+                });
                 add_initializer_as_mlirvalue(
                     ctx,
                     block,
-                    &assignment.initializer,
-                    None,
-                    location_assignment,
+                    initializer,
+                    Some(parameter_type),
+                    parameter_loc,
                 )
             })
             .collect();
@@ -604,6 +669,12 @@ impl<'a> Connection<'a> {
             IntegerType::new(ctx, 64).into(),
             index_id as i64,
         ));
+        if let Some(after) = self.after.as_ref() {
+            connect_op_.set_after(IntegerAttribute::new(
+                IntegerType::new(ctx, 64).into(),
+                utility::expr_to_ns(after),
+            ));
+        }
 
         if src_reactor.1 != 0 && src_port_index.1 == 0 {
             emit_bank_or_port_connections(
@@ -652,7 +723,7 @@ impl EmitMLIR for Deployment<'_> {
         for item in &self.body {
             match item {
                 DeploymentBodyItem::Instantiation(instantiation) => {
-                    let op = instantiation.emit_mlir(ctx, Some(&block));
+                    let op = instantiation.emit_mlir_with_model(ctx, model, Some(&block));
                     block.append_operation(op);
                 }
                 DeploymentBodyItem::Connection(conn) => {
@@ -967,7 +1038,7 @@ fn add_initializer_as_mlirvalue<'a, 'b>(
     ctx: &'a Context,
     block: &'b Block<'a>,
     initializer: &'b Initializer<'b>,
-    typekind: Option<&'b Type<'a>>,
+    typekind: Option<Type<'a>>,
     location: Location<'a>,
 ) -> Value<'a, 'b>
 where
@@ -978,11 +1049,7 @@ where
         Literal(le) => {
             let literal_value = match &le.literal {
                 Int(i) => {
-                    let typekind_ = if let Some(tk) = typekind {
-                        *tk
-                    } else {
-                        IntegerType::new(ctx, 64).into()
-                    };
+                    let typekind_ = typekind.unwrap_or_else(|| IntegerType::new(ctx, 64).into());
                     arith::constant(
                         ctx,
                         IntegerAttribute::new(typekind_, i.value).into(),
@@ -1019,7 +1086,26 @@ where
                 None => panic!("Reference not found for {}", p.name.value),
             }
         }
-        _ => panic!("Time and Code are currently Unhandled for Variables"),
+        Code(code) => {
+            let source = code.code.body.as_str().trim();
+            let value = source.parse::<i64>().unwrap_or_else(|_| {
+                panic!(
+                    "code initializer '{{={}=}}' is not an integer literal and cannot be emitted as an MLIR constant",
+                    source
+                )
+            });
+            let result_type = typekind.unwrap_or_else(|| IntegerType::new(ctx, 64).into());
+            block
+                .append_operation(arith::constant(
+                    ctx,
+                    IntegerAttribute::new(result_type, value).into(),
+                    location,
+                ))
+                .result(0)
+                .unwrap()
+                .into()
+        }
+        Time(_) => panic!("Time values are currently unhandled for variables"),
     };
     expression_value
 }

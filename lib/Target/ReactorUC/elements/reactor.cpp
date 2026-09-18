@@ -21,28 +21,12 @@
 #define DEBUG_TYPE "rflow-codegen"
 
 auto CodeGenReactor::analyze() -> mlir::LogicalResult {
-  // Parameter definitions come from the instantiation site and must be
-  // collected before parameter generators are created.
-  std::map<std::string, std::string> parameter_definitions;
-  // TODO: resolve parameter_definitions from walk?? or just convert to emit-c and use??
-  for (auto parameter : instance_op_.getArguments()) {
-    if (auto def_op = dyn_cast<mlir::arith::ConstantOp>(parameter.getDefiningOp()))
-      if (auto def_op_name = dyn_cast<mlir::NameLoc>(def_op.getLoc()))
-        if (auto def_op_typed_attr = dyn_cast<mlir::TypedAttr>(def_op.getValue()))
-          if (auto def_op_typed_attr_type = def_op_typed_attr.getType();
-              llvm::isa<mlir::IntegerType, mlir::FloatType, mlir::IndexType>(def_op_typed_attr_type)) {
-            std::string value_str =
-                llvm::TypeSwitch<mlir::Attribute&, std::string>(def_op_typed_attr)
-                    .Case<mlir::IntegerAttr>([](mlir::IntegerAttr intAttr) { return std::to_string(intAttr.getInt()); })
-                    .Case<mlir::FloatAttr>(
-                        [](mlir::FloatAttr floatAttr) { return std::to_string(floatAttr.getValue().convertToFloat()); })
-                    .Default([](mlir::Attribute) {
-                      llvm_unreachable("Unexpected Attribute Type");
-                      return "";
-                    });
-            parameter_generators_.push_back(std::make_unique<CodeGenParameter>(
-                rflow_context_, def_op_name.getName().str(), to_c_type(def_op_typed_attr_type), value_str));
-          }
+  auto parameterNames = reactor_op_.getParameterNames();
+  auto parameterTypes = reactor_op_.getParametertypes();
+  for (auto [nameAttr, typeAttr] : llvm::zip_equal(parameterNames, parameterTypes)) {
+    auto name = mlir::cast<mlir::StringAttr>(nameAttr).getValue().str();
+    auto type = mlir::cast<mlir::TypeAttr>(typeAttr).getValue();
+    parameter_generators_.push_back(std::make_unique<CodeGenParameter>(rflow_context_, name, to_c_type(type), name));
   }
 
   // Ports are block arguments, not ops — collect them directly.
@@ -50,10 +34,6 @@ auto CodeGenReactor::analyze() -> mlir::LogicalResult {
     input_generators_.push_back(std::make_unique<CodeGenInput>(port, reactor_op_, rflow_context_));
   for (auto& port : reactor_op_.getOutputPorts())
     output_generators_.push_back(std::make_unique<CodeGenOutput>(port, reactor_op_, rflow_context_));
-
-  // Collect parameter ops separately so we can create their generators after
-  // the main sweep (they need parameter_definitions which is already built).
-  std::vector<mlir::rflow::ParameterOp> param_ops;
 
   for (auto& operation : reactor_op_.getOps()) {
     llvm::TypeSwitch<mlir::Operation*>(&operation)
@@ -75,21 +55,12 @@ auto CodeGenReactor::analyze() -> mlir::LogicalResult {
         })
         .Case<mlir::rflow::ConnectOp>(
             [&](auto op) { connect_generators_.push_back(std::make_unique<CodeGenConnect>(op, rflow_context_)); })
-        .Case<mlir::rflow::ParameterOp>([&](auto op) { param_ops.push_back(op); })
+        .Case<mlir::rflow::ParameterOp>([](auto) { (void)0; })
         .Case<mlir::arith::ConstantOp>([](auto) { (void)0; })
         .Default([&](mlir::Operation* op) {
           op->emitWarning("unhandled op in reactor body: '") << op->getName().getStringRef() << "'";
         });
   }
-
-  /*for (auto& param_op : param_ops) {
-    auto name = mlir::dyn_cast<mlir::NameLoc>(param_op.getLoc()).getName().str();
-    if (!parameter_definitions.contains(name)) {
-      param_op.emitError("unknown parameter '") << name << "' has no definition at instantiation site";
-      return mlir::failure();
-    }
-    parameter_generators_.push_back(std::make_unique<CodeGenParameter>(rflow_context_, parameter_definitions.at(name)));
-  }*/
 
   return mlir::success();
 }
@@ -184,11 +155,18 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> mlir::Logical
 auto CodeGenReactor::generate_constructor_signature(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   auto in_ports = reactor_op_.getInputPorts();
   auto out_ports = reactor_op_.getOutputPorts();
+  auto parameterNames = reactor_op_.getParameterNames();
+  auto parameterTypes = reactor_op_.getParametertypes();
 
-  if (out_ports.empty() && in_ports.empty()) {
+  if (parameterNames.empty() && out_ports.empty() && in_ports.empty()) {
     stream << llvm::formatv("LF_REACTOR_CTOR_SIGNATURE(Reactor_{0})", reactor_name_) << " {\n";
   } else {
     stream << llvm::formatv("LF_REACTOR_CTOR_SIGNATURE_WITH_PARAMETERS(Reactor_{0}", reactor_name_);
+    for (auto [nameAttr, typeAttr] : llvm::zip_equal(parameterNames, parameterTypes)) {
+      auto name = mlir::cast<mlir::StringAttr>(nameAttr).getValue();
+      auto type = mlir::cast<mlir::TypeAttr>(typeAttr).getValue();
+      stream << llvm::formatv(", {0} {1}", to_c_type(type), name);
+    }
     for (auto& out : out_ports)
       stream << llvm::formatv(", OutputExternalCtorArgs *_{0}_external", out.name.str());
     for (auto& in : in_ports)
@@ -295,11 +273,18 @@ auto CodeGenReactor::generate_initialization(llvm::raw_ostream& stream) -> mlir:
 auto CodeGenReactor::generate_constructor_declaration(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   auto in_ports = reactor_op_.getInputPorts();
   auto out_ports = reactor_op_.getOutputPorts();
+  auto parameterNames = reactor_op_.getParameterNames();
+  auto parameterTypes = reactor_op_.getParametertypes();
 
-  if (out_ports.empty() && in_ports.empty()) {
+  if (parameterNames.empty() && out_ports.empty() && in_ports.empty()) {
     stream << llvm::formatv("LF_REACTOR_CTOR_SIGNATURE(Reactor_{0});\n", reactor_name_);
   } else {
     stream << llvm::formatv("LF_REACTOR_CTOR_SIGNATURE_WITH_PARAMETERS(Reactor_{0}", reactor_name_);
+    for (auto [nameAttr, typeAttr] : llvm::zip_equal(parameterNames, parameterTypes)) {
+      auto name = mlir::cast<mlir::StringAttr>(nameAttr).getValue();
+      auto type = mlir::cast<mlir::TypeAttr>(typeAttr).getValue();
+      stream << llvm::formatv(", {0} {1}", to_c_type(type), name);
+    }
     for (auto& out : out_ports)
       stream << llvm::formatv(", OutputExternalCtorArgs *_{0}_external", out.name.str());
     for (auto& in : in_ports)

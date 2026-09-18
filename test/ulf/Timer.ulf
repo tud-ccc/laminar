@@ -1,0 +1,11 @@
+reactor Timer {
+  timer t(0, 10 msec)
+
+  reaction(t) {=
+    printf("Hello World! at %ld\n", env->get_elapsed_physical_time(env));
+  =}
+}
+
+deployment {
+  instance main: Timer = Timer()
+}

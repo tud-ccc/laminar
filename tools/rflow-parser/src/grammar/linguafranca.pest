@@ -313,7 +313,7 @@ expression = {
 literal_expr        = ${ literal }
 code_expr           = { code }
 
-parameter_reference = ${ identifier }   // resolved in semantic pass
+parameter_reference = ${ !boolean ~ identifier }   // resolved in semantic pass
 
 time_val = { forever | never | time_val_variable }
 time_val_variable = ${ integer ~ " "? ~ time_unit }
@@ -371,7 +371,7 @@ COMMENT = _{
 line_comment    = _{ ("//" | "#") ~ (!"\n" ~ ANY)* ~ ("\r\n" | "\n" | EOI) }
 block_comment   = _{ "/*" ~ (!"*/" ~ ANY)* ~ "*/" }
 
-boolean   = { TRUE | FALSE }
+boolean   = @{ (TRUE | FALSE) ~ !(ASCII_ALPHANUMERIC | "_") }
 TRUE      = { "true" | "True" }
 FALSE     = { "false" | "False" }
 

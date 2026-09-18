@@ -12,8 +12,8 @@
 #include <iostream>
 #include <mlir/Support/LogicalResult.h>
 
-auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size_t index, bool is_output)
-    -> std::string {
+auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size_t index,
+                                   bool is_output) -> std::string {
 
   auto parent_reactor = connect_op_->getParentOfType<mlir::rflow::ReactorOp>();
   std::string reactor_type;
@@ -29,6 +29,8 @@ auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size
 
       if (auto reactorOp = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp)) {
         if (is_output) {
+          auto outputType = mlir::cast<mlir::rflow::OutputType>(reactorOp.getOutputTypes()[index]);
+          payload_type_ = to_c_type(outputType.getElementType());
           return llvm::dyn_cast<mlir::StringAttr>(reactorOp.getOutputNames()[index]).str();
         }
         return llvm::dyn_cast<mlir::StringAttr>(reactorOp.getInputNames()[index]).str();
@@ -41,6 +43,12 @@ auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size
   llvm::report_fatal_error("No instance or port with that name / index");
 }
 auto CodeGenConnect::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult {
+  if (is_delayed_) {
+    stream << llvm::formatv("LF_DEFINE_DELAYED_CONNECTION_STRUCT(Reactor_{0}, conn_{1}_{2}_{3}, {4}, {5}, {6});\n",
+                            reactor_name_, source_instance_name_, source_port_name_, unique_id, number_of_downstreams_,
+                            payload_type_, buffer_size_);
+    return mlir::success();
+  }
   stream << llvm::formatv("LF_DEFINE_LOGICAL_CONNECTION_STRUCT(Reactor_{0},  conn_{1}_{2}_{3}, "
                           "{4});\n",
                           reactor_name_, source_instance_name_, source_port_name_, unique_id, number_of_downstreams_);
@@ -48,6 +56,12 @@ auto CodeGenConnect::generate_struct(llvm::raw_ostream& stream) -> mlir::Logical
 }
 
 auto CodeGenConnect::generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult {
+  if (is_delayed_) {
+    stream << llvm::formatv("LF_DEFINE_DELAYED_CONNECTION_CTOR(Reactor_{0}, conn_{1}_{2}_{3}, {4}, {5}, {6});\n",
+                            reactor_name_, source_instance_name_, source_port_name_, unique_id, number_of_downstreams_,
+                            buffer_size_, is_physical_ ? "true" : "false");
+    return mlir::success();
+  }
   stream << llvm::formatv("LF_DEFINE_LOGICAL_CONNECTION_CTOR(Reactor_{0}, conn_{1}_{2}_{3}, "
                           "{4});\n",
                           reactor_name_, source_instance_name_, source_port_name_, unique_id, number_of_downstreams_);
@@ -55,6 +69,11 @@ auto CodeGenConnect::generate_constructor(llvm::raw_ostream& stream) -> mlir::Lo
 }
 
 auto CodeGenConnect::generate_instantiation(llvm::raw_ostream& stream) -> mlir::LogicalResult {
+  if (is_delayed_) {
+    stream << llvm::formatv("LF_DELAYED_CONNECTION_INSTANCE(Reactor_{0}, conn_{1}_{2}_{3}, {4}, {5});\n", reactor_name_,
+                            source_instance_name_, source_port_name_, unique_id, source_bank_width, port_width_);
+    return mlir::success();
+  }
   stream << llvm::formatv("LF_LOGICAL_CONNECTION_INSTANCE(Reactor_{0}, conn_{1}_{2}_{3}, {4}, "
                           "{5});\n",
                           reactor_name_, source_instance_name_, source_port_name_, unique_id, source_bank_width,
@@ -63,7 +82,12 @@ auto CodeGenConnect::generate_instantiation(llvm::raw_ostream& stream) -> mlir::
 }
 
 auto CodeGenConnect::generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-
+  if (is_delayed_) {
+    stream << llvm::formatv("LF_INITIALIZE_DELAYED_CONNECTION(Reactor_{0}, conn_{1}_{2}_{3}, {4}, {5}, {6});\n",
+                            reactor_name_, source_instance_name_, source_port_name_, unique_id, delay_,
+                            source_bank_width, port_width_);
+    return mlir::success();
+  }
   stream << llvm::formatv("LF_INITIALIZE_LOGICAL_CONNECTION(Reactor_{0}, conn_{1}_{2}_{3}, {4}, "
                           "{5});\n",
                           reactor_name_, source_instance_name_, source_port_name_, unique_id, source_bank_width,

@@ -8,6 +8,7 @@
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Target/ReactorUC/element_interface.hpp"
 #include "rflow-mlir/Target/ReactorUC/rflow_context.hpp"
+#include "rflow-mlir/Target/ReactorUC/util/c_conversion.hpp"
 #include "rflow-analysis/elements/connect.hpp"
 
 #include <memory>
@@ -28,6 +29,11 @@ class CodeGenConnect : public CodeGenElementInterface {
   std::size_t number_of_downstreams_;
   std::size_t port_width_;
   std::size_t source_bank_width;
+  std::string payload_type_;
+  int64_t delay_;
+  std::size_t buffer_size_;
+  bool is_delayed_;
+  bool is_physical_;
   int unique_id;
   friend class CodeGenReactor;
 
@@ -38,6 +44,10 @@ public:
     if (mlir::rflow::ReactorOp parent_reactor = connect_op_->getParentOfType<mlir::rflow::ReactorOp>())
       reactor_name_ = parent_reactor.getSymName();
     unique_id = connect_op_.getUniqueId().value_or(0);
+    is_delayed_ = connect_op_.getAfter().has_value();
+    delay_ = connect_op_.getAfter().value_or(0);
+    buffer_size_ = connect_op_.getBuffer().value_or(1);
+    is_physical_ = connect_op_.getIsPhysicalPort();
     if (auto connect_src_instance = dyn_cast<mlir::rflow::InstanceOp>(connect_op_.getSource().getDefiningOp())) {
       if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(connect_src_instance->getLoc()))
         source_instance_name_ = name_loc.getName().str(); // "@ping"

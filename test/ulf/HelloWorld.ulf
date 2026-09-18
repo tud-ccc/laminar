@@ -1,0 +1,24 @@
+reactor HelloWorld2 {
+  state success: bool = false
+
+  reaction(startup) {=
+    printf("Hello World.\n");
+    self->success = true;
+  =}
+
+  reaction(shutdown) {=
+    printf("Shutdown invoked.\n");
+    if (!self->success) {
+      fprintf(stderr, "ERROR: startup reaction not executed.\n");
+      exit(1);
+    }
+  =}
+}
+
+reactor HelloWorld {
+  instance hello: HelloWorld2 = HelloWorld2()
+}
+
+deployment {
+  instance main: HelloWorld = HelloWorld()
+}

@@ -7,8 +7,29 @@
 #include "rflow-mlir/Target/ReactorUC/elements/reactor.hpp"
 #include "rflow-mlir/Target/ReactorUC/elements/preamble.hpp"
 
+#include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/IR/SymbolTable.h"
 #include "llvm/Support/FormatVariadic.h"
+
+static std::optional<std::string> getCArgument(mlir::Value value, mlir::rflow::InstanceOp instanceOp) {
+  if (auto constant = value.getDefiningOp<mlir::arith::ConstantOp>()) {
+    if (auto integer = mlir::dyn_cast<mlir::IntegerAttr>(constant.getValue()))
+      return std::to_string(integer.getInt());
+    if (auto floating = mlir::dyn_cast<mlir::FloatAttr>(constant.getValue()))
+      return std::to_string(floating.getValueAsDouble());
+  }
+
+  if (auto blockArgument = mlir::dyn_cast<mlir::BlockArgument>(value)) {
+    auto parentReactor = instanceOp->getParentOfType<mlir::rflow::ReactorOp>();
+    auto parameterNames = parentReactor.getParameterNames();
+    if (blockArgument.getArgNumber() < parameterNames.size()) {
+      auto name = mlir::cast<mlir::StringAttr>(parameterNames[blockArgument.getArgNumber()]).getValue();
+      return llvm::formatv("self->{0}", name).str();
+    }
+  }
+
+  return std::nullopt;
+}
 
 CodeGenInstance::CodeGenInstance(mlir::rflow::InstanceOp instance_op,
                                  const std::shared_ptr<RFlowContext>& rflow_context,
@@ -71,6 +92,15 @@ auto CodeGenInstance::generate_initialization(llvm::raw_ostream& stream) -> mlir
 
   auto out_ports = resolved_reactor_op_.getOutputPorts();
   auto in_ports = resolved_reactor_op_.getInputPorts();
+  llvm::SmallVector<std::string> parameterArguments;
+  for (auto argument : instance_op_.getArguments()) {
+    auto expression = getCArgument(argument, instance_op_);
+    if (!expression) {
+      instance_op_.emitError("cannot lower parameter operand to a C constructor argument");
+      return mlir::failure();
+    }
+    parameterArguments.push_back(*expression);
+  }
   stream << "\n"; // TODO: temporary fix
 
   for (auto& out : out_ports)
@@ -80,8 +110,16 @@ auto CodeGenInstance::generate_initialization(llvm::raw_ostream& stream) -> mlir
     stream << llvm::formatv("    LF_DEFINE_CHILD_INPUT_ARGS({0}, {1}, {2}, 1);\n", instance_name_, in.name.str(),
                             bank_width_);
 
-  stream << llvm::formatv("    LF_INITIALIZE_CHILD_REACTOR_WITH_PARAMETERS(Reactor_{0}, {1}, {2} ", reactor_type_,
+  if (parameterArguments.empty() && out_ports.empty() && in_ports.empty()) {
+    stream << llvm::formatv("    LF_INITIALIZE_CHILD_REACTOR(Reactor_{0}, {1}, {2});\n", reactor_type_, instance_name_,
+                            bank_width_);
+    return mlir::success();
+  }
+
+  stream << llvm::formatv("    LF_INITIALIZE_CHILD_REACTOR_WITH_PARAMETERS(Reactor_{0}, {1}, {2}", reactor_type_,
                           instance_name_, bank_width_);
+  for (auto& argument : parameterArguments)
+    stream << llvm::formatv(", {0}", argument);
   for (auto& out : out_ports)
     stream << llvm::formatv(", _{0}_{1}_args[i]", instance_name_, out.name.str());
   for (auto& in : in_ports)

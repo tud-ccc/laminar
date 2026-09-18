@@ -27,6 +27,8 @@ add_lit_testsuite(${PROJECT_NAME}
 )
 add_lit_testsuites(RFLOWMLIR
     ${CMAKE_CURRENT_SOURCE_DIR}
+    BINARY_DIR
+    ${CMAKE_CURRENT_BINARY_DIR}
     DEPENDS
     ${TEST_DEPENDS}
 )
