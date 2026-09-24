@@ -356,16 +356,17 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
       fn.setPrivate();
     }
     // Read the physical start time at the beginning of the periodic function (once per core).
-    auto phys_start = mlir::func::CallOp::create(
-        builder_, loc, llvm::StringRef("__rflow_get_physical_start"),
-        mlir::TypeRange{i64_ty}, mlir::ValueRange{}).getResult(0);
+    auto phys_start = mlir::func::CallOp::create(builder_, loc, llvm::StringRef("__rflow_get_physical_start"),
+                                                 mlir::TypeRange{i64_ty}, mlir::ValueRange{})
+                          .getResult(0);
     // initial_base is absolute: physical_start_ns + phase_offset.
     // delay_until(initial_base, relative_ns) then means "sleep until absolute time
     // (physical_start + phase_offset + relative_ns)", which clock_nanosleep handles
     // correctly — if the target is already past it returns immediately.
-    auto initial_base = mlir::arith::AddIOp::create(
-        builder_, loc, phys_start,
-        mlir::arith::ConstantIntOp::create(builder_, loc, i64_ty, phase_offset).getResult()).getResult();
+    auto initial_base =
+        mlir::arith::AddIOp::create(builder_, loc, phys_start,
+                                    mlir::arith::ConstantIntOp::create(builder_, loc, i64_ty, phase_offset).getResult())
+            .getResult();
     auto hyperperiod_val = mlir::arith::ConstantIntOp::create(builder_, loc, i64_ty, hyperperiod_ns).getResult();
 
     // scf.while (%base_time = phase_offset) : (i64) -> i64
