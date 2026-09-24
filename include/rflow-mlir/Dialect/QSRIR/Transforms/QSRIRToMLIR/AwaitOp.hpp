@@ -49,17 +49,13 @@ struct AwaitOpLowering : mlir::OpRewritePattern<mlir::qsrir::AwaitOp> {
         /*inits=*/mlir::ValueRange{},
         /*beforeBuilder=*/
         [&](mlir::OpBuilder& b, mlir::Location l, mlir::ValueRange) {
-          auto val = mlir::memref::AtomicRMWOp::create(b, l, i32_ty,
-                                                       mlir::arith::AtomicRMWKind::addi,
-                                                       zero, ptr, mlir::ValueRange{c0});
-          auto lte0 = mlir::arith::CmpIOp::create(b, l, mlir::arith::CmpIPredicate::sle,
-                                                   val, zero);
+          auto val = mlir::memref::AtomicRMWOp::create(b, l, i32_ty, mlir::arith::AtomicRMWKind::addi, zero, ptr,
+                                                       mlir::ValueRange{c0});
+          auto lte0 = mlir::arith::CmpIOp::create(b, l, mlir::arith::CmpIPredicate::sle, val, zero);
           mlir::scf::ConditionOp::create(b, l, lte0, mlir::ValueRange{});
         },
         /*afterBuilder=*/
-        [&](mlir::OpBuilder& b, mlir::Location l, mlir::ValueRange) {
-          mlir::scf::YieldOp::create(b, l);
-        });
+        [&](mlir::OpBuilder& b, mlir::Location l, mlir::ValueRange) { mlir::scf::YieldOp::create(b, l); });
 
     // Consume the signal by atomically decrementing the counter.
     mlir::memref::AtomicRMWOp::create(rewriter, loc, i32_ty, mlir::arith::AtomicRMWKind::addi, neg1, ptr,

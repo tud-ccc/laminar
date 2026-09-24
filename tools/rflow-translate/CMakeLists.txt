@@ -10,7 +10,8 @@ get_property(translation_libs GLOBAL PROPERTY MLIR_TRANSLATION_LIBS)
 target_link_libraries(${PROJECT_NAME}
     PRIVATE
     RFlowTargetDumpReactors
-    RFlowTargetReactorUC
+    RFlowTargetRFlowToReactorUC
+    RFlowTargetReactionBodies
     ${dialect_libs}
     ${translation_libs}
 )
