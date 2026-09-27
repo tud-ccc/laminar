@@ -1,5 +1,9 @@
 preamble {=
   #include <stdio.h>
+  #include <stdlib.h>
+
+#define lf_set(port, value) *port = (value);
+#define lf_get(port) *port
 =}
 
 
@@ -8,20 +12,28 @@ reactor Source {
   output out: int;
 
   reaction (startup) {=
-
+    srand(10);
   =}
 
   reaction(t) -> out {=
-
+    lf_set(out, rand());
+    printf("Out\n");
   =}
 }
 
 reactor Filter {
   input in: int;
   output out: int;
+  
+  state threshold: int = 0;
 
   reaction(in) -> out {=
-
+    if (lf_get(in) > self->threshold) {
+      lf_set(out, lf_get(in) * 10);
+      printf("Out\n");
+    } else {
+      printf("Dropped\n");
+    }
   =}
 }
 
@@ -30,11 +42,13 @@ reactor Sink {
   timer t(0, 1sec);
 
   reaction(t) {=
-
+    printf("Foobar\n");
   =}
 
   reaction(in) {=
-
+    if (lf_get(in) > 10) {
+      printf("Larger than 10\n");
+    }
   =}
 }
 
