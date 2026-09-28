@@ -91,7 +91,8 @@ auto ReactorStructureGraph::simulate_internal(Phase exploration_phase) -> SSFA {
     }
 
     std::ranges::sort(events);
-    current_batch.push_back(event.node_);
+    if (std::ranges::find(current_batch, event.node_) == current_batch.end())
+      current_batch.push_back(event.node_);
 
     // Accumulate events at the same timestamp into one batch before processing.
     if (!events.empty() && events.back().time_value_ == current_time) {

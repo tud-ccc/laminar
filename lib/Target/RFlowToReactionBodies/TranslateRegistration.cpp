@@ -3,6 +3,7 @@
 /// @file
 /// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
 #include "mlir/Dialect/Arith/IR/Arith.h"
+#include "mlir/Dialect/LLVMIR/LLVMDialect.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/Tools/mlir-translate/Translation.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
@@ -22,6 +23,7 @@ void registerEmitReactionBodies() {
         registry.insert<mlir::arith::ArithDialect>();
         registry.insert<mlir::scf::SCFDialect>();
         registry.insert<mlir::emitc::EmitCDialect>();
+        registry.insert<mlir::LLVM::LLVMDialect>();
       });
 }
 
