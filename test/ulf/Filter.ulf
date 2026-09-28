@@ -8,16 +8,17 @@ preamble {=
 
 
 reactor Source {
-  timer t(0, 1sec);
+  timer t(0, 1nsec);
   output out: int;
 
   reaction (startup) {=
+    printf("Source startup\n");
     srand(10);
   =}
 
   reaction(t) -> out {=
+    printf("Source timer\n");
     lf_set(out, rand());
-    printf("Out\n");
   =}
 }
 
@@ -28,6 +29,7 @@ reactor Filter {
   state threshold: int = 0;
 
   reaction(in) -> out {=
+    printf("Filter in\n");
     if (lf_get(in) > self->threshold) {
       lf_set(out, lf_get(in) * 10);
       printf("Out\n");
@@ -39,13 +41,14 @@ reactor Filter {
 
 reactor Sink {
   input in: int;
-  timer t(0, 1sec);
+  timer t(0, 1nsec);
 
   reaction(t) {=
-    printf("Foobar\n");
+    printf("Sink timer\n");
   =}
 
   reaction(in) {=
+    printf("Sink in\n");
     if (lf_get(in) > 10) {
       printf("Larger than 10\n");
     }

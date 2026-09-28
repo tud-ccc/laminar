@@ -7,12 +7,14 @@ add_mlir_library(QSRIROptimizations
     Optimizations/RedundantSignals.cpp
     Lowering/QSRIRToMLIR.cpp
     Lowering/QSRIRToReactorUC.cpp
+    Lowering/InjectReactionBodies.cpp
 
     DEPENDS
     QSRIRIncGen
 
     LINK_COMPONENTS
     Core
+    IRReader
     Support
 
     LINK_LIBS PUBLIC
@@ -25,5 +27,7 @@ add_mlir_library(QSRIROptimizations
     MLIRFuncDialect
     MLIRSCFDialect
     MLIRLLVMDialect
+    MLIRTargetLLVMIRImport
+    MLIRDLTIDialect
     QSRIRIR
 )

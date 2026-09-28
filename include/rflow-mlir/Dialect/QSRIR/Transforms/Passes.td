@@ -191,4 +191,38 @@ def QSRIRToReactorUC: Pass<"qsrir-to-reactor-uc"> {
     ];
 }
 
+
+//===----------------------------------------------------------------------===//
+// InjectReactionBodies
+//===----------------------------------------------------------------------===//
+
+def InjectReactionBodies: Pass<"inject-reaction-bodies", "mlir::ModuleOp"> {
+    let summary = "Inline reaction body definitions from a compiled .ll file into the QSRIR schedule";
+
+    let description = [{
+        Reads a compiled LLVM IR file (produced by clang from emit-reaction-bodies output),
+        imports it into MLIR LLVM dialect, and for every llvm.func definition whose name
+        matches an external declaration in the current module, clones the body and all
+        referenced globals into the current module.
+
+        Run after --mlir-to-llvm so both modules are in pure LLVM dialect.
+
+        Example:
+          rflow-opt --rflow-to-qsrir --qsrir-to-mlir --mlir-to-llvm \
+                    --inject-reaction-bodies="file=reaction-bodies.ll" input.mlir
+    }];
+
+    let constructor = "mlir::qsrir::createInjectReactionBodiesPass()";
+
+    let options = [
+        Option<"file", "file", "std::string", /*default=*/"\"\"",
+               "Path to the .ll file containing compiled reaction body definitions">
+    ];
+
+    let dependentDialects = [
+        "mlir::LLVM::LLVMDialect",
+        "mlir::DLTIDialect"
+    ];
+}
+
 #endif // QSRIR_PASSES_TD

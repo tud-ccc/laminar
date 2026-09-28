@@ -20,16 +20,24 @@ namespace rflow {
 static std::string mlirTypeToCType(mlir::Type t) {
   if (auto intTy = llvm::dyn_cast<mlir::IntegerType>(t)) {
     switch (intTy.getWidth()) {
-    case 1:  return "bool";
-    case 8:  return "int8_t";
-    case 16: return "int16_t";
-    case 32: return "int32_t";
-    case 64: return "int64_t";
-    default: break;
+    case 1:
+      return "bool";
+    case 8:
+      return "int8_t";
+    case 16:
+      return "int16_t";
+    case 32:
+      return "int32_t";
+    case 64:
+      return "int64_t";
+    default:
+      break;
     }
   }
-  if (llvm::isa<mlir::Float32Type>(t)) return "float";
-  if (llvm::isa<mlir::Float64Type>(t)) return "double";
+  if (llvm::isa<mlir::Float32Type>(t))
+    return "float";
+  if (llvm::isa<mlir::Float64Type>(t))
+    return "double";
   // Fall back to a printable form so the user can see what to fix.
   std::string buf;
   llvm::raw_string_ostream ss(buf);
@@ -81,7 +89,8 @@ mlir::LogicalResult emitReactionBodies(mlir::Operation* op, llvm::raw_ostream& o
     });
     output << "} Reactor_" << name << ";\n\n";
     output << "static Reactor_" << name << " _Reactor_" << name << "_state = {0};\n";
-    output << "Reactor_" << name << " *Reactor_" << name << "_alloc(void) { return &_Reactor_" << name << "_state; }\n\n";
+    output << "Reactor_" << name << " *Reactor_" << name << "_alloc(void) { return &_Reactor_" << name
+           << "_state; }\n\n";
   });
 
   // Emit one plain C function per reaction.
@@ -119,8 +128,7 @@ mlir::LogicalResult emitReactionBodies(mlir::Operation* op, llvm::raw_ostream& o
         }
 
         std::string c_type;
-        if (llvm::isa<mlir::rflow::TimerType>(mlir_type) ||
-            llvm::isa<mlir::rflow::StartupType>(mlir_type) ||
+        if (llvm::isa<mlir::rflow::TimerType>(mlir_type) || llvm::isa<mlir::rflow::StartupType>(mlir_type) ||
             llvm::isa<mlir::rflow::ShutdownType>(mlir_type)) {
           c_type = "void";
         } else if (auto input_ty = llvm::dyn_cast<mlir::rflow::InputType>(mlir_type)) {
