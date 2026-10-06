@@ -71,7 +71,13 @@ struct StoreOpLowering : mlir::OpRewritePattern<mlir::qsrir::StoreOp> {
         [&](mlir::OpBuilder& b, mlir::Location l) {
           auto loaded = mlir::LLVM::LoadOp::create(b, l, elem_ty, val);
           auto data_ptr = mlir::memref::GetGlobalOp::create(b, l, containerDataType(elem_ty), (sym + "_data").str());
-          mlir::memref::StoreOp::create(b, l, loaded.getResult(), data_ptr.getResult(), mlir::ValueRange{c0});
+          // !llvm.ptr was stored as i64; convert back before writing to the memref global.
+          mlir::Value val_to_store = loaded.getResult();
+          if (mlir::isa<mlir::LLVM::LLVMPointerType>(elem_ty)) {
+            auto i64_ty = mlir::IntegerType::get(b.getContext(), 64);
+            val_to_store = mlir::LLVM::PtrToIntOp::create(b, l, i64_ty, val_to_store).getResult();
+          }
+          mlir::memref::StoreOp::create(b, l, val_to_store, data_ptr.getResult(), mlir::ValueRange{c0});
           auto true_val = mlir::arith::ConstantOp::create(b, l, rewriter.getBoolAttr(true));
           mlir::memref::StoreOp::create(b, l, true_val.getResult(), flag_ptr.getResult(), mlir::ValueRange{c0});
           mlir::scf::YieldOp::create(b, l);

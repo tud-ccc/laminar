@@ -18,18 +18,16 @@
 //   %flag     = memref.load %flag_ptr[%c0]
 //   %v        = scf.if %flag -> !llvm.ptr {
 //     %data_ptr = memref.get_global @<sym>_data : memref<1xT>
-//     %raw      = memref.load %data_ptr[%c0]
-//     %one      = llvm.mlir.constant 1 : i64
-//     %slot     = llvm.alloca %one x T : (i64) -> !llvm.ptr
-//     llvm.store %raw, %slot : T, !llvm.ptr
-//     scf.yield %slot : !llvm.ptr
+//     scf.yield %data_ptr : !llvm.ptr
 //   } else {
 //     %null = llvm.mlir.zero : !llvm.ptr
 //     scf.yield %null : !llvm.ptr
 //   }
 //
 // The result !llvm.ptr encodes Option<T> as a nullable pointer: null means None
-// and a non-null pointer (to a stack-allocated copy of the value) means Some.
+// and a non-null pointer (directly into the global data buffer) means Some.
+// No copy or alloca is performed — the reaction receives a pointer into the
+// container's global storage directly.
 struct LoadOpLowering : mlir::OpRewritePattern<mlir::qsrir::LoadOp> {
   using OpRewritePattern::OpRewritePattern;
 
@@ -38,7 +36,6 @@ struct LoadOpLowering : mlir::OpRewritePattern<mlir::qsrir::LoadOp> {
     auto* ctx = op.getContext();
     mlir::Location loc = op.getLoc();
 
-    // Look up the container to get the element type.
     auto sym_ref = mlir::FlatSymbolRefAttr::get(ctx, sym);
     auto container_op = mlir::SymbolTable::lookupNearestSymbolFrom<mlir::qsrir::ContainerOp>(
         op->getParentOfType<mlir::ModuleOp>(), sym_ref);
@@ -47,29 +44,29 @@ struct LoadOpLowering : mlir::OpRewritePattern<mlir::qsrir::LoadOp> {
     mlir::Type elem_ty = container_op.getTypeParam();
 
     auto ptr_ty = mlir::LLVM::LLVMPointerType::get(ctx);
+
     auto c0 = mlir::arith::ConstantIndexOp::create(rewriter, loc, 0);
     auto flag_ptr = mlir::memref::GetGlobalOp::create(rewriter, loc, containerFlagType(ctx), (sym + "_flag").str());
     auto flag = mlir::memref::LoadOp::create(rewriter, loc, flag_ptr, mlir::ValueRange{c0});
 
-    // scf::IfOp has no create() overload with both TypeRange and builder lambdas,
-    // so create the op first then fill the regions manually.
     auto if_op =
         mlir::scf::IfOp::create(rewriter, loc, mlir::TypeRange{ptr_ty}, flag.getResult(), /*withElseRegion=*/true);
 
-    // Fill the then-region: load value, copy to stack, yield pointer.
+    // then: yield a pointer directly into the global data buffer — no copy.
     {
       mlir::OpBuilder::InsertionGuard guard(rewriter);
       rewriter.setInsertionPointToStart(&if_op.getThenRegion().front());
-      auto data_ptr =
+      auto data_memref =
           mlir::memref::GetGlobalOp::create(rewriter, loc, containerDataType(elem_ty), (sym + "_data").str());
-      auto raw_val = mlir::memref::LoadOp::create(rewriter, loc, data_ptr, mlir::ValueRange{c0});
-      auto one = mlir::LLVM::ConstantOp::create(rewriter, loc, mlir::IntegerType::get(ctx, 64), (int64_t)1);
-      auto slot = mlir::LLVM::AllocaOp::create(rewriter, loc, ptr_ty, elem_ty, one.getResult());
-      mlir::LLVM::StoreOp::create(rewriter, loc, raw_val.getResult(), slot.getResult());
-      mlir::scf::YieldOp::create(rewriter, loc, mlir::ValueRange{slot.getResult()});
+      auto ptr_as_idx =
+          mlir::memref::ExtractAlignedPointerAsIndexOp::create(rewriter, loc, data_memref.getResult());
+      auto ptr_i64 = mlir::arith::IndexCastUIOp::create(rewriter, loc, mlir::IntegerType::get(ctx, 64),
+                                                        ptr_as_idx.getResult());
+      auto ptr = mlir::LLVM::IntToPtrOp::create(rewriter, loc, ptr_ty, ptr_i64.getResult());
+      mlir::scf::YieldOp::create(rewriter, loc, mlir::ValueRange{ptr.getResult()});
     }
 
-    // Fill the else-region: yield null pointer.
+    // else: yield null pointer.
     {
       mlir::OpBuilder::InsertionGuard guard(rewriter);
       rewriter.setInsertionPointToStart(&if_op.getElseRegion().front());
