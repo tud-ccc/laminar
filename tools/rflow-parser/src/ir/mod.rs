@@ -1,6 +1,7 @@
 mod custom_attribute;
 mod emission;
 mod utility;
+pub(crate) use utility::type_ref_to_mlir;
 
 use melior::{
     dialect::DialectRegistry,

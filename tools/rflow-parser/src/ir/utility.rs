@@ -73,7 +73,7 @@ pub(super) fn expr_to_ns(expr: &Expression<'_>) -> i64 {
     }
 }
 
-pub(super) fn type_ref_to_mlir(ty: Option<&TypeRef<'_>>) -> String {
+pub(crate) fn type_ref_to_mlir(ty: Option<&TypeRef<'_>>) -> String {
     match ty {
         None => "i64".to_string(),
         Some(TypeRef::Time(_)) => "i64".to_string(),

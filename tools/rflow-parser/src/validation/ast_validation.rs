@@ -1,8 +1,13 @@
 use crate::ast::*;
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, thiserror::Error, miette::Diagnostic)]
+#[error("{message}")]
 pub struct ValidationError {
     pub message: String,
     pub span: Option<(usize, usize)>,
+    #[label("{message}")]
+    pub label: Option<miette::SourceSpan>,
+    #[help]
+    pub help: Option<String>,
 }
 
 impl ValidationError {
@@ -10,6 +15,8 @@ impl ValidationError {
         Self {
             message: message.into(),
             span: None,
+            label: None,
+            help: None,
         }
     }
 
@@ -17,7 +24,19 @@ impl ValidationError {
         Self {
             message: message.into(),
             span: Some((start, end)),
+            label: Some((start, end - start).into()),
+            help: None,
         }
+    }
+}
+
+impl ValidationError {
+    pub fn at(message: impl Into<String>, span: pest::Span<'_>) -> Self {
+        Self::with_span(message, span.start(), span.end())
+    }
+    pub fn help(mut self, help: impl Into<String>) -> Self {
+        self.help = Some(help.into());
+        self
     }
 }
 
@@ -272,7 +291,7 @@ impl<'i> AstValidator {
         }
         self.visit_connection_lhs(&node.lhs);
         if let Some(a) = &node.after {
-            self.visit_expression(a);
+            self.visit_expression(&a.expression);
         }
     }
 
@@ -457,13 +476,17 @@ impl<'i> Visitor<'i> for AstValidator {
 
     fn visit_time_unit(&mut self, node: &TimeUnit<'i>) {
         let known_units = [
-            "nsec", "ns", "usec", "us", "msec", "ms", "sec", "s", "min", "hour", "day", "week",
+            "nsec", "ns", "usec", "us", "msec", "ms", "sec", "s", "min", "hour", "h", "day", "d",
+            "week", "w",
         ];
         if !known_units.contains(&node.name.value) {
-            self.err(format!(
-                "Unknown time unit '{}'. Expected one of: {}",
-                node.name.value,
-                known_units.join(", ")
+            self.errors.push(ValidationError::at(
+                format!(
+                    "Unknown time unit '{}'. Expected one of: {}",
+                    node.name.value,
+                    known_units.join(", ")
+                ),
+                node.name.span,
             ));
         }
     }

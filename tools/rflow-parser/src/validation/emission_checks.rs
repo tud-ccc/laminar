@@ -1,0 +1,638 @@
+//! Checks that require both lexical scope and the frontend's current capabilities.
+use super::ast_validation::ValidationError;
+use crate::ast::*;
+use crate::ir::type_ref_to_mlir;
+use std::collections::BTreeMap;
+
+// Types match emitted SSA values, including wrappers for ports and actions.
+type Scope<'a> = BTreeMap<&'a str, String>;
+
+fn missing(
+    id: &Identifier<'_>,
+    kind: &str,
+    names: impl Iterator<Item = String>,
+) -> ValidationError {
+    let names: Vec<_> = names.collect();
+    let suggestion = names.iter().find(|candidate| {
+        let a: Vec<_> = id.value.chars().collect();
+        let b: Vec<_> = candidate.chars().collect();
+        a.len() == b.len() && a.iter().zip(&b).filter(|(a, b)| a != b).count() == 1
+    });
+    let hint = suggestion
+        .map(|s| format!("; did you mean `{s}`?"))
+        .unwrap_or_default();
+    ValidationError::at(format!("{kind} `{}` not found", id.value), id.span)
+        .help(format!("available {kind}s: {}{hint}", names.join(", ")))
+}
+
+fn width(w: Option<&WidthSpec<'_>>, id: &Identifier<'_>, errors: &mut Vec<ValidationError>) {
+    if let Some(w) = w {
+        if !matches!(w.terms.as_slice(), [WidthTerm::Integer(n)] if n.value > 0 && n.value <= i64::MAX as u64)
+        {
+            errors.push(ValidationError::at(format!("unsupported width for `{}`", id.value), id.span)
+                .help("use a single positive integer width; inferred and computed widths are not implemented"));
+        }
+    }
+}
+
+fn ty(t: Option<&TypeRef<'_>>) -> String {
+    match t {
+        None => "i64".into(),
+        Some(TypeRef::Time(_)) => "i64".into(),
+        Some(TypeRef::Code(c)) => c.body.as_str().trim().into(),
+        Some(TypeRef::Generic(g)) => g
+            .name
+            .parts
+            .iter()
+            .map(|p| p.value)
+            .collect::<Vec<_>>()
+            .join("."),
+    }
+}
+
+fn check_type(t: Option<&TypeRef<'_>>, id: &Identifier<'_>, errors: &mut Vec<ValidationError>) {
+    let supported = [
+        "int", "int32_t", "i32", "uint32_t", "u32", "int64_t", "i64", "long", "size_t", "uint64_t",
+        "u64", "float", "f32", "double", "f64", "bool", "i1", "char", "i8", "none",
+    ];
+    let complex =
+        matches!(t, Some(TypeRef::Generic(g)) if g.array_spec.is_some() || !g.type_args.is_empty());
+    if complex || !supported.contains(&ty(t).as_str()) {
+        errors.push(
+            ValidationError::at(
+                format!("unsupported type for `{}`: {}", id.value, ty(t)),
+                id.span,
+            )
+            .help("array, generic and custom types are not yet supported by frontend emission"),
+        );
+    }
+}
+
+fn initializer(i: &Initializer<'_>, scope: &Scope<'_>, errors: &mut Vec<ValidationError>) {
+    match &i.expr {
+        Expression::ParamRef(p) if !scope.contains_key(p.name.value) => {
+            errors.push(missing(
+                &p.name,
+                "value",
+                scope.keys().map(|s| s.to_string()),
+            ));
+        }
+        Expression::Code(c) if c.code.body.as_str().trim().parse::<i64>().is_err() => {
+            errors.push(
+                ValidationError::at("unsupported C expression initializer", i.span)
+                    .help("only integer constants such as {=42=} are currently supported"),
+            );
+        }
+        Expression::Time(_)
+        | Expression::Literal(LiteralExpr {
+            literal: Literal::Str(_) | Literal::Char(_),
+            ..
+        }) => {
+            errors.push(ValidationError::at(
+                "unsupported initializer in frontend emission",
+                i.span,
+            ));
+        }
+        _ => {}
+    }
+}
+
+fn typed_initializer(
+    i: &Initializer<'_>,
+    t: Option<&TypeRef<'_>>,
+    scope: &Scope<'_>,
+    errors: &mut Vec<ValidationError>,
+) {
+    if let Expression::ParamRef(p) = &i.expr {
+        if let Some(actual) = scope.get(p.name.value) {
+            let expected = type_ref_to_mlir(t);
+            if actual != &expected {
+                errors.push(ValidationError::at(
+                    format!("initializer reference `{}` has type `{actual}`, but expected `{expected}`", p.name.value),
+                    p.name.span,
+                ).help("use a value with the expected type; implicit conversions and reading port/action payloads are not implemented here"));
+            }
+        }
+        return;
+    }
+    let t = ty(t);
+    let integer_bits = match t.as_str() {
+        "bool" | "i1" => Some(1),
+        "char" | "i8" => Some(8),
+        "int" | "i32" | "int32_t" | "uint32_t" | "u32" => Some(32),
+        "i64" | "long" | "size_t" | "int64_t" | "uint64_t" | "u64" => Some(64),
+        _ => None,
+    };
+    let number = match &i.expr {
+        Expression::Literal(LiteralExpr {
+            literal: Literal::Int(n),
+        }) => Some(n.value),
+        Expression::Code(c) => c.code.body.as_str().trim().parse::<i64>().ok(),
+        _ => None,
+    };
+    let invalid = if let Some(n) = number {
+        let unsigned = matches!(
+            t.as_str(),
+            "u32" | "uint32_t" | "u64" | "uint64_t" | "size_t"
+        );
+        match integer_bits {
+            Some(1) => !(0..=1).contains(&n),
+            Some(bits) if unsigned => n < 0 || i128::from(n) >= (1i128 << bits),
+            Some(bits) if bits < 64 => n < -(1i64 << (bits - 1)) || n >= (1i64 << (bits - 1)),
+            Some(_) => false,
+            None => true,
+        }
+    } else {
+        match &i.expr {
+            Expression::Literal(LiteralExpr {
+                literal: Literal::Bool(_),
+            }) => integer_bits != Some(1),
+            Expression::Literal(LiteralExpr {
+                literal: Literal::Float(_),
+            }) => !matches!(t.as_str(), "double" | "f64"),
+            _ => false,
+        }
+    };
+    if invalid {
+        errors.push(ValidationError::at(format!("initializer cannot be emitted with declared type `{t}`"), i.span)
+            .help("use a value representable by the declared type; implicit numeric conversions are not implemented"));
+    }
+}
+
+fn time(e: &Expression<'_>, span: pest::Span<'_>, errors: &mut Vec<ValidationError>) {
+    let value = match e {
+        Expression::Literal(LiteralExpr {
+            literal: Literal::Int(i),
+        }) => Some(i.value as i128),
+        Expression::Time(TimeVal::Duration(d)) => {
+            let factor: i128 = match d.unit.name.value {
+                "ns" | "nsec" => 1,
+                "us" | "usec" => 1000,
+                "ms" | "msec" => 1_000_000,
+                "s" | "sec" => 1_000_000_000,
+                "min" => 60_000_000_000,
+                "h" | "hour" => 3_600_000_000_000,
+                "d" | "day" => 86_400_000_000_000,
+                "w" | "week" => 604_800_000_000_000,
+                _ => {
+                    errors.push(ValidationError::at(
+                        format!("unknown time unit `{}`", d.unit.name.value),
+                        d.unit.name.span,
+                    ));
+                    return;
+                }
+            };
+            Some(i128::from(d.value.value) * factor)
+        }
+        _ => None,
+    };
+    match value {
+        Some(n) if (0..=i64::MAX as i128).contains(&n) => {}
+        Some(_) => errors.push(ValidationError::at("time must fit in a non-negative i64 nanosecond value", span)),
+        None => errors.push(ValidationError::at("unsupported time expression", span)
+            .help("frontend time emission currently requires an integer literal or a duration such as 10 msec")),
+    }
+}
+
+fn instance<'a>(
+    i: &'a Instantiation<'a>,
+    model: &'a Model<'a>,
+    scope: &Scope<'_>,
+    errors: &mut Vec<ValidationError>,
+) {
+    width(i.width.as_ref(), &i.instance, errors);
+    let target = model
+        .reactors
+        .iter()
+        .find(|r| r.name.as_ref().is_some_and(|n| n.value == i.reactor.value));
+    let Some(target) = target else {
+        errors.push(missing(
+            &i.reactor,
+            "reactor",
+            model
+                .reactors
+                .iter()
+                .filter_map(|r| r.name.as_ref().map(|n| n.value.to_string())),
+        ));
+        return;
+    };
+    if i.constructor.value != i.reactor.value {
+        errors.push(ValidationError::at(
+            format!(
+                "constructor `{}` does not match reactor `{}`",
+                i.constructor.value, i.reactor.value
+            ),
+            i.constructor.span,
+        ));
+    }
+    let params = target
+        .params
+        .as_ref()
+        .map(|p| p.params.as_slice())
+        .unwrap_or_default();
+    let mut seen = BTreeMap::new();
+    for a in &i.assignments {
+        if seen.insert(a.param.value, "parameter").is_some() {
+            errors.push(ValidationError::at(
+                format!("duplicate parameter assignment `{}`", a.param.value),
+                a.param.span,
+            ));
+        }
+        if !params.iter().any(|p| p.name.value == a.param.value) {
+            errors.push(missing(
+                &a.param,
+                "parameter",
+                params.iter().map(|p| p.name.value.to_string()),
+            ));
+        }
+        initializer(&a.initializer, scope, errors);
+        if let Some(p) = params.iter().find(|p| p.name.value == a.param.value) {
+            typed_initializer(&a.initializer, p.type_ref.as_ref(), scope, errors);
+        }
+    }
+    for p in params {
+        // Default expressions are checked once in the target reactor's scope.
+        if !i.assignments.iter().any(|a| a.param.value == p.name.value) && p.initializer.is_none() {
+            errors.push(ValidationError::at(
+                format!(
+                    "instance `{}` is missing required parameter `{}`",
+                    i.instance.value, p.name.value
+                ),
+                i.instance.span,
+            ));
+        }
+    }
+}
+
+fn reference(v: &VarRef<'_>, scope: &Scope<'_>, errors: &mut Vec<ValidationError>) {
+    match v {
+        VarRef::Simple(s) => {
+            if !scope.contains_key(s.name.value) {
+                errors.push(missing(
+                    &s.name,
+                    "reaction reference",
+                    scope.keys().map(|s| s.to_string()),
+                ));
+            }
+            if s.alias.is_some() {
+                errors.push(ValidationError::at(
+                    "reaction aliases are not supported by emission",
+                    s.name.span,
+                ));
+            }
+        }
+        VarRef::Dotted(d) => errors.push(
+            ValidationError::at(
+                format!(
+                    "nested reaction port `{}.{}` is not supported by emission",
+                    d.container.value, d.variable.value
+                ),
+                d.container.span,
+            )
+            .help(
+                "frontend lowering of nested reaction ports to rflow.get_port is not implemented",
+            ),
+        ),
+        VarRef::Interleaved(i) => errors.push(ValidationError::at(
+            "interleaved reaction references are not supported",
+            i.variable.span,
+        )),
+    }
+}
+
+fn connection<'a>(
+    c: &'a Connection<'a>,
+    instances: &BTreeMap<&str, &'a Instantiation<'a>>,
+    model: &'a Model<'a>,
+    errors: &mut Vec<ValidationError>,
+) {
+    let mut endpoints = Vec::new();
+    let mut endpoint_types = Vec::new();
+    if let Some(after) = &c.after {
+        time(&after.expression, after.span, errors);
+    }
+    for (refs, output) in [(&c.lhs.ports, true), (&c.rhs, false)] {
+        for v in refs {
+            let VarRef::Dotted(d) = v else {
+                let id = match v {
+                    VarRef::Simple(s) => &s.name,
+                    VarRef::Interleaved(i) => &i.variable,
+                    _ => unreachable!(),
+                };
+                errors.push(ValidationError::at("unsupported connection endpoint", id.span)
+                    .help("use instance.port; connections to enclosing ports and interleaved references are not implemented"));
+                continue;
+            };
+            if refs.len() != 1
+                || c.lhs.iterated.is_some()
+                || d.alias.is_some()
+                || c.physical_port.is_some()
+            {
+                errors.push(ValidationError::at("unsupported connection form", d.container.span)
+                    .help("frontend emission currently supports one logical instance output connected to one instance input"));
+            }
+            let Some(i) = instances.get(d.container.value) else {
+                errors.push(missing(
+                    &d.container,
+                    "reactor instance",
+                    instances.keys().map(|s| s.to_string()),
+                ));
+                continue;
+            };
+            let Some(r) = model
+                .reactors
+                .iter()
+                .find(|r| r.name.as_ref().is_some_and(|n| n.value == i.reactor.value))
+            else {
+                continue;
+            };
+            let ports: Vec<_> = r
+                .body
+                .iter()
+                .filter_map(|b| match b {
+                    ReactorBodyItem::OutputPort(p) if output => Some(p.name.value),
+                    ReactorBodyItem::InputPort(p) if !output => Some(p.name.value),
+                    _ => None,
+                })
+                .collect();
+            if !ports.contains(&d.variable.value) {
+                errors.push(missing(
+                    &d.variable,
+                    if output { "output port" } else { "input port" },
+                    ports.iter().map(|s| s.to_string()),
+                ));
+            } else if refs.len() == 1 {
+                let port = r.body.iter().find_map(|b| match b {
+                    ReactorBodyItem::OutputPort(p)
+                        if output && p.name.value == d.variable.value =>
+                    {
+                        Some((p.width.as_ref(), type_ref_to_mlir(p.type_ref.as_ref())))
+                    }
+                    ReactorBodyItem::InputPort(p)
+                        if !output && p.name.value == d.variable.value =>
+                    {
+                        Some((p.width.as_ref(), type_ref_to_mlir(p.type_ref.as_ref())))
+                    }
+                    _ => None,
+                });
+                let Some((port_width, payload_type)) = port else {
+                    continue;
+                };
+                endpoint_types.push((d, payload_type));
+                let fixed_width = |w: Option<&WidthSpec<'_>>| match w {
+                    None => Some(1),
+                    Some(w) => match w.terms.as_slice() {
+                        [WidthTerm::Integer(n)] if n.value > 0 && n.value <= i64::MAX as u64 => {
+                            Some(n.value)
+                        }
+                        _ => None,
+                    },
+                };
+                // Emission can expand a bank or a multiport, but not both together.
+                if i.width.is_some() && port_width.is_some() {
+                    errors.push(ValidationError::at(
+                        format!("unsupported connection endpoint `{}.{}`: multiport on a reactor bank", d.container.value, d.variable.value),
+                        d.variable.span,
+                    ).help("connecting a bank's multiport is not implemented; use a scalar port on a bank or a multiport on a single instance"));
+                } else if let (Some(bank), Some(port)) =
+                    (fixed_width(i.width.as_ref()), fixed_width(port_width))
+                {
+                    endpoints.push((d, bank * port));
+                }
+            }
+        }
+    }
+    if let [(source, source_type), (destination, destination_type)] = endpoint_types.as_slice() {
+        if source_type != destination_type {
+            errors.push(ValidationError::at(
+                format!("connection type mismatch: `{}.{}` has payload type `{}`, but `{}.{}` has payload type `{}`",
+                    source.container.value, source.variable.value, source_type,
+                    destination.container.value, destination.variable.value, destination_type),
+                destination.variable.span,
+            ).help("connect ports with matching payload types; implicit conversions between connected ports are not supported"));
+        }
+    }
+    if let [(source, source_width), (destination, destination_width)] = endpoints.as_slice() {
+        if source_width != destination_width {
+            errors.push(ValidationError::at(
+                format!("unsupported connection width mismatch: `{}.{}` has width {}, but `{}.{}` has width {}",
+                    source.container.value, source.variable.value, source_width,
+                    destination.container.value, destination.variable.value, destination_width),
+                destination.variable.span,
+            ).help("frontend emission currently requires equal endpoint widths; implicit expansion or truncation is not implemented"));
+        }
+    }
+}
+
+pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
+    let mut errors = Vec::new();
+    for u in &model.use_decls {
+        for m in &u.modules {
+            errors.push(ValidationError::at(
+                "import resolution is not implemented by frontend emission",
+                m.name.span,
+            ));
+        }
+    }
+    let mut reactor_names = BTreeMap::new();
+    for r in &model.reactors {
+        let Some(name) = &r.name else {
+            errors.push(ValidationError { message: "anonymous reactors are not supported; name the reactor and instantiate it in deployment".into(), span: None, label: None, help: None });
+            continue;
+        };
+        if reactor_names.insert(name.value, "reactor").is_some() {
+            errors.push(ValidationError::at(
+                format!("duplicate reactor `{}`", name.value),
+                name.span,
+            ));
+        }
+        let mut scope = Scope::new();
+        if let Some(params) = &r.params {
+            for p in &params.params {
+                if scope
+                    .insert(p.name.value, type_ref_to_mlir(p.type_ref.as_ref()))
+                    .is_some()
+                {
+                    errors.push(ValidationError::at(
+                        format!("duplicate parameter `{}`", p.name.value),
+                        p.name.span,
+                    ));
+                }
+                if p.type_ref.is_none() {
+                    errors.push(ValidationError::at(
+                        format!("parameter `{}` requires an explicit type", p.name.value),
+                        p.name.span,
+                    ));
+                }
+                check_type(p.type_ref.as_ref(), &p.name, &mut errors);
+            }
+            // Register every parameter before checking defaults, without using
+            // the caller's scope or repeating diagnostics for each instance.
+            for p in &params.params {
+                if let Some(init) = &p.initializer {
+                    initializer(init, &scope, &mut errors);
+                    typed_initializer(init, p.type_ref.as_ref(), &scope, &mut errors);
+                    if let Expression::ParamRef(reference) = &init.expr {
+                        if scope.get(reference.name.value)
+                            == Some(&type_ref_to_mlir(p.type_ref.as_ref()))
+                        {
+                            errors.push(ValidationError::at(
+                                format!("default parameter `{}` references `{}`; dependent default evaluation is not supported", p.name.value, reference.name.value),
+                                reference.name.span,
+                            ).help("use a constant default; dependent defaults require frontend name resolution and evaluation"));
+                        }
+                    }
+                }
+            }
+        }
+        // Ports become block arguments before body operations are emitted.
+        for b in &r.body {
+            match b {
+                ReactorBodyItem::InputPort(p) => {
+                    if scope
+                        .insert(
+                            p.name.value,
+                            format!("!rflow.input<{}>", type_ref_to_mlir(p.type_ref.as_ref())),
+                        )
+                        .is_some()
+                    {
+                        errors.push(ValidationError::at(
+                            format!("duplicate declaration `{}`", p.name.value),
+                            p.name.span,
+                        ));
+                    }
+                    width(p.width.as_ref(), &p.name, &mut errors);
+                    check_type(p.type_ref.as_ref(), &p.name, &mut errors);
+                }
+                ReactorBodyItem::OutputPort(p) => {
+                    if scope
+                        .insert(
+                            p.name.value,
+                            format!("!rflow.output<{}>", type_ref_to_mlir(p.type_ref.as_ref())),
+                        )
+                        .is_some()
+                    {
+                        errors.push(ValidationError::at(
+                            format!("duplicate declaration `{}`", p.name.value),
+                            p.name.span,
+                        ));
+                    }
+                    width(p.width.as_ref(), &p.name, &mut errors);
+                    check_type(p.type_ref.as_ref(), &p.name, &mut errors);
+                }
+                _ => {}
+            }
+        }
+        let mut instances = BTreeMap::new();
+        for b in &r.body {
+            let declared = match b {
+                ReactorBodyItem::StateVar(s) => {
+                    check_type(s.type_ref.as_ref(), &s.name, &mut errors);
+                    if let Some(i) = &s.initializer {
+                        initializer(i, &scope, &mut errors);
+                    }
+                    if let Some(i) = &s.initializer {
+                        typed_initializer(i, s.type_ref.as_ref(), &scope, &mut errors);
+                    }
+                    Some((&s.name, type_ref_to_mlir(s.type_ref.as_ref())))
+                }
+                ReactorBodyItem::Timer(t) => {
+                    for e in [&t.offset, &t.period] {
+                        if let Some(e) = e {
+                            time(e, t.name.span, &mut errors);
+                        }
+                    }
+                    Some((&t.name, "!rflow.timer".into()))
+                }
+                ReactorBodyItem::Action(a) => {
+                    check_type(a.type_ref.as_ref(), &a.name, &mut errors);
+                    for e in [&a.min_delay, &a.min_spacing].into_iter().flatten() {
+                        time(e, a.name.span, &mut errors);
+                    }
+                    for annotation in &a.annotations {
+                        if annotation.name.value == "max_pending_events"
+                            && !matches!(annotation.params.as_slice(), [AttrParm { value: AttrParmValue::Literal(Literal::Int(n)), .. }] if n.value > 0)
+                        {
+                            errors.push(ValidationError::at(
+                                "max_pending_events requires one positive integer",
+                                annotation.name.span,
+                            ));
+                        }
+                    }
+                    Some((&a.name, "!rflow.action".into()))
+                }
+                ReactorBodyItem::Instantiation(i) => {
+                    instance(i, model, &scope, &mut errors);
+                    instances.insert(i.instance.value, i);
+                    Some((&i.instance, "!rflow.instance".into()))
+                }
+                ReactorBodyItem::Connection(c) => {
+                    connection(c, &instances, model, &mut errors);
+                    None
+                }
+                ReactorBodyItem::Reaction(reaction) => {
+                    for source in &reaction.sources {
+                        match source {
+                            TriggerRef::Var(v) => reference(v, &scope, &mut errors),
+                            TriggerRef::Builtin(b) if b.trigger.span.as_str() == "reset" => errors
+                                .push(ValidationError::at(
+                                    "reset trigger is not supported by emission",
+                                    b.trigger.span,
+                                )),
+                            _ => {}
+                        }
+                    }
+                    for v in reaction
+                        .observers
+                        .iter()
+                        .flat_map(|o| &o.value)
+                        .chain(reaction.effects.iter().flat_map(|e| &e.value))
+                    {
+                        reference(v, &scope, &mut errors);
+                    }
+                    if reaction.deadline.is_some() || reaction.tardy.is_some() {
+                        errors.push(ValidationError::at(
+                            "deadline/tardy emission is not implemented",
+                            name.span,
+                        ));
+                    }
+                    None
+                }
+                ReactorBodyItem::Method(_) | ReactorBodyItem::Init(_) => {
+                    errors.push(ValidationError::at(
+                        "method/init emission is not implemented",
+                        name.span,
+                    ));
+                    None
+                }
+                _ => None,
+            };
+            if let Some((id, value_type)) = declared {
+                if scope.insert(id.value, value_type).is_some() {
+                    errors.push(ValidationError::at(
+                        format!("duplicate declaration `{}`", id.value),
+                        id.span,
+                    ));
+                }
+            }
+        }
+    }
+    if let Some(d) = &model.deployment {
+        let mut instances = BTreeMap::new();
+        for b in &d.body {
+            match b {
+                DeploymentBodyItem::Instantiation(i) => {
+                    instance(i, model, &Scope::new(), &mut errors);
+                    if instances.insert(i.instance.value, i).is_some() {
+                        errors.push(ValidationError::at(
+                            format!("duplicate instance `{}`", i.instance.value),
+                            i.instance.span,
+                        ));
+                    }
+                }
+                DeploymentBodyItem::Connection(c) => connection(c, &instances, model, &mut errors),
+            }
+        }
+    }
+    errors
+}

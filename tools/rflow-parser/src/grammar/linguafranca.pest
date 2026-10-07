@@ -257,10 +257,11 @@ connection = {
     ~ connection_lhs
     ~ ("->" | physical_port)
     ~ var_ref ~ ("," ~ var_ref)*
-    ~ ("after" ~ expression)?
+    ~ ("after" ~ connection_delay)?
     ~ ";"?
 }
 physical_port = { "~>"}
+connection_delay = { expression }
 
 connection_lhs = {
     ("(" ~ var_ref ~ ("," ~ var_ref)* ~ ")" ~ connection_lhs_plus?)

@@ -1,0 +1,18 @@
+// Reduced from reactor-uc/test/lf/src/ContainedPorts.lf.
+// Valid nested-port concept, currently unsupported by frontend emission.
+reactor Out {
+  output out:int
+  reaction(startup) -> out {= =}
+}
+reactor In {
+  input in:int
+  reaction(in) {= =}
+}
+reactor Main {
+  instance producer:Out=Out()
+  instance consumer:In=In()
+  reaction(producer.out) -> consumer.in {= =}
+}
+deployment {
+  instance main:Main=Main()
+}

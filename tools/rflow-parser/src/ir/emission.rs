@@ -14,7 +14,7 @@ use melior::{
             FlatSymbolRefAttribute, FloatAttribute, IntegerAttribute, StringAttribute,
             TypeAttribute,
         },
-        operation::{OperationBuilder, OperationLike, OperationRef, OperationResult},
+        operation::{OperationBuilder, OperationLike, OperationResult},
         r#type::{FunctionType, IntegerType, RankedTensorType},
         Block, BlockLike, Identifier, Location, Operation, Region, RegionLike, Type, Value,
         ValueLike,
@@ -672,7 +672,7 @@ impl<'a> Connection<'a> {
         if let Some(after) = self.after.as_ref() {
             connect_op_.set_after(IntegerAttribute::new(
                 IntegerType::new(ctx, 64).into(),
-                utility::expr_to_ns(after),
+                utility::expr_to_ns(&after.expression),
             ));
         }
 
@@ -1007,31 +1007,26 @@ fn search_value_in_block<'a, 'b>(name: &str, block: &'b Block<'a>) -> Option<Val
             referenced_value = Some(arg);
         }
     }
-    if referenced_value.is_none() {
-        if let Some(op) = search_op_in_block(name, block) {
-            referenced_value = Some(op.result(0).unwrap().into());
-        }
+    if referenced_value.is_some() {
+        return referenced_value;
     }
-    referenced_value
-}
-fn search_op_in_block<'a, 'b>(name: &str, block: &'b Block<'a>) -> Option<OperationRef<'a, 'b>> {
-    let mut op = block
-        .first_operation()
-        .expect("Unexpected error: reference operation not found in block");
-    let mut referenced_operation: Option<OperationRef> = None;
+    let mut op = block.first_operation()?;
     loop {
         let location_op = op.location();
         if location_op.is_name()
             && location_op.name_value().as_string_ref().as_str().unwrap() == name
         {
-            referenced_operation = Some(op);
+            // A named reaction has no SSA result and must not shadow a value.
+            if let Ok(result) = op.result(0) {
+                referenced_value = Some(result.into());
+            }
         }
         match op.next_in_block() {
             Some(a) => op = a,
             None => break,
         }
     }
-    referenced_operation
+    referenced_value
 }
 
 fn add_initializer_as_mlirvalue<'a, 'b>(

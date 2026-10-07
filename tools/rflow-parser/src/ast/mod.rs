@@ -5,6 +5,10 @@ fn span_into_str(span: Span) -> &str {
     span.as_str()
 }
 
+fn parse_boolean(value: &str) -> bool {
+    value.eq_ignore_ascii_case("true")
+}
+
 // ============================================================================
 // Top-level model
 // ============================================================================
@@ -172,6 +176,8 @@ pub struct Reset<'i> {
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::initializer))]
 pub struct Initializer<'i> {
+    #[pest_ast(outer())]
+    pub span: Span<'i>,
     pub expr: Expression<'i>,
 }
 
@@ -398,7 +404,7 @@ pub struct Instantiation<'i> {
 // ============================================================================
 
 /// connection = { annotation* ~ connection_lhs ~ ("->" | physical_port) ~ var_ref ~ ("," ~ var_ref)*
-///             ~ ("after" ~ expression)? ~ ";"? }
+///             ~ ("after" ~ connection_delay)? ~ ";"? }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::connection))]
 pub struct Connection<'i> {
@@ -406,7 +412,15 @@ pub struct Connection<'i> {
     pub lhs: ConnectionLhs<'i>,
     pub physical_port: Option<PhysicalPort<'i>>,
     pub rhs: Vec<VarRef<'i>>,
-    pub after: Option<Expression<'i>>,
+    pub after: Option<ConnectionDelay<'i>>,
+}
+
+#[derive(Debug, FromPest)]
+#[pest_ast(rule(Rule::connection_delay))]
+pub struct ConnectionDelay<'i> {
+    #[pest_ast(outer())]
+    pub span: Span<'i>,
+    pub expression: Expression<'i>,
 }
 
 /// connection_lhs = { ("(" ~ var_ref ~ ("," ~ var_ref)* ~ ")" ~ connection_lhs_plus?) | (var_ref ~ ("," ~ var_ref)*) }
@@ -709,7 +723,7 @@ pub struct SignedFloat {
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::boolean))]
 pub struct Boolean {
-    #[pest_ast(outer(with(span_into_str), with(str::parse), with(Result::unwrap)))]
+    #[pest_ast(outer(with(span_into_str), with(parse_boolean)))]
     pub value: bool,
 }
 
@@ -721,6 +735,8 @@ pub struct Boolean {
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::identifier))]
 pub struct Identifier<'i> {
+    #[pest_ast(outer())]
+    pub span: Span<'i>,
     #[pest_ast(outer(with(span_into_str)))]
     pub value: &'i str,
 }
