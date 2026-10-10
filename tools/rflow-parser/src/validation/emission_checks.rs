@@ -194,72 +194,78 @@ fn time(e: &Expression<'_>, span: pest::Span<'_>, errors: &mut Vec<ValidationErr
     }
 }
 
-fn instance<'a>(
-    i: &'a Instantiation<'a>,
-    model: &'a Model<'a>,
-    scope: &Scope<'_>,
-    errors: &mut Vec<ValidationError>,
-) {
-    width(i.width.as_ref(), &i.instance, errors);
-    let target = model
-        .reactors
-        .iter()
-        .find(|r| r.name.as_ref().is_some_and(|n| n.value == i.reactor.value));
-    let Some(target) = target else {
-        errors.push(missing(
-            &i.reactor,
-            "reactor",
-            model
-                .reactors
-                .iter()
-                .filter_map(|r| r.name.as_ref().map(|n| n.value.to_string())),
-        ));
-        return;
-    };
-    if i.constructor.value != i.reactor.value {
-        errors.push(ValidationError::at(
-            format!(
-                "constructor `{}` does not match reactor `{}`",
-                i.constructor.value, i.reactor.value
-            ),
-            i.constructor.span,
-        ));
-    }
-    let params = target
-        .params
-        .as_ref()
-        .map(|p| p.params.as_slice())
-        .unwrap_or_default();
-    let mut seen = BTreeMap::new();
-    for a in &i.assignments {
-        if seen.insert(a.param.value, "parameter").is_some() {
-            errors.push(ValidationError::at(
-                format!("duplicate parameter assignment `{}`", a.param.value),
-                a.param.span,
-            ));
-        }
-        if !params.iter().any(|p| p.name.value == a.param.value) {
+impl ValidateForEmission for Instantiation<'_> {
+    fn validate_for_emission(
+        &self,
+        context: &ValidationContext<'_, '_>,
+        errors: &mut Vec<ValidationError>,
+    ) {
+        let i = self;
+        let model = context.model;
+        let scope = context.scope;
+        width(i.width.as_ref(), &i.instance, errors);
+        let target = model
+            .reactors
+            .iter()
+            .find(|r| r.name.as_ref().is_some_and(|n| n.value == i.reactor.value));
+        let Some(target) = target else {
             errors.push(missing(
-                &a.param,
-                "parameter",
-                params.iter().map(|p| p.name.value.to_string()),
+                &i.reactor,
+                "reactor",
+                model
+                    .reactors
+                    .iter()
+                    .filter_map(|r| r.name.as_ref().map(|n| n.value.to_string())),
             ));
-        }
-        initializer(&a.initializer, scope, errors);
-        if let Some(p) = params.iter().find(|p| p.name.value == a.param.value) {
-            typed_initializer(&a.initializer, p.type_ref.as_ref(), scope, errors);
-        }
-    }
-    for p in params {
-        // Default expressions are checked once in the target reactor's scope.
-        if !i.assignments.iter().any(|a| a.param.value == p.name.value) && p.initializer.is_none() {
+            return;
+        };
+        if i.constructor.value != i.reactor.value {
             errors.push(ValidationError::at(
                 format!(
-                    "instance `{}` is missing required parameter `{}`",
-                    i.instance.value, p.name.value
+                    "constructor `{}` does not match reactor `{}`",
+                    i.constructor.value, i.reactor.value
                 ),
-                i.instance.span,
+                i.constructor.span,
             ));
+        }
+        let params = target
+            .params
+            .as_ref()
+            .map(|p| p.params.as_slice())
+            .unwrap_or_default();
+        let mut seen = BTreeMap::new();
+        for a in &i.assignments {
+            if seen.insert(a.param.value, "parameter").is_some() {
+                errors.push(ValidationError::at(
+                    format!("duplicate parameter assignment `{}`", a.param.value),
+                    a.param.span,
+                ));
+            }
+            if !params.iter().any(|p| p.name.value == a.param.value) {
+                errors.push(missing(
+                    &a.param,
+                    "parameter",
+                    params.iter().map(|p| p.name.value.to_string()),
+                ));
+            }
+            initializer(&a.initializer, scope, errors);
+            if let Some(p) = params.iter().find(|p| p.name.value == a.param.value) {
+                typed_initializer(&a.initializer, p.type_ref.as_ref(), scope, errors);
+            }
+        }
+        for p in params {
+            // Default expressions are checked once in the target reactor's scope.
+            if !i.assignments.iter().any(|a| a.param.value == p.name.value)
+                && p.initializer.is_none()
+            {
+                errors.push(ValidationError::at(
+                    format!(
+                        "instance `{}` is missing required parameter `{}`",
+                        i.instance.value, p.name.value
+                    ),
+                    i.instance.span,
+                ));
+            }
         }
     }
 }
@@ -300,126 +306,244 @@ fn reference(v: &VarRef<'_>, scope: &Scope<'_>, errors: &mut Vec<ValidationError
     }
 }
 
-fn connection<'a>(
-    c: &'a Connection<'a>,
-    instances: &BTreeMap<&str, &'a Instantiation<'a>>,
-    model: &'a Model<'a>,
-    errors: &mut Vec<ValidationError>,
-) {
-    let mut endpoints = Vec::new();
-    let mut endpoint_types = Vec::new();
-    if let Some(after) = &c.after {
-        time(&after.expression, after.span, errors);
-    }
-    for (refs, output) in [(&c.lhs.ports, true), (&c.rhs, false)] {
-        for v in refs {
-            let VarRef::Dotted(d) = v else {
-                let id = match v {
-                    VarRef::Simple(s) => &s.name,
-                    VarRef::Interleaved(i) => &i.variable,
-                    _ => unreachable!(),
-                };
-                errors.push(ValidationError::at("unsupported connection endpoint", id.span)
-                    .help("use instance.port; connections to enclosing ports and interleaved references are not implemented"));
-                continue;
-            };
-            if refs.len() != 1
-                || c.lhs.iterated.is_some()
-                || d.alias.is_some()
-                || c.physical_port.is_some()
-            {
-                errors.push(ValidationError::at("unsupported connection form", d.container.span)
-                    .help("frontend emission currently supports one logical instance output connected to one instance input"));
-            }
-            let Some(i) = instances.get(d.container.value) else {
-                errors.push(missing(
-                    &d.container,
-                    "reactor instance",
-                    instances.keys().map(|s| s.to_string()),
-                ));
-                continue;
-            };
-            let Some(r) = model
-                .reactors
-                .iter()
-                .find(|r| r.name.as_ref().is_some_and(|n| n.value == i.reactor.value))
-            else {
-                continue;
-            };
-            let ports: Vec<_> = r
-                .body
-                .iter()
-                .filter_map(|b| match b {
-                    ReactorBodyItem::OutputPort(p) if output => Some(p.name.value),
-                    ReactorBodyItem::InputPort(p) if !output => Some(p.name.value),
-                    _ => None,
-                })
-                .collect();
-            if !ports.contains(&d.variable.value) {
-                errors.push(missing(
-                    &d.variable,
-                    if output { "output port" } else { "input port" },
-                    ports.iter().map(|s| s.to_string()),
-                ));
-            } else if refs.len() == 1 {
-                let port = r.body.iter().find_map(|b| match b {
-                    ReactorBodyItem::OutputPort(p)
-                        if output && p.name.value == d.variable.value =>
-                    {
-                        Some((p.width.as_ref(), type_ref_to_mlir(p.type_ref.as_ref())))
-                    }
-                    ReactorBodyItem::InputPort(p)
-                        if !output && p.name.value == d.variable.value =>
-                    {
-                        Some((p.width.as_ref(), type_ref_to_mlir(p.type_ref.as_ref())))
-                    }
-                    _ => None,
-                });
-                let Some((port_width, payload_type)) = port else {
-                    continue;
-                };
-                endpoint_types.push((d, payload_type));
-                let fixed_width = |w: Option<&WidthSpec<'_>>| match w {
-                    None => Some(1),
-                    Some(w) => match w.terms.as_slice() {
-                        [WidthTerm::Integer(n)] if n.value > 0 && n.value <= i64::MAX as u64 => {
-                            Some(n.value)
-                        }
-                        _ => None,
-                    },
-                };
-                // Emission can expand a bank or a multiport, but not both together.
-                if i.width.is_some() && port_width.is_some() {
-                    errors.push(ValidationError::at(
-                        format!("unsupported connection endpoint `{}.{}`: multiport on a reactor bank", d.container.value, d.variable.value),
-                        d.variable.span,
-                    ).help("connecting a bank's multiport is not implemented; use a scalar port on a bank or a multiport on a single instance"));
-                } else if let (Some(bank), Some(port)) =
-                    (fixed_width(i.width.as_ref()), fixed_width(port_width))
-                {
-                    endpoints.push((d, bank * port));
-                }
+/// Read-only model, instances and values visible at the current validation position.
+struct ValidationContext<'scope, 'ast> {
+    model: &'ast Model<'ast>,
+    instances: &'scope BTreeMap<&'ast str, &'ast Instantiation<'ast>>,
+    scope: &'scope Scope<'ast>,
+    reactor_name: Option<&'ast Identifier<'ast>>,
+}
+
+/// Collects emission diagnostics without changing the AST or stopping at the first error.
+trait ValidateForEmission {
+    fn validate_for_emission(
+        &self,
+        context: &ValidationContext<'_, '_>,
+        errors: &mut Vec<ValidationError>,
+    );
+}
+
+impl ValidateForEmission for Timer<'_> {
+    fn validate_for_emission(
+        &self,
+        _context: &ValidationContext<'_, '_>,
+        errors: &mut Vec<ValidationError>,
+    ) {
+        for e in [&self.offset, &self.period] {
+            if let Some(e) = e {
+                time(e, self.name.span, errors);
             }
         }
     }
-    if let [(source, source_type), (destination, destination_type)] = endpoint_types.as_slice() {
-        if source_type != destination_type {
-            errors.push(ValidationError::at(
+}
+
+impl ValidateForEmission for Action<'_> {
+    fn validate_for_emission(
+        &self,
+        _context: &ValidationContext<'_, '_>,
+        errors: &mut Vec<ValidationError>,
+    ) {
+        check_type(self.type_ref.as_ref(), &self.name, errors);
+        for e in [&self.min_delay, &self.min_spacing].into_iter().flatten() {
+            time(e, self.name.span, errors);
+        }
+        for annotation in &self.annotations {
+            if annotation.name.value == "max_pending_events"
+                && !matches!(annotation.params.as_slice(), [AttrParm { value: AttrParmValue::Literal(Literal::Int(n)), .. }] if n.value > 0)
+            {
+                errors.push(ValidationError::at(
+                    "max_pending_events requires one positive integer",
+                    annotation.name.span,
+                ));
+            }
+        }
+    }
+}
+
+impl ValidateForEmission for StateVar<'_> {
+    fn validate_for_emission(
+        &self,
+        context: &ValidationContext<'_, '_>,
+        errors: &mut Vec<ValidationError>,
+    ) {
+        check_type(self.type_ref.as_ref(), &self.name, errors);
+        if let Some(i) = &self.initializer {
+            initializer(i, context.scope, errors);
+        }
+        if let Some(i) = &self.initializer {
+            typed_initializer(i, self.type_ref.as_ref(), context.scope, errors);
+        }
+    }
+}
+
+impl ValidateForEmission for Reaction<'_> {
+    fn validate_for_emission(
+        &self,
+        context: &ValidationContext<'_, '_>,
+        errors: &mut Vec<ValidationError>,
+    ) {
+        for source in &self.sources {
+            match source {
+                TriggerRef::Var(v) => reference(v, context.scope, errors),
+                TriggerRef::Builtin(b) if b.trigger.span.as_str() == "reset" => {
+                    errors.push(ValidationError::at(
+                        "reset trigger is not supported by emission",
+                        b.trigger.span,
+                    ));
+                }
+                _ => {}
+            }
+        }
+        for v in self
+            .observers
+            .iter()
+            .flat_map(|o| &o.value)
+            .chain(self.effects.iter().flat_map(|e| &e.value))
+        {
+            reference(v, context.scope, errors);
+        }
+        if self.deadline.is_some() || self.tardy.is_some() {
+            let message = "deadline/tardy emission is not implemented";
+            let error = match context.reactor_name {
+                Some(name) => ValidationError::at(message, name.span),
+                None => ValidationError {
+                    message: message.into(),
+                    span: None,
+                    label: None,
+                    help: None,
+                },
+            };
+            errors.push(error);
+        }
+    }
+}
+
+impl ValidateForEmission for Connection<'_> {
+    fn validate_for_emission(
+        &self,
+        context: &ValidationContext<'_, '_>,
+        errors: &mut Vec<ValidationError>,
+    ) {
+        let instances = context.instances;
+        let model = context.model;
+        let mut endpoints = Vec::new();
+        let mut endpoint_types = Vec::new();
+        if let Some(after) = &self.after {
+            time(&after.expression, after.span, errors);
+        }
+        for (refs, output) in [(&self.lhs.ports, true), (&self.rhs, false)] {
+            for v in refs {
+                let VarRef::Dotted(d) = v else {
+                    let id = match v {
+                        VarRef::Simple(s) => &s.name,
+                        VarRef::Interleaved(i) => &i.variable,
+                        _ => unreachable!(),
+                    };
+                    errors.push(ValidationError::at("unsupported connection endpoint", id.span)
+                    .help("use instance.port; connections to enclosing ports and interleaved references are not implemented"));
+                    continue;
+                };
+                if refs.len() != 1
+                    || self.lhs.iterated.is_some()
+                    || d.alias.is_some()
+                    || self.physical_port.is_some()
+                {
+                    errors.push(ValidationError::at("unsupported connection form", d.container.span)
+                    .help("frontend emission currently supports one logical instance output connected to one instance input"));
+                }
+                let Some(i) = instances.get(d.container.value) else {
+                    errors.push(missing(
+                        &d.container,
+                        "reactor instance",
+                        instances.keys().map(|s| s.to_string()),
+                    ));
+                    continue;
+                };
+                let Some(r) = model
+                    .reactors
+                    .iter()
+                    .find(|r| r.name.as_ref().is_some_and(|n| n.value == i.reactor.value))
+                else {
+                    continue;
+                };
+                let ports: Vec<_> = r
+                    .body
+                    .iter()
+                    .filter_map(|b| match b {
+                        ReactorBodyItem::OutputPort(p) if output => Some(p.name.value),
+                        ReactorBodyItem::InputPort(p) if !output => Some(p.name.value),
+                        _ => None,
+                    })
+                    .collect();
+                if !ports.contains(&d.variable.value) {
+                    errors.push(missing(
+                        &d.variable,
+                        if output { "output port" } else { "input port" },
+                        ports.iter().map(|s| s.to_string()),
+                    ));
+                } else if refs.len() == 1 {
+                    let port = r.body.iter().find_map(|b| match b {
+                        ReactorBodyItem::OutputPort(p)
+                            if output && p.name.value == d.variable.value =>
+                        {
+                            Some((p.width.as_ref(), type_ref_to_mlir(p.type_ref.as_ref())))
+                        }
+                        ReactorBodyItem::InputPort(p)
+                            if !output && p.name.value == d.variable.value =>
+                        {
+                            Some((p.width.as_ref(), type_ref_to_mlir(p.type_ref.as_ref())))
+                        }
+                        _ => None,
+                    });
+                    let Some((port_width, payload_type)) = port else {
+                        continue;
+                    };
+                    endpoint_types.push((d, payload_type));
+                    let fixed_width = |w: Option<&WidthSpec<'_>>| match w {
+                        None => Some(1),
+                        Some(w) => match w.terms.as_slice() {
+                            [WidthTerm::Integer(n)]
+                                if n.value > 0 && n.value <= i64::MAX as u64 =>
+                            {
+                                Some(n.value)
+                            }
+                            _ => None,
+                        },
+                    };
+                    // Emission can expand a bank or a multiport, but not both together.
+                    if i.width.is_some() && port_width.is_some() {
+                        errors.push(ValidationError::at(
+                        format!("unsupported connection endpoint `{}.{}`: multiport on a reactor bank", d.container.value, d.variable.value),
+                        d.variable.span,
+                    ).help("connecting a bank's multiport is not implemented; use a scalar port on a bank or a multiport on a single instance"));
+                    } else if let (Some(bank), Some(port)) =
+                        (fixed_width(i.width.as_ref()), fixed_width(port_width))
+                    {
+                        endpoints.push((d, bank * port));
+                    }
+                }
+            }
+        }
+        if let [(source, source_type), (destination, destination_type)] = endpoint_types.as_slice()
+        {
+            if source_type != destination_type {
+                errors.push(ValidationError::at(
                 format!("connection type mismatch: `{}.{}` has payload type `{}`, but `{}.{}` has payload type `{}`",
                     source.container.value, source.variable.value, source_type,
                     destination.container.value, destination.variable.value, destination_type),
                 destination.variable.span,
             ).help("connect ports with matching payload types; implicit conversions between connected ports are not supported"));
+            }
         }
-    }
-    if let [(source, source_width), (destination, destination_width)] = endpoints.as_slice() {
-        if source_width != destination_width {
-            errors.push(ValidationError::at(
+        if let [(source, source_width), (destination, destination_width)] = endpoints.as_slice() {
+            if source_width != destination_width {
+                errors.push(ValidationError::at(
                 format!("unsupported connection width mismatch: `{}.{}` has width {}, but `{}.{}` has width {}",
                     source.container.value, source.variable.value, source_width,
                     destination.container.value, destination.variable.value, destination_width),
                 destination.variable.span,
             ).help("frontend emission currently requires equal endpoint widths; implicit expansion or truncation is not implemented"));
+            }
         }
     }
 }
@@ -527,75 +651,76 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
         for b in &r.body {
             let declared = match b {
                 ReactorBodyItem::StateVar(s) => {
-                    check_type(s.type_ref.as_ref(), &s.name, &mut errors);
-                    if let Some(i) = &s.initializer {
-                        initializer(i, &scope, &mut errors);
-                    }
-                    if let Some(i) = &s.initializer {
-                        typed_initializer(i, s.type_ref.as_ref(), &scope, &mut errors);
-                    }
+                    s.validate_for_emission(
+                        &ValidationContext {
+                            model,
+                            instances: &instances,
+                            scope: &scope,
+                            reactor_name: Some(name),
+                        },
+                        &mut errors,
+                    );
                     Some((&s.name, type_ref_to_mlir(s.type_ref.as_ref())))
                 }
                 ReactorBodyItem::Timer(t) => {
-                    for e in [&t.offset, &t.period] {
-                        if let Some(e) = e {
-                            time(e, t.name.span, &mut errors);
-                        }
-                    }
+                    t.validate_for_emission(
+                        &ValidationContext {
+                            model,
+                            instances: &instances,
+                            scope: &scope,
+                            reactor_name: Some(name),
+                        },
+                        &mut errors,
+                    );
                     Some((&t.name, "!rflow.timer".into()))
                 }
                 ReactorBodyItem::Action(a) => {
-                    check_type(a.type_ref.as_ref(), &a.name, &mut errors);
-                    for e in [&a.min_delay, &a.min_spacing].into_iter().flatten() {
-                        time(e, a.name.span, &mut errors);
-                    }
-                    for annotation in &a.annotations {
-                        if annotation.name.value == "max_pending_events"
-                            && !matches!(annotation.params.as_slice(), [AttrParm { value: AttrParmValue::Literal(Literal::Int(n)), .. }] if n.value > 0)
-                        {
-                            errors.push(ValidationError::at(
-                                "max_pending_events requires one positive integer",
-                                annotation.name.span,
-                            ));
-                        }
-                    }
+                    a.validate_for_emission(
+                        &ValidationContext {
+                            model,
+                            instances: &instances,
+                            scope: &scope,
+                            reactor_name: Some(name),
+                        },
+                        &mut errors,
+                    );
                     Some((&a.name, "!rflow.action".into()))
                 }
                 ReactorBodyItem::Instantiation(i) => {
-                    instance(i, model, &scope, &mut errors);
+                    i.validate_for_emission(
+                        &ValidationContext {
+                            model,
+                            instances: &instances,
+                            scope: &scope,
+                            reactor_name: Some(name),
+                        },
+                        &mut errors,
+                    );
                     instances.insert(i.instance.value, i);
                     Some((&i.instance, "!rflow.instance".into()))
                 }
                 ReactorBodyItem::Connection(c) => {
-                    connection(c, &instances, model, &mut errors);
+                    c.validate_for_emission(
+                        &ValidationContext {
+                            model,
+                            instances: &instances,
+                            scope: &scope,
+                            reactor_name: Some(name),
+                        },
+                        &mut errors,
+                    );
                     None
                 }
                 ReactorBodyItem::Reaction(reaction) => {
-                    for source in &reaction.sources {
-                        match source {
-                            TriggerRef::Var(v) => reference(v, &scope, &mut errors),
-                            TriggerRef::Builtin(b) if b.trigger.span.as_str() == "reset" => errors
-                                .push(ValidationError::at(
-                                    "reset trigger is not supported by emission",
-                                    b.trigger.span,
-                                )),
-                            _ => {}
-                        }
-                    }
-                    for v in reaction
-                        .observers
-                        .iter()
-                        .flat_map(|o| &o.value)
-                        .chain(reaction.effects.iter().flat_map(|e| &e.value))
-                    {
-                        reference(v, &scope, &mut errors);
-                    }
-                    if reaction.deadline.is_some() || reaction.tardy.is_some() {
-                        errors.push(ValidationError::at(
-                            "deadline/tardy emission is not implemented",
-                            name.span,
-                        ));
-                    }
+                    reaction.validate_for_emission(
+                        &ValidationContext {
+                            model,
+                            instances: &instances,
+                            scope: &scope,
+                            reactor_name: Some(name),
+                        },
+                        &mut errors,
+                    );
                     None
                 }
                 ReactorBodyItem::Method(_) | ReactorBodyItem::Init(_) => {
@@ -619,10 +744,19 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
     }
     if let Some(d) = &model.deployment {
         let mut instances = BTreeMap::new();
+        let scope = Scope::new();
         for b in &d.body {
             match b {
                 DeploymentBodyItem::Instantiation(i) => {
-                    instance(i, model, &Scope::new(), &mut errors);
+                    i.validate_for_emission(
+                        &ValidationContext {
+                            model,
+                            instances: &instances,
+                            scope: &scope,
+                            reactor_name: None,
+                        },
+                        &mut errors,
+                    );
                     if instances.insert(i.instance.value, i).is_some() {
                         errors.push(ValidationError::at(
                             format!("duplicate instance `{}`", i.instance.value),
@@ -630,7 +764,15 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                         ));
                     }
                 }
-                DeploymentBodyItem::Connection(c) => connection(c, &instances, model, &mut errors),
+                DeploymentBodyItem::Connection(c) => c.validate_for_emission(
+                    &ValidationContext {
+                        model,
+                        instances: &instances,
+                        scope: &scope,
+                        reactor_name: None,
+                    },
+                    &mut errors,
+                ),
             }
         }
     }
