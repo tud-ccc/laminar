@@ -21,12 +21,13 @@ using ReactorInstance = mlir::rflow::analysis::ReactorInstance;
 class ReactionFiringNode;
 class ReactionFiringEdge;
 class TopologicalIterator;
-enum class StaticScheduleNodeType { TASK = 1, SYNC = 2, DELAY = 3 };
+enum class StaticScheduleNodeType { FIRING = 1, SYNC = 2, DELAY = 3, INIT = 4 };
 
 class ReactionFiringNode : public llvm::DGNode<ReactionFiringNode, ReactionFiringEdge> {
 private:
   std::vector<ReactionFiringNode*> upstream_nodes_;
-  using SSNodeData = std::variant<std::chrono::nanoseconds, std::pair<mlir::rflow::ReactionOp, ReactorInstance>>;
+  using SSNodeData =
+      std::variant<std::chrono::nanoseconds, std::pair<mlir::rflow::ReactionOp, ReactorInstance>, ReactorInstance>;
   StaticScheduleNodeType type_;
   SSNodeData contained_;
   int assigned_core_ = -1;
@@ -36,11 +37,15 @@ public:
   explicit ReactionFiringNode(StaticScheduleNodeType type, std::chrono::nanoseconds time)
       : type_(type)
       , contained_(time) {
-    assert(type != StaticScheduleNodeType::TASK);
+    assert(type != StaticScheduleNodeType::FIRING);
   }
   explicit ReactionFiringNode(std::pair<mlir::rflow::ReactionOp, ReactorInstance> reaction)
-      : type_(StaticScheduleNodeType::TASK)
+      : type_(StaticScheduleNodeType::FIRING)
       , contained_(std::move(reaction)) {}
+
+  explicit ReactionFiringNode(const ReactorInstance& reactor_instance)
+      : type_(StaticScheduleNodeType::INIT)
+      , contained_(reactor_instance) {}
 
   auto get_type() const -> StaticScheduleNodeType { return type_; }
   auto get_time() const -> std::chrono::nanoseconds { return std::get<std::chrono::nanoseconds>(contained_); }
@@ -49,9 +54,10 @@ public:
   auto get_reaction() -> std::pair<mlir::rflow::ReactionOp, ReactorInstance>& {
     return std::get<std::pair<mlir::rflow::ReactionOp, ReactorInstance>>(contained_);
   }
+  auto get_reactor_instance() -> ReactorInstance& { return std::get<ReactorInstance>(contained_); }
   void assign_logical_time(std::chrono::nanoseconds logical_time) { logical_time_ = logical_time; }
-  void assign_core(std::size_t core) {
-    assert(type_ == StaticScheduleNodeType::TASK);
+  void assign_core(int core) {
+    assert(type_ == StaticScheduleNodeType::FIRING || type_ == StaticScheduleNodeType::INIT);
     assigned_core_ = core;
   }
   void register_upstream_node(ReactionFiringNode* upstream) { upstream_nodes_.push_back(upstream); }
@@ -60,7 +66,7 @@ public:
   bool isEqualTo(const ReactionFiringNode& N) const {
     // TASK nodes represent individual firings — each object is distinct even
     // if the same reaction fires again at a later logical time step.
-    if (type_ == StaticScheduleNodeType::TASK)
+    if (type_ == StaticScheduleNodeType::FIRING)
       return this == &N;
     return type_ == N.type_ && contained_ == N.contained_;
   }
@@ -195,6 +201,13 @@ public:
     return node;
   }
 
+  ReactionFiringNode* makeInitNode(ReactorInstance reactor_instance) {
+    owned_nodes_.push_back(std::make_unique<ReactionFiringNode>(reactor_instance));
+    auto* node = owned_nodes_.back().get();
+    addNode(*node);
+    return node;
+  }
+
   // Creates a directed edge source → target; deduplicates by target pointer.
   ReactionFiringEdge* makeEdge(ReactionFiringNode& source, ReactionFiringNode& target, ReactionFiringEdgeType type) {
     for (ReactionFiringEdge* e : source.getEdges())
@@ -254,6 +267,9 @@ template <> struct DOTGraphTraits<ReactionFiringGraph*> : public DefaultDOTGraph
     if (N->get_type() == StaticScheduleNodeType::DELAY) {
       return "DELAY\\nt=" + std::to_string(N->get_time().count()) + "ns";
     }
+    if (N->get_type() == StaticScheduleNodeType::INIT) {
+      return "INIT\\n" + N->get_reactor_instance().to_string();
+    }
     auto& [reaction_op, ri] = N->get_reaction();
     std::string label = ri.to_string();
     if (auto sym = reaction_op.getSymName())
@@ -267,7 +283,7 @@ template <> struct DOTGraphTraits<ReactionFiringGraph*> : public DefaultDOTGraph
     if (N->get_type() == StaticScheduleNodeType::SYNC) {
       return "shape=box,style=filled,fillcolor=lightblue";
     }
-    if (N->get_type() == StaticScheduleNodeType::TASK) {
+    if (N->get_type() == StaticScheduleNodeType::FIRING) {
       const char* colors[] = {"#ff0000", "#00ff00", "#0000ff"};
       llvm::errs() << "Color: " << N->get_core() << "\n";
       const char* color;

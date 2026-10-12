@@ -17,6 +17,22 @@ auto SSFA::generate_dot_file() -> std::string {
   return out;
 }
 
+auto SSFA::generate_init_schedule() -> ReactionFiringGraph {
+  ReactionFiringGraph static_schedule;
+  // here we add init nodes for initializing the reactor state in the future inside these nodes the constructor is also
+  // called
+  for (auto& node : owned_nodes_) {
+    for (auto rsg_node : node->getNodes()) {
+      if (!rsg_node->is_reaction())
+        continue;
+      auto& instance = rsg_node->get_reactor_instance();
+      static_schedule.makeInitNode(instance);
+    }
+  }
+
+  return static_schedule;
+}
+
 auto SSFA::generate_static_schedule() -> ReactionFiringGraph {
   ReactionFiringGraph static_schedule;
 

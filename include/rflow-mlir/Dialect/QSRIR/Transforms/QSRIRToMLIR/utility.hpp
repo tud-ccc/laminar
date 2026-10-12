@@ -7,6 +7,7 @@
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
+#include "mlir/Dialect/LLVMIR/LLVMDialect.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/IR/BuiltinOps.h"
@@ -24,7 +25,12 @@ mlir::MemRefType containerFlagType(mlir::MLIRContext* ctx) {
   return mlir::MemRefType::get({1}, mlir::IntegerType::get(ctx, 1));
 }
 
-mlir::MemRefType containerDataType(mlir::Type element_type) { return mlir::MemRefType::get({1}, element_type); }
+// !llvm.ptr is not a valid memref element type; store it as i64 (pointer-as-integer).
+mlir::MemRefType containerDataType(mlir::Type element_type) {
+  if (mlir::isa<mlir::LLVM::LLVMPointerType>(element_type))
+    element_type = mlir::IntegerType::get(element_type.getContext(), 64);
+  return mlir::MemRefType::get({1}, element_type);
+}
 
 // getContainer() / getSyncPoint() already return StringRef (tablegen convenience accessor).
 llvm::StringRef containerSymOf(mlir::Value val) {

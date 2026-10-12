@@ -40,22 +40,24 @@ public:
     llvm::errs() << ssfa_shutdown.generate_dot_file();
 
     // 3.) From the symbolic execution we generate the reaction firing graph
+    auto rfg_init = ssfa_periodic.generate_init_schedule();
     auto rfg_periodic = ssfa_periodic.generate_static_schedule();
-
     auto rfg_startup = ssfa_startup.generate_static_schedule();
     auto rfg_shutdown = ssfa_shutdown.generate_static_schedule();
 
     // 4.) Now the perform dag scheduling on this graph, assigning cores to the the reactions
+    rfg_init.assign_cores(cores);
     rfg_startup.assign_cores(cores);
     rfg_periodic.assign_cores(cores);
     rfg_shutdown.assign_cores(cores);
 
+    llvm::errs() << rfg_init.generate_dot_file();
     llvm::errs() << rfg_startup.generate_dot_file();
     llvm::errs() << rfg_periodic.generate_dot_file();
     llvm::errs() << rfg_shutdown.generate_dot_file();
 
     // 5.) lastly we emit qsrir instruction that implement that reaction firing graph
-    auto emitter = QSRIREmitter(rfg_startup, rfg_periodic, rfg_shutdown, getContext(), cores, moduleOp);
+    auto emitter = QSRIREmitter(rfg_init, rfg_startup, rfg_periodic, rfg_shutdown, getContext(), cores, moduleOp);
     auto qsrir_module = emitter.emit_qsrir();
 
     moduleOp.getBody()->clear();

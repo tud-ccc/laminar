@@ -49,20 +49,26 @@ void RFlowToRSG::analyze_add_nodes(ReactorInstance reactor_instance) {
 
 void RFlowToRSG::analyze_add_connections() {
 
-  auto find_data_type = [](rflow::ReactionOp& upstream_reaction_op,
-                           rflow::ReactionOp& downstream_reaction_op) -> mlir::Type {
-    for (auto upstream_type : upstream_reaction_op.getEffecttypes()) {
-      if (auto output_port_type = llvm::dyn_cast<rflow::OutputType>(upstream_type.getType())) {
-        auto output_port_element_type = output_port_type.getElementType();
-        for (auto downstream_type : downstream_reaction_op.getSourcetypes()) {
-          if (auto input_port_type = llvm::dyn_cast<rflow::InputType>(downstream_type.getType())) {
-            auto input_port_element_type = input_port_type.getElementType();
+  // Extract the element type from an input or output port type; returns null
+  // for non-port types (timers, startup, etc.).
+  auto port_elem_type = [](mlir::Type t) -> mlir::Type {
+    if (auto out = llvm::dyn_cast<rflow::OutputType>(t))
+      return out.getElementType();
+    if (auto in = llvm::dyn_cast<rflow::InputType>(t))
+      return in.getElementType();
+    return {};
+  };
 
-            if (input_port_element_type == output_port_element_type) {
-              return input_port_element_type;
-            }
-          }
-        }
+  auto find_data_type = [&port_elem_type](rflow::ReactionOp& upstream_reaction_op,
+                                          rflow::ReactionOp& downstream_reaction_op) -> mlir::Type {
+    for (auto upstream_type : upstream_reaction_op.getEffecttypes()) {
+      mlir::Type up_elem = port_elem_type(upstream_type.getType());
+      if (!up_elem)
+        continue;
+      for (auto downstream_type : downstream_reaction_op.getSourcetypes()) {
+        mlir::Type down_elem = port_elem_type(downstream_type.getType());
+        if (down_elem && up_elem == down_elem)
+          return up_elem;
       }
     }
     upstream_reaction_op.dump();

@@ -25,7 +25,7 @@ void ReactionFiringGraph::assign_cores(std::size_t max_cores) {
     for (auto edge : node->getEdges()) {
       auto downstream_node = edge->getTargetNode();
 
-      if (downstream_node.get_core() == -1 && downstream_node.get_type() == StaticScheduleNodeType::TASK) {
+      if (downstream_node.get_core() == -1 && downstream_node.get_type() == StaticScheduleNodeType::FIRING) {
         auto reaction_name = downstream_node.get_reaction().second.to_string("_") +
                              downstream_node.get_reaction().first.getSymName()->str();
         llvm::errs() << "assigning core:" << reaction_name << " = " << core << "\n";
@@ -41,7 +41,7 @@ void ReactionFiringGraph::assign_cores(std::size_t max_cores) {
     if (node->get_core() == -1) {
       // greed_assigned_decent(node, current_core);
       current_core = (current_core + 1) % max_cores;
-      if (node->get_type() == StaticScheduleNodeType::TASK) {
+      if (node->get_type() == StaticScheduleNodeType::FIRING) {
         node->assign_core(current_core);
       }
     }

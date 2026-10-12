@@ -138,6 +138,10 @@ public:
 
       func_op.setType(builder.getFunctionType(new_args, new_results));
 
+      // Declarations have an empty body region — only definitions have block args to update.
+      if (func_op.getBody().empty())
+        return;
+
       // Update block argument types to match the new signature.
       auto& entry_block = func_op.getBody().front();
       for (unsigned i = 0; i < entry_block.getNumArguments(); ++i) {
@@ -158,15 +162,36 @@ public:
     }
 
     // 3c: Lower qsrir.some %val → llvm.alloca + llvm.store + pointer everywhere.
+    // The alloca is hoisted to the enclosing function entry block so it is not
+    // re-executed on each loop iteration (e.g. 1nsec periodic timers run millions
+    // of times per second and would overflow the stack without hoisting).
+    // The store stays at the original site so the correct value is written each time.
     llvm::SmallVector<mlir::qsrir::SomeOp> some_ops;
     module_op->walk([&](mlir::qsrir::SomeOp op) { some_ops.push_back(op); });
     for (auto op : some_ops) {
-      builder.setInsertionPoint(op);
       mlir::Location loc = op.getLoc();
       mlir::Value val = op.getVal();
       mlir::Type elem_ty = val.getType();
+
+      // Find the enclosing func::FuncOp entry block.
+      mlir::Block* entry_block = nullptr;
+      for (mlir::Operation* p = op->getParentOp(); p; p = p->getParentOp()) {
+        if (auto fn = mlir::dyn_cast<mlir::func::FuncOp>(p)) {
+          if (!fn.getBody().empty())
+            entry_block = &fn.getBody().front();
+          break;
+        }
+      }
+
+      if (entry_block && !entry_block->empty())
+        builder.setInsertionPoint(&entry_block->front());
+      else
+        builder.setInsertionPoint(op);
+
       auto one = mlir::LLVM::ConstantOp::create(builder, loc, mlir::IntegerType::get(ctx, 64), (int64_t)1);
       auto slot = mlir::LLVM::AllocaOp::create(builder, loc, ptr_ty, elem_ty, one.getResult());
+
+      builder.setInsertionPoint(op);
       mlir::LLVM::StoreOp::create(builder, loc, val, slot.getResult());
       op.replaceAllUsesWith(slot.getResult());
       op.erase();
@@ -176,7 +201,7 @@ public:
     //
     // At this point reaction signatures use !llvm.ptr, and none/some are gone:
     //   - execute  → func.call with result types from the callee's current signature
-    //   - load     → flag check + scf.if → !llvm.ptr (null or stack-allocated copy)
+    //   - load     → flag check + scf.if → !llvm.ptr (null or pointer into global data)
     //   - store    → null check → memref.store to data/flag globals
     //
     // The greedy rewriter handles cascading correctly: when a load is lowered to
