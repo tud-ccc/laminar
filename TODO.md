@@ -1,5 +1,44 @@
 # TODO List
 
+
+Please rework the container related instructions: It currently crashes because it runs out of memory because of the qsrir.load op that in lowered to include an alloca.
+
+qsrir.container: Provide memory space for the nested type, and a flag if the that tells if the value is present or not.
+
+// llvm.mlir.global private @c0_data() {addr_space = 0 : i32} : !llvm.array<1 x i32>
+// llvm.mlir.global private @c0_flag(dense<false> : tensor<1xi1>) {addr_space = 0 : i32} : !llvm.array<1 x i1>
+
+qsrir.load: Loads the value from the container space and makes it available locally. Should be lowered to get a pointer to the memory space, do not copy it . Basically just reference the memory allocation. The reaction requires a pointer, so if the value is inside the contaier (the flag is true), that it should just pass the pointer of the container into the reaction.
+
+//   %flag_ptr = memref.get_global @<sym>_flag : memref<1xi1>
+//   %c0       = arith.constant 0 : index
+//   %flag     = memref.load %flag_ptr[%c0]
+//   %v        = scf.if %flag -> !llvm.ptr {
+//     %data_ptr = memref.get_global @<sym>_data : memref<1xT>
+//     scf.yield %data_ptr : !llvm.ptr
+//   } else {
+//     %null = llvm.mlir.zero : !llvm.ptr
+//     scf.yield %null : !llvm.ptr
+//   }
+
+qsrir.store should write a local value into the memory space of the container. If the reaction did not produce a value aka the pointer is NULL, it should set the flag to false, if a value is present the flag should be true and a value be stored.
+
+//   %as_int   = llvm.ptrtoint %ptr : !llvm.ptr to i64
+//   %zero64   = arith.constant 0 : i64
+//   %is_null  = arith.cmpi eq, %as_int, %zero64 : i64
+//   %flag_ptr = memref.get_global @<sym>_flag : memref<1xi1>
+//   %c0       = arith.constant 0 : index
+//   scf.if %is_null {
+//     memref.store %false, %flag_ptr[%c0]
+//   } else {
+//     %val      = llvm.load %ptr : !llvm.ptr -> T
+//     %data_ptr = memref.get_global @<sym>_data : memref<1xT>
+//     memref.store %val, %data_ptr[%c0]
+//     memref.store %true, %flag_ptr[%c0]
+//   }
+
+
+
 ## 25.06 UPDATE
 - remove inline preamble
 

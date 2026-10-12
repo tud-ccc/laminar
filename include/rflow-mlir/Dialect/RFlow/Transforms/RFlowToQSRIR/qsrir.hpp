@@ -7,12 +7,14 @@
 #include "rfg.hpp"
 
 #include <mlir/Dialect/Func/IR/FuncOps.h>
+#include <set>
 
-enum class EmitterPhase { STARTUP, PERIODIC, SHUTDOWN };
+enum class EmitterPhase { INIT, STARTUP, PERIODIC, SHUTDOWN };
 
 class QSRIREmitter {
 private:
-  // the three different rfgs for each phase
+  // the three different rfgs for each phases
+  ReactionFiringGraph& init_rfg_;
   ReactionFiringGraph& periodic_rfg_;
   ReactionFiringGraph& startup_rfg_;
   ReactionFiringGraph& shutdown_rfg_;
@@ -31,10 +33,12 @@ private:
   // container info: (upstream_node, downstream_node) -> (sym_name, element_type)
   std::map<std::pair<ReactionFiringNode*, ReactionFiringNode*>, std::pair<std::string, mlir::Type>> container_info_{};
   std::size_t container_counter_ = 0;
+  // tracks self-state globals already declared to avoid duplicates
+  std::set<std::string> self_globals_{};
 
   static auto get_reaction_name(ReactionFiringNode& node) -> std::string {
     auto& [reaction_op, reactor_instance] = node.get_reaction();
-    return reactor_instance.to_string("_") + reaction_op.getSymName()->str();
+    return "Reactor_" + reactor_instance.current_reactor().getSymName().str() + "_" + reaction_op.getSymName()->str();
   };
 
   static auto phase_name(EmitterPhase phase) -> std::string;
@@ -49,15 +53,18 @@ private:
   void emit_reactions();
   void emit_sync_points();
   void emit_container();
-  void emit_single_reaction(ReactionFiringNode& node, EmitterPhase phase);
+  void emit_reaction_firing(ReactionFiringNode& node, EmitterPhase phase);
   auto emit_sync_node(ReactionFiringNode& current_node, mlir::Value current_time) -> mlir::Value;
+  auto emit_init_node(ReactionFiringNode& current_node) -> mlir::Value;
   void emit_schedule_for_core(std::size_t current_core, EmitterPhase phase);
   void emit_schedule();
 
 public:
-  QSRIREmitter(ReactionFiringGraph& startup_rfg, ReactionFiringGraph& periodic_rfg, ReactionFiringGraph& shutdown_rfg,
-               mlir::MLIRContext& context, std::size_t number_of_cores, mlir::ModuleOp source_module = {})
-      : periodic_rfg_(periodic_rfg)
+  QSRIREmitter(ReactionFiringGraph& init_rfg, ReactionFiringGraph& startup_rfg, ReactionFiringGraph& periodic_rfg,
+               ReactionFiringGraph& shutdown_rfg, mlir::MLIRContext& context, std::size_t number_of_cores,
+               mlir::ModuleOp source_module = {})
+      : init_rfg_(init_rfg)
+      , periodic_rfg_(periodic_rfg)
       , startup_rfg_(startup_rfg)
       , shutdown_rfg_(shutdown_rfg)
       , context_(context)

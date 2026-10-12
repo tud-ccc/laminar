@@ -11,10 +11,13 @@
 #include <mlir/InitAllDialects.h>
 #include <mlir/Dialect/Func/IR/FuncOps.h>
 #include <mlir/Dialect/LLVMIR/LLVMAttrs.h>
+#include <mlir/Dialect/LLVMIR/LLVMDialect.h>
 #include <mlir/Dialect/SCF/IR/SCF.h>
 
 auto QSRIREmitter::phase_name(EmitterPhase phase) -> std::string {
   switch (phase) {
+  case EmitterPhase::INIT:
+    return "init";
   case EmitterPhase::STARTUP:
     return "startup";
   case EmitterPhase::PERIODIC:
@@ -27,6 +30,8 @@ auto QSRIREmitter::phase_name(EmitterPhase phase) -> std::string {
 
 auto QSRIREmitter::get_rfg(EmitterPhase phase) -> ReactionFiringGraph& {
   switch (phase) {
+  case EmitterPhase::INIT:
+    return init_rfg_;
   case EmitterPhase::STARTUP:
     return startup_rfg_;
   case EmitterPhase::PERIODIC:
@@ -39,80 +44,73 @@ auto QSRIREmitter::get_rfg(EmitterPhase phase) -> ReactionFiringGraph& {
 
 void QSRIREmitter::emit_reactions() {
   mlir::Location loc = builder_.getUnknownLoc();
+  auto* ctx = builder_.getContext();
+  auto ptr_ty = mlir::LLVM::LLVMPointerType::get(ctx);
+  auto i1_ty = mlir::IntegerType::get(ctx, 1);
+  auto option_ptr_ty = mlir::qsrir::OptionType::get(ctx, ptr_ty);
+  auto option_i1_ty = mlir::qsrir::OptionType::get(ctx, i1_ty);
 
   for (EmitterPhase phase : {EmitterPhase::STARTUP, EmitterPhase::PERIODIC, EmitterPhase::SHUTDOWN}) {
     for (auto& node : get_rfg(phase).owned_nodes_) {
-      if (node->get_type() != StaticScheduleNodeType::TASK) {
+      if (node->get_type() != StaticScheduleNodeType::FIRING)
         continue;
-      }
 
       auto& [reaction_op, reactor_instance] = node->get_reaction();
 
-      llvm::SmallVector<mlir::Type> input_types;
-      llvm::SmallVector<mlir::Type> result_types;
+      // Declare the state container and alloc function for this reactor type (once).
+      auto type_name = reactor_instance.current_reactor().getSymName().str();
+      auto state_sym = "Reactor_" + type_name + "_state";
+      if (self_globals_.insert(state_sym).second) {
+        mlir::OpBuilder::InsertionGuard guard(builder_);
+        builder_.setInsertionPointToStart(module_.getBody());
+        mlir::qsrir::ContainerOp::create(builder_, loc, mlir::StringAttr::get(ctx, state_sym),
+                                         mlir::TypeAttr::get(ptr_ty));
+        // External C function that allocates and returns the reactor state struct pointer.
+        auto alloc_sym = "Reactor_" + type_name + "_alloc";
+        if (!module_.lookupSymbol(alloc_sym)) {
+          auto fn = mlir::func::FuncOp::create(builder_, loc, alloc_sym, builder_.getFunctionType({}, {ptr_ty}));
+          fn.setPrivate();
+        }
+      }
 
-      auto* ctx = builder_.getContext();
+      auto name = get_reaction_name(*node);
+      if (reactions_.contains(name))
+        continue;
+
+      // Calling convention:
+      //   param 0:   self             (!qsrir.option<!llvm.ptr>  — from state container)
+      //   params 1..K: sources        (InputType → !qsrir.option<T>;
+      //                                Timer/Startup/Shutdown → !qsrir.option<i1>)
+      //   params K+1..M: effects      (!llvm.ptr — pre-allocated out-buffer)
+      //   params M+1..N: observers    (same rules as sources)
+      //   return: void
+      llvm::SmallVector<mlir::Type> param_types;
+      param_types.push_back(option_ptr_ty);
       for (mlir::Type ty : reaction_op.getSourcetypes().getTypes()) {
         if (auto input_ty = mlir::dyn_cast<mlir::rflow::InputType>(ty))
-          input_types.push_back(mlir::qsrir::OptionType::get(ctx, input_ty.getElementType()));
+          param_types.push_back(mlir::qsrir::OptionType::get(ctx, input_ty.getElementType()));
+        else if (auto output_ty = mlir::dyn_cast<mlir::rflow::OutputType>(ty))
+          param_types.push_back(mlir::qsrir::OptionType::get(ctx, output_ty.getElementType()));
+        else if (mlir::isa<mlir::rflow::TimerType, mlir::rflow::StartupType, mlir::rflow::ShutdownType>(ty))
+          param_types.push_back(option_i1_ty);
+      }
+      for (mlir::Type ty : reaction_op.getEffecttypes().getTypes()) {
+        if (mlir::isa<mlir::rflow::OutputType, mlir::rflow::InputType>(ty))
+          param_types.push_back(ptr_ty);
       }
       for (mlir::Type ty : reaction_op.getObservertypes().getTypes()) {
         if (auto input_ty = mlir::dyn_cast<mlir::rflow::InputType>(ty))
-          input_types.push_back(mlir::qsrir::OptionType::get(ctx, input_ty.getElementType()));
-      }
-      for (mlir::Type ty : reaction_op.getEffecttypes().getTypes()) {
-        if (auto output_ty = mlir::dyn_cast<mlir::rflow::OutputType>(ty))
-          result_types.push_back(mlir::qsrir::OptionType::get(ctx, output_ty.getElementType()));
+          param_types.push_back(mlir::qsrir::OptionType::get(ctx, input_ty.getElementType()));
+        else if (auto output_ty = mlir::dyn_cast<mlir::rflow::OutputType>(ty))
+          param_types.push_back(mlir::qsrir::OptionType::get(ctx, output_ty.getElementType()));
+        else if (mlir::isa<mlir::rflow::TimerType, mlir::rflow::StartupType, mlir::rflow::ShutdownType>(ty))
+          param_types.push_back(option_i1_ty);
       }
 
-      auto reaction_func_type = builder_.getFunctionType(input_types, result_types);
       builder_.setInsertionPointToEnd(module_.getBody());
-
-      auto name = get_reaction_name(*node);
-
-      if (!reactions_.contains(name)) {
-        // TODO(reaction-bodies): Remove this block once the rflow dialect
-        // supports inline reaction body regions.  If the source module already
-        // defines this function (e.g. for testing with explicit MLIR bodies),
-        // clone it (along with any private helpers it references) into the new
-        // output module instead of generating an empty stub.
-        bool cloned = false;
-        if (source_module_ && !module_.lookupSymbol<mlir::func::FuncOp>(name)) {
-          if (auto src_fn = source_module_.lookupSymbol<mlir::func::FuncOp>(name)) {
-            // Clone the reaction body into the output module.
-            mlir::OpBuilder::InsertionGuard guard(builder_);
-            builder_.setInsertionPointToEnd(module_.getBody());
-            auto cloned_fn = mlir::cast<mlir::func::FuncOp>(builder_.clone(*src_fn));
-            reactions_[name] = cloned_fn;
-            // Also clone any private func.func helpers referenced from this body
-            // that haven't been copied yet (e.g. __rflow_print_* declarations).
-            src_fn.walk([&](mlir::func::CallOp call) {
-              auto callee = call.getCallee();
-              if (!module_.lookupSymbol(callee)) {
-                if (auto helper = source_module_.lookupSymbol<mlir::func::FuncOp>(callee)) {
-                  builder_.setInsertionPointToStart(module_.getBody());
-                  builder_.clone(*helper);
-                }
-              }
-            });
-            cloned = true;
-          }
-        }
-        if (!cloned) {
-          builder_.setInsertionPointToEnd(module_.getBody());
-          auto funcOp = mlir::func::FuncOp::create(builder_, loc, name, reaction_func_type);
-
-          auto* entryBlock = funcOp.addEntryBlock();
-          builder_.setInsertionPointToEnd(entryBlock);
-
-          llvm::SmallVector<mlir::Value> return_vals;
-          for (mlir::Type result_type : result_types)
-            return_vals.push_back(mlir::qsrir::NoneOp::create(builder_, loc, result_type).getResult());
-          mlir::func::ReturnOp::create(builder_, loc, return_vals);
-
-          reactions_[name] = funcOp;
-        }
-      }
+      auto funcOp = mlir::func::FuncOp::create(builder_, loc, name, builder_.getFunctionType(param_types, {}));
+      funcOp.setPrivate();
+      reactions_[name] = funcOp;
     }
   }
 }
@@ -169,10 +167,10 @@ auto QSRIREmitter::emit_get_container(ReactionFiringNode* upstream, ReactionFiri
   return mlir::qsrir::GetContainerOp::create(b, loc, container_type, ref).getResult();
 }
 
-void QSRIREmitter::emit_single_reaction(ReactionFiringNode& current_node, EmitterPhase phase) {
+void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, EmitterPhase phase) {
   mlir::Location loc = builder_.getUnknownLoc();
 
-  assert(current_node.get_type() == StaticScheduleNodeType::TASK);
+  assert(current_node.get_type() == StaticScheduleNodeType::FIRING);
   auto reaction_core = current_node.get_core();
 
   // Wait on cross-core upstream tasks before executing.
@@ -181,7 +179,7 @@ void QSRIREmitter::emit_single_reaction(ReactionFiringNode& current_node, Emitte
   // generating an await for them causes deadlock in fan-out/full-mesh
   // topologies where the scheduler adds ordering edges without data flow.
   for (auto* upstream_node : current_node.get_upstreams()) {
-    if (upstream_node->get_type() != StaticScheduleNodeType::TASK)
+    if (upstream_node->get_type() != StaticScheduleNodeType::FIRING)
       continue;
     if (container_info_.find({upstream_node, &current_node}) == container_info_.end())
       continue;
@@ -194,7 +192,7 @@ void QSRIREmitter::emit_single_reaction(ReactionFiringNode& current_node, Emitte
   // Check each upstream container for a value and collect the i1 results.
   llvm::SmallVector<mlir::Value> is_some_results;
   for (auto* upstream_node : current_node.get_upstreams()) {
-    if (upstream_node->get_type() != StaticScheduleNodeType::TASK)
+    if (upstream_node->get_type() != StaticScheduleNodeType::FIRING)
       continue;
     auto it = container_info_.find({upstream_node, &current_node});
     if (it == container_info_.end())
@@ -227,41 +225,140 @@ void QSRIREmitter::emit_single_reaction(ReactionFiringNode& current_node, Emitte
 
   auto needs_exec = mlir::qsrir::NeedsExecutionOp::create(builder_, loc, builder_.getI1Type(), is_some_results);
 
+  // Hoist output buffer allocas to the enclosing function entry block so they
+  // are not re-created on every loop iteration (1 ns timers overflow the stack).
+  llvm::SmallVector<mlir::Value> output_bufs;
+  {
+    auto* ctx = &context_;
+    auto ptr_ty = mlir::LLVM::LLVMPointerType::get(ctx);
+    auto i64_ty = mlir::IntegerType::get(ctx, 64);
+    auto& [r_op, r_inst] = current_node.get_reaction();
+
+    mlir::Block* fn_entry = nullptr;
+    for (mlir::Operation* p = builder_.getBlock()->getParentOp(); p; p = p->getParentOp()) {
+      if (auto fn = mlir::dyn_cast<mlir::func::FuncOp>(p)) {
+        if (!fn.getBody().empty())
+          fn_entry = &fn.getBody().front();
+        break;
+      }
+    }
+    mlir::OpBuilder::InsertionGuard guard(builder_);
+    if (fn_entry && !fn_entry->empty())
+      builder_.setInsertionPoint(&fn_entry->front());
+
+    for (auto [eff_attr, eff_val] : llvm::zip(r_op.getEffects(), r_op.getEffecttypes())) {
+      mlir::Type elem_ty;
+      if (auto out_ty = mlir::dyn_cast<mlir::rflow::OutputType>(eff_val.getType()))
+        elem_ty = out_ty.getElementType();
+      else if (auto in_ty = mlir::dyn_cast<mlir::rflow::InputType>(eff_val.getType()))
+        elem_ty = in_ty.getElementType();
+      if (elem_ty) {
+        auto one = mlir::LLVM::ConstantOp::create(builder_, loc, i64_ty, (int64_t)1);
+        auto buf = mlir::LLVM::AllocaOp::create(builder_, loc, ptr_ty, elem_ty, one.getResult());
+        output_bufs.push_back(buf.getResult());
+      }
+    }
+  }
+
   mlir::scf::IfOp::create(builder_, loc, needs_exec, [&](mlir::OpBuilder& b, mlir::Location scoped_loc) {
     auto name = get_reaction_name(current_node);
     auto& function_op = reactions_.at(name);
     mlir::FlatSymbolRefAttr symbolRef = mlir::FlatSymbolRefAttr::get(function_op.getContext(), function_op.getName());
-    llvm::SmallVector<mlir::Type> result_types(function_op.getResultTypes().begin(),
-                                               function_op.getResultTypes().end());
 
-    // Load values from upstream containers.
-    llvm::SmallVector<mlir::Value> loaded_values;
+    auto* ctx = &context_;
+    auto ptr_ty = mlir::LLVM::LLVMPointerType::get(ctx);
+    auto i1_ty = mlir::IntegerType::get(ctx, 1);
+    auto& [r_op, r_inst] = current_node.get_reaction();
+
+    llvm::SmallVector<mlir::Value> call_args;
+
+    // Arg 0: self — load from state container; stored back after the call.
+    auto state_sym = "Reactor_" + r_inst.current_reactor().getSymName().str() + "_state";
+    auto state_sym_ref = mlir::FlatSymbolRefAttr::get(ctx, state_sym);
+    auto option_ptr_ty = mlir::qsrir::OptionType::get(ctx, ptr_ty);
+    auto self_val = mlir::qsrir::LoadOp::create(b, scoped_loc, option_ptr_ty, state_sym_ref).getResult();
+    call_args.push_back(self_val);
+
+    // Load upstream input containers in order (matched to InputType sources below).
+    llvm::SmallVector<mlir::Value> input_loads;
     for (auto* upstream_node : current_node.get_upstreams()) {
-      if (upstream_node->get_type() != StaticScheduleNodeType::TASK)
+      if (upstream_node->get_type() != StaticScheduleNodeType::FIRING)
         continue;
       auto it = container_info_.find({upstream_node, &current_node});
       if (it == container_info_.end())
         continue;
       auto& [sym, elem_ty] = it->second;
-      auto sym_ref = mlir::FlatSymbolRefAttr::get(&context_, sym);
-      auto option_type = mlir::qsrir::OptionType::get(&context_, elem_ty);
-      auto load_op = mlir::qsrir::LoadOp::create(b, scoped_loc, option_type, sym_ref);
-      loaded_values.push_back(load_op.getResult());
+      auto sym_ref = mlir::FlatSymbolRefAttr::get(ctx, sym);
+      auto option_type = mlir::qsrir::OptionType::get(ctx, elem_ty);
+      input_loads.push_back(mlir::qsrir::LoadOp::create(b, scoped_loc, option_type, sym_ref).getResult());
     }
 
-    // Pad with qsrir.none for any function arguments that have no upstream container
-    // (e.g. input ports when the reaction fires due to a timer rather than upstream data).
-    for (std::size_t i = loaded_values.size(); i < function_op.getNumArguments(); ++i) {
-      mlir::Type arg_type = function_op.getFunctionType().getInput(i);
-      loaded_values.push_back(mlir::qsrir::NoneOp::create(b, scoped_loc, arg_type).getResult());
-    }
+    // Emit qsrir.some(1:i1) for a firing trigger, qsrir.none for a non-firing one.
+    auto emit_trigger = [&](bool fires) -> mlir::Value {
+      auto opt_i1_ty = mlir::qsrir::OptionType::get(ctx, i1_ty);
+      if (fires) {
+        auto one = mlir::arith::ConstantIntOp::create(b, scoped_loc, 1, 1);
+        return mlir::qsrir::SomeOp::create(b, scoped_loc, opt_i1_ty, one.getResult()).getResult();
+      }
+      return mlir::qsrir::NoneOp::create(b, scoped_loc, opt_i1_ty).getResult();
+    };
 
-    auto execute_result = mlir::qsrir::ExecuteOp::create(b, scoped_loc, result_types, symbolRef, loaded_values);
+    // Args 1..K: sources (in reaction-op order)
+    int input_idx = 0;
+    auto emit_source_arg = [&](mlir::Type src_type, mlir::Value src_val) {
+      if (auto timer_op = (mlir::isa<mlir::rflow::TimerType>(src_type)
+                               ? llvm::dyn_cast_or_null<mlir::rflow::TimerOp>(src_val.getDefiningOp())
+                               : nullptr)) {
+        const auto period = mlir::rflow::analysis::resolveTimerOperand(timer_op.getPeriod(), r_inst);
+        const auto offset = mlir::rflow::analysis::resolveTimerOperand(timer_op.getOffset(), r_inst);
+        auto current_logical_time = static_cast<long long>(current_node.get_logical_time().count());
+        bool fires = ((current_logical_time - offset) % period == 0);
+        call_args.push_back(emit_trigger(fires));
+      } else if (mlir::isa<mlir::rflow::StartupType>(src_type)) {
+        call_args.push_back(emit_trigger(phase == EmitterPhase::STARTUP));
+      } else if (mlir::isa<mlir::rflow::ShutdownType>(src_type)) {
+        call_args.push_back(emit_trigger(phase == EmitterPhase::SHUTDOWN));
+      } else if (auto input_ty = mlir::dyn_cast<mlir::rflow::InputType>(src_type)) {
+        if (input_idx < (int)input_loads.size()) {
+          call_args.push_back(input_loads[input_idx++]);
+        } else {
+          auto option_type = mlir::qsrir::OptionType::get(ctx, input_ty.getElementType());
+          call_args.push_back(mlir::qsrir::NoneOp::create(b, scoped_loc, option_type).getResult());
+        }
+      } else if (auto output_ty = mlir::dyn_cast<mlir::rflow::OutputType>(src_type)) {
+        if (input_idx < (int)input_loads.size()) {
+          call_args.push_back(input_loads[input_idx++]);
+        } else {
+          auto option_type = mlir::qsrir::OptionType::get(ctx, output_ty.getElementType());
+          call_args.push_back(mlir::qsrir::NoneOp::create(b, scoped_loc, option_type).getResult());
+        }
+      }
+    };
 
-    // Store each output into the corresponding downstream container.
-    auto output_it = execute_result.getOutputs().begin();
+    for (auto [src_attr, src_val] : llvm::zip(r_op.getSources(), r_op.getSourcetypes()))
+      emit_source_arg(src_val.getType(), src_val);
+
+    // Args K+1..M: effects — use the pre-hoisted output buffers (captured from
+    // outer scope; allocas live at function entry, not inside the loop body).
+    for (auto& buf : output_bufs)
+      call_args.push_back(buf);
+
+    // Args M+1..N: observers
+    for (auto [obs_attr, obs_val] : llvm::zip(r_op.getObservers(), r_op.getObservertypes()))
+      emit_source_arg(obs_val.getType(), obs_val);
+
+    // Execute — void return.
+    mlir::qsrir::ExecuteOp::create(b, scoped_loc, mlir::TypeRange{}, symbolRef, call_args);
+
+    // Persist the self pointer back to the state container (state may have been mutated).
+    mlir::qsrir::StoreOp::create(b, scoped_loc, state_sym_ref, self_val);
+
+    // Store each output buffer to its downstream container.
+    // StoreOpLowering sees a non-null !llvm.ptr and unconditionally copies the
+    // value into the container's data global and sets its flag to true.
+    auto out_buf_it = output_bufs.begin();
     for (auto* edge : llvm::make_range(current_node.begin(), current_node.end())) {
-      if (output_it == execute_result.getOutputs().end())
+      if (out_buf_it == output_bufs.end())
         break;
       if (edge->get_type() != ReactionFiringEdgeType::DATA_DEP)
         continue;
@@ -269,9 +366,9 @@ void QSRIREmitter::emit_single_reaction(ReactionFiringNode& current_node, Emitte
       auto it = container_info_.find({&current_node, downstream_node});
       if (it == container_info_.end())
         continue;
-      auto sym_ref = mlir::FlatSymbolRefAttr::get(&context_, it->second.first);
-      mlir::qsrir::StoreOp::create(b, scoped_loc, sym_ref, *output_it);
-      ++output_it;
+      auto sym_ref = mlir::FlatSymbolRefAttr::get(ctx, it->second.first);
+      mlir::qsrir::StoreOp::create(b, scoped_loc, sym_ref, *out_buf_it);
+      ++out_buf_it;
     }
 
     mlir::scf::YieldOp::create(b, scoped_loc);
@@ -289,7 +386,7 @@ void QSRIREmitter::emit_single_reaction(ReactionFiringNode& current_node, Emitte
     if (edge->get_type() != ReactionFiringEdgeType::DATA_DEP)
       continue;
     auto* downstream_node = &edge->getTargetNode();
-    if (downstream_node->get_type() != StaticScheduleNodeType::TASK)
+    if (downstream_node->get_type() != StaticScheduleNodeType::FIRING)
       continue;
     auto downstream_core = downstream_node->get_core();
     if (downstream_core == reaction_core)
@@ -310,6 +407,35 @@ auto QSRIREmitter::emit_sync_node(ReactionFiringNode& current_node, mlir::Value 
       mlir::arith::AddIOp::create(builder_, loc, current_time, logical_time_const.getResult());
 
   return increment_logical_time.getResult();
+}
+auto QSRIREmitter::emit_init_node(ReactionFiringNode& current_node) -> mlir::Value {
+  auto* ctx = builder_.getContext();
+  auto ptr_ty = mlir::LLVM::LLVMPointerType::get(ctx);
+  auto opt_ptr_ty = mlir::qsrir::OptionType::get(ctx, ptr_ty);
+  mlir::Location loc = builder_.getUnknownLoc();
+
+  auto& reactor_instance = current_node.get_reactor_instance();
+  auto type_name = reactor_instance.current_reactor().getSymName().str();
+  auto state_sym = "Reactor_" + type_name + "_state";
+  auto alloc_sym = "Reactor_" + type_name + "_alloc";
+
+  // Ensure the state container and alloc declaration exist (emit_reactions may
+  // have already created them if this reactor appears in another phase too).
+  if (self_globals_.insert(state_sym).second) {
+    mlir::OpBuilder::InsertionGuard guard(builder_);
+    builder_.setInsertionPointToStart(module_.getBody());
+    mlir::qsrir::ContainerOp::create(builder_, loc, mlir::StringAttr::get(ctx, state_sym), mlir::TypeAttr::get(ptr_ty));
+    if (!module_.lookupSymbol(alloc_sym)) {
+      auto fn = mlir::func::FuncOp::create(builder_, loc, alloc_sym, builder_.getFunctionType({}, {ptr_ty}));
+      fn.setPrivate();
+    }
+  }
+
+  auto state_ptr =
+      mlir::func::CallOp::create(builder_, loc, alloc_sym, mlir::TypeRange{ptr_ty}, mlir::ValueRange{}).getResult(0);
+  auto some_val = mlir::qsrir::SomeOp::create(builder_, loc, opt_ptr_ty, state_ptr);
+  mlir::qsrir::StoreOp::create(builder_, loc, mlir::FlatSymbolRefAttr::get(ctx, state_sym), some_val.getResult());
+  return some_val.getResult();
 }
 
 void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase phase) {
@@ -387,8 +513,8 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
 
     for (auto it = rfg.topo_begin(current_core); it != rfg.topo_end(); ++it) {
       auto& node = *it;
-      if (node.get_type() == StaticScheduleNodeType::TASK) {
-        emit_single_reaction(node, phase);
+      if (node.get_type() == StaticScheduleNodeType::FIRING) {
+        emit_reaction_firing(node, phase);
       } else if (node.get_type() == StaticScheduleNodeType::SYNC) {
         // delay_until(base_time, relative_ns) waits until:
         //   start_time + base_time + relative_ns
@@ -413,21 +539,26 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
     builder_.setInsertionPointToEnd(entryBlock);
 
   } else {
-    // Startup and shutdown: linear, single-pass schedule.
+    // Init, startup and shutdown: linear, single-pass schedule.
     mlir::Value current_logical_time = mlir::arith::ConstantIntOp::create(builder_, loc, i64_ty, 0).getResult();
 
     for (auto it = rfg.topo_begin(current_core); it != rfg.topo_end(); ++it) {
       auto& node = *it;
-      if (node.get_type() == StaticScheduleNodeType::TASK) {
-        emit_single_reaction(node, phase);
+      if (node.get_type() == StaticScheduleNodeType::FIRING) {
+        emit_reaction_firing(node, phase);
       } else if (node.get_type() == StaticScheduleNodeType::SYNC) {
         current_logical_time = emit_sync_node(node, current_logical_time);
+      } else if (node.get_type() == StaticScheduleNodeType::INIT) {
+        emit_init_node(node);
       }
     }
   }
 
   // Chain to the next phase: startup -> periodic -> shutdown.
-  if (phase == EmitterPhase::STARTUP) {
+  if (phase == EmitterPhase::INIT) {
+    auto next_name = "startup_" + std::to_string(current_core);
+    mlir::func::CallOp::create(builder_, loc, llvm::StringRef(next_name), mlir::TypeRange{}, mlir::ValueRange{});
+  } else if (phase == EmitterPhase::STARTUP) {
     auto next_name = "periodic_" + std::to_string(current_core);
     mlir::func::CallOp::create(builder_, loc, llvm::StringRef(next_name), mlir::TypeRange{}, mlir::ValueRange{});
   } else if (phase == EmitterPhase::PERIODIC) {
@@ -444,6 +575,7 @@ void QSRIREmitter::emit_schedule() {
   emit_container();
 
   for (std::size_t core = 0; core < number_of_cores_; ++core) {
+    emit_schedule_for_core(core, EmitterPhase::INIT);
     emit_schedule_for_core(core, EmitterPhase::STARTUP);
     emit_schedule_for_core(core, EmitterPhase::PERIODIC);
     emit_schedule_for_core(core, EmitterPhase::SHUTDOWN);

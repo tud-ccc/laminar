@@ -71,6 +71,7 @@ public:
 
   auto generate_dot_file() -> std::string;
   auto generate_static_schedule() -> ReactionFiringGraph;
+  auto generate_init_schedule() -> ReactionFiringGraph;
 };
 
 // ---------------------------------------------------------------------------
