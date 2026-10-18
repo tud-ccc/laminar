@@ -252,6 +252,20 @@ instantiation = {
     ~ ";"?
 }
 
+// x = new[10] ChildReactor(y=1)
+//instantiation = {
+//    annotation*
+//    ~ identifier
+//    ~ "="
+//    ~ "new"
+//    ~ width_spec?
+//    ~ identifier
+//    ~ "("
+//    ~ (assignment ~ ("," ~ assignment)*)?
+//    ~ ")"
+//    ~ ";"?
+//}
+
 connection = {
     annotation*
     ~ connection_lhs

@@ -357,6 +357,46 @@ def RFlow_ConnectOp : RFlow_Op<"connect", []> {
 }
 
 //===----------------------------------------------------------------------===//
+// PortForwardOp
+//
+// Binds a parent reactor port directly to a child instance port. This is the
+// LF port-forwarding pattern (`in -> x.in` or `x.out -> out`), which maps to
+// LF_PORT_BIND in reactor-uc rather than a scheduled data copy.
+//
+// Two valid forms:
+//   parent !rflow.input<T>  -> child  !rflow.input<T>   (forward input down)
+//   child  !rflow.output<T> -> parent !rflow.output<T>  (forward output up)
+//===----------------------------------------------------------------------===//
+
+def RFlow_PortForwardOp : RFlow_Op<"port_forward", [HasParent<"ReactorOp">]> {
+    let summary = "Forward a parent port to a child instance port";
+
+    let description = [{
+        Binds a parent reactor port directly to a child instance port. The
+        element types on both sides must match. Two forms are valid: forwarding
+        a parent input down to a child input, or forwarding a child output up
+        to the parent output.
+
+        Syntax:
+```mlir
+        // parent input -> child input  (in -> x.in)
+        rflow.port_forward %in -> %x_in : !rflow.input<i32> -> !rflow.input<i32>
+        // child output -> parent output  (x.out -> out)
+        rflow.port_forward %x_out -> %out : !rflow.output<i32> -> !rflow.output<i32>
+```
+    }];
+
+    let arguments = (ins
+        AnyType:$source,
+        AnyType:$dest,
+        OptionalAttr<I64Attr>:$unique_id
+    );
+
+    let assemblyFormat = "$source `->` $dest `:` type($source) `->` type($dest) attr-dict";
+    let hasVerifier = 1;
+}
+
+//===----------------------------------------------------------------------===//
 // StartupOp
 //
 // Produces an SSA value of type `!rflow.startup` representing the startup
