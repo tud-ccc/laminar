@@ -310,7 +310,14 @@ impl ValidateForEmission for Instantiation<'_> {
     }
 }
 
-fn reference(v: &VarRef<'_>, scope: &Scope<'_>, errors: &mut Vec<ValidationError>) {
+fn reference<'a>(
+    v: &'a VarRef<'a>,
+    scope: &Scope<'_>,
+    instances: &BTreeMap<&str, &'a Instantiation<'a>>,
+    model: &'a Model<'a>,
+    is_effect: bool,
+    errors: &mut Vec<ValidationError>,
+) {
     match v {
         VarRef::Simple(s) => {
             if !scope.contains_key(s.name.value) {
@@ -327,18 +334,47 @@ fn reference(v: &VarRef<'_>, scope: &Scope<'_>, errors: &mut Vec<ValidationError
                 ));
             }
         }
-        VarRef::Dotted(d) => errors.push(
-            ValidationError::at(
-                format!(
-                    "nested reaction port `{}.{}` is not supported by emission",
-                    d.container.value, d.variable.value
-                ),
-                d.container.span,
-            )
-            .help(
-                "frontend lowering of nested reaction ports to rflow.get_port is not implemented",
-            ),
-        ),
+        VarRef::Dotted(d) => {
+            let Some(inst) = instances.get(d.container.value) else {
+                errors.push(missing(
+                    &d.container,
+                    "reactor instance",
+                    instances.keys().map(|s| s.to_string()),
+                ));
+                return;
+            };
+            let Some(r) = model
+                .reactors
+                .iter()
+                .find(|r| r.name.as_ref().is_some_and(|n| n.value == inst.reactor.value))
+            else {
+                return;
+            };
+            // sources/observers reference child outputs; effects reference child inputs
+            let ports: Vec<&str> = r
+                .body
+                .iter()
+                .filter_map(|b| match b {
+                    ReactorBodyItem::OutputPort(p) if !is_effect => Some(p.name.value),
+                    ReactorBodyItem::InputPort(p) if is_effect => Some(p.name.value),
+                    _ => None,
+                })
+                .collect();
+            if !ports.contains(&d.variable.value) {
+                let kind = if is_effect { "input port" } else { "output port" };
+                errors.push(missing(
+                    &d.variable,
+                    kind,
+                    ports.iter().map(|s| s.to_string()),
+                ));
+            }
+            if d.alias.is_some() {
+                errors.push(ValidationError::at(
+                    "nested port aliases are not supported by emission",
+                    d.container.span,
+                ));
+            }
+        }
         VarRef::Interleaved(i) => errors.push(ValidationError::at(
             "interleaved reaction references are not supported",
             i.variable.span,
@@ -434,7 +470,9 @@ impl ValidateForEmission for Reaction<'_> {
     ) {
         for source in &self.sources {
             match source {
-                TriggerRef::Var(v) => reference(v, context.scope, errors),
+                TriggerRef::Var(v) => {
+                    reference(v, context.scope, context.instances, context.model, false, errors)
+                }
                 TriggerRef::Builtin(b) if b.trigger.span.as_str() == "reset" => {
                     errors.push(ValidationError::at(
                         "reset trigger is not supported by emission",
@@ -444,13 +482,11 @@ impl ValidateForEmission for Reaction<'_> {
                 _ => {}
             }
         }
-        for v in self
-            .observers
-            .iter()
-            .flat_map(|o| &o.value)
-            .chain(self.effects.iter().flat_map(|e| &e.value))
-        {
-            reference(v, context.scope, errors);
+        for v in self.observers.iter().flat_map(|o| &o.value) {
+            reference(v, context.scope, context.instances, context.model, false, errors);
+        }
+        for v in self.effects.iter().flat_map(|e| &e.value) {
+            reference(v, context.scope, context.instances, context.model, true, errors);
         }
         if self.deadline.is_some() || self.tardy.is_some() {
             let message = "deadline/tardy emission is not implemented";
@@ -482,18 +518,50 @@ impl ValidateForEmission for Connection<'_> {
         if let Some(after) = &self.after {
             time(&after.expression, after.span, errors);
         }
-        for (refs, output) in [(&self.lhs.ports, true), (&self.rhs, false)] {
+        for (refs, is_child_output_side) in [(&self.lhs.ports, true), (&self.rhs, false)] {
             for v in refs {
-                let VarRef::Dotted(d) = v else {
-                    let id = match v {
-                        VarRef::Simple(s) => &s.name,
-                        VarRef::Interleaved(i) => &i.variable,
-                        _ => unreachable!(),
+                if let VarRef::Simple(s) = v {
+                    // Parent-port forwarding: `in -> x.in` or `x.out -> out`.
+                    // Only valid inside a reactor body, not in deployment.
+                    let Some(reactor) = context.reactor_name.and_then(|name| {
+                        model.reactors.iter().find(|r| r.name.as_ref().is_some_and(|n| n.value == name.value))
+                    }) else {
+                        errors.push(
+                            ValidationError::at("unsupported connection endpoint", s.name.span)
+                                .help("simple port references are only valid inside reactors, not in deployments"),
+                        );
+                        continue;
                     };
-                    errors.push(ValidationError::at("unsupported connection endpoint", id.span)
-                    .help("use instance.port; connections to enclosing ports and interleaved references are not implemented"));
+                    if refs.len() != 1 || self.lhs.iterated.is_some() || s.alias.is_some() {
+                        errors.push(ValidationError::at("unsupported connection form", s.name.span));
+                    }
+                    // LHS (is_child_output_side=true) → must be a parent input port
+                    // RHS (is_child_output_side=false) → must be a parent output port
+                    let is_parent_input = is_child_output_side;
+                    let ports: Vec<&str> = reactor
+                        .body
+                        .iter()
+                        .filter_map(|b| match b {
+                            ReactorBodyItem::InputPort(p) if is_parent_input => Some(p.name.value),
+                            ReactorBodyItem::OutputPort(p) if !is_parent_input => Some(p.name.value),
+                            _ => None,
+                        })
+                        .collect();
+                    if !ports.contains(&s.name.value) {
+                        let kind = if is_parent_input { "input port" } else { "output port" };
+                        errors.push(missing(&s.name, kind, ports.iter().map(|s| s.to_string())));
+                    }
                     continue;
-                };
+                }
+                if let VarRef::Interleaved(i) = v {
+                    errors.push(ValidationError::at(
+                        "interleaved connection references are not supported",
+                        i.variable.span,
+                    ));
+                    continue;
+                }
+                let VarRef::Dotted(d) = v else { unreachable!() };
+                let output = is_child_output_side;
                 if refs.len() != 1
                     || self.lhs.iterated.is_some()
                     || d.alias.is_some()

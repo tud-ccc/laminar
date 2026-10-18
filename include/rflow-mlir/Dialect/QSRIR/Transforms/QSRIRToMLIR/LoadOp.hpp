@@ -58,10 +58,9 @@ struct LoadOpLowering : mlir::OpRewritePattern<mlir::qsrir::LoadOp> {
       rewriter.setInsertionPointToStart(&if_op.getThenRegion().front());
       auto data_memref =
           mlir::memref::GetGlobalOp::create(rewriter, loc, containerDataType(elem_ty), (sym + "_data").str());
-      auto ptr_as_idx =
-          mlir::memref::ExtractAlignedPointerAsIndexOp::create(rewriter, loc, data_memref.getResult());
-      auto ptr_i64 = mlir::arith::IndexCastUIOp::create(rewriter, loc, mlir::IntegerType::get(ctx, 64),
-                                                        ptr_as_idx.getResult());
+      auto ptr_as_idx = mlir::memref::ExtractAlignedPointerAsIndexOp::create(rewriter, loc, data_memref.getResult());
+      auto ptr_i64 =
+          mlir::arith::IndexCastUIOp::create(rewriter, loc, mlir::IntegerType::get(ctx, 64), ptr_as_idx.getResult());
       auto ptr = mlir::LLVM::IntToPtrOp::create(rewriter, loc, ptr_ty, ptr_i64.getResult());
       mlir::scf::YieldOp::create(rewriter, loc, mlir::ValueRange{ptr.getResult()});
     }

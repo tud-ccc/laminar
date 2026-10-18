@@ -883,6 +883,45 @@ LogicalResult ConnectOp::verify() {
 
   return success();
 }
+
+//===----------------------------------------------------------------------===//
+// PortForwardOp - Verifier
+//
+// Checks that source and dest are both rflow port types in the same direction
+// (both input or both output) with matching element types.
+//===----------------------------------------------------------------------===//
+
+LogicalResult PortForwardOp::verify() {
+  auto srcType = getSource().getType();
+  auto dstType = getDest().getType();
+
+  bool srcIsInput = isa<InputType>(srcType);
+  bool srcIsOutput = isa<OutputType>(srcType);
+  bool dstIsInput = isa<InputType>(dstType);
+  bool dstIsOutput = isa<OutputType>(dstType);
+
+  if (!srcIsInput && !srcIsOutput)
+    return emitOpError("source must be !rflow.input<T> or !rflow.output<T>");
+  if (!dstIsInput && !dstIsOutput)
+    return emitOpError("dest must be !rflow.input<T> or !rflow.output<T>");
+
+  if (srcIsInput != dstIsInput)
+    return emitOpError("source and dest must have the same port direction (both input or both output)");
+
+  auto getElem = [](mlir::Type t) -> mlir::Type {
+    if (auto out = dyn_cast<OutputType>(t))
+      return out.getElementType();
+    if (auto in = dyn_cast<InputType>(t))
+      return in.getElementType();
+    return t;
+  };
+
+  if (getElem(srcType) != getElem(dstType))
+    return emitOpError("source and dest element types must match: ") << srcType << " vs " << dstType;
+
+  return success();
+}
+
 #if 0
 //===----------------------------------------------------------------------===//
 // ReactionOp - Custom Parser/Printer

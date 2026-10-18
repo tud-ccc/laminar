@@ -236,7 +236,7 @@ impl<'a> EmitMLIRStructure for Reactor<'a> {
                         node: a,
                         sym_name: &sym_name,
                     }
-                    .emit_component(ctx, &block);
+                    .emit_with_context(ctx, model, self, &block);
                     block.append_operation(op);
                     counter_reaction += 1;
                 }
@@ -515,20 +515,78 @@ impl<'a> EmitMLIRConnection for Connection<'a> {
             ConnectionParent::Deployment(deployment) => (None, Some(deployment)),
         };
         if self.lhs.ports.len() > 1 || self.rhs.len() > 1 {
-            todo!("Multi input and output ports for connection needs to be handled");
+            todo!("multi-port connections are not yet handled");
         }
+
+        let lhs = &self.lhs.ports[0];
+        let rhs = &self.rhs[0];
+
+        // Port-forwarding: one side is a Simple ref (enclosing reactor port) and
+        // the other is a Dotted ref (child instance port).
+        match (lhs, rhs) {
+            (VarRef::Simple(parent_in), VarRef::Dotted(child_in)) => {
+                // in -> x.in  (forward parent input down to child input)
+                let r = reactor.expect("port forwarding requires a reactor context");
+                let (port_index, payload_type) = find_port_on_nested_instance(
+                    child_in.container.value,
+                    child_in.variable.value,
+                    false, // input port on the child
+                    r,
+                    model,
+                );
+                let child_type = Type::parse(ctx, &format!("!rflow.input<{}>", payload_type))
+                    .expect("valid child input type");
+                let child_val = emit_get_port_op(
+                    ctx,
+                    block,
+                    child_in.container.value,
+                    child_in.variable.value,
+                    port_index,
+                    false,
+                    child_type,
+                );
+                let parent_val = search_value_in_block(parent_in.name.value, block)
+                    .unwrap_or_else(|| panic!("parent port '{}' not found", parent_in.name.value));
+                return build_port_forward_op(ctx, parent_val, child_val, index_id, Location::unknown(ctx));
+            }
+            (VarRef::Dotted(child_out), VarRef::Simple(parent_out)) => {
+                // x.out -> out  (forward child output up to parent output)
+                let r = reactor.expect("port forwarding requires a reactor context");
+                let (port_index, payload_type) = find_port_on_nested_instance(
+                    child_out.container.value,
+                    child_out.variable.value,
+                    true, // output port on the child
+                    r,
+                    model,
+                );
+                let child_type = Type::parse(ctx, &format!("!rflow.output<{}>", payload_type))
+                    .expect("valid child output type");
+                let child_val = emit_get_port_op(
+                    ctx,
+                    block,
+                    child_out.container.value,
+                    child_out.variable.value,
+                    port_index,
+                    true,
+                    child_type,
+                );
+                let parent_val = search_value_in_block(parent_out.name.value, block)
+                    .unwrap_or_else(|| panic!("parent port '{}' not found", parent_out.name.value));
+                return build_port_forward_op(ctx, child_val, parent_val, index_id, Location::unknown(ctx));
+            }
+            _ => {}
+        }
+
+        // Instance-to-instance connection (both sides are Dotted refs).
         let extract_port = |var_ref: &VarRef<'a>| -> (&str, &str) {
             let VarRef::Dotted(inst_dot_port) = var_ref else {
-                panic!("Ports details missing");
+                panic!("unsupported connection endpoint: {:?}", var_ref);
             };
-            if inst_dot_port.alias.is_some() {
-                panic!("VarRef SimpleType aliases not supported for Connections");
-            }
             (inst_dot_port.container.value, inst_dot_port.variable.value)
         };
 
-        let src_port = extract_port(&self.lhs.ports[0]);
-        let dest_port = extract_port(&self.rhs[0]);
+        let src_port = extract_port(lhs);
+        let dest_port = extract_port(rhs);
         let src_reactor_instance: Option<(&'i str, u64)> = None;
         let dest_reactor_instance: Option<(&'i str, u64)> = None;
         let mut src_reactor_type: Option<(&str, u64)> = None;
@@ -732,13 +790,19 @@ impl EmitMLIRStructure for Deployment<'_> {
     }
 }
 
-impl<'a> EmitMLIRComponent for Named<'_, Reaction<'a>> {
-    fn emit_component<'i>(&self, ctx: &'i Context, block: &Block<'i>) -> Operation<'i> {
+impl<'a> Named<'_, Reaction<'a>> {
+    fn emit_with_context<'i>(
+        &self,
+        ctx: &'i Context,
+        model: &Model<'i>,
+        reactor: &Reactor<'i>,
+        block: &Block<'i>,
+    ) -> Operation<'i> {
         let Named {
             node: reaction,
             sym_name,
         } = *self;
-        let loc = Location::unknown(&ctx);
+        let loc = Location::unknown(ctx);
 
         let mut observertypes: Vec<Value<'i, '_>> = vec![];
         let mut observers: Vec<Attribute<'i>> = vec![];
@@ -749,99 +813,53 @@ impl<'a> EmitMLIRComponent for Named<'_, Reaction<'a>> {
         for source in &reaction.sources {
             match source {
                 crate::ast::TriggerRef::Builtin(blt) => {
-                    let builtin_op = match blt.trigger.span.as_str() {
+                    let builtin_val = match blt.trigger.span.as_str() {
                         "startup" => {
                             let op = rflow::startup(
-                                &ctx,
+                                ctx,
                                 Type::parse(ctx, "!rflow.startup")
-                                    .expect("valid rflow.startup type syntax"),
-                                Location::name(
-                                    &ctx,
-                                    blt.trigger.span.as_str(),
-                                    Location::unknown(&ctx),
-                                ),
+                                    .expect("valid rflow.startup type"),
+                                Location::name(ctx, blt.trigger.span.as_str(), Location::unknown(ctx)),
                             );
-
                             block.append_operation(op.into()).result(0).unwrap().into()
                         }
                         "shutdown" => {
                             let op = rflow::shutdown(
-                                &ctx,
+                                ctx,
                                 Type::parse(ctx, "!rflow.shutdown")
-                                    .expect("valid rflow.shutdown type syntax"),
-                                Location::name(
-                                    &ctx,
-                                    blt.trigger.span.as_str(),
-                                    Location::unknown(&ctx),
-                                ),
+                                    .expect("valid rflow.shutdown type"),
+                                Location::name(ctx, blt.trigger.span.as_str(), Location::unknown(ctx)),
                             );
-
                             block.append_operation(op.into()).result(0).unwrap().into()
                         }
-                        _ => panic!("Unhandled Builtin Type found!"),
+                        _ => panic!("unhandled builtin trigger"),
                     };
                     sources.push(StringAttribute::new(ctx, blt.trigger.span.as_str()).into());
-                    sourcetypes.push(builtin_op);
+                    sourcetypes.push(builtin_val);
                 }
                 crate::ast::TriggerRef::Var(varref) => {
-                    let value = match varref {
-                        VarRef::Interleaved(ilv) => {
-                            todo!("Varref interleaved is not yet implemented!")
-                        }
-                        VarRef::Dotted(dt) => todo!("VarRef Dotted is not yet implemented!"),
-                        VarRef::Simple(s) => {
-                            if s.alias.is_some() {
-                                todo!("VarRef SimpleType aliases are not yet handled");
-                            }
-
-                            sources.push(StringAttribute::new(ctx, s.name.value).into());
-                            let referenced_operation = search_value_in_block(s.name.value, block);
-                            match referenced_operation {
-                                Some(op) => op,
-                                None => panic!("Reference not found for {}", s.name.value),
-                            }
-                        }
-                    };
-                    sourcetypes.push(value);
+                    let (name, val) =
+                        resolve_varref_to_value(varref, ctx, block, model, reactor, false);
+                    sources.push(StringAttribute::new(ctx, &name).into());
+                    sourcetypes.push(val);
                 }
             }
         }
 
-        {
-            let add_referenced_operations =
-                |object: &mut Vec<Attribute<'i>>,
-                 objecttype: &mut Vec<Value<'i, '_>>,
-                 varrefs: &Vec<VarRef<'a>>,
-                 blocki: &Block<'i>| {
-                    for varref in varrefs {
-                        match varref {
-                            VarRef::Interleaved(_) => {
-                                todo!("Varref interleaved is not yet implemented!")
-                            }
-                            VarRef::Dotted(_) => todo!("VarRef Dotted is not yet implemented!"),
-                            VarRef::Simple(s) => {
-                                if s.alias.is_some() {
-                                    todo!("VarRef SimpleType aliases are not yet handled");
-                                }
-
-                                object.push(StringAttribute::new(ctx, s.name.value).into());
-                                let referenced_value = search_value_in_block(s.name.value, blocki);
-                                match referenced_value {
-                                    Some(op) => unsafe {
-                                        objecttype.push(Value::from_raw(op.to_raw()));
-                                    },
-                                    None => panic!("Reference not found for {}", s.name.value),
-                                }
-                            }
-                        }
-                    }
-                };
-
-            if let Some(obs) = reaction.observers.as_ref() {
-                add_referenced_operations(&mut observers, &mut observertypes, &obs.value, &block);
+        if let Some(obs) = reaction.observers.as_ref() {
+            for varref in &obs.value {
+                let (name, val) =
+                    resolve_varref_to_value(varref, ctx, block, model, reactor, false);
+                observers.push(StringAttribute::new(ctx, &name).into());
+                observertypes.push(val);
             }
-            if let Some(eff) = reaction.effects.as_ref() {
-                add_referenced_operations(&mut effects, &mut effecttypes, &eff.value, &block);
+        }
+        if let Some(eff) = reaction.effects.as_ref() {
+            for varref in &eff.value {
+                let (name, val) =
+                    resolve_varref_to_value(varref, ctx, block, model, reactor, true);
+                effects.push(StringAttribute::new(ctx, &name).into());
+                effecttypes.push(val);
             }
         }
         let location_r: Location<'_> = if let Some(name) = &reaction.name {
@@ -973,6 +991,159 @@ fn emit_bank_or_port_connections<'i>(
         connect_op_.set_dest_port_index(mk(0));
     }
 }
+/// Finds the port index and MLIR payload type string for a named port on a
+/// nested reactor instance. `is_output` selects output vs input ports.
+fn find_port_on_nested_instance(
+    instance_name: &str,
+    port_name: &str,
+    is_output: bool,
+    reactor: &crate::ast::Reactor<'_>,
+    model: &crate::ast::Model<'_>,
+) -> (usize, String) {
+    let reactor_type_name = reactor
+        .body
+        .iter()
+        .find_map(|b| match b {
+            ReactorBodyItem::Instantiation(inst) if inst.instance.value == instance_name => {
+                Some(inst.reactor.value)
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("instance '{}' not found in reactor body", instance_name));
+
+    let nested = model
+        .reactors
+        .iter()
+        .find(|r| r.name.as_ref().is_some_and(|n| n.value == reactor_type_name))
+        .unwrap_or_else(|| panic!("reactor type '{}' not found in model", reactor_type_name));
+
+    nested
+        .body
+        .iter()
+        .filter_map(|b| match b {
+            ReactorBodyItem::OutputPort(p) if is_output => {
+                Some((p.name.value, crate::ir::utility::type_ref_to_mlir(p.type_ref.as_ref())))
+            }
+            ReactorBodyItem::InputPort(p) if !is_output => {
+                Some((p.name.value, crate::ir::utility::type_ref_to_mlir(p.type_ref.as_ref())))
+            }
+            _ => None,
+        })
+        .enumerate()
+        .find(|(_, (name, _))| *name == port_name)
+        .map(|(idx, (_, ty))| (idx, ty))
+        .unwrap_or_else(|| {
+            let kind = if is_output { "output" } else { "input" };
+            panic!(
+                "{} port '{}' not found on reactor '{}'",
+                kind, port_name, reactor_type_name
+            )
+        })
+}
+
+/// Emits a `rflow.get_port` op into `block` and returns the resulting SSA value.
+fn emit_get_port_op<'i, 'b>(
+    ctx: &'i Context,
+    block: &'b Block<'i>,
+    instance_name: &str,
+    port_name: &str,
+    port_index: usize,
+    is_output: bool,
+    result_type: Type<'i>,
+) -> Value<'i, 'b> {
+    let instance_val = search_value_in_block(instance_name, block)
+        .unwrap_or_else(|| panic!("instance '{}' not found in block", instance_name));
+    let loc = Location::name(
+        ctx,
+        &format!("{}.{}", instance_name, port_name),
+        Location::unknown(ctx),
+    );
+    let i64_type = IntegerType::new(ctx, 64).into();
+    let mut attrs: Vec<(Identifier<'_>, Attribute<'_>)> = vec![
+        (
+            Identifier::new(ctx, "port"),
+            IntegerAttribute::new(i64_type, port_index as i64).into(),
+        ),
+        (
+            Identifier::new(ctx, "port_name"),
+            StringAttribute::new(ctx, port_name).into(),
+        ),
+    ];
+    if is_output {
+        attrs.push((Identifier::new(ctx, "isoutput"), Attribute::unit(ctx)));
+    }
+    let op = OperationBuilder::new("rflow.get_port", loc)
+        .add_operands(&[instance_val])
+        .add_results(&[result_type])
+        .add_attributes(&attrs)
+        .build()
+        .expect("valid rflow.get_port");
+    block.append_operation(op).result(0).unwrap().into()
+}
+
+/// Resolves a `VarRef` inside a reaction to its MLIR name string and SSA value.
+/// For `Simple` refs this searches block arguments and prior ops.
+/// For `Dotted` refs this emits a `rflow.get_port` op.
+/// `is_effect` distinguishes effects (child inputs) from sources/observers
+/// (child outputs).
+fn resolve_varref_to_value<'i, 'b>(
+    varref: &VarRef<'_>,
+    ctx: &'i Context,
+    block: &'b Block<'i>,
+    model: &crate::ast::Model<'_>,
+    reactor: &crate::ast::Reactor<'_>,
+    is_effect: bool,
+) -> (String, Value<'i, 'b>) {
+    match varref {
+        VarRef::Simple(s) => {
+            let val = search_value_in_block(s.name.value, block)
+                .unwrap_or_else(|| panic!("reference not found for '{}'", s.name.value));
+            (s.name.value.to_string(), val)
+        }
+        VarRef::Dotted(dt) => {
+            let is_output = !is_effect;
+            let (port_index, payload_type) =
+                find_port_on_nested_instance(dt.container.value, dt.variable.value, is_output, reactor, model);
+            let type_str = if is_output {
+                format!("!rflow.output<{}>", payload_type)
+            } else {
+                format!("!rflow.input<{}>", payload_type)
+            };
+            let result_type = Type::parse(ctx, &type_str).expect("valid nested port type");
+            let val = emit_get_port_op(
+                ctx,
+                block,
+                dt.container.value,
+                dt.variable.value,
+                port_index,
+                is_output,
+                result_type,
+            );
+            (format!("{}.{}", dt.container.value, dt.variable.value), val)
+        }
+        VarRef::Interleaved(_) => panic!("interleaved VarRef not yet supported in reactions"),
+    }
+}
+
+/// Builds and returns a `rflow.port_forward` operation. The caller is
+/// responsible for appending it to the block.
+fn build_port_forward_op<'i>(
+    ctx: &'i Context,
+    source: Value<'i, '_>,
+    dest: Value<'i, '_>,
+    unique_id: u32,
+    loc: Location<'i>,
+) -> Operation<'i> {
+    OperationBuilder::new("rflow.port_forward", loc)
+        .add_operands(&[source, dest])
+        .add_attributes(&[(
+            Identifier::new(ctx, "unique_id"),
+            IntegerAttribute::new(IntegerType::new(ctx, 64).into(), unique_id as i64).into(),
+        )])
+        .build()
+        .expect("valid rflow.port_forward")
+}
+
 fn search_value_in_block<'a, 'b>(name: &str, block: &'b Block<'a>) -> Option<Value<'a, 'b>> {
     let mut referenced_value: Option<Value<'a, '_>> = None;
     for n in 0..block.argument_count() {

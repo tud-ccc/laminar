@@ -48,6 +48,24 @@ public:
     return result;
   }
 
+  /// Return a new ReactorInstance with one additional child level appended.
+  auto child(mlir::rflow::InstanceOp instance_op, mlir::rflow::ReactorOp reactor_op) const -> ReactorInstance {
+    ReactorInstance result = *this;
+    result.hierarchy_.push_back(std::make_pair(instance_op, reactor_op));
+    return result;
+  }
+
+  /// Return a ReactorInstance with the deepest hierarchy level removed.
+  /// Returns nullopt if already at the top (nothing to go up to).
+  auto parent_context() const -> std::optional<ReactorInstance> {
+    if (hierarchy_.size() <= 1)
+      return std::nullopt;
+    ReactorInstance result;
+    for (std::size_t i = 0; i + 1 < hierarchy_.size(); ++i)
+      result.hierarchy_.push_back(hierarchy_[i]);
+    return result;
+  }
+
   auto operator==(const ReactorInstance& a) const noexcept -> bool {
     if (a.hierarchy_.size() != hierarchy_.size()) {
       return false;
@@ -63,6 +81,24 @@ public:
     std::string out;
     for (const auto& hierarchy : hierarchy_) {
       out += hierarchy.second->getAttrOfType<StringAttr>("sym_name").str();
+      out += delimiter;
+    }
+    return out;
+  }
+
+  /// Build a unique path string using instance names (from NameLoc) rather than
+  /// reactor type names, so that multiple instances of the same type produce
+  /// distinct identifiers.
+  auto instance_path(const char* delimiter = "_") const noexcept -> std::string {
+    std::string out;
+    for (std::size_t i = 0; i < hierarchy_.size(); ++i) {
+      // Copy into mutable locals — MLIR op wrapper accessors are not const-qualified.
+      auto inst_op = hierarchy_[i].first;
+      auto reactor_op = hierarchy_[i].second;
+      if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(inst_op.getLoc()))
+        out += name_loc.getName().str();
+      else
+        out += reactor_op.getSymName().str();
       out += delimiter;
     }
     return out;
