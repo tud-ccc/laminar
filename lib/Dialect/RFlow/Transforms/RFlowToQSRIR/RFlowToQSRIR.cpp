@@ -30,20 +30,20 @@ public:
     // 2.) next we perform the symbolic execution using the reactor structure graph
     // Periodic must run first: its hyperperiod and offset are stored in the RSG
     // and needed by startup (to know how long to extend) and shutdown (for seeding).
-    auto ssfa_periodic = rsg.simulate_periodic();
+    auto ssfa_periodic = rsg.symbolic_execution_periodic();
     llvm::errs() << ssfa_periodic.generate_dot_file();
 
-    auto ssfa_startup = rsg.simulate_startup();
+    auto ssfa_startup = rsg.symbolic_execution_startup();
     llvm::errs() << ssfa_startup.generate_dot_file();
 
-    auto ssfa_shutdown = rsg.simulate_shutdown();
+    auto ssfa_shutdown = rsg.symbolic_execution_shutdown();
     llvm::errs() << ssfa_shutdown.generate_dot_file();
 
     // 3.) From the symbolic execution we generate the reaction firing graph
-    auto rfg_init = ssfa_periodic.generate_init_schedule();
-    auto rfg_periodic = ssfa_periodic.generate_static_schedule();
-    auto rfg_startup = ssfa_startup.generate_static_schedule();
-    auto rfg_shutdown = ssfa_shutdown.generate_static_schedule();
+    auto rfg_init = ssfa_periodic.construct_init_rfg();
+    auto rfg_periodic = ssfa_periodic.generate_rfg();
+    auto rfg_startup = ssfa_startup.generate_rfg();
+    auto rfg_shutdown = ssfa_shutdown.generate_rfg();
 
     // 4.) Now the perform dag scheduling on this graph, assigning cores to the the reactions
     rfg_init.assign_cores(cores);

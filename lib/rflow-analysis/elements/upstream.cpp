@@ -16,7 +16,7 @@ static Block* getBody(Operation* container) {
   return nullptr;
 }
 
-void findUpstreamReactionsInternal(ReactorInstance reactor_instance, mlir::Value port,
+void findUpstreamReactionsInternal(const ReactorInstance& reactor_instance, mlir::Value port,
                                    std::chrono::nanoseconds current_delay, mlir::ModuleOp module,
                                    std::vector<UpstreamReaction>& output);
 
@@ -72,7 +72,7 @@ static void traceThroughConnectionSource(ReactorInstance reactor_instance, Conne
   findUpstreamReactionsInternal(upstream_instance, sourcePort, current_delay + conn_delay, module, output);
 }
 
-void findUpstreamReactionsInternal(ReactorInstance reactor_instance, mlir::Value port,
+void findUpstreamReactionsInternal(const ReactorInstance& reactor_instance, mlir::Value port,
                                    std::chrono::nanoseconds current_delay, mlir::ModuleOp module,
                                    std::vector<UpstreamReaction>& output) {
 

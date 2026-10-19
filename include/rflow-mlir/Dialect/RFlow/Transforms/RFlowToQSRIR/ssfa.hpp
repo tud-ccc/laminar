@@ -2,8 +2,8 @@
 // Created by tanneberger on 7/29/26.
 //
 
-#ifndef RFLOW_MLIR_SSFA_HPP
-#define RFLOW_MLIR_SSFA_HPP
+#ifndef RFLOW_TO_MLIR_SSFA_HPP
+#define RFLOW_TO_MLIR_SSFA_HPP
 
 #include "rfg.hpp"
 
@@ -70,8 +70,8 @@ public:
   }
 
   auto generate_dot_file() -> std::string;
-  auto generate_static_schedule() -> ReactionFiringGraph;
-  auto generate_init_schedule() -> ReactionFiringGraph;
+  auto generate_rfg() -> ReactionFiringGraph;
+  auto construct_init_rfg() const -> ReactionFiringGraph;
 };
 
 // ---------------------------------------------------------------------------
@@ -105,4 +105,4 @@ template <> struct GraphTraits<SSFA*> : public GraphTraits<SSFANode*> {
 
 } // namespace llvm
 
-#endif // RFLOW_MLIR_SSFA_HPP
+#endif // RFLOW_TO_MLIR_SSFA_HPP

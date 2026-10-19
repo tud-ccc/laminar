@@ -2,19 +2,10 @@
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIRBase.h"
 
 #include "mlir/IR/OpImplementation.h"
+#include "mlir/IR/SymbolTable.h"
 
 using namespace mlir;
 using namespace mlir::qsrir;
-
-static ParseResult parseTimeOffset(OpAsmParser& parser, IntegerAttr& offsetAttr) {
-  // TODO: Implement custom time offset parsing.
-  return parser.parseAttribute(offsetAttr);
-}
-
-static void printTimeOffset(OpAsmPrinter& printer, Operation* op, IntegerAttr offsetAttr) {
-  // TODO: Implement custom time offset printing.
-  printer.printAttribute(offsetAttr);
-}
 
 #define GET_OP_CLASSES
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.cpp.inc"
@@ -26,8 +17,28 @@ void QSRIRDialect::registerOps() {
       >();
 }
 
-LogicalResult DelayUntilOp::verify() { return success(); }
+static LogicalResult verifySyncPointRef(Operation* op, FlatSymbolRefAttr sym) {
+  auto* target = SymbolTable::lookupNearestSymbolFrom(op, sym);
+  if (!target)
+    return op->emitOpError("references unknown symbol '") << sym.getValue() << "'";
+  if (!isa<SyncPointOp>(target))
+    return op->emitOpError("'") << sym.getValue() << "' must reference a qsrir.sync_point";
+  return success();
+}
 
-LogicalResult NeedsExecutionOp::verify() { return success(); }
+static LogicalResult verifyContainerRef(Operation* op, FlatSymbolRefAttr sym) {
+  auto* target = SymbolTable::lookupNearestSymbolFrom(op, sym);
+  if (!target)
+    return op->emitOpError("references unknown symbol '") << sym.getValue() << "'";
+  if (!isa<ContainerOp>(target))
+    return op->emitOpError("'") << sym.getValue() << "' must reference a qsrir.container";
+  return success();
+}
 
-LogicalResult IsSomeOp::verify() { return success(); }
+LogicalResult SignalOp::verify() { return verifySyncPointRef(getOperation(), getSyncPointAttr()); }
+
+LogicalResult AwaitOp::verify() { return verifySyncPointRef(getOperation(), getSyncPointAttr()); }
+
+LogicalResult StoreOp::verify() { return verifyContainerRef(getOperation(), getContainerAttr()); }
+
+LogicalResult LoadOp::verify() { return verifyContainerRef(getOperation(), getContainerAttr()); }

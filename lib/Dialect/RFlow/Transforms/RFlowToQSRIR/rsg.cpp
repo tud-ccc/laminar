@@ -18,7 +18,7 @@ auto ReactorStructureGraph::generate_dot_file() -> std::string {
   return out;
 }
 
-auto ReactorStructureGraph::simulate_internal(Phase exploration_phase) -> SSFA {
+auto ReactorStructureGraph::symbolic_execution_internal(Phase exploration_phase) -> SSFA {
   enum Source { TIMER = 0, STARTUP = 1, SHUTDOWN = 2 };
   struct Event {
     std::chrono::nanoseconds time_value_;
@@ -151,8 +151,12 @@ auto ReactorStructureGraph::simulate_internal(Phase exploration_phase) -> SSFA {
   return graph;
 }
 
-auto ReactorStructureGraph::simulate_startup() -> SSFA { return simulate_internal(STARTUP_PHASE); }
+auto ReactorStructureGraph::symbolic_execution_startup() -> SSFA { return symbolic_execution_internal(STARTUP_PHASE); }
 
-auto ReactorStructureGraph::simulate_periodic() -> SSFA { return simulate_internal(PERIODIC_PHASE); }
+auto ReactorStructureGraph::symbolic_execution_periodic() -> SSFA {
+  return symbolic_execution_internal(PERIODIC_PHASE);
+}
 
-auto ReactorStructureGraph::simulate_shutdown() -> SSFA { return simulate_internal(SHUTDOWN_PHASE); }
+auto ReactorStructureGraph::symbolic_execution_shutdown() -> SSFA {
+  return symbolic_execution_internal(SHUTDOWN_PHASE);
+}

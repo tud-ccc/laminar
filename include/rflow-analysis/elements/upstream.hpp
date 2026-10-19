@@ -13,6 +13,7 @@
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 
 #include <chrono>
+#include <ranges>
 #include <string>
 #include <vector>
 
@@ -23,7 +24,7 @@ private:
   std::vector<std::pair<mlir::rflow::InstanceOp, mlir::rflow::ReactorOp>> hierarchy_;
 
 public:
-  ReactorInstance() noexcept {}
+  ReactorInstance() noexcept = default;
 
   void add(mlir::rflow::InstanceOp instance_op, mlir::rflow::ReactorOp reactor_op) {
     if (!hierarchy_.empty()) {
@@ -31,16 +32,16 @@ public:
     } else {
       // assert(instance_op.getParentOp<mlir::rflow::DeploymentOp>());
     }
-    hierarchy_.push_back(std::make_pair(instance_op, reactor_op));
+    hierarchy_.emplace_back(instance_op, reactor_op);
   }
 
-  auto current_instance() const noexcept -> mlir::rflow::InstanceOp { return hierarchy_.back().first; }
-
-  auto current_reactor() const noexcept -> mlir::rflow::ReactorOp { return hierarchy_.back().second; }
+  [[nodiscard]] auto current_instance() const noexcept -> mlir::rflow::InstanceOp { return hierarchy_.back().first; }
+  [[nodiscard]] auto current_reactor() const noexcept -> mlir::rflow::ReactorOp { return hierarchy_.back().second; }
 
   /// Return a new ReactorInstance at the same hierarchy level with a different
   /// leaf instance — i.e., the source of a sibling connection.
-  auto sibling(mlir::rflow::InstanceOp instance_op, mlir::rflow::ReactorOp reactor_op) const -> ReactorInstance {
+  [[nodiscard]] auto sibling(mlir::rflow::InstanceOp instance_op, mlir::rflow::ReactorOp reactor_op) const
+      -> ReactorInstance {
     ReactorInstance result;
     for (std::size_t i = 0; i + 1 < hierarchy_.size(); ++i)
       result.hierarchy_.push_back(hierarchy_[i]);
@@ -49,15 +50,16 @@ public:
   }
 
   /// Return a new ReactorInstance with one additional child level appended.
-  auto child(mlir::rflow::InstanceOp instance_op, mlir::rflow::ReactorOp reactor_op) const -> ReactorInstance {
+  [[nodiscard]] auto child(mlir::rflow::InstanceOp instance_op, mlir::rflow::ReactorOp reactor_op) const
+      -> ReactorInstance {
     ReactorInstance result = *this;
-    result.hierarchy_.push_back(std::make_pair(instance_op, reactor_op));
+    result.hierarchy_.emplace_back(instance_op, reactor_op);
     return result;
   }
 
   /// Return a ReactorInstance with the deepest hierarchy level removed.
   /// Returns nullopt if already at the top (nothing to go up to).
-  auto parent_context() const -> std::optional<ReactorInstance> {
+  [[nodiscard]] auto parent_context() const -> std::optional<ReactorInstance> {
     if (hierarchy_.size() <= 1)
       return std::nullopt;
     ReactorInstance result;
@@ -79,8 +81,8 @@ public:
   }
   auto to_string(const char* delimiter = ".") const noexcept -> std::string {
     std::string out;
-    for (const auto& hierarchy : hierarchy_) {
-      out += hierarchy.second->getAttrOfType<StringAttr>("sym_name").str();
+    for (const auto& reactor_op : hierarchy_ | std::views::values) {
+      out += reactor_op->getAttrOfType<StringAttr>("sym_name").str();
       out += delimiter;
     }
     return out;
@@ -91,14 +93,12 @@ public:
   /// distinct identifiers.
   auto instance_path(const char* delimiter = "_") const noexcept -> std::string {
     std::string out;
-    for (std::size_t i = 0; i < hierarchy_.size(); ++i) {
+    for (auto& [instance_op, reactor_op] : hierarchy_) {
       // Copy into mutable locals — MLIR op wrapper accessors are not const-qualified.
-      auto inst_op = hierarchy_[i].first;
-      auto reactor_op = hierarchy_[i].second;
-      if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(inst_op.getLoc()))
+      if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(instance_op->getLoc()))
         out += name_loc.getName().str();
       else
-        out += reactor_op.getSymName().str();
+        out += reactor_op->getAttrOfType<StringAttr>("sym_name").str();
       out += delimiter;
     }
     return out;

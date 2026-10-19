@@ -32,17 +32,4 @@ mlir::MemRefType containerDataType(mlir::Type element_type) {
   return mlir::MemRefType::get({1}, element_type);
 }
 
-// getContainer() / getSyncPoint() already return StringRef (tablegen convenience accessor).
-llvm::StringRef containerSymOf(mlir::Value val) {
-  if (auto op = val.getDefiningOp<mlir::qsrir::GetContainerOp>())
-    return op.getContainer();
-  return {};
-}
-
-llvm::StringRef syncSymOf(mlir::Value val) {
-  if (auto op = val.getDefiningOp<mlir::qsrir::GetSyncPointOp>())
-    return op.getSyncPoint();
-  return {};
-}
-
 #endif // RFLOW_MLIR_UTILITY_HPP

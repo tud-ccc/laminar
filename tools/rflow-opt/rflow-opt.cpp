@@ -64,9 +64,7 @@ int main(int argc, char* argv[]) {
         pm.addPass(qsrir::createRedundantSignals());
         pm.addPass(qsrir::createSignalBeforeAwait());
         pm.addPass(mlir::createCSEPass());
-        pm.addPass(qsrir::createDeadContainers());
         pm.addPass(mlir::createSymbolDCEPass());
-        pm.addPass(qsrir::createDeadSyncPoints());
         pm.addPass(mlir::createCSEPass());
         pm.addPass(mlir::createCanonicalizerPass());
         pm.addPass(mlir::createSCCPPass());
@@ -79,7 +77,7 @@ int main(int argc, char* argv[]) {
   PassPipelineRegistration<>("qsrir-to-mlir",
       "Lower QSRIR ops to memref/arith/func/cf dialects",
       [](OpPassManager& pm) {
-        pm.addPass(qsrir::createLowerQSRIRPass());
+        pm.addPass(qsrir::createQSRIRToMLIRPass());
         pm.addPass(mlir::createCanonicalizerPass());
         pm.addPass(mlir::createCSEPass());
         pm.addPass(mlir::createSymbolDCEPass());

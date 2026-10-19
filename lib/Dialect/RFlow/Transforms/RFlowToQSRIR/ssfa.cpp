@@ -17,8 +17,8 @@ auto SSFA::generate_dot_file() -> std::string {
   return out;
 }
 
-auto SSFA::generate_init_schedule() -> ReactionFiringGraph {
-  ReactionFiringGraph static_schedule;
+auto SSFA::construct_init_rfg() const -> ReactionFiringGraph {
+  ReactionFiringGraph rfg;
   // here we add init nodes for initializing the reactor state in the future inside these nodes the constructor is also
   // called
   for (auto& node : owned_nodes_) {
@@ -26,15 +26,15 @@ auto SSFA::generate_init_schedule() -> ReactionFiringGraph {
       if (!rsg_node->is_reaction())
         continue;
       auto& instance = rsg_node->get_reactor_instance();
-      static_schedule.makeInitNode(instance);
+      rfg.makeInitNode(instance);
     }
   }
 
-  return static_schedule;
+  return rfg;
 }
 
-auto SSFA::generate_static_schedule() -> ReactionFiringGraph {
-  ReactionFiringGraph static_schedule;
+auto SSFA::generate_rfg() -> ReactionFiringGraph {
+  ReactionFiringGraph rfg;
 
   // Sort by logical time, not by pointer address.
   std::ranges::sort(owned_nodes_, [](const auto& a, const auto& b) { return a->getOffset() < b->getOffset(); });
@@ -44,13 +44,13 @@ auto SSFA::generate_static_schedule() -> ReactionFiringGraph {
   std::vector<ReactionFiringNode*> sync_nodes;
   std::vector<ReactionFiringNode*> delay_nodes;
   for (const auto& node : owned_nodes_) {
-    auto sync_node = static_schedule.makeSyncNode(node->getOffset());
+    auto sync_node = rfg.makeSyncNode(node->getOffset());
     sync_node->assign_logical_time(node->getOffset());
     sync_nodes.push_back(sync_node);
   }
   // Trailing fence node after the last time step.
   auto last_offset = hyperperiod_;
-  auto sync_node = static_schedule.makeSyncNode(last_offset);
+  auto sync_node = rfg.makeSyncNode(last_offset);
   sync_node->assign_logical_time(last_offset);
   sync_nodes.push_back(sync_node);
 
@@ -66,20 +66,19 @@ auto SSFA::generate_static_schedule() -> ReactionFiringGraph {
     for (const ReactorStructureNode* rsg_node : owned_nodes_[idx]->getNodes()) {
       if (!rsg_node->is_reaction())
         continue;
-      auto* task = static_schedule.makeTaskNode(
-          {rsg_node->get_value<mlir::rflow::ReactionOp>(), rsg_node->get_reactor_instance()});
+      auto* task = rfg.makeTaskNode({rsg_node->get_value<mlir::rflow::ReactionOp>(), rsg_node->get_reactor_instance()});
       task_maps[idx][rsg_node] = task;
       task->assign_logical_time(leading->get_logical_time());
-      static_schedule.makeEdge(*leading, *task, ReactionFiringEdgeType::SYNC_DEP);
-      static_schedule.makeEdge(*task, *trailing, ReactionFiringEdgeType::SYNC_DEP);
+      rfg.makeEdge(*leading, *task, ReactionFiringEdgeType::SYNC_DEP);
+      rfg.makeEdge(*task, *trailing, ReactionFiringEdgeType::SYNC_DEP);
     }
 
     // Direct edge ensures sync nodes are connected even when no reactions fire.
-    auto delay_node = static_schedule.makeDelayNode(trailing->get_logical_time() - leading->get_logical_time());
+    auto delay_node = rfg.makeDelayNode(trailing->get_logical_time() - leading->get_logical_time());
     delay_nodes.push_back(delay_node);
 
-    static_schedule.makeEdge(*leading, *delay_node, ReactionFiringEdgeType::SYNC_DEP);
-    static_schedule.makeEdge(*delay_node, *trailing, ReactionFiringEdgeType::SYNC_DEP);
+    rfg.makeEdge(*leading, *delay_node, ReactionFiringEdgeType::SYNC_DEP);
+    rfg.makeEdge(*delay_node, *trailing, ReactionFiringEdgeType::SYNC_DEP);
   }
 
   // Pass 2: intra-reactor ordering and data dependencies.
@@ -115,7 +114,7 @@ auto SSFA::generate_static_schedule() -> ReactionFiringGraph {
         auto* first = task_map.contains(rsg_nodes[j]) ? task_map[rsg_nodes[j]] : nullptr;
         auto* second = task_map.contains(rsg_nodes[j + 1]) ? task_map[rsg_nodes[j + 1]] : nullptr;
         if (first && second) {
-          static_schedule.makeEdge(*first, *second, ReactionFiringEdgeType::ORDERING_DEP);
+          rfg.makeEdge(*first, *second, ReactionFiringEdgeType::ORDERING_DEP);
         }
       }
     }
@@ -148,12 +147,11 @@ auto SSFA::generate_static_schedule() -> ReactionFiringGraph {
           continue;
         }
 
-        auto static_schedule_edge =
-            static_schedule.makeEdge(*src_it->second, *tgt_task, ReactionFiringEdgeType::DATA_DEP);
-        static_schedule_edge->set_mlir_type(edge->get_data_type());
+        auto rfg_edge = rfg.makeEdge(*src_it->second, *tgt_task, ReactionFiringEdgeType::DATA_DEP);
+        rfg_edge->set_mlir_type(edge->get_data_type());
       }
     }
   }
 
-  return static_schedule;
+  return rfg;
 }

@@ -2,8 +2,8 @@
 // Created by tanneberger on 7/29/26.
 //
 
-#ifndef RFLOW_MLIR_RFLOW_DAG_HPP
-#define RFLOW_MLIR_RFLOW_DAG_HPP
+#ifndef RFLOW_TO_MLIR_RFG_HPP
+#define RFLOW_TO_MLIR_RFG_HPP
 
 #include "rflow-analysis/elements/upstream.hpp"
 #include <chrono>
@@ -17,57 +17,69 @@
 #include <llvm/Support/DOTGraphTraits.h>
 
 using ReactorInstance = mlir::rflow::analysis::ReactorInstance;
-
 class ReactionFiringNode;
 class ReactionFiringEdge;
 class TopologicalIterator;
-enum class StaticScheduleNodeType { FIRING = 1, SYNC = 2, DELAY = 3, INIT = 4 };
+
+enum class RFGNodeType { FIRING = 1, SYNC = 2, DELAY = 3, INIT = 4 };
+using RFGNodeData =
+    std::variant<std::chrono::nanoseconds, std::pair<mlir::rflow::ReactionOp, ReactorInstance>, ReactorInstance>;
 
 class ReactionFiringNode : public llvm::DGNode<ReactionFiringNode, ReactionFiringEdge> {
 private:
   std::vector<ReactionFiringNode*> upstream_nodes_;
-  using SSNodeData =
-      std::variant<std::chrono::nanoseconds, std::pair<mlir::rflow::ReactionOp, ReactorInstance>, ReactorInstance>;
-  StaticScheduleNodeType type_;
-  SSNodeData contained_;
+  // type of node and contained data
+  RFGNodeType type_;
+  RFGNodeData contained_;
+  // scheduled core
   int assigned_core_ = -1;
+  // at which logical time, this node occurs
   std::chrono::nanoseconds logical_time_ = std::chrono::nanoseconds::zero();
 
 public:
-  explicit ReactionFiringNode(StaticScheduleNodeType type, std::chrono::nanoseconds time)
+  // Creates either a sync or delay node
+  explicit ReactionFiringNode(RFGNodeType type, std::chrono::nanoseconds time)
       : type_(type)
       , contained_(time) {
-    assert(type != StaticScheduleNodeType::FIRING);
+    assert(type == RFGNodeType::SYNC || type == RFGNodeType::DELAY);
   }
+
+  // Creates a reaction firing node
   explicit ReactionFiringNode(std::pair<mlir::rflow::ReactionOp, ReactorInstance> reaction)
-      : type_(StaticScheduleNodeType::FIRING)
+      : type_(RFGNodeType::FIRING)
       , contained_(std::move(reaction)) {}
 
+  // Creates a init node
   explicit ReactionFiringNode(const ReactorInstance& reactor_instance)
-      : type_(StaticScheduleNodeType::INIT)
+      : type_(RFGNodeType::INIT)
       , contained_(reactor_instance) {}
 
-  auto get_type() const -> StaticScheduleNodeType { return type_; }
-  auto get_time() const -> std::chrono::nanoseconds { return std::get<std::chrono::nanoseconds>(contained_); }
-  auto get_core() const -> int { return assigned_core_; }
-  auto get_logical_time() const -> std::chrono::nanoseconds { return logical_time_; }
+  [[nodiscard]] auto get_type() const -> RFGNodeType { return type_; }
+  [[nodiscard]] auto get_time() const -> std::chrono::nanoseconds {
+    return std::get<std::chrono::nanoseconds>(contained_);
+  }
+  [[nodiscard]] auto get_core() const -> int { return assigned_core_; }
+  [[nodiscard]] auto get_logical_time() const -> std::chrono::nanoseconds { return logical_time_; }
   auto get_reaction() -> std::pair<mlir::rflow::ReactionOp, ReactorInstance>& {
     return std::get<std::pair<mlir::rflow::ReactionOp, ReactorInstance>>(contained_);
   }
   auto get_reactor_instance() -> ReactorInstance& { return std::get<ReactorInstance>(contained_); }
   void assign_logical_time(std::chrono::nanoseconds logical_time) { logical_time_ = logical_time; }
   void assign_core(int core) {
-    assert(type_ == StaticScheduleNodeType::FIRING || type_ == StaticScheduleNodeType::INIT);
+    assert(type_ == RFGNodeType::FIRING || type_ == RFGNodeType::INIT);
     assigned_core_ = core;
   }
   void register_upstream_node(ReactionFiringNode* upstream) { upstream_nodes_.push_back(upstream); }
   auto get_upstreams() -> std::vector<ReactionFiringNode*>& { return upstream_nodes_; }
 
-  bool isEqualTo(const ReactionFiringNode& N) const {
-    // TASK nodes represent individual firings — each object is distinct even
+  [[nodiscard]] auto isEqualTo(const ReactionFiringNode& N) const -> bool {
+    // TASK nodes represent individual firings - each object is distinct even
     // if the same reaction fires again at a later logical time step.
-    if (type_ == StaticScheduleNodeType::FIRING)
+    // For this reason, we compare the pointer in this case.
+    if (type_ == RFGNodeType::FIRING) {
       return this == &N;
+    }
+
     return type_ == N.type_ && contained_ == N.contained_;
   }
 };
@@ -85,9 +97,9 @@ public:
       , source_node_(&source)
       , type_(type) {}
 
-  auto get_type() const -> ReactionFiringEdgeType { return type_; }
-  auto get_source() -> ReactionFiringNode* { return source_node_; }
-  auto get_mlir_type() -> mlir::Type { return data_type_; }
+  [[nodiscard]] auto get_type() const -> ReactionFiringEdgeType { return type_; }
+  [[nodiscard]] auto get_source() const -> ReactionFiringNode* { return source_node_; }
+  [[nodiscard]] auto get_mlir_type() const -> mlir::Type { return data_type_; }
   void set_mlir_type(mlir::Type type) { data_type_ = type; }
 };
 
@@ -107,13 +119,11 @@ public:
     using reference = ReactionFiringNode&;
 
     TopologicalIterator()
-        : reaction_firing_graph_(nullptr)
-        , current_(nullptr)
+        : current_(nullptr)
         , current_core_(-1) {}
 
     explicit TopologicalIterator(const ReactionFiringGraph& g, std::size_t core)
-        : reaction_firing_graph_(&g)
-        , current_(nullptr)
+        : current_(nullptr)
         , current_core_(core) {
       // Kahn's algorithm: seed in-degree map
       for (auto* node : g) {
@@ -173,35 +183,34 @@ public:
       }
     }
 
-    const ReactionFiringGraph* reaction_firing_graph_ = nullptr;
     ReactionFiringNode* current_ = nullptr;
     std::deque<ReactionFiringNode*> ready_;
     std::unordered_map<ReactionFiringNode*, int> in_degree_;
     std::size_t current_core_ = 0;
   };
 
-  ReactionFiringNode* makeSyncNode(std::chrono::nanoseconds offset) {
-    owned_nodes_.push_back(std::make_unique<ReactionFiringNode>(StaticScheduleNodeType::SYNC, offset));
+  auto makeSyncNode(std::chrono::nanoseconds offset) -> ReactionFiringNode* {
+    owned_nodes_.push_back(std::make_unique<ReactionFiringNode>(RFGNodeType::SYNC, offset));
     auto* node = owned_nodes_.back().get();
     addNode(*node);
     return node;
   }
 
-  ReactionFiringNode* makeDelayNode(std::chrono::nanoseconds offset) {
-    owned_nodes_.push_back(std::make_unique<ReactionFiringNode>(StaticScheduleNodeType::DELAY, offset));
+  auto makeDelayNode(std::chrono::nanoseconds offset) -> ReactionFiringNode* {
+    owned_nodes_.push_back(std::make_unique<ReactionFiringNode>(RFGNodeType::DELAY, offset));
     auto* node = owned_nodes_.back().get();
     addNode(*node);
     return node;
   }
 
-  ReactionFiringNode* makeTaskNode(std::pair<mlir::rflow::ReactionOp, ReactorInstance> reaction) {
+  auto makeTaskNode(std::pair<mlir::rflow::ReactionOp, ReactorInstance> reaction) -> ReactionFiringNode* {
     owned_nodes_.push_back(std::make_unique<ReactionFiringNode>(std::move(reaction)));
     auto* node = owned_nodes_.back().get();
     addNode(*node);
     return node;
   }
 
-  ReactionFiringNode* makeInitNode(ReactorInstance reactor_instance) {
+  auto makeInitNode(const ReactorInstance& reactor_instance) -> ReactionFiringNode* {
     owned_nodes_.push_back(std::make_unique<ReactionFiringNode>(reactor_instance));
     auto* node = owned_nodes_.back().get();
     addNode(*node);
@@ -209,7 +218,8 @@ public:
   }
 
   // Creates a directed edge source → target; deduplicates by target pointer.
-  ReactionFiringEdge* makeEdge(ReactionFiringNode& source, ReactionFiringNode& target, ReactionFiringEdgeType type) {
+  auto makeEdge(ReactionFiringNode& source, ReactionFiringNode& target, ReactionFiringEdgeType type)
+      -> ReactionFiringEdge* {
     for (ReactionFiringEdge* e : source.getEdges())
       if (&e->getTargetNode() == &target)
         return e;
@@ -220,16 +230,75 @@ public:
     return edge;
   }
 
-  auto topo_begin(std::size_t core) const -> TopologicalIterator { return TopologicalIterator(*this, core); }
-  auto topo_end() const -> TopologicalIterator { return TopologicalIterator(); }
+  [[nodiscard]] auto topo_begin(std::size_t core) const -> TopologicalIterator {
+    return TopologicalIterator(*this, core);
+  }
+  static auto topo_end() -> TopologicalIterator { return {}; }
 
   void assign_cores(std::size_t max_cores);
   auto generate_dot_file() -> std::string;
 };
 
-// ---------------------------------------------------------------------------
-// GraphTraits + DOTGraphTraits — same infrastructure as ReactorDAG / SSFA
-// ---------------------------------------------------------------------------
+inline auto get_goethe_color(const int index) -> std::string {
+  constexpr double golden_ratio_conjugate = 0.618033988749895;
+
+  double hue = std::fmod(index * golden_ratio_conjugate, 1.0);
+  double saturation = 0.85;
+  double value = 0.90;
+
+  double r = 0.0, g = 0.0, b = 0.0;
+
+  const int h_i = static_cast<int>(hue * 6.0);
+  double f = (hue * 6.0) - h_i;
+  double p = value * (1.0 - saturation);
+  double q = value * (1.0 - saturation * f);
+  double t = value * (1.0 - saturation * (1.0 - f));
+
+  switch (h_i % 6) {
+  case 0:
+    r = value;
+    g = t;
+    b = p;
+    break;
+  case 1:
+    r = q;
+    g = value;
+    b = p;
+    break;
+  case 2:
+    r = p;
+    g = value;
+    b = t;
+    break;
+  case 3:
+    r = p;
+    g = q;
+    b = value;
+    break;
+  case 4:
+    r = t;
+    g = p;
+    b = value;
+    break;
+  case 5:
+    r = value;
+    g = p;
+    b = q;
+    break;
+  default:;
+  }
+
+  const int ir = static_cast<int>(r * 255.0);
+  const int ig = static_cast<int>(g * 255.0);
+  const int ib = static_cast<int>(b * 255.0);
+
+  // Format into a standard hex string with leading zeros
+  std::ostringstream oss;
+  oss << "#" << std::uppercase << std::hex << std::setw(2) << std::setfill('0') << ir << std::setw(2)
+      << std::setfill('0') << ig << std::setw(2) << std::setfill('0') << ib;
+
+  return oss.str();
+}
 
 namespace llvm {
 
@@ -261,13 +330,13 @@ template <> struct DOTGraphTraits<ReactionFiringGraph*> : public DefaultDOTGraph
   static std::string getGraphName(const ReactionFiringGraph*) { return "Static Schedule"; }
 
   static std::string getNodeLabel(ReactionFiringNode* N, ReactionFiringGraph*) {
-    if (N->get_type() == StaticScheduleNodeType::SYNC) {
+    if (N->get_type() == RFGNodeType::SYNC) {
       return "SYNC\\nt=" + std::to_string(N->get_time().count()) + "ns";
     }
-    if (N->get_type() == StaticScheduleNodeType::DELAY) {
+    if (N->get_type() == RFGNodeType::DELAY) {
       return "DELAY\\nt=" + std::to_string(N->get_time().count()) + "ns";
     }
-    if (N->get_type() == StaticScheduleNodeType::INIT) {
+    if (N->get_type() == RFGNodeType::INIT) {
       return "INIT\\n" + N->get_reactor_instance().to_string();
     }
     auto& [reaction_op, ri] = N->get_reaction();
@@ -280,17 +349,16 @@ template <> struct DOTGraphTraits<ReactionFiringGraph*> : public DefaultDOTGraph
   }
 
   static std::string getNodeAttributes(ReactionFiringNode* N, ReactionFiringGraph*) {
-    if (N->get_type() == StaticScheduleNodeType::SYNC) {
+    if (N->get_type() == RFGNodeType::SYNC) {
       return "shape=box,style=filled,fillcolor=lightblue";
     }
-    if (N->get_type() == StaticScheduleNodeType::FIRING) {
-      const char* colors[] = {"#ff0000", "#00ff00", "#0000ff"};
+    if (N->get_type() == RFGNodeType::FIRING) {
       llvm::errs() << "Color: " << N->get_core() << "\n";
       const char* color;
       if (N->get_core() == -1) {
         color = "#ff0000";
       } else {
-        color = colors[N->get_core()];
+        color = get_goethe_color(N->get_core()).c_str();
       }
       return std::string("shape=ellipse,style=filled,fillcolor=\"") + color + "\"";
     }
@@ -300,4 +368,4 @@ template <> struct DOTGraphTraits<ReactionFiringGraph*> : public DefaultDOTGraph
 
 } // namespace llvm
 
-#endif // RFLOW_MLIR_RFLOW_DAG_HPP
+#endif // RFLOW_TO_MLIR_RFG_HPP
