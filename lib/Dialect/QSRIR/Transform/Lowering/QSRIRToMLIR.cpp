@@ -57,13 +57,13 @@ public:
       mlir::Type elem_ty = op.getTypeParam();
       auto vis = builder.getStringAttr("private");
 
-      memref::GlobalOp::create(builder, loc, (sym + "_data").str(), vis, containerDataType(elem_ty),
+      memref::GlobalOp::create(builder, loc, (sym + "_data").str(), vis, container_data_type(elem_ty),
                                /*initial_value=*/Attribute{},
                                /*constant=*/false, /*alignment=*/IntegerAttr{});
 
       auto false_attr = mlir::DenseElementsAttr::get(mlir::RankedTensorType::get({1}, mlir::IntegerType::get(ctx, 1)),
                                                      builder.getBoolAttr(false));
-      memref::GlobalOp::create(builder, loc, (sym + "_flag").str(), vis, containerFlagType(ctx), false_attr,
+      memref::GlobalOp::create(builder, loc, (sym + "_flag").str(), vis, container_flag_type(ctx), false_attr,
                                /*constant=*/false, /*alignment=*/IntegerAttr{});
     });
 
@@ -80,7 +80,8 @@ public:
 
       auto zero_attr = mlir::DenseElementsAttr::get(mlir::RankedTensorType::get({1}, mlir::IntegerType::get(ctx, 32)),
                                                     builder.getI32IntegerAttr(0));
-      memref::GlobalOp::create(builder, loc, sym, builder.getStringAttr("private"), syncCounterType(ctx), zero_attr,
+      memref::GlobalOp::create(builder, loc, sym, builder.getStringAttr("private"), sync_point_counter_type(ctx),
+                               zero_attr,
                                /*constant=*/false, /*alignment=*/IntegerAttr{});
 
       sync_to_erase.push_back(op);

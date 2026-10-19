@@ -36,25 +36,41 @@ def QSRIR_ContainerType : QSRIR_Type<"Container", []> {
 
 def QSRIR_SyncPointType : QSRIR_Type<"SyncPoint", []> {
     let mnemonic = "sync_point";
-    let summary = "sync_point for synchronizing two threads";
-
+    let summary = "SSA handle to a named sync_point global";
 
     let description = [{
+        Represents a typed reference to a `qsrir.sync_point` global.  Values of
+        this type are produced by address-of operations and consumed by
+        `qsrir.signal` and `qsrir.await`.  The underlying representation is a
+        pointer to an atomic i32 counter.
+
         Example:
 ```mlir
-        %out: !qsrir.sync_point
+        %sp: !qsrir.sync_point
 ```
     }];
 }
 
 def QSRIR_OptionalType : QSRIR_Type<"Option"> {
-  let summary = "Optional value type containing T";
-    let mnemonic = "option";
+  let summary = "Optional value type that is either Some(T) or None";
+  let mnemonic = "option";
 
-  // The contained type parameter (e.g., i32)
+  let description = [{
+      Represents a value that may or may not be present, analogous to
+      `std::optional<T>`.  Used as the argument and result type for reaction
+      function parameters, `qsrir.load`, `qsrir.some`, and `qsrir.none`.
+
+      During lowering to LLVM dialect the type is erased to `!llvm.ptr`: a
+      non-null pointer represents `Some(val)` (pointing to stack-allocated
+      storage), and a null pointer represents `None`.
+
+      Example:
+```mlir
+      %x : !qsrir.option<i32>
+```
+  }];
+
   let parameters = (ins "mlir::Type":$elementType);
-
-  // Custom syntax: !mydialect.option<i32>
   let assemblyFormat = "`<` $elementType `>`";
 }
 

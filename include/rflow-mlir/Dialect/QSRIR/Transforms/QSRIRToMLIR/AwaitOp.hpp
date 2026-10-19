@@ -4,19 +4,15 @@
 
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/utility.hpp"
 #include "mlir/Dialect/Arith/IR/Arith.h"
-#include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
-#include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/PatternMatch.h"
 #include "mlir/Pass/Pass.h"
-#include "mlir/Transforms/GreedyPatternRewriteDriver.h"
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h"
 
 // AwaitOp:
 // qsrir.await @sp
-//   →  scf.while spin-loop: spin while counter <= 0, exit when counter > 0;
+//   ->  scf.while spin-loop: spin while counter <= 0, exit when counter > 0;
 //      then atomically decrement (consume the signal).
 //
 // The spin-check uses atomic_rmw addi 0 (not plain load) so that the loop
@@ -34,7 +30,7 @@ struct AwaitOpLowering : mlir::OpRewritePattern<mlir::qsrir::AwaitOp> {
     mlir::Location loc = op.getLoc();
     auto i32_ty = mlir::IntegerType::get(ctx, 32);
 
-    auto ptr = mlir::memref::GetGlobalOp::create(rewriter, loc, syncCounterType(ctx), sym);
+    auto ptr = mlir::memref::GetGlobalOp::create(rewriter, loc, sync_point_counter_type(ctx), sym);
     auto c0 = mlir::arith::ConstantIndexOp::create(rewriter, loc, 0);
     auto zero = mlir::arith::ConstantOp::create(rewriter, loc, rewriter.getIntegerAttr(i32_ty, 0));
     auto neg1 = mlir::arith::ConstantOp::create(rewriter, loc, rewriter.getIntegerAttr(i32_ty, -1));

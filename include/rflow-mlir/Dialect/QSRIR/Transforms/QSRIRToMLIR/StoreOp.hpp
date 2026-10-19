@@ -13,8 +13,8 @@
 // StoreOp (pointer-based, used after option-type lowering):
 // Source: qsrir.store %ptr -> @container : !llvm.ptr
 //
-// If ptr is null  → set flag = false
-// If ptr not null → load value from ptr, write to data global, set flag = true
+// If ptr is null  -> set flag = false
+// If ptr not null -> load value from ptr, write to data global, set flag = true
 //
 //   %as_int   = llvm.ptrtoint %ptr : !llvm.ptr to i64
 //   %zero64   = arith.constant 0 : i64
@@ -59,7 +59,7 @@ struct StoreOpLowering : mlir::OpRewritePattern<mlir::qsrir::StoreOp> {
                                                zero64.getResult());
 
     auto c0 = mlir::arith::ConstantIndexOp::create(rewriter, loc, 0);
-    auto flag_ptr = mlir::memref::GetGlobalOp::create(rewriter, loc, containerFlagType(ctx), (sym + "_flag").str());
+    auto flag_ptr = mlir::memref::GetGlobalOp::create(rewriter, loc, container_flag_type(ctx), (sym + "_flag").str());
 
     mlir::scf::IfOp::create(
         rewriter, loc, is_null.getResult(),
@@ -70,7 +70,7 @@ struct StoreOpLowering : mlir::OpRewritePattern<mlir::qsrir::StoreOp> {
         },
         [&](mlir::OpBuilder& b, mlir::Location l) {
           auto loaded = mlir::LLVM::LoadOp::create(b, l, elem_ty, val);
-          auto data_ptr = mlir::memref::GetGlobalOp::create(b, l, containerDataType(elem_ty), (sym + "_data").str());
+          auto data_ptr = mlir::memref::GetGlobalOp::create(b, l, container_data_type(elem_ty), (sym + "_data").str());
           // !llvm.ptr was stored as i64; convert back before writing to the memref global.
           mlir::Value val_to_store = loaded.getResult();
           if (mlir::isa<mlir::LLVM::LLVMPointerType>(elem_ty)) {
