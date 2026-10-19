@@ -53,6 +53,39 @@ operations are verified before anything is printed to stdout.
 - Unsupported C/string/time initializers, computed widths and invalid action
   buffer annotations.
 - Silently ignored method/init/deadline/tardy/import constructs now diagnosed.
+- Code type aliases such as `{=int=}` and `{=bool=}` are rejected before MLIR
+  type parsing. Ordinary LF aliases still map to MLIR types; code types are
+  passed through verbatim and must use a supported MLIR spelling such as
+  `{=i32=}` or `{=i1=}`. Regressions cover state, parameter, port and action
+  declarations, source labels, multiple diagnostics and valid reference types.
+- Pointer markers in types such as `int*` and `int**` are retained in the AST
+  and rejected during validation, instead of silently emitting an integer type.
+  Tests cover state, parameter, port and action declarations, pointer arrays,
+  source positions, and comments containing stars that are not pointer markers.
+- Reactor-local preambles are rejected with their source location and reactor
+  name, instead of being silently dropped. Module-level preamble generation is
+  unchanged; tests check the emitted code bytes and RFlow verification, not
+  downstream codegen routing or C compilation.
+- Duplicate explicit reaction names in one reactor are diagnosed before
+  emission, at the repeated name. Reaction names remain separate from value
+  names and local to their reactor; cross-reactor reuse and reaction/state
+  name sharing are covered by positive tests. Before emitting a reactor's body,
+  all explicit reaction names are reserved; unnamed reactions skip occupied
+  `reactionN` names. Tests cover later declarations, consecutive collisions,
+  per-reactor scope, unchanged non-conflicting names and deterministic output.
+- State declarations with `none` (including `{=none=}`) are rejected before
+  emission, rather than failing later when creating an LLVM poison value.
+  Tests retain `none` payload support for ports/actions and check ordinary
+  initialized/uninitialized states, source locations and independent errors.
+- A declaration with an unsupported type (including pointer and rejected code
+  types) is kept in scope with an unknown type. References to it are not
+  reported as missing, and initializer, parameter and connection type
+  comparisons that depend on it are skipped. Independent diagnostics remain:
+  missing references, duplicate declarations, connection widths and delays.
+- Builtin triggers match whole identifiers: `startup_value` and `shutdown2`
+  are ordinary references, not keyword prefixes. Regressions cover known and
+  missing references, real startup/shutdown triggers, and whitespace/comments
+  at the keyword boundary.
 
 ## LF exploration
 
@@ -94,3 +127,13 @@ Next steps: introduce resolved/typed AST references, move EmitMLIR methods to
 fallible results incrementally, and attach source spans to every expression and
 reaction. Extend timing/type checks from these shared resolved representations.
 No packaging, CMake or automatic lit integration is introduced here.
+
+## Warnings
+
+ValidationError carries a miette severity (default Error; `.warning()` marks
+a warning). All diagnostics are printed in collection order with the same
+message, source label and help. Only errors stop compilation, and the summary
+`compilation stopped after N error(s)` counts errors only; with warnings alone,
+emission continues and MLIR is printed. No warning rules exist yet. Severity,
+ordering and the stop decision are covered by Rust unit tests in `main.rs`
+(`cargo test`), because the CLI cannot produce a warning without a rule.

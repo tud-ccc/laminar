@@ -12,7 +12,7 @@ use melior::{
 
 use crate::ast::Model;
 
-use crate::ir::emission::EmitMLIR;
+use crate::ir::emission::{EmitMLIRComponent, EmitMLIRStructure, Named};
 
 pub fn get_context() -> Context {
     let registry = DialectRegistry::new();
@@ -29,17 +29,22 @@ pub fn model_to_mlir<'i>(model: &Model<'i>, context: &'i Context) -> Module<'i> 
     let module = Module::new(loc);
 
     for (i, preamble) in model.preambles.iter().enumerate() {
-        let op = preamble.emit_mlir_i(&context, None, i as u32);
+        let sym_name = format!("preamble{}", i);
+        let op = Named {
+            node: preamble,
+            sym_name: &sym_name,
+        }
+        .emit_component(&context, &module.body());
         module.body().append_operation(op);
     }
 
     for reactor in &model.reactors {
-        let op = reactor.emit_mlir_with_model(&context, model, None);
+        let op = reactor.emit_structure(&context, model, &module.body());
         module.body().append_operation(op);
     }
 
     if let Some(dep) = &model.deployment {
-        let op = dep.emit_mlir_with_model(&context, model, None);
+        let op = dep.emit_structure(&context, model, &module.body());
         module.body().append_operation(op);
     }
 

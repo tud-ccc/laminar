@@ -5,7 +5,8 @@ use crate::ir::type_ref_to_mlir;
 use std::collections::BTreeMap;
 
 // Types match emitted SSA values, including wrappers for ports and actions.
-type Scope<'a> = BTreeMap<&'a str, String>;
+// None preserves a declaration whose type is invalid, avoiding cascading errors.
+type Scope<'a> = BTreeMap<&'a str, Option<String>>;
 
 fn missing(
     id: &Identifier<'_>,
@@ -50,14 +51,47 @@ fn ty(t: Option<&TypeRef<'_>>) -> String {
     }
 }
 
-fn check_type(t: Option<&TypeRef<'_>>, id: &Identifier<'_>, errors: &mut Vec<ValidationError>) {
-    let supported = [
-        "int", "int32_t", "i32", "uint32_t", "u32", "int64_t", "i64", "long", "size_t", "uint64_t",
-        "u64", "float", "f32", "double", "f64", "bool", "i1", "char", "i8", "none",
-    ];
-    let complex =
-        matches!(t, Some(TypeRef::Generic(g)) if g.array_spec.is_some() || !g.type_args.is_empty());
-    if complex || !supported.contains(&ty(t).as_str()) {
+fn supported_type(t: Option<&TypeRef<'_>>) -> Option<String> {
+    if matches!(t, Some(TypeRef::Generic(g)) if !g.pointers.is_empty() || g.array_spec.is_some() || !g.type_args.is_empty())
+    {
+        return None;
+    }
+    let mapped = type_ref_to_mlir(t);
+    ["i1", "i8", "i32", "i64", "f32", "f64", "none"]
+        .contains(&mapped.as_str())
+        .then_some(mapped)
+}
+
+fn check_type(
+    t: Option<&TypeRef<'_>>,
+    id: &Identifier<'_>,
+    errors: &mut Vec<ValidationError>,
+) -> bool {
+    if let Some(TypeRef::Generic(g)) = t {
+        if let Some(pointer) = g.pointers.first() {
+            errors.push(
+                ValidationError::at(
+                    format!("pointer type for `{}` is not supported", id.value),
+                    pointer.span,
+                )
+                .help("pointer types are not implemented by frontend emission; use a supported non-pointer type only if it preserves the intended semantics"),
+            );
+            return false;
+        }
+    }
+    // Validate the type text emission will actually parse. Code types bypass
+    // LF alias mapping, so e.g. {=int=} must not pass just because int does.
+    if supported_type(t).is_none() {
+        if let Some(TypeRef::Code(code)) = t {
+            errors.push(
+                ValidationError::at(
+                    format!("unsupported code type for `{}`: `{}`", id.value, ty(t)),
+                    code.body.span,
+                )
+                .help("code types are passed directly to MLIR; use a supported MLIR type (i1, i8, i32, i64, f32, f64, none), or write an LF type such as int or bool without {= =}"),
+            );
+            return false;
+        }
         errors.push(
             ValidationError::at(
                 format!("unsupported type for `{}`: {}", id.value, ty(t)),
@@ -65,7 +99,9 @@ fn check_type(t: Option<&TypeRef<'_>>, id: &Identifier<'_>, errors: &mut Vec<Val
             )
             .help("array, generic and custom types are not yet supported by frontend emission"),
         );
+        return false;
     }
+    true
 }
 
 fn initializer(i: &Initializer<'_>, scope: &Scope<'_>, errors: &mut Vec<ValidationError>) {
@@ -103,9 +139,11 @@ fn typed_initializer(
     scope: &Scope<'_>,
     errors: &mut Vec<ValidationError>,
 ) {
+    let Some(expected) = supported_type(t) else {
+        return;
+    };
     if let Expression::ParamRef(p) = &i.expr {
-        if let Some(actual) = scope.get(p.name.value) {
-            let expected = type_ref_to_mlir(t);
+        if let Some(Some(actual)) = scope.get(p.name.value) {
             if actual != &expected {
                 errors.push(ValidationError::at(
                     format!("initializer reference `{}` has type `{actual}`, but expected `{expected}`", p.name.value),
@@ -250,7 +288,9 @@ impl ValidateForEmission for Instantiation<'_> {
             }
             initializer(&a.initializer, scope, errors);
             if let Some(p) = params.iter().find(|p| p.name.value == a.param.value) {
-                typed_initializer(&a.initializer, p.type_ref.as_ref(), scope, errors);
+                if p.type_ref.is_some() {
+                    typed_initializer(&a.initializer, p.type_ref.as_ref(), scope, errors);
+                }
             }
         }
         for p in params {
@@ -366,12 +406,22 @@ impl ValidateForEmission for StateVar<'_> {
         context: &ValidationContext<'_, '_>,
         errors: &mut Vec<ValidationError>,
     ) {
-        check_type(self.type_ref.as_ref(), &self.name, errors);
-        if let Some(i) = &self.initializer {
-            initializer(i, context.scope, errors);
+        let valid_type = check_type(self.type_ref.as_ref(), &self.name, errors);
+        let is_none = valid_type && type_ref_to_mlir(self.type_ref.as_ref()) == "none";
+        if is_none {
+            errors.push(
+                ValidationError::at(
+                    format!("state `{}` cannot use type `none`", self.name.value),
+                    self.name.span,
+                )
+                .help("frontend state variables require a supported value type such as int or bool; none is supported for payload-free ports and actions"),
+            );
         }
         if let Some(i) = &self.initializer {
-            typed_initializer(i, self.type_ref.as_ref(), context.scope, errors);
+            initializer(i, context.scope, errors);
+            if !is_none {
+                typed_initializer(i, self.type_ref.as_ref(), context.scope, errors);
+            }
         }
     }
 }
@@ -411,6 +461,7 @@ impl ValidateForEmission for Reaction<'_> {
                     span: None,
                     label: None,
                     help: None,
+                    severity: miette::Severity::Error,
                 },
             };
             errors.push(error);
@@ -486,12 +537,12 @@ impl ValidateForEmission for Connection<'_> {
                         ReactorBodyItem::OutputPort(p)
                             if output && p.name.value == d.variable.value =>
                         {
-                            Some((p.width.as_ref(), type_ref_to_mlir(p.type_ref.as_ref())))
+                            Some((p.width.as_ref(), supported_type(p.type_ref.as_ref())))
                         }
                         ReactorBodyItem::InputPort(p)
                             if !output && p.name.value == d.variable.value =>
                         {
-                            Some((p.width.as_ref(), type_ref_to_mlir(p.type_ref.as_ref())))
+                            Some((p.width.as_ref(), supported_type(p.type_ref.as_ref())))
                         }
                         _ => None,
                     });
@@ -524,7 +575,8 @@ impl ValidateForEmission for Connection<'_> {
                 }
             }
         }
-        if let [(source, source_type), (destination, destination_type)] = endpoint_types.as_slice()
+        if let [(source, Some(source_type)), (destination, Some(destination_type))] =
+            endpoint_types.as_slice()
         {
             if source_type != destination_type {
                 errors.push(ValidationError::at(
@@ -561,7 +613,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
     let mut reactor_names = BTreeMap::new();
     for r in &model.reactors {
         let Some(name) = &r.name else {
-            errors.push(ValidationError { message: "anonymous reactors are not supported; name the reactor and instantiate it in deployment".into(), span: None, label: None, help: None });
+            errors.push(ValidationError { message: "anonymous reactors are not supported; name the reactor and instantiate it in deployment".into(), span: None, label: None, help: None, severity: miette::Severity::Error });
             continue;
         };
         if reactor_names.insert(name.value, "reactor").is_some() {
@@ -574,7 +626,10 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
         if let Some(params) = &r.params {
             for p in &params.params {
                 if scope
-                    .insert(p.name.value, type_ref_to_mlir(p.type_ref.as_ref()))
+                    .insert(
+                        p.name.value,
+                        p.type_ref.as_ref().and_then(|t| supported_type(Some(t))),
+                    )
                     .is_some()
                 {
                     errors.push(ValidationError::at(
@@ -595,15 +650,21 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
             for p in &params.params {
                 if let Some(init) = &p.initializer {
                     initializer(init, &scope, &mut errors);
-                    typed_initializer(init, p.type_ref.as_ref(), &scope, &mut errors);
+                    if p.type_ref.is_some() {
+                        typed_initializer(init, p.type_ref.as_ref(), &scope, &mut errors);
+                    }
                     if let Expression::ParamRef(reference) = &init.expr {
-                        if scope.get(reference.name.value)
-                            == Some(&type_ref_to_mlir(p.type_ref.as_ref()))
+                        if let Some(expected) =
+                            p.type_ref.as_ref().and_then(|t| supported_type(Some(t)))
                         {
-                            errors.push(ValidationError::at(
+                            if scope.get(reference.name.value).and_then(Option::as_ref)
+                                == Some(&expected)
+                            {
+                                errors.push(ValidationError::at(
                                 format!("default parameter `{}` references `{}`; dependent default evaluation is not supported", p.name.value, reference.name.value),
                                 reference.name.span,
                             ).help("use a constant default; dependent defaults require frontend name resolution and evaluation"));
+                            }
                         }
                     }
                 }
@@ -616,7 +677,8 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                     if scope
                         .insert(
                             p.name.value,
-                            format!("!rflow.input<{}>", type_ref_to_mlir(p.type_ref.as_ref())),
+                            supported_type(p.type_ref.as_ref())
+                                .map(|t| format!("!rflow.input<{t}>")),
                         )
                         .is_some()
                     {
@@ -632,7 +694,8 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                     if scope
                         .insert(
                             p.name.value,
-                            format!("!rflow.output<{}>", type_ref_to_mlir(p.type_ref.as_ref())),
+                            supported_type(p.type_ref.as_ref())
+                                .map(|t| format!("!rflow.output<{t}>")),
                         )
                         .is_some()
                     {
@@ -648,6 +711,8 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
             }
         }
         let mut instances = BTreeMap::new();
+        // Reaction symbols are separate from SSA value names (e.g. states).
+        let mut reaction_names = BTreeMap::new();
         for b in &r.body {
             let declared = match b {
                 ReactorBodyItem::StateVar(s) => {
@@ -660,7 +725,10 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                         },
                         &mut errors,
                     );
-                    Some((&s.name, type_ref_to_mlir(s.type_ref.as_ref())))
+                    Some((
+                        &s.name,
+                        supported_type(s.type_ref.as_ref()).filter(|t| t != "none"),
+                    ))
                 }
                 ReactorBodyItem::Timer(t) => {
                     t.validate_for_emission(
@@ -672,7 +740,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                         },
                         &mut errors,
                     );
-                    Some((&t.name, "!rflow.timer".into()))
+                    Some((&t.name, Some("!rflow.timer".into())))
                 }
                 ReactorBodyItem::Action(a) => {
                     a.validate_for_emission(
@@ -684,7 +752,10 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                         },
                         &mut errors,
                     );
-                    Some((&a.name, "!rflow.action".into()))
+                    Some((
+                        &a.name,
+                        supported_type(a.type_ref.as_ref()).map(|_| "!rflow.action".into()),
+                    ))
                 }
                 ReactorBodyItem::Instantiation(i) => {
                     i.validate_for_emission(
@@ -697,7 +768,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                         &mut errors,
                     );
                     instances.insert(i.instance.value, i);
-                    Some((&i.instance, "!rflow.instance".into()))
+                    Some((&i.instance, Some("!rflow.instance".into())))
                 }
                 ReactorBodyItem::Connection(c) => {
                     c.validate_for_emission(
@@ -712,6 +783,23 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                     None
                 }
                 ReactorBodyItem::Reaction(reaction) => {
+                    if let Some(reaction_name) = &reaction.name {
+                        if reaction_names
+                            .insert(reaction_name.value, reaction_name.span)
+                            .is_some()
+                        {
+                            errors.push(
+                                ValidationError::at(
+                                    format!(
+                                        "duplicate reaction `{}` in reactor `{}`",
+                                        reaction_name.value, name.value
+                                    ),
+                                    reaction_name.span,
+                                )
+                                .help("use a unique reaction name within this reactor; different reactors may reuse the same name"),
+                            );
+                        }
+                    }
                     reaction.validate_for_emission(
                         &ValidationContext {
                             model,
@@ -720,6 +808,16 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                             reactor_name: Some(name),
                         },
                         &mut errors,
+                    );
+                    None
+                }
+                ReactorBodyItem::Preamble(preamble) => {
+                    errors.push(
+                        ValidationError::at(
+                            format!("reactor-local preamble in `{}` is not supported", name.value),
+                            preamble.code.body.span,
+                        )
+                        .help("reactor-local preamble emission is not implemented; compilation stops so the code is not silently discarded"),
                     );
                     None
                 }

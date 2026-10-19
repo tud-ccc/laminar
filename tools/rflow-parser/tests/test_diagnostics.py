@@ -27,6 +27,47 @@ class Diagnostics(unittest.TestCase):
         self.assertIn("example.ulf", result.stderr)
         return result.stderr
 
+    def test_invalid_types_do_not_cascade(self):
+        for ty, expected in [("none*", "pointer type"), ("none[2]", "unsupported type"),
+                             ("int*", "pointer type"), ("{=int=}", "unsupported code type")]:
+            with self.subTest(type=ty):
+                message = self.error(f"reactor R {{ state n:{ty}=true; state m:bool=n; }}", expected)
+                self.assertIn("1 error(s)", message)
+                self.assertNotIn("cannot use type `none`", message)
+                self.assertNotIn("initializer reference", message)
+                self.assertNotIn("initializer cannot", message)
+
+    def test_invalid_type_preserves_independent_errors(self):
+        message = self.error("reactor R { state n:int*=missing; state n:int=0; }", "pointer type")
+        self.assertIn("value `missing` not found", message)
+        self.assertIn("duplicate declaration `n`", message)
+        self.assertIn("3 error(s)", message)
+
+    def test_invalid_parameter_types_do_not_cascade(self):
+        for source in [
+            "reactor R(p:int*=true, q:bool=p) {} deployment { instance r:R=R(p=false) }",
+            "reactor Host { instance r:R=R(p=false) } reactor R(p:int*=true) {}",
+            "reactor R { state bad:int*; instance s:S=S(p=bad) } reactor S(p:bool=true) {}",
+        ]:
+            with self.subTest(source=source):
+                message = self.error(source, "pointer type")
+                self.assertIn("1 error(s)", message)
+
+    def test_invalid_port_type_preserves_connection_checks(self):
+        prefix = ("reactor A { output y:int* } reactor B { input x:bool } "
+                  "deployment { instance a:A=A() instance b:B=B() ")
+        message = self.error(prefix + "a.y -> b.x }", "pointer type")
+        self.assertIn("1 error(s)", message)
+        self.assertNotIn("connection type mismatch", message)
+        message = self.error(prefix + "a.y -> b.missing after -1 }", "pointer type")
+        self.assertIn("input port `missing` not found", message)
+        self.assertIn("non-negative", message)
+        self.assertIn("3 error(s)", message)
+        message = self.error(prefix.replace("output y", "output [3] y").replace("input x", "input [2] x")
+                             + "a.y -> b.x }", "pointer type")
+        self.assertIn("connection width mismatch", message)
+        self.assertIn("2 error(s)", message)
+
     def test_missing_instance_and_port(self):
         text = self.error(
             "reactor Worker { input x:int output y:int }\n"
@@ -217,6 +258,191 @@ class Diagnostics(unittest.TestCase):
         self.error("reactor R { state x:int=999999999999999999999999999 }", "out of range")
         self.error("reactor R { state x:int=1.5 }", "declared type")
 
+    def test_unsupported_code_types(self):
+        # Code types are passed to MLIR verbatim, unlike ordinary LF type names.
+        aliases = ["int", "int32_t", "uint32_t", "u32", "int64_t", "long",
+                   "size_t", "uint64_t", "u64", "float", "double", "bool", "char"]
+        declarations = [
+            "reactor R {{ state value:{type}; }}",
+            "reactor R(value:{type}) {{}}",
+            "reactor R {{ input value:{type} }}",
+            "reactor R {{ output value:{type} }}",
+            "reactor R {{ logical action value:{type} }}",
+        ]
+        for alias in aliases:
+            for declaration in declarations:
+                with self.subTest(alias=alias, declaration=declaration):
+                    source = declaration.format(type="{=" + alias + "=}")
+                    message = self.error(source, "unsupported code type for `value`")
+                    self.assertIn(f"`{alias}`", message)
+                    self.assertIn("supported MLIR type", message)
+                    self.assertIn("1 error(s)", message)
+                    self.assertIn(f"example.ulf:1:{source.index(alias) + 1}", message)
+                    self.assertNotIn("IR emission produced invalid MLIR", message)
+
+        # Original crashes with initializers must be rejected before emission too.
+        message = self.error(
+            "reactor R {\n state n:{=int=}=0;\n state flag:{=bool=}=true;\n}",
+            "unsupported code type for `n`")
+        self.assertIn("unsupported code type for `flag`", message)
+        self.assertIn("2 error(s)", message)
+
+    def test_supported_code_types(self):
+        for type_name in ["i1", "i8", "i32", "i64", "f32", "f64", "none"]:
+            with self.subTest(type=type_name):
+                code_type = "{= " + type_name + " =}"
+                body = (f"input incoming:{code_type} output outgoing:{code_type} "
+                        f"logical action a:{code_type}")
+                # none remains a payload type, not a poison-initialized state.
+                if type_name != "none":
+                    body += f" state value:{code_type};"
+                result = self.compile(f"reactor R {{ {body} }}")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"payload_type = {type_name}", result.stdout)
+                if os.environ.get("RFLOW_OPT"):
+                    checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                             capture_output=True, text=True, timeout=20)
+                    self.assertEqual(checked.returncode, 0, checked.stderr)
+
+        for plain, mlir_type, value in [("int", "i32", "42"), ("bool", "i1", "true"),
+                                        ("double", "f64", "1.5")]:
+            for parameter_type in [plain, "{=" + mlir_type + "=}"]:
+                with self.subTest(parameter_type=parameter_type):
+                    result = self.compile(
+                        f"reactor R(p:{parameter_type}={value}) {{ "
+                        f"state n:{{={mlir_type}=}}=p; state m:{plain}=n; }} "
+                        "deployment { instance r:R=R() }")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(f"-> {mlir_type}", result.stdout)
+                    if os.environ.get("RFLOW_OPT"):
+                        checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                                 capture_output=True, text=True, timeout=20)
+                        self.assertEqual(checked.returncode, 0, checked.stderr)
+
+        self.error("reactor R(p:{=i1=}=true) { state n:{=i32=}=p; }",
+                   "initializer reference `p` has type `i1`, but expected `i32`")
+
+    def test_pointer_types_rejected(self):
+        declarations = [
+            "reactor R {{ state value:{type}=0; }}",
+            "reactor R(value:{type}=0) {{}} deployment {{ instance r:R=R() }}",
+            "reactor R {{ input value:{type} }}",
+            "reactor R {{ output value:{type} }}",
+            "reactor R {{ logical action value:{type} }}",
+        ]
+        for type_name in ["int*", "int**", "int *", "int /* gap */ *",
+                          "int * /* gap */ *", "int*[2]"]:
+            for declaration in declarations:
+                with self.subTest(type=type_name, declaration=declaration):
+                    message = self.error(declaration.format(type=type_name),
+                                         "pointer type for `value` is not supported")
+                    self.assertIn("pointer types are not implemented", message)
+                    self.assertIn("1 error(s)", message)
+                    self.assertNotIn("IR emission produced invalid MLIR", message)
+
+        # Point at the pointer marker, not the declaration name or a comment.
+        lines = [" state first:int*=0;", " state second:int /* * */ **=0;"]
+        message = self.error("reactor R {\n" + "\n".join(lines) + "\n}",
+                             "pointer type for `first` is not supported")
+        self.assertIn("pointer type for `second` is not supported", message)
+        self.assertIn("2 error(s)", message)
+        self.assertIn(f"example.ulf:2:{lines[0].index('*') + 1}", message)
+        self.assertIn(f"example.ulf:3:{lines[1].index('**') + 1}", message)
+
+    def test_non_pointer_type_comments(self):
+        for type_name in ["int", "int /* * ** */", "int /* pointer * example */"]:
+            with self.subTest(type=type_name):
+                result = self.compile(
+                    f"reactor R(p:{type_name}=1) {{ state value:{type_name}=p; "
+                    f"input incoming:{type_name} output outgoing:{type_name} "
+                    f"logical action a:{type_name} }} "
+                    "deployment { instance r:R=R() }")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("payload_type = i32", result.stdout)
+                self.assertIn("-> i32", result.stdout)
+                if os.environ.get("RFLOW_OPT"):
+                    checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                             capture_output=True, text=True, timeout=20)
+                    self.assertEqual(checked.returncode, 0, checked.stderr)
+
+    def test_reactor_local_preamble_rejected(self):
+        for code in ["typedef int local_t;", "", "/* local only */"]:
+            for instances in ["", " deployment { instance r:R=R() }"]:
+                with self.subTest(code=code, instantiated=bool(instances)):
+                    message = self.error(
+                        "reactor R { preamble {=" + code + "=} }" + instances,
+                        "reactor-local preamble in `R` is not supported")
+                    self.assertIn("1 error(s)", message)
+                    self.assertIn("silently discarded", message)
+
+        # Keep both source locations and unrelated errors; emit no partial MLIR.
+        first = " preamble {=typedef int first_t;=}"
+        second = " preamble {=typedef int other_t;=}"
+        source = ("preamble {=typedef int global_t;=}\n"
+                  "reactor Child {\n" + first + "\n" + second + "\n"
+                  " state n:int=missing;\n}\n"
+                  "reactor Host { instance child:Child=Child() }\n")
+        message = self.error(source, "reactor-local preamble in `Child` is not supported")
+        self.assertIn(f"example.ulf:3:{first.index('typedef') + 1}", message)
+        self.assertIn(f"example.ulf:4:{second.index('typedef') + 1}", message)
+        self.assertIn("value `missing` not found", message)
+        self.assertIn("3 error(s)", message)
+
+    def test_module_preambles_preserved(self):
+        codes = ["typedef int first_t;", "typedef int other_t;"]
+        result = self.compile(
+            "\n".join("preamble {= " + code + " =}" for code in codes)
+            + "\nreactor R {} deployment { instance r:R=R() }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count('"rflow.preamble"'), 2)
+        for i in range(2):
+            self.assertIn(f'sym_name = "preamble{i}"', result.stdout)
+        # Check the actual code bytes, not only that preamble operations exist.
+        resources = [bytes.fromhex(hex_data) for hex_data in
+                     re.findall(r'"0x([0-9a-fA-F]+)"', result.stdout)]
+        for code in codes:
+            self.assertTrue(any(data.endswith(code.encode()) for data in resources),
+                            result.stdout)
+        if os.environ.get("RFLOW_OPT"):
+            checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                     capture_output=True, text=True, timeout=20)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+
+    def test_none_state_type_rejected(self):
+        for type_name in ["none", "{=none=}"]:
+            for initializer in ["", "=0", "=true"]:
+                with self.subTest(type=type_name, initializer=initializer):
+                    line = f" state value:{type_name}{initializer};"
+                    message = self.error("reactor R {\n" + line + "\n}",
+                                         "state `value` cannot use type `none`")
+                    self.assertIn(f"example.ulf:2:{line.index('value') + 1}", message)
+                    self.assertIn("1 error(s)", message)
+                    self.assertNotIn("llvm.mlir.poison", message)
+                    self.assertNotIn("IR emission produced invalid MLIR", message)
+
+        message = self.error("reactor R { state value:none=missing; state other:none; }",
+                             "state `value` cannot use type `none`")
+        self.assertIn("value `missing` not found", message)
+        self.assertIn("state `other` cannot use type `none`", message)
+        self.assertIn("3 error(s)", message)
+
+    def test_none_payloads_and_value_states(self):
+        for payload_type in ["none", "{=none=}"]:
+            with self.subTest(payload_type=payload_type):
+                result = self.compile(
+                    f"reactor R {{ input incoming:{payload_type} output outgoing:{payload_type} "
+                    f"logical action a:{payload_type} state count:int; state ready:bool; "
+                    "state initialized:int=42; }")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("payload_type = none", result.stdout)
+                self.assertIn("!rflow.input<none", result.stdout)
+                self.assertIn("!rflow.output<none", result.stdout)
+                self.assertEqual(result.stdout.count('"rflow.state"'), 3)
+                if os.environ.get("RFLOW_OPT"):
+                    checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                             capture_output=True, text=True, timeout=20)
+                    self.assertEqual(checked.returncode, 0, checked.stderr)
+
     def test_syntax(self):
         self.error("target uC { platform: Native } main reactor {}", "syntax error")
         self.error("reactor R { timer t(10 msec) }", "syntax error")
@@ -266,6 +492,87 @@ class Diagnostics(unittest.TestCase):
         self.error("reactor R {} reactor R {}", "duplicate reactor")
         self.error("reactor R { state x:int=0; state x:int=1; }", "duplicate declaration")
 
+    def test_duplicate_reaction_names(self):
+        duplicate = " reaction on_event(shutdown) {= =}"
+        for instances in ["", " deployment { instance r:R=R() }"]:
+            with self.subTest(instantiated=bool(instances)):
+                source = ("reactor R {\n reaction on_event(startup) {= =}\n"
+                          + duplicate + "\n}" + instances)
+                message = self.error(source, "duplicate reaction `on_event` in reactor `R`")
+                self.assertIn(f"example.ulf:3:{duplicate.index('on_event') + 1}", message)
+                self.assertIn("1 error(s)", message)
+                self.assertIn("unique reaction name", message)
+
+        # Name errors must not hide invalid references in the same reaction.
+        message = self.error(
+            "reactor R { reaction x(startup) {= =} reaction x(missing) {= =} }",
+            "duplicate reaction `x` in reactor `R`")
+        self.assertIn("reaction reference `missing` not found", message)
+        self.assertIn("2 error(s)", message)
+
+        # Report each declaration after the first, and continue into other reactors.
+        message = self.error(
+            "reactor R { reaction x(startup) {= =} reaction x(shutdown) {= =} "
+            "reaction x(startup) {= =} } "
+            "reactor S { reaction y(startup) {= =} reaction y(shutdown) {= =} }",
+            "duplicate reaction `x` in reactor `R`")
+        self.assertIn("duplicate reaction `y` in reactor `S`", message)
+        self.assertIn("3 error(s)", message)
+
+    def test_reaction_name_scopes(self):
+        sources = [
+            "reactor R { reaction same(startup) {= =} } "
+            "reactor S { reaction same(startup) {= =} } "
+            "deployment { instance r:R=R() instance s:S=S() }",
+            "reactor R { reaction first(startup) {= =} reaction second(shutdown) {= =} }",
+            "reactor R { reaction(startup) {= =} reaction(shutdown) {= =} }",
+            "reactor R { state x:int=0; reaction x(startup) {= =} state y:int=x; }",
+        ]
+        for source in sources:
+            with self.subTest(source=source):
+                result = self.compile(source)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if os.environ.get("RFLOW_OPT"):
+                    checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                             capture_output=True, text=True, timeout=20)
+                    self.assertEqual(checked.returncode, 0, checked.stderr)
+
+    def test_synthetic_reaction_names(self):
+        cases = [
+            ("reaction reaction1(startup) {= =} reaction(shutdown) {= =}",
+             ["reaction1", "reaction2"]),
+            ("reaction(startup) {= =} reaction reaction0(shutdown) {= =} "
+             "reaction(startup) {= =}", ["reaction1", "reaction0", "reaction3"]),
+            ("reaction reaction2(startup) {= =} reaction reaction3(shutdown) {= =} "
+             "reaction(startup) {= =} reaction(shutdown) {= =}",
+             ["reaction2", "reaction3", "reaction4", "reaction5"]),
+            ("reaction named(startup) {= =} reaction(shutdown) {= =} "
+             "reaction(startup) {= =}", ["named", "reaction1", "reaction2"]),
+            # SSA value names do not reserve reaction symbols.
+            ("state reaction0:int=0; reaction(startup) {= =} "
+             "state copied:int=reaction0;", ["reaction0"]),
+        ]
+        for body, expected in cases:
+            with self.subTest(body=body):
+                # Each reactor allocates names independently, even in one module.
+                source = f"reactor R {{ {body} }} reactor S {{ {body} }}"
+                previous = None
+                for _ in range(2):
+                    result = self.compile(source)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    names = []
+                    for line in result.stdout.splitlines():
+                        if '"rflow.reaction"' in line:
+                            names.extend(re.findall(r'sym_name = "([^"]+)"', line))
+                    self.assertEqual(names, expected + expected, result.stdout)
+                    if previous is not None:
+                        self.assertEqual(result.stdout, previous)
+                    previous = result.stdout
+                    if os.environ.get("RFLOW_OPT"):
+                        checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                                 capture_output=True, text=True, timeout=20)
+                        self.assertEqual(checked.returncode, 0, checked.stderr)
+
     def test_reaction_name_does_not_shadow_value(self):
         for body in [
             "state x:int=0; reaction x(startup) {= =} state y:int=x;",
@@ -286,6 +593,53 @@ class Diagnostics(unittest.TestCase):
 
         self.error("reactor R { reaction x(startup) {= =} state y:int=x; }",
                    "value `x` not found")
+
+    def test_builtin_trigger_prefix_identifiers(self):
+        for prefix in ["startup", "shutdown"]:
+            for suffix in ["_value", "Value", "2"]:
+                name = prefix + suffix
+                with self.subTest(name=name):
+                    result = self.compile(
+                        f"reactor R {{ input {name}:int reaction({name}) {{= =}} }}")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(f'sources = ["{name}"]', result.stdout)
+                    self.assertNotIn('"rflow.startup"', result.stdout)
+                    self.assertNotIn('"rflow.shutdown"', result.stdout)
+                    if os.environ.get("RFLOW_OPT"):
+                        checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                                 capture_output=True, text=True, timeout=20)
+                        self.assertEqual(checked.returncode, 0, checked.stderr)
+
+                    # A missing prefixed name is a reference error, not a syntax error.
+                    line = f" reaction({name}) {{= =}}"
+                    message = self.error("reactor R {\n" + line + "\n}",
+                                         f"reaction reference `{name}` not found")
+                    self.assertNotIn("syntax error", message)
+                    self.assertIn("1 error(s)", message)
+                    self.assertIn(f"example.ulf:2:{line.index(name) + 1}", message)
+
+    def test_builtin_trigger_boundaries(self):
+        for sources in ["startup, shutdown, startup_value, shutdown_value",
+                        "startup /* comment */, shutdown\n, startup_value, shutdown_value",
+                        "startup, shutdown, startup_value, shutdown_value /* comment */"]:
+            with self.subTest(sources=sources):
+                result = self.compile(
+                    "reactor R { input startup_value:int input shutdown_value:int "
+                    f"reaction({sources}) {{= =}} }}")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.count('"rflow.startup"'), 1)
+                self.assertEqual(result.stdout.count('"rflow.shutdown"'), 1)
+                self.assertIn('sources = ["startup", "shutdown", "startup_value", "shutdown_value"]',
+                              result.stdout)
+                if os.environ.get("RFLOW_OPT"):
+                    checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                             capture_output=True, text=True, timeout=20)
+                    self.assertEqual(checked.returncode, 0, checked.stderr)
+
+        # The keyword is atomic: whitespace/comments cannot join it to an identifier.
+        for sources in ["startup value", "shutdown /* gap */ value"]:
+            with self.subTest(invalid_sources=sources):
+                self.error(f"reactor R {{ reaction({sources}) {{= =}} }}", "syntax error")
 
     def test_valid_boolean_and_parameter_prefix(self):
         result = self.compile("reactor R(trueValue:int=4) { state x:int=trueValue state ok:bool=True reaction(startup) {= =} } deployment { instance r:R=R() }")

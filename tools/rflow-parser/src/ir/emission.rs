@@ -29,54 +29,52 @@ melior::dialect! {
     include_directory_env_vars: ["LLVM_INCLUDE_DIR"],
 }
 
-pub trait EmitMLIR {
-    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
-        panic!("Unimplemented");
-    }
-    fn emit_mlir_i<'i>(
-        &self,
-        ctx: &'i Context,
-        block: Option<&Block<'i>>,
-        index: u32,
-    ) -> Operation<'i> {
-        panic!("Unimplemented");
-    }
-    fn emit_mlir_with_model<'i>(
-        &self,
-        ctx: &'i Context,
-        model: &Model<'i>,
-        block: Option<&Block<'i>>,
-    ) -> Operation<'i> {
-        panic!("Unimplemented");
-    }
-    fn emit_mlir_with_model_and_reactor<'i>(
-        &self,
-        ctx: &'i Context,
-        model: &Model<'i>,
-        reactor: &Reactor<'i>,
-        block: Option<&Block<'i>>,
-        index: u32,
-    ) -> Operation<'i> {
-        panic!("Unimplemented");
-    }
-    fn emit_mlir_with_model_and_deployment<'i>(
-        &self,
-        ctx: &'i Context,
-        model: &Model<'i>,
-        reactor: &Deployment<'i>,
-        block: Option<&Block<'i>>,
-        index: u32,
-    ) -> Operation<'i> {
-        panic!("Unimplemented");
-    }
+/// Operations placed into the block of an enclosing reactor or module.
+pub trait EmitMLIRComponent {
+    fn emit_component<'i>(&self, ctx: &'i Context, block: &Block<'i>) -> Operation<'i>;
 }
 
-impl<'a> EmitMLIR for Reactor<'a> {
-    fn emit_mlir_with_model<'i>(
+/// Reactors, deployments and instances, which need the model to resolve
+/// reactor definitions.
+pub trait EmitMLIRStructure {
+    fn emit_structure<'i>(
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
-        _: Option<&Block<'i>>,
+        block: &Block<'i>,
+    ) -> Operation<'i>;
+}
+
+/// Connections, which also need the enclosing reactor or deployment to find
+/// instance declarations. unique_id identifies the connection in codegen.
+pub trait EmitMLIRConnection {
+    fn emit_connection<'i>(
+        &self,
+        ctx: &'i Context,
+        model: &Model<'i>,
+        parent: ConnectionParent<'_, 'i>,
+        block: &Block<'i>,
+        unique_id: u32,
+    ) -> Operation<'i>;
+}
+
+pub enum ConnectionParent<'a, 'i> {
+    Reactor(&'a Reactor<'i>),
+    Deployment(&'a Deployment<'i>),
+}
+
+/// A reaction or preamble with the symbol name chosen by its parent.
+pub struct Named<'a, T> {
+    pub node: &'a T,
+    pub sym_name: &'a str,
+}
+
+impl<'a> EmitMLIRStructure for Reactor<'a> {
+    fn emit_structure<'i>(
+        &self,
+        ctx: &'i Context,
+        model: &Model<'i>,
+        _: &Block<'i>,
     ) -> Operation<'i> {
         let loc = Location::unknown(ctx);
         let name = self.name.as_ref().map(|id| id.value).unwrap_or("");
@@ -194,37 +192,64 @@ impl<'a> EmitMLIR for Reactor<'a> {
         let parameter_name_attrs = ArrayAttribute::new(ctx, &parameter_name_attrs);
         let parameter_typesattr = ArrayAttribute::new(ctx, &parameter_typesattr);
 
+        // Reserve later explicit declarations too. Generated names remain
+        // distinct because the counter only advances within this reactor.
+        let explicit_reaction_names: std::collections::BTreeSet<_> = self
+            .body
+            .iter()
+            .filter_map(|item| match item {
+                ReactorBodyItem::Reaction(reaction) => {
+                    reaction.name.as_ref().map(|name| name.value)
+                }
+                _ => None,
+            })
+            .collect();
         let mut counter_reaction: u32 = 0;
         let mut counter_connection: u32 = 0;
         for item in &self.body {
             match item {
                 ReactorBodyItem::StateVar(s) => {
-                    let op = s.emit_mlir(ctx, Some(&block));
+                    let op = s.emit_component(ctx, &block);
                     block.append_operation(op);
                 }
                 ReactorBodyItem::Action(a) => {
-                    let op = a.emit_mlir(ctx, None);
+                    let op = a.emit_component(ctx, &block);
                     block.append_operation(op);
                 }
                 ReactorBodyItem::Timer(t) => {
-                    let op = t.emit_mlir(ctx, Some(&block));
+                    let op = t.emit_component(ctx, &block);
                     block.append_operation(op);
                 }
                 ReactorBodyItem::Reaction(a) => {
-                    let op = a.emit_mlir_i(ctx, Some(&block), counter_reaction);
+                    let sym_name = match &a.name {
+                        Some(name) => name.value.to_string(),
+                        None => {
+                            while explicit_reaction_names
+                                .contains(format!("reaction{}", counter_reaction).as_str())
+                            {
+                                counter_reaction += 1;
+                            }
+                            format!("reaction{}", counter_reaction)
+                        }
+                    };
+                    let op = Named {
+                        node: a,
+                        sym_name: &sym_name,
+                    }
+                    .emit_component(ctx, &block);
                     block.append_operation(op);
                     counter_reaction += 1;
                 }
                 ReactorBodyItem::Instantiation(inst) => {
-                    let op = inst.emit_mlir_with_model(ctx, model, Some(&block));
+                    let op = inst.emit_structure(ctx, model, &block);
                     block.append_operation(op);
                 }
                 ReactorBodyItem::Connection(conn) => {
-                    let op = conn.emit_mlir_with_model_and_reactor(
+                    let op = conn.emit_connection(
                         ctx,
                         model,
-                        &self,
-                        Some(&block),
+                        ConnectionParent::Reactor(self),
+                        &block,
                         counter_connection,
                     );
                     block.append_operation(op);
@@ -250,8 +275,8 @@ impl<'a> EmitMLIR for Reactor<'a> {
     }
 }
 
-impl<'a> EmitMLIR for StateVar<'a> {
-    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
+impl<'a> EmitMLIRComponent for StateVar<'a> {
+    fn emit_component<'i>(&self, ctx: &'i Context, block: &Block<'i>) -> Operation<'i> {
         let loc = Location::unknown(&ctx);
         //let i32_type = IntegerType::new(ctx, 64).into();
         //let op = llvm::poison(i32_type, loc);
@@ -260,7 +285,6 @@ impl<'a> EmitMLIR for StateVar<'a> {
             crate::ir::utility::type_ref_to_mlir(self.type_ref.as_ref()).as_str(),
         )
         .expect("invalid type found for state");
-        let block = block.expect("statevar : block required to be passed for emit_mlir");
 
         match &self.initializer {
             Some(s) => {
@@ -298,8 +322,8 @@ impl<'a> EmitMLIR for StateVar<'a> {
     }
 }
 
-impl<'a> EmitMLIR for Action<'a> {
-    fn emit_mlir<'i>(&self, ctx: &'i Context, _block: Option<&Block<'i>>) -> Operation<'i> {
+impl<'a> EmitMLIRComponent for Action<'a> {
+    fn emit_component<'i>(&self, ctx: &'i Context, _block: &Block<'i>) -> Operation<'i> {
         use crate::ir::utility::{expr_to_ns, type_ref_to_mlir};
 
         let loc = Location::name(ctx, self.name.value, Location::unknown(ctx));
@@ -350,11 +374,10 @@ impl<'a> EmitMLIR for Action<'a> {
     }
 }
 
-impl EmitMLIR for Timer<'_> {
-    fn emit_mlir<'i>(&self, ctx: &'i Context, block: Option<&Block<'i>>) -> Operation<'i> {
+impl EmitMLIRComponent for Timer<'_> {
+    fn emit_component<'i>(&self, ctx: &'i Context, block: &Block<'i>) -> Operation<'i> {
         let loc = Location::name(ctx, self.name.value, Location::unknown(ctx));
         let timer_type = Type::parse(ctx, "!rflow.timer").expect("valid !rflow.timer type");
-        let block = block.expect("timer: block required to be passed for emit_mlir");
         let i64_type = IntegerType::new(ctx, 64).into();
 
         let offset_val_ = crate::ir::utility::expr_to_ns(self.offset.as_ref().unwrap());
@@ -380,15 +403,14 @@ impl EmitMLIR for Timer<'_> {
     }
 }
 
-impl<'a> EmitMLIR for Instantiation<'a> {
-    fn emit_mlir_with_model<'i>(
+impl<'a> EmitMLIRStructure for Instantiation<'a> {
+    fn emit_structure<'i>(
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
-        block: Option<&Block<'i>>,
+        block: &Block<'i>,
     ) -> Operation<'i> {
         let loc = Location::name(ctx, self.instance.value, Location::unknown(ctx));
-        let block = block.expect("instance : block required to be passed for emit_mlir");
         let reactor = model
             .reactors
             .iter()
@@ -479,54 +501,19 @@ impl<'a> EmitMLIR for Instantiation<'a> {
     }
 }
 
-impl<'a> EmitMLIR for Connection<'a> {
-    fn emit_mlir_with_model_and_reactor<'i>(
+impl<'a> EmitMLIRConnection for Connection<'a> {
+    fn emit_connection<'i>(
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
-        reactor: &Reactor<'i>,
-        block: Option<&Block<'i>>,
-        index: u32,
-    ) -> Operation<'i> {
-        self.emit_mlir_with_model_and_reactor_or_deployment(
-            ctx,
-            model,
-            Some(&reactor),
-            None,
-            block,
-            index,
-        )
-    }
-    fn emit_mlir_with_model_and_deployment<'i>(
-        &self,
-        ctx: &'i Context,
-        model: &Model<'i>,
-        deployment: &Deployment<'i>,
-        block: Option<&Block<'i>>,
-        index: u32,
-    ) -> Operation<'i> {
-        self.emit_mlir_with_model_and_reactor_or_deployment(
-            ctx,
-            model,
-            None,
-            Some(&deployment),
-            block,
-            index,
-        )
-    }
-}
-
-impl<'a> Connection<'a> {
-    fn emit_mlir_with_model_and_reactor_or_deployment<'i>(
-        &self,
-        ctx: &'i Context,
-        model: &Model<'i>,
-        reactor: Option<&Reactor<'i>>,
-        deployment: Option<&Deployment<'i>>,
-        block: Option<&Block<'i>>,
+        parent: ConnectionParent<'_, 'i>,
+        block: &Block<'i>,
         index_id: u32,
     ) -> Operation<'i> {
-        let block = block.expect("connection : block required to be passed for emit_mlir");
+        let (reactor, deployment) = match parent {
+            ConnectionParent::Reactor(reactor) => (Some(reactor), None),
+            ConnectionParent::Deployment(deployment) => (None, Some(deployment)),
+        };
         if self.lhs.ports.len() > 1 || self.rhs.len() > 1 {
             todo!("Multi input and output ports for connection needs to be handled");
         }
@@ -702,12 +689,12 @@ impl<'a> Connection<'a> {
         connect_op_.into()
     }
 }
-impl EmitMLIR for Deployment<'_> {
-    fn emit_mlir_with_model<'i>(
+impl EmitMLIRStructure for Deployment<'_> {
+    fn emit_structure<'i>(
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
-        _: Option<&Block<'i>>,
+        _: &Block<'i>,
     ) -> Operation<'i> {
         let loc = Location::unknown(ctx);
         let name = self
@@ -723,15 +710,15 @@ impl EmitMLIR for Deployment<'_> {
         for item in &self.body {
             match item {
                 DeploymentBodyItem::Instantiation(instantiation) => {
-                    let op = instantiation.emit_mlir_with_model(ctx, model, Some(&block));
+                    let op = instantiation.emit_structure(ctx, model, &block);
                     block.append_operation(op);
                 }
                 DeploymentBodyItem::Connection(conn) => {
-                    let op = conn.emit_mlir_with_model_and_deployment(
+                    let op = conn.emit_connection(
                         ctx,
                         model,
-                        &self,
-                        Some(&block),
+                        ConnectionParent::Deployment(self),
+                        &block,
                         counter_connection,
                     );
                     block.append_operation(op);
@@ -745,15 +732,13 @@ impl EmitMLIR for Deployment<'_> {
     }
 }
 
-impl<'a> EmitMLIR for Reaction<'a> {
-    fn emit_mlir_i<'i>(
-        &self,
-        ctx: &'i Context,
-        block: Option<&Block<'i>>,
-        index_r: u32,
-    ) -> Operation<'i> {
+impl<'a> EmitMLIRComponent for Named<'_, Reaction<'a>> {
+    fn emit_component<'i>(&self, ctx: &'i Context, block: &Block<'i>) -> Operation<'i> {
+        let Named {
+            node: reaction,
+            sym_name,
+        } = *self;
         let loc = Location::unknown(&ctx);
-        let block = block.expect("reaction : block required to be passed for emit_mlir");
 
         let mut observertypes: Vec<Value<'i, '_>> = vec![];
         let mut observers: Vec<Attribute<'i>> = vec![];
@@ -761,7 +746,7 @@ impl<'a> EmitMLIR for Reaction<'a> {
         let mut sources: Vec<Attribute<'i>> = vec![];
         let mut effecttypes: Vec<Value<'i, '_>> = vec![];
         let mut effects: Vec<Attribute<'i>> = vec![];
-        for source in &self.sources {
+        for source in &reaction.sources {
             match source {
                 crate::ast::TriggerRef::Builtin(blt) => {
                     let builtin_op = match blt.trigger.span.as_str() {
@@ -852,14 +837,14 @@ impl<'a> EmitMLIR for Reaction<'a> {
                     }
                 };
 
-            if let Some(obs) = self.observers.as_ref() {
+            if let Some(obs) = reaction.observers.as_ref() {
                 add_referenced_operations(&mut observers, &mut observertypes, &obs.value, &block);
             }
-            if let Some(eff) = self.effects.as_ref() {
+            if let Some(eff) = reaction.effects.as_ref() {
                 add_referenced_operations(&mut effects, &mut effecttypes, &eff.value, &block);
             }
         }
-        let location_r: Location<'_> = if let Some(name) = &self.name {
+        let location_r: Location<'_> = if let Some(name) = &reaction.name {
             Location::name(&ctx, name.value, loc)
         } else {
             loc
@@ -867,7 +852,7 @@ impl<'a> EmitMLIR for Reaction<'a> {
         let sources = ArrayAttribute::new(ctx, &sources);
         let observers = ArrayAttribute::new(ctx, &observers);
         let effects = ArrayAttribute::new(ctx, &effects);
-        let codeblock = if let Some(code) = &self.body {
+        let codeblock = if let Some(code) = &reaction.body {
             code.body.as_str().trim()
         } else {
             ""
@@ -884,7 +869,7 @@ impl<'a> EmitMLIR for Reaction<'a> {
         )
         .unwrap();*/
         let denseresourcename = format!("sourceelement_{}", &codeblock.len()); //TODO: Check if a dynamic uniquename be
-        let denseresourcename = if let Some(nm) = &self.name {
+        let denseresourcename = if let Some(nm) = &reaction.name {
             nm.value
         } else {
             denseresourcename.as_str()
@@ -897,10 +882,7 @@ impl<'a> EmitMLIR for Reaction<'a> {
 
         reaction_custom_builder(
             ctx,
-            self.name
-                .as_ref()
-                .map(|id| id.value)
-                .unwrap_or(&format!("reaction{}", index_r)),
+            sym_name,
             &sourcetypes,
             &observertypes,
             &effecttypes,
@@ -913,16 +895,11 @@ impl<'a> EmitMLIR for Reaction<'a> {
     }
 }
 
-impl<'a> EmitMLIR for Preamble<'a> {
-    fn emit_mlir_i<'i>(
-        &self,
-        ctx: &'i Context,
-        _: Option<&Block<'i>>,
-        index: u32,
-    ) -> Operation<'i> {
+impl EmitMLIRComponent for Named<'_, Preamble<'_>> {
+    fn emit_component<'i>(&self, ctx: &'i Context, _: &Block<'i>) -> Operation<'i> {
         let loc = Location::unknown(&ctx);
 
-        let codeblock = self.code.body.as_str().trim();
+        let codeblock = self.node.code.body.as_str().trim();
 
         let u8_type = IntegerType::unsigned(ctx, 8);
         let denseresourcename = format!("sourceelement_{}", &codeblock.len()); //TODO: Check if a dynamic uniquename be
@@ -941,7 +918,7 @@ impl<'a> EmitMLIR for Preamble<'a> {
             ),
             (
                 ::melior::ir::Identifier::new(ctx, "sym_name"),
-                StringAttribute::new(ctx, &format!("preamble{}", index)).into(),
+                StringAttribute::new(ctx, self.sym_name).into(),
             ),
         ]);
 

@@ -1,13 +1,36 @@
 use crate::ast::*;
-#[derive(Debug, Clone, thiserror::Error, miette::Diagnostic)]
+#[derive(Debug, Clone, thiserror::Error)]
 #[error("{message}")]
 pub struct ValidationError {
     pub message: String,
     pub span: Option<(usize, usize)>,
-    #[label("{message}")]
     pub label: Option<miette::SourceSpan>,
-    #[help]
     pub help: Option<String>,
+    /// Only errors stop compilation; warnings are reported and emission continues.
+    pub severity: miette::Severity,
+}
+
+// Written by hand because the derive only supports a fixed severity.
+// Labels and help match the previous derived implementation.
+impl miette::Diagnostic for ValidationError {
+    fn severity(&self) -> Option<miette::Severity> {
+        Some(self.severity)
+    }
+
+    fn help<'a>(&'a self) -> Option<Box<dyn std::fmt::Display + 'a>> {
+        self.help
+            .as_ref()
+            .map(|help| Box::new(help) as Box<dyn std::fmt::Display + 'a>)
+    }
+
+    fn labels(&self) -> Option<Box<dyn Iterator<Item = miette::LabeledSpan> + '_>> {
+        self.label.map(|span| {
+            Box::new(std::iter::once(miette::LabeledSpan::new_with_span(
+                Some(self.message.clone()),
+                span,
+            ))) as Box<dyn Iterator<Item = miette::LabeledSpan>>
+        })
+    }
 }
 
 impl ValidationError {
@@ -17,6 +40,7 @@ impl ValidationError {
             span: None,
             label: None,
             help: None,
+            severity: miette::Severity::Error,
         }
     }
 
@@ -26,6 +50,7 @@ impl ValidationError {
             span: Some((start, end)),
             label: Some((start, end - start).into()),
             help: None,
+            severity: miette::Severity::Error,
         }
     }
 }
@@ -37,6 +62,13 @@ impl ValidationError {
     pub fn help(mut self, help: impl Into<String>) -> Self {
         self.help = Some(help.into());
         self
+    }
+    pub fn warning(mut self) -> Self {
+        self.severity = miette::Severity::Warning;
+        self
+    }
+    pub fn is_error(&self) -> bool {
+        self.severity == miette::Severity::Error
     }
 }
 
@@ -133,7 +165,7 @@ impl AstValidator {
     }
 
     pub fn has_errors(&self) -> bool {
-        !self.errors.is_empty()
+        self.errors.iter().any(ValidationError::is_error)
     }
 
     fn err(&mut self, msg: impl Into<String>) {

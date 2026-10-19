@@ -334,9 +334,10 @@ time_type = { "time" }
 generic_type = {
     dotted_name
     ~ ("<" ~ type_ref ~ ("," ~ type_ref)* ~ ">")?
-    ~ "*"*
+    ~ pointer_marker*
     ~ c_style_array_spec?
 }
+pointer_marker = { "*" }
 c_style_array_spec = { "[" ~ ("]" | (integer ~ "]")) }
 
 width_spec = { "[" ~ ("]" | (width_term ~ ("+" ~ width_term)*)) ~ "]" }
@@ -412,7 +413,7 @@ path = {
 action_origin = { "logical" | "physical" }
 /////////// Enums
 
-builtin_trigger     = { "startup" | "shutdown" }
+builtin_trigger     = @{ ("startup" | "shutdown") ~ !(ASCII_ALPHANUMERIC | "_") }
 
 // Note: time units are not keywords, otherwise it would reserve
 // a lot of useful identifiers (like 's' or 'd').

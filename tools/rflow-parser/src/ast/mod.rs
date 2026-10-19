@@ -637,14 +637,21 @@ pub struct TimeType<'i> {
     pub value: &'i str,
 }
 
-/// generic_type = { dotted_name ~ ("<" ~ type_ref ~ ("," ~ type_ref)* ~ ">")? ~ "*"* ~ c_style_array_spec? }
+/// generic_type = { dotted_name ~ ("<" ~ type_ref ~ ("," ~ type_ref)* ~ ">")? ~ pointer_marker* ~ c_style_array_spec? }
 #[derive(Debug, FromPest)]
 #[pest_ast(rule(Rule::generic_type))]
 pub struct GenericType<'i> {
     pub name: DottedName<'i>,
     pub type_args: Vec<TypeRef<'i>>,
+    pub pointers: Vec<PointerMarker<'i>>,
     pub array_spec: Option<CStyleArraySpec>,
-    // pointer depth (count of '*') is captured via span if needed
+}
+
+#[derive(Debug, FromPest)]
+#[pest_ast(rule(Rule::pointer_marker))]
+pub struct PointerMarker<'i> {
+    #[pest_ast(outer())]
+    pub span: Span<'i>,
 }
 
 /// c_style_array_spec = { "[" ~ ("]" | (integer ~ "]")) }

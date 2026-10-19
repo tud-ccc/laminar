@@ -63,6 +63,7 @@ fn run() -> miette::Result<()> {
                 "use the current uLF grammar: named reactors, deployment, and two timer arguments"
                     .into(),
             ),
+            severity: miette::Severity::Error,
         };
         miette::Report::new(error).with_source_code(NamedSource::new(
             input_path.display().to_string(),
@@ -103,19 +104,15 @@ fn run() -> miette::Result<()> {
             e
         )
     })?;
-    let mut errors = validate(&ast);
-    errors.extend(validation::emission_checks::validate(&ast));
-    if !errors.is_empty() {
-        let count = errors.len();
-        for error in errors {
-            eprintln!(
-                "{:?}",
-                miette::Report::new(error).with_source_code(NamedSource::new(
-                    input_path.display().to_string(),
-                    src.clone()
-                ),)
-            );
-        }
+    let mut diagnostics = validate(&ast);
+    diagnostics.extend(validation::emission_checks::validate(&ast));
+    let count = report_diagnostics(
+        diagnostics,
+        &input_path.display().to_string(),
+        &src,
+        &mut std::io::stderr(),
+    );
+    if count > 0 {
         return Err(miette::miette!(
             "compilation stopped after {count} error(s)"
         ));
@@ -140,4 +137,90 @@ fn run() -> miette::Result<()> {
     );
     eprintln!("[2/2] Success ✓ ...");
     Ok(())
+}
+
+/// Prints diagnostics in collection order and returns the number of errors.
+/// Warnings are printed too, but only errors stop compilation.
+fn report_diagnostics(
+    diagnostics: Vec<validation::ast_validation::ValidationError>,
+    path: &str,
+    src: &str,
+    out: &mut impl std::io::Write,
+) -> usize {
+    let mut count = 0;
+    for diagnostic in diagnostics {
+        count += usize::from(diagnostic.is_error());
+        let report = miette::Report::new(diagnostic)
+            .with_source_code(NamedSource::new(path, src.to_string()));
+        let _ = writeln!(out, "{report:?}");
+    }
+    count
+}
+
+#[cfg(test)]
+mod tests {
+    use super::report_diagnostics;
+    use crate::validation::ast_validation::ValidationError;
+    use miette::Diagnostic;
+
+    const SRC: &str = "reactor Main { }";
+
+    fn located(message: &str) -> ValidationError {
+        let span = pest::Span::new(SRC, 8, 12).unwrap();
+        ValidationError::at(message, span).help(format!("help for {message}"))
+    }
+
+    fn render(diagnostics: Vec<ValidationError>) -> (usize, String) {
+        let mut out = Vec::new();
+        let count = report_diagnostics(diagnostics, "example.ulf", SRC, &mut out);
+        (count, String::from_utf8(out).unwrap())
+    }
+
+    #[test]
+    fn severity_defaults_to_error() {
+        let error = located("first");
+        assert!(error.is_error());
+        assert_eq!(error.severity(), Some(miette::Severity::Error));
+        let warning = located("second").warning();
+        assert!(!warning.is_error());
+        assert_eq!(warning.severity(), Some(miette::Severity::Warning));
+    }
+
+    #[test]
+    fn warning_keeps_message_location_and_help() {
+        let warning = located("unused").warning();
+        let labels: Vec<_> = warning.labels().unwrap().collect();
+        assert_eq!(labels.len(), 1);
+        assert_eq!(labels[0].label(), Some("unused"));
+        assert_eq!((labels[0].offset(), labels[0].len()), (8, 4));
+        assert_eq!(
+            Diagnostic::help(&warning).unwrap().to_string(),
+            "help for unused"
+        );
+    }
+
+    #[test]
+    fn warnings_only_do_not_stop_compilation() {
+        let (count, out) = render(vec![located("w1").warning(), located("w2").warning()]);
+        assert_eq!(count, 0);
+        assert!(out.contains("w1") && out.contains("w2"), "{out}");
+        assert!(out.contains("example.ulf"), "{out}");
+        assert!(out.contains("help for w1"), "{out}");
+    }
+
+    #[test]
+    fn errors_and_warnings_keep_collection_order() {
+        let (count, out) = render(vec![located("e1"), located("w1").warning(), located("e2")]);
+        assert_eq!(count, 2);
+        let positions: Vec<_> = ["e1", "w1", "e2"]
+            .iter()
+            .map(|m| out.find(&format!("help for {m}")).unwrap())
+            .collect();
+        assert!(positions.windows(2).all(|p| p[0] < p[1]), "{out}");
+    }
+
+    #[test]
+    fn no_diagnostics_no_output() {
+        assert_eq!(render(Vec::new()), (0, String::new()));
+    }
 }
