@@ -2,8 +2,8 @@
 // Created by tanneberger on 7/22/26.
 //
 
-#ifndef RFLOW_MLIR_HYPERPERIOD_HPP
-#define RFLOW_MLIR_HYPERPERIOD_HPP
+#ifndef RFLOW_TO_MLIR_RFLOW_ANALYSIS_HPP
+#define RFLOW_TO_MLIR_RFLOW_ANALYSIS_HPP
 
 #include "rsg.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
@@ -24,4 +24,4 @@ public:
   auto analyze() -> ReactorStructureGraph;
 };
 
-#endif // RFLOW_MLIR_HYPERPERIOD_HPP
+#endif // RFLOW_TO_MLIR_RFLOW_ANALYSIS_HPP

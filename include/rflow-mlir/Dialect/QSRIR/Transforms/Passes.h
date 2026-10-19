@@ -21,11 +21,8 @@ namespace qsrir {
 std::unique_ptr<Pass> createNoAwaitAfterSignal();
 std::unique_ptr<Pass> createRedundantSignals();
 std::unique_ptr<Pass> createSignalBeforeAwait();
-std::unique_ptr<Pass> createDeadSyncPoints();
 std::unique_ptr<Pass> createStoreBeforeLoad();
-std::unique_ptr<Pass> createDeadContainers();
-std::unique_ptr<Pass> createLowerQSRIRPass();
-std::unique_ptr<Pass> createQSRIRToReactorUCPass();
+std::unique_ptr<Pass> createQSRIRToMLIRPass();
 
 std::unique_ptr<Pass> createInjectReactionBodiesPass();
 

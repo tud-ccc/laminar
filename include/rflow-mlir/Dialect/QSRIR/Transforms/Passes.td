@@ -74,28 +74,6 @@ def SignalBeforeAwait: Pass<"signal-before-await"> {
 
 
 //===----------------------------------------------------------------------===//
-// DeadSyncPoints
-//===----------------------------------------------------------------------===//
-
-def DeadSyncPoints: Pass<"dead-sync-points"> {
-    let summary = "Removes all unused sync point";
-
-    let description = [{
-        If there is no await or signal on a sync point, this sync point can be savely removed.
-    }];
-
-    let constructor = "mlir::qsrir::createDeadSyncPoints()";
-
-    let dependentDialects = [
-        "mlir::LLVM::LLVMDialect",
-        "mlir::func::FuncDialect",
-        "mlir::qsrir::QSRIRDialect"
-    ];
-}
-
-
-
-//===----------------------------------------------------------------------===//
 // SignalBeforeAwait
 //===----------------------------------------------------------------------===//
 
@@ -116,32 +94,12 @@ def StoreBeforeLoad: Pass<"store-before-load"> {
     ];
 }
 
-//===----------------------------------------------------------------------===//
-// DeadContainers
-//===----------------------------------------------------------------------===//
-
-def DeadContainers: Pass<"dead-containers"> {
-    let summary = "Removes all unused containers";
-
-    let description = [{
-        If no qsrir.store or qsrir.load accesses a container it can be savely removed.
-    }];
-
-    let constructor = "mlir::qsrir::createDeadContainers()";
-
-    let dependentDialects = [
-        "mlir::LLVM::LLVMDialect",
-        "mlir::func::FuncDialect",
-        "mlir::qsrir::QSRIRDialect"
-    ];
-}
-
 
 //===----------------------------------------------------------------------===//
 // LowerQSRIR
 //===----------------------------------------------------------------------===//
 
-def LowerQSRIR: Pass<"lower-qsrir"> {
+def QSRIRToMLIR: Pass<"qsrir"> {
     let summary = "Lower QSRIR ops to memref, arith, func, and scf dialects";
 
     let description = [{
@@ -158,7 +116,7 @@ def LowerQSRIR: Pass<"lower-qsrir"> {
         Run mlir-opt --convert-scf-to-cf after this pass to finish lowering.
     }];
 
-    let constructor = "mlir::qsrir::createLowerQSRIRPass()";
+    let constructor = "mlir::qsrir::createQSRIRToMLIRPass()";
 
     let dependentDialects = [
         "mlir::arith::ArithDialect",
@@ -169,28 +127,6 @@ def LowerQSRIR: Pass<"lower-qsrir"> {
         "mlir::qsrir::QSRIRDialect"
     ];
 }
-
-//===----------------------------------------------------------------------===//
-// LowerReactorUC
-//===----------------------------------------------------------------------===//
-
-def QSRIRToReactorUC: Pass<"qsrir-to-reactor-uc"> {
-    let summary = "Lower QSRIR ops to C code that can be feed into reactor-uc static scheduler";
-
-    let description = [{
-        Run mlir-opt --convert-scf-to-cf after this pass to finish lowering.
-    }];
-
-    let constructor = "mlir::qsrir::createQSRIRToReactorUCPass()";
-
-    let dependentDialects = [
-        "mlir::arith::ArithDialect",
-        "mlir::func::FuncDialect",
-        "mlir::scf::SCFDialect",
-        "mlir::qsrir::QSRIRDialect"
-    ];
-}
-
 
 //===----------------------------------------------------------------------===//
 // InjectReactionBodies

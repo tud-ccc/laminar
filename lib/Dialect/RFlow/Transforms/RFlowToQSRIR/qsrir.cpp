@@ -10,7 +10,6 @@
 
 #include <mlir/InitAllDialects.h>
 #include <mlir/Dialect/Func/IR/FuncOps.h>
-#include <mlir/Dialect/LLVMIR/LLVMAttrs.h>
 #include <mlir/Dialect/LLVMIR/LLVMDialect.h>
 #include <mlir/Dialect/SCF/IR/SCF.h>
 
@@ -42,7 +41,7 @@ auto QSRIREmitter::get_rfg(EmitterPhase phase) -> ReactionFiringGraph& {
   llvm_unreachable("unknown EmitterPhase");
 }
 
-void QSRIREmitter::emit_reactions() {
+void QSRIREmitter::emit_declarations() {
   mlir::Location loc = builder_.getUnknownLoc();
   auto* ctx = builder_.getContext();
   auto ptr_ty = mlir::LLVM::LLVMPointerType::get(ctx);
@@ -52,7 +51,7 @@ void QSRIREmitter::emit_reactions() {
 
   for (EmitterPhase phase : {EmitterPhase::STARTUP, EmitterPhase::PERIODIC, EmitterPhase::SHUTDOWN}) {
     for (auto& node : get_rfg(phase).owned_nodes_) {
-      if (node->get_type() != StaticScheduleNodeType::FIRING)
+      if (node->get_type() != RFGNodeType::FIRING)
         continue;
 
       auto& [reaction_op, reactor_instance] = node->get_reaction();
@@ -157,20 +156,10 @@ void QSRIREmitter::emit_container() {
   }
 }
 
-auto QSRIREmitter::emit_get_container(ReactionFiringNode* upstream, ReactionFiringNode* downstream, mlir::OpBuilder& b)
-    -> mlir::Value {
-  mlir::Location loc = b.getUnknownLoc();
-  auto* ctx = b.getContext();
-  auto& [sym, element_type] = container_info_.at({upstream, downstream});
-  auto ref = mlir::FlatSymbolRefAttr::get(ctx, sym);
-  auto container_type = mlir::qsrir::ContainerType::get(ctx, element_type);
-  return mlir::qsrir::GetContainerOp::create(b, loc, container_type, ref).getResult();
-}
-
 void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, EmitterPhase phase) {
   mlir::Location loc = builder_.getUnknownLoc();
 
-  assert(current_node.get_type() == StaticScheduleNodeType::FIRING);
+  assert(current_node.get_type() == RFGNodeType::FIRING);
   auto reaction_core = current_node.get_core();
 
   // Wait on cross-core upstream tasks before executing.
@@ -179,7 +168,7 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
   // generating an await for them causes deadlock in fan-out/full-mesh
   // topologies where the scheduler adds ordering edges without data flow.
   for (auto* upstream_node : current_node.get_upstreams()) {
-    if (upstream_node->get_type() != StaticScheduleNodeType::FIRING)
+    if (upstream_node->get_type() != RFGNodeType::FIRING)
       continue;
     if (container_info_.find({upstream_node, &current_node}) == container_info_.end())
       continue;
@@ -192,7 +181,7 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
   // Check each upstream container for a value and collect the i1 results.
   llvm::SmallVector<mlir::Value> is_some_results;
   for (auto* upstream_node : current_node.get_upstreams()) {
-    if (upstream_node->get_type() != StaticScheduleNodeType::FIRING)
+    if (upstream_node->get_type() != RFGNodeType::FIRING)
       continue;
     auto it = container_info_.find({upstream_node, &current_node});
     if (it == container_info_.end())
@@ -282,7 +271,7 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
     // Load upstream input containers in order (matched to InputType sources below).
     llvm::SmallVector<mlir::Value> input_loads;
     for (auto* upstream_node : current_node.get_upstreams()) {
-      if (upstream_node->get_type() != StaticScheduleNodeType::FIRING)
+      if (upstream_node->get_type() != RFGNodeType::FIRING)
         continue;
       auto it = container_info_.find({upstream_node, &current_node});
       if (it == container_info_.end())
@@ -303,8 +292,11 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
       return mlir::qsrir::NoneOp::create(b, scoped_loc, opt_i1_ty).getResult();
     };
 
-    // Args 1..K: sources (in reaction-op order)
+    // input_idx, tracks how many real upstream data-sources (values loaded from container there are)
     int input_idx = 0;
+
+    // here a lambda function is declared, that pupulates the call_args, list which tracks the arguments to the reaction
+    // body, and is translated into a list of arguments.
     auto emit_source_arg = [&](mlir::Type src_type, mlir::Value src_val) {
       if (auto timer_op = (mlir::isa<mlir::rflow::TimerType>(src_type)
                                ? llvm::dyn_cast_or_null<mlir::rflow::TimerOp>(src_val.getDefiningOp())
@@ -335,17 +327,20 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
       }
     };
 
-    for (auto [src_attr, src_val] : llvm::zip(r_op.getSources(), r_op.getSourcetypes()))
+    for (auto [src_attr, src_val] : llvm::zip(r_op.getSources(), r_op.getSourcetypes())) {
       emit_source_arg(src_val.getType(), src_val);
+    }
 
     // Args K+1..M: effects — use the pre-hoisted output buffers (captured from
     // outer scope; allocas live at function entry, not inside the loop body).
-    for (auto& buf : output_bufs)
+    for (auto& buf : output_bufs) {
       call_args.push_back(buf);
+    }
 
     // Args M+1..N: observers
-    for (auto [obs_attr, obs_val] : llvm::zip(r_op.getObservers(), r_op.getObservertypes()))
+    for (auto [obs_attr, obs_val] : llvm::zip(r_op.getObservers(), r_op.getObservertypes())) {
       emit_source_arg(obs_val.getType(), obs_val);
+    }
 
     // Execute — void return.
     mlir::qsrir::ExecuteOp::create(b, scoped_loc, mlir::TypeRange{}, symbolRef, call_args);
@@ -386,7 +381,7 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
     if (edge->get_type() != ReactionFiringEdgeType::DATA_DEP)
       continue;
     auto* downstream_node = &edge->getTargetNode();
-    if (downstream_node->get_type() != StaticScheduleNodeType::FIRING)
+    if (downstream_node->get_type() != RFGNodeType::FIRING)
       continue;
     auto downstream_core = downstream_node->get_core();
     if (downstream_core == reaction_core)
@@ -395,18 +390,18 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
   }
 }
 
-auto QSRIREmitter::emit_sync_node(ReactionFiringNode& current_node, mlir::Value current_time) -> mlir::Value {
+auto QSRIREmitter::emit_sync_node(ReactionFiringNode& current_node, mlir::Value base_time, int64_t logical_time_offset)
+    -> mlir::Value {
   mlir::Location loc = builder_.getUnknownLoc();
-  assert(current_node.get_type() == StaticScheduleNodeType::SYNC);
+  assert(current_node.get_type() == RFGNodeType::SYNC);
 
-  int logical_time_of_sync_node = current_node.get_logical_time().count();
-  auto logical_time_const = mlir::arith::ConstantIntOp::create(
-      builder_, loc, mlir::IntegerType::get(builder_.getContext(), 64), logical_time_of_sync_node);
-  mlir::qsrir::DelayUntilOp::create(builder_, loc, current_time, logical_time_const.getResult());
-  auto increment_logical_time =
-      mlir::arith::AddIOp::create(builder_, loc, current_time, logical_time_const.getResult());
+  int64_t relative_ns = current_node.get_logical_time().count() - logical_time_offset;
+  auto relative_ns_val =
+      mlir::arith::ConstantIntOp::create(builder_, loc, mlir::IntegerType::get(builder_.getContext(), 64), relative_ns);
+  mlir::qsrir::DelayUntilOp::create(builder_, loc, base_time, relative_ns_val.getResult());
+  auto next_time = mlir::arith::AddIOp::create(builder_, loc, base_time, relative_ns_val.getResult());
 
-  return increment_logical_time.getResult();
+  return next_time.getResult();
 }
 auto QSRIREmitter::emit_init_node(ReactionFiringNode& current_node) -> mlir::Value {
   auto* ctx = builder_.getContext();
@@ -460,7 +455,7 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
     int64_t phase_offset = 0, phase_end = 0;
     bool first_sync = true;
     for (auto& node : rfg.owned_nodes_) {
-      if (node->get_type() != StaticScheduleNodeType::SYNC)
+      if (node->get_type() != RFGNodeType::SYNC)
         continue;
       auto t = node->get_logical_time().count();
       if (first_sync || t < phase_offset)
@@ -513,15 +508,10 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
 
     for (auto it = rfg.topo_begin(current_core); it != rfg.topo_end(); ++it) {
       auto& node = *it;
-      if (node.get_type() == StaticScheduleNodeType::FIRING) {
+      if (node.get_type() == RFGNodeType::FIRING) {
         emit_reaction_firing(node, phase);
-      } else if (node.get_type() == StaticScheduleNodeType::SYNC) {
-        // delay_until(base_time, relative_ns) waits until:
-        //   start_time + base_time + relative_ns
-        // which advances correctly across iterations as base_time grows.
-        int64_t relative_ns = node.get_logical_time().count() - phase_offset;
-        auto rel_val = mlir::arith::ConstantIntOp::create(builder_, loc, i64_ty, relative_ns).getResult();
-        mlir::qsrir::DelayUntilOp::create(builder_, loc, base_time, rel_val);
+      } else if (node.get_type() == RFGNodeType::SYNC) {
+        emit_sync_node(node, base_time, phase_offset);
       }
     }
 
@@ -544,11 +534,11 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
 
     for (auto it = rfg.topo_begin(current_core); it != rfg.topo_end(); ++it) {
       auto& node = *it;
-      if (node.get_type() == StaticScheduleNodeType::FIRING) {
+      if (node.get_type() == RFGNodeType::FIRING) {
         emit_reaction_firing(node, phase);
-      } else if (node.get_type() == StaticScheduleNodeType::SYNC) {
+      } else if (node.get_type() == RFGNodeType::SYNC) {
         current_logical_time = emit_sync_node(node, current_logical_time);
-      } else if (node.get_type() == StaticScheduleNodeType::INIT) {
+      } else if (node.get_type() == RFGNodeType::INIT) {
         emit_init_node(node);
       }
     }
@@ -570,7 +560,7 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
 }
 
 void QSRIREmitter::emit_schedule() {
-  emit_reactions();
+  emit_declarations();
   emit_sync_points();
   emit_container();
 

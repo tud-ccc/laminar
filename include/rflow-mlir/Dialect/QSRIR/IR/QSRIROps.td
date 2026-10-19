@@ -20,7 +20,7 @@ def QSRIR_DelayUntilOp : QSRIR_Op<"delay_until", []> {
 
         Syntax:
 ```mlir
-        qsrir.delay_until %x, 100ns
+        qsrir.delay_until %time, %offset
 ```
     }];
 
@@ -32,8 +32,6 @@ def QSRIR_DelayUntilOp : QSRIR_Op<"delay_until", []> {
     let assemblyFormat = [{
       $time_val `,` $offset attr-dict
     }];
-
-    let hasVerifier = 1;
 }
 
 def QSRIR_ExecuteOp : QSRIR_Op<"execute", []> {
@@ -46,7 +44,7 @@ def QSRIR_ExecuteOp : QSRIR_Op<"execute", []> {
 
         Syntax:
 ```mlir
-        %r0, %r1 = qsrir.execute @foo(%a, %b) : (!qsrir.option<i32>, !qsrir.option<i64>) -> (!qsrir.option<i32>)
+        %r0 = qsrir.execute @foo(%a, %b) : (!qsrir.option<i32>, !qsrir.option<i64>) -> !qsrir.option<i32>
 ```
     }];
 
@@ -81,15 +79,6 @@ def QSRIR_ContainerOp : QSRIR_Op<"container", [Symbol]> {
     let assemblyFormat = "$sym_name attr-dict `:` $type_param";
 }
 
-def QSRIR_GetContainerOp : QSRIR_Op<"get_container", [Pure]> {
-    let summary = "Obtain a typed reference to a named container inside a function";
-
-    let arguments = (ins FlatSymbolRefAttr:$container);
-    let results = (outs QSRIR_ContainerType:$res);
-
-    let assemblyFormat = "$container attr-dict `:` type($res)";
-}
-
 def QSRIR_SyncPointOp : QSRIR_Op<"sync_point", [Symbol]> {
     let summary = "Global sync-point declaration for inter-thread synchronisation";
 
@@ -108,15 +97,6 @@ def QSRIR_SyncPointOp : QSRIR_Op<"sync_point", [Symbol]> {
     let assemblyFormat = "$sym_name attr-dict";
 }
 
-def QSRIR_GetSyncPointOp : QSRIR_Op<"get_sync_point", [Pure]> {
-    let summary = "Obtain a typed reference to a named sync point inside a function";
-
-    let arguments = (ins FlatSymbolRefAttr:$sync_point);
-    let results = (outs QSRIR_SyncPointType:$res);
-
-    let assemblyFormat = "$sync_point attr-dict `:` type($res)";
-}
-
 def QSRIR_SignalOp : QSRIR_Op<"signal", []> {
     let summary = "signal a sync_point by flat symbol name";
 
@@ -132,6 +112,8 @@ def QSRIR_SignalOp : QSRIR_Op<"signal", []> {
     let arguments = (ins FlatSymbolRefAttr:$sync_point);
 
     let assemblyFormat = "$sync_point attr-dict";
+
+    let hasVerifier = 1;
 }
 
 
@@ -151,6 +133,8 @@ def QSRIR_AwaitOp : QSRIR_Op<"await", []> {
     let arguments = (ins FlatSymbolRefAttr:$sync_point);
 
     let assemblyFormat = "$sync_point attr-dict";
+
+    let hasVerifier = 1;
 }
 
 // Op to create Some(val)
@@ -189,9 +173,6 @@ def QSRIR_NeedsExecutionOp : QSRIR_Op<"needs_exec"> {
   let arguments = (ins Variadic<I1>:$bool_args);
   let results = (outs I1:$res);
 
-  // Enable custom verification
-  let hasVerifier = 1;
-
   // Syntax: my_ir.needs_exec(%b0, %b1, %b2)
   let assemblyFormat = "`(` $bool_args `)` attr-dict";
 }
@@ -202,7 +183,6 @@ def QSRIR_IsSomeOp : QSRIR_Op<"is_some"> {
   let arguments = (ins FlatSymbolRefAttr:$container);
   let results = (outs I1:$res);
 
-  let hasVerifier = 1;
   let assemblyFormat = "$container attr-dict";
 }
 
@@ -212,12 +192,13 @@ def QSRIR_StoreOp : QSRIR_Op<"store"> {
     let description = [{
         Syntax:
 ```mlir
-        qsrir.store %x0, %x1
+        qsrir.store %value -> @container : !qsrir.option<i32>
 ```
     }];
 
   let arguments = (ins FlatSymbolRefAttr:$container, AnyType:$value);
   let assemblyFormat = "$value `->` $container attr-dict `:` type($value)";
+  let hasVerifier = 1;
 }
 
 def QSRIR_LoadOp : QSRIR_Op<"load"> {
@@ -226,13 +207,14 @@ def QSRIR_LoadOp : QSRIR_Op<"load"> {
     let description = [{
         Syntax:
 ```mlir
-        %x1 = qsrir.load %x0 : qsrir.container<i1> -> qsrir.option<i1>
+        %x1 = qsrir.load @container : -> !qsrir.option<i1>
 ```
     }];
 
   let arguments = (ins FlatSymbolRefAttr:$container);
   let results = (outs QSRIR_OptionalType:$res);
   let assemblyFormat = "$container attr-dict `:` `->` type($res)";
+  let hasVerifier = 1;
 }
 
 #endif// QSRIR_OPS

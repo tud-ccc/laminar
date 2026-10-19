@@ -4,7 +4,6 @@
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/AwaitOp.hpp"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/DelayUntilOp.hpp"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/ExecuteOp.hpp"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/GetContainerOp.hpp"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/IsSomeOp.hpp"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/LoadOp.hpp"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/NeedsExecutionOp.hpp"
@@ -25,17 +24,23 @@
 namespace mlir {
 namespace qsrir {
 
-#define GEN_PASS_DEF_LOWERQSRIR
+#define GEN_PASS_DEF_QSRIRTOMLIR
 #include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h.inc"
 
 namespace {
 
-class LowerQSRIRPass : public impl::LowerQSRIRBase<LowerQSRIRPass> {
+class QSRIRToMLIRPass : public impl::QSRIRToMLIRBase<QSRIRToMLIRPass> {
 public:
   void runOnOperation() override {
     auto module_op = dyn_cast<mlir::ModuleOp>(getOperation());
     auto* ctx = &getContext();
     mlir::OpBuilder builder(ctx);
+
+    // This lowering of QSRIR to MLIR follows four phases:
+    // 1.) Lower ContainerOp and SyncPointOp
+    // 2.) Lower Signal & Await, DelayUntil, IsSome, and NeedsExec
+    // 3.) Lower als qsrir.option types
+    // 4.) Execute, Load, Store
 
     // Phase 1: Eagerly create memref.global declarations for every
     // ContainerOp/SyncPointOp BEFORE patterns run.
@@ -89,8 +94,8 @@ public:
     // Load, store, and execute are deferred to Phase 4 (after reaction bodies
     // are updated in Phase 3).
     mlir::RewritePatternSet phase2_patterns(ctx);
-    phase2_patterns.add<NeedsExecLowering, IsSomeOpLowering, AwaitOpLowering, SignalOpLowering, GetContainerOpLowering,
-                        DelayUntilOpLowering>(ctx);
+    phase2_patterns.add<NeedsExecLowering, IsSomeOpLowering, AwaitOpLowering, SignalOpLowering, DelayUntilOpLowering>(
+        ctx);
 
     if (failed(mlir::applyPatternsGreedily(module_op, std::move(phase2_patterns))))
       return signalPassFailure();
@@ -100,8 +105,8 @@ public:
     // Every func.func whose signature contains !qsrir.option<T> is updated to
     // use !llvm.ptr (opaque pointer) instead.  This converts the Option<T>
     // calling convention to a nullable-pointer convention:
-    //   Some(v)  → stack-allocate T, store v, pass the pointer
-    //   None     → pass null (!llvm.mlir.zero)
+    //   Some(v)  -> stack-allocate T, store v, pass the pointer
+    //   None     -> pass null (!llvm.mlir.zero)
     //
     // qsrir.none and qsrir.some are lowered everywhere in the module (not only
     // inside reaction bodies) so that all operands of qsrir.execute are already
@@ -151,7 +156,7 @@ public:
       }
     });
 
-    // 3b: Lower qsrir.none → llvm.mlir.zero : !llvm.ptr everywhere.
+    // 3b: Lower qsrir.none -> llvm.mlir.zero : !llvm.ptr everywhere.
     llvm::SmallVector<mlir::qsrir::NoneOp> none_ops;
     module_op->walk([&](mlir::qsrir::NoneOp op) { none_ops.push_back(op); });
     for (auto op : none_ops) {
@@ -161,7 +166,8 @@ public:
       op.erase();
     }
 
-    // 3c: Lower qsrir.some %val → llvm.alloca + llvm.store + pointer everywhere.
+    // TODO: Figure out what to do with the alloca
+    // 3c: Lower qsrir.some %val -> llvm.alloca + llvm.store + pointer everywhere.
     // The alloca is hoisted to the enclosing function entry block so it is not
     // re-executed on each loop iteration (e.g. 1nsec periodic timers run millions
     // of times per second and would overflow the stack without hoisting).
@@ -200,9 +206,9 @@ public:
     // Phase 4: Lower qsrir.execute, qsrir.load, and qsrir.store.
     //
     // At this point reaction signatures use !llvm.ptr, and none/some are gone:
-    //   - execute  → func.call with result types from the callee's current signature
-    //   - load     → flag check + scf.if → !llvm.ptr (null or pointer into global data)
-    //   - store    → null check → memref.store to data/flag globals
+    //   - execute  -> func.call with result types from the callee's current signature
+    //   - load     -> flag check + scf.if → !llvm.ptr (null or pointer into global data)
+    //   - store    -> null check → memref.store to data/flag globals
     //
     // The greedy rewriter handles cascading correctly: when a load is lowered to
     // produce !llvm.ptr, the dependent execute is re-queued; when execute is
@@ -229,7 +235,7 @@ public:
 
 } // namespace
 
-std::unique_ptr<Pass> createLowerQSRIRPass() { return std::make_unique<LowerQSRIRPass>(); }
+std::unique_ptr<Pass> createQSRIRToMLIRPass() { return std::make_unique<QSRIRToMLIRPass>(); }
 
 } // namespace qsrir
 } // namespace mlir

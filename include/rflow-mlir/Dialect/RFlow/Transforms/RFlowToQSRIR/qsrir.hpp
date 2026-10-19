@@ -2,8 +2,8 @@
 // Created by tanneberger on 8/13/26.
 //
 
-#ifndef RFLOW_MLIR_QSRIR_EMITTER_HPP
-#define RFLOW_MLIR_QSRIR_EMITTER_HPP
+#ifndef RFLOW_TO_MLIR_QSRIR_HPP
+#define RFLOW_TO_MLIR_QSRIR_HPP
 #include "rfg.hpp"
 
 #include <mlir/Dialect/Func/IR/FuncOps.h>
@@ -46,15 +46,13 @@ private:
 
   // Return the FlatSymbolRefAttr for a sync point (no op emitted).
   auto sync_sym(EmitterPhase phase, std::size_t src, std::size_t dst) -> mlir::FlatSymbolRefAttr;
-  // Emit a get_container op at the current insertion point and return its result.
-  auto emit_get_container(ReactionFiringNode* upstream, ReactionFiringNode* downstream, mlir::OpBuilder& b)
-      -> mlir::Value;
 
-  void emit_reactions();
+  void emit_declarations();
   void emit_sync_points();
   void emit_container();
   void emit_reaction_firing(ReactionFiringNode& node, EmitterPhase phase);
-  auto emit_sync_node(ReactionFiringNode& current_node, mlir::Value current_time) -> mlir::Value;
+  auto emit_sync_node(ReactionFiringNode& current_node, mlir::Value base_time, int64_t logical_time_offset = 0)
+      -> mlir::Value;
   auto emit_init_node(ReactionFiringNode& current_node) -> mlir::Value;
   void emit_schedule_for_core(std::size_t current_core, EmitterPhase phase);
   void emit_schedule();
@@ -75,4 +73,4 @@ public:
   auto emit_qsrir() -> mlir::ModuleOp;
 };
 
-#endif // RFLOW_MLIR_QSRIR_EMITTER_HPP
+#endif // RFLOW_TO_MLIR_QSRIR_HPP

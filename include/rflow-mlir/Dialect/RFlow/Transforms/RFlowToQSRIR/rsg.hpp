@@ -2,8 +2,8 @@
 // Created by tanneberger on 7/16/26.
 //
 
-#ifndef RFLOW_MLIR_REACTOR_DAG_HPP
-#define RFLOW_MLIR_REACTOR_DAG_HPP
+#ifndef RFLOW_TO_MLIR_RSG_HPP
+#define RFLOW_TO_MLIR_RSG_HPP
 
 #include "ssfa.hpp"
 #include "rflow-analysis/elements/upstream.hpp"
@@ -75,10 +75,10 @@ class ReactorStructureGraph : public llvm::DirectedGraph<ReactorStructureNode, R
 
 public:
   auto generate_dot_file() -> std::string;
-  auto simulate_internal(Phase exploration_phase) -> SSFA;
-  auto simulate_startup() -> SSFA;
-  auto simulate_periodic() -> SSFA;
-  auto simulate_shutdown() -> SSFA;
+  auto symbolic_execution_internal(Phase exploration_phase) -> SSFA;
+  auto symbolic_execution_startup() -> SSFA;
+  auto symbolic_execution_periodic() -> SSFA;
+  auto symbolic_execution_shutdown() -> SSFA;
 };
 
 // ---------------------------------------------------------------------------
@@ -198,4 +198,4 @@ template <> struct DOTGraphTraits<SSFA*> : public DefaultDOTGraphTraits {
 
 } // namespace llvm
 
-#endif // RFLOW_MLIR_REACTOR_DAG_HPP
+#endif // RFLOW_TO_MLIR_RSG_HPP
