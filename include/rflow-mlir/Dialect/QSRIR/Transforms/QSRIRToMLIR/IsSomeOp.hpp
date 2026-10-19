@@ -4,15 +4,9 @@
 
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/utility.hpp"
 #include "mlir/Dialect/Arith/IR/Arith.h"
-#include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
-#include "mlir/Dialect/SCF/IR/SCF.h"
-#include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/PatternMatch.h"
-#include "mlir/Pass/Pass.h"
-#include "mlir/Transforms/GreedyPatternRewriteDriver.h"
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h"
 
 // IsSomeOp:
 //
@@ -28,7 +22,7 @@ struct IsSomeOpLowering : mlir::OpRewritePattern<mlir::qsrir::IsSomeOp> {
     auto* ctx = op.getContext();
     mlir::Location loc = op.getLoc();
 
-    auto flag_ptr = mlir::memref::GetGlobalOp::create(rewriter, loc, containerFlagType(ctx), (sym + "_flag").str());
+    auto flag_ptr = mlir::memref::GetGlobalOp::create(rewriter, loc, container_flag_type(ctx), (sym + "_flag").str());
     auto c0 = mlir::arith::ConstantIndexOp::create(rewriter, loc, 0);
     auto flag = mlir::memref::LoadOp::create(rewriter, loc, flag_ptr, mlir::ValueRange{c0});
 

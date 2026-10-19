@@ -3,12 +3,9 @@
 //
 
 #include "mlir/Dialect/Func/IR/FuncOps.h"
-#include "mlir/Dialect/MemRef/IR/MemRef.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/PatternMatch.h"
-#include "mlir/Pass/Pass.h"
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h"
 
 // ExecuteOp:
 // Source: %r = qsrir.execute @reaction(%a, %b) : (...) -> (...)

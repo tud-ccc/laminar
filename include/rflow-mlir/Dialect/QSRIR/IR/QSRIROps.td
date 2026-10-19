@@ -13,14 +13,20 @@ include "mlir/Interfaces/SideEffectInterfaces.td"
 
 
 def QSRIR_DelayUntilOp : QSRIR_Op<"delay_until", []> {
-    let summary = "operation that halts the execution until some physical time is reached";
+    let summary = "Suspend execution until physical time reaches base_time + offset nanoseconds";
 
     let description = [{
-        Delays the execution until physical time has reached the specified logical time
+        Calls the platform sleep primitive and blocks the current thread until the
+        absolute physical time `base_time + offset` nanoseconds has elapsed.
+
+        `base_time` is an absolute nanosecond timestamp (e.g. the start of the
+        current hyperperiod iteration).  `offset` is a relative nanosecond
+        displacement within that period.  Together they express the target wake-up
+        point without requiring the caller to pre-add them.
 
         Syntax:
 ```mlir
-        qsrir.delay_until %time, %offset
+        qsrir.delay_until %base_time, %offset
 ```
     }];
 
@@ -65,8 +71,13 @@ def QSRIR_ContainerOp : QSRIR_Op<"container", [Symbol]> {
     let summary = "Global container declaration for inter-thread data sharing";
 
     let description = [{
-        Declares a named global container. Use qsrir.get_container inside
-        functions to obtain a typed SSA reference to it.
+        Declares a named global container that holds a single optional value of
+        the given element type.  The container is lowered to two `memref.global`
+        ops: `@<name>_data` (holds the value) and `@<name>_flag` (i1, true when
+        a value is present).
+
+        Values are written with `qsrir.store` and read with `qsrir.load` or
+        checked with `qsrir.is_some`.
 
         Syntax:
 ```mlir
@@ -83,8 +94,13 @@ def QSRIR_SyncPointOp : QSRIR_Op<"sync_point", [Symbol]> {
     let summary = "Global sync-point declaration for inter-thread synchronisation";
 
     let description = [{
-        Declares a named global sync point. Use qsrir.get_sync_point inside
-        functions to obtain a typed SSA reference to it.
+        Declares a named global synchronisation point backed by an atomic i32
+        counter initialised to zero.  It is lowered to a single `memref.global`
+        with the same symbol name.
+
+        `qsrir.signal` atomically increments the counter; `qsrir.await`
+        spin-waits until the counter is positive and then atomically decrements
+        it, providing a lightweight binary semaphore between threads.
 
         Syntax:
 ```mlir
@@ -139,9 +155,16 @@ def QSRIR_AwaitOp : QSRIR_Op<"await", []> {
 
 // Op to create Some(val)
 def QSRIR_SomeOp : QSRIR_Op<"some"> {
-    let summary = "operand signaling the a option has a value";
+    let summary = "Wrap a value in an option type, producing Some(val)";
 
     let description = [{
+        Constructs a present optional value from a concrete SSA value.  The
+        result type must be `!qsrir.option<T>` where `T` matches the input type.
+
+        During lowering to LLVM dialect this is replaced by an `llvm.alloca` +
+        `llvm.store`, and the pointer is passed as the `!llvm.ptr` representation
+        of a non-null optional.
+
         Syntax:
 ```mlir
         %x0 = qsrir.some %0 : i32 -> !qsrir.option<i32>
@@ -154,9 +177,16 @@ def QSRIR_SomeOp : QSRIR_Op<"some"> {
 
 // Op to create None
 def QSRIR_NoneOp : QSRIR_Op<"none"> {
-    let summary = "operand signaling the a option is empty";
+    let summary = "Produce an absent optional value (None)";
 
     let description = [{
+        Constructs an absent optional value with no underlying data.  The result
+        type must be `!qsrir.option<T>`.
+
+        During lowering to LLVM dialect this is replaced by `llvm.mlir.zero`,
+        yielding a null `!llvm.ptr` that represents an absent optional at call
+        sites.
+
         Syntax:
 ```mlir
         %x0 = qsrir.none : !qsrir.option<i32>
@@ -167,32 +197,71 @@ def QSRIR_NoneOp : QSRIR_Op<"none"> {
 }
 
 def QSRIR_NeedsExecutionOp : QSRIR_Op<"needs_exec"> {
-  let summary = "Operation taking a fixed number of dynamic boolean operands";
+  let summary = "Return true if any of the given boolean flags is set";
 
-  // Takes 0 or more i1 operands
+  let description = [{
+      Computes the logical OR of zero or more `i1` operands.  Returns `true`
+      (i1 = 1) if at least one operand is true, `false` (i1 = 0) otherwise.
+
+      Used as a guard before a reaction body: each trigger source (timer fires,
+      input present, startup/shutdown) contributes one `i1` flag, and the
+      reaction is executed only when `needs_exec` is true.
+
+      When called with no operands the result is always `false`.
+
+      Syntax:
+```mlir
+      %fire = qsrir.needs_exec(%b0, %b1, %b2)
+```
+  }];
+
   let arguments = (ins Variadic<I1>:$bool_args);
   let results = (outs I1:$res);
 
-  // Syntax: my_ir.needs_exec(%b0, %b1, %b2)
+  let hasVerifier = 1;
+
   let assemblyFormat = "`(` $bool_args `)` attr-dict";
 }
 
 def QSRIR_IsSomeOp : QSRIR_Op<"is_some"> {
-  let summary = "Check if a container has a value, returning i1";
+  let summary = "Check if a container holds a present value, returning i1";
+
+  let description = [{
+      Reads the boolean flag global associated with a `qsrir.container` and
+      returns it as an `i1`.  The result is `true` (1) when a value has been
+      stored into the container since it was last cleared, and `false` (0)
+      otherwise.
+
+      Lowered to a `memref.load` on the `@<name>_flag` global produced by the
+      container declaration.
+
+      Syntax:
+```mlir
+      %present = qsrir.is_some @c0
+```
+  }];
 
   let arguments = (ins FlatSymbolRefAttr:$container);
   let results = (outs I1:$res);
 
+  let hasVerifier = 1;
   let assemblyFormat = "$container attr-dict";
 }
 
 def QSRIR_StoreOp : QSRIR_Op<"store"> {
-    let summary = "Stores a value inside a container";
+    let summary = "Store a value into a container and mark it as present";
 
     let description = [{
+        Writes `value` into the data global of the named `qsrir.container` and
+        sets its flag global to `true`, indicating that a present value is
+        available for downstream consumers.
+
+        Lowered to a `memref.store` to `@<name>_data` followed by a
+        `memref.store true` to `@<name>_flag`.
+
         Syntax:
 ```mlir
-        qsrir.store %value -> @container : !qsrir.option<i32>
+        qsrir.store %value -> @container : i32
 ```
     }];
 
@@ -202,12 +271,19 @@ def QSRIR_StoreOp : QSRIR_Op<"store"> {
 }
 
 def QSRIR_LoadOp : QSRIR_Op<"load"> {
-    let summary = "Load a value from a container";
+    let summary = "Load the current value from a container as an optional";
 
     let description = [{
+        Reads from the named `qsrir.container` and returns its value wrapped in
+        `!qsrir.option<T>`.  The flag global is checked: if present the data
+        global is returned as `Some(val)`; otherwise the result is `None`.
+
+        Lowered to a `memref.load` on `@<name>_flag` followed by an `scf.if`
+        that conditionally loads `@<name>_data`.
+
         Syntax:
 ```mlir
-        %x1 = qsrir.load @container : -> !qsrir.option<i1>
+        %x1 = qsrir.load @container : -> !qsrir.option<i32>
 ```
     }];
 

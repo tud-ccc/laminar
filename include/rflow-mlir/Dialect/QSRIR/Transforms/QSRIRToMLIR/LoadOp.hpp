@@ -46,7 +46,7 @@ struct LoadOpLowering : mlir::OpRewritePattern<mlir::qsrir::LoadOp> {
     auto ptr_ty = mlir::LLVM::LLVMPointerType::get(ctx);
 
     auto c0 = mlir::arith::ConstantIndexOp::create(rewriter, loc, 0);
-    auto flag_ptr = mlir::memref::GetGlobalOp::create(rewriter, loc, containerFlagType(ctx), (sym + "_flag").str());
+    auto flag_ptr = mlir::memref::GetGlobalOp::create(rewriter, loc, container_flag_type(ctx), (sym + "_flag").str());
     auto flag = mlir::memref::LoadOp::create(rewriter, loc, flag_ptr, mlir::ValueRange{c0});
 
     auto if_op =
@@ -57,7 +57,7 @@ struct LoadOpLowering : mlir::OpRewritePattern<mlir::qsrir::LoadOp> {
       mlir::OpBuilder::InsertionGuard guard(rewriter);
       rewriter.setInsertionPointToStart(&if_op.getThenRegion().front());
       auto data_memref =
-          mlir::memref::GetGlobalOp::create(rewriter, loc, containerDataType(elem_ty), (sym + "_data").str());
+          mlir::memref::GetGlobalOp::create(rewriter, loc, container_data_type(elem_ty), (sym + "_data").str());
       auto ptr_as_idx = mlir::memref::ExtractAlignedPointerAsIndexOp::create(rewriter, loc, data_memref.getResult());
       auto ptr_i64 =
           mlir::arith::IndexCastUIOp::create(rewriter, loc, mlir::IntegerType::get(ctx, 64), ptr_as_idx.getResult());
