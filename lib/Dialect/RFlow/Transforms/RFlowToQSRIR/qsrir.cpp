@@ -11,6 +11,7 @@
 #include <mlir/InitAllDialects.h>
 #include <mlir/Dialect/Func/IR/FuncOps.h>
 #include <mlir/Dialect/LLVMIR/LLVMDialect.h>
+#include <mlir/Dialect/MemRef/IR/MemRefOps.h.inc>
 #include <mlir/Dialect/SCF/IR/SCF.h>
 
 auto QSRIREmitter::phase_name(EmitterPhase phase) -> std::string {
@@ -27,7 +28,7 @@ auto QSRIREmitter::phase_name(EmitterPhase phase) -> std::string {
   llvm_unreachable("unknown EmitterPhase");
 }
 
-auto QSRIREmitter::get_rfg(EmitterPhase phase) -> ReactionFiringGraph& {
+auto QSRIREmitter::get_rfg(EmitterPhase phase) const -> ReactionFiringGraph& {
   switch (phase) {
   case EmitterPhase::INIT:
     return init_rfg_;
@@ -46,9 +47,9 @@ void QSRIREmitter::emit_declarations() {
   auto* ctx = builder_.getContext();
   auto ptr_ty = mlir::LLVM::LLVMPointerType::get(ctx);
   auto i1_ty = mlir::IntegerType::get(ctx, 1);
-  auto option_ptr_ty = mlir::qsrir::OptionType::get(ctx, ptr_ty);
   auto option_i1_ty = mlir::qsrir::OptionType::get(ctx, i1_ty);
 
+  // This block emits all necessary declarations for all initialization and reaction bodies for all phases
   for (EmitterPhase phase : {EmitterPhase::STARTUP, EmitterPhase::PERIODIC, EmitterPhase::SHUTDOWN}) {
     for (auto& node : get_rfg(phase).owned_nodes_) {
       if (node->get_type() != RFGNodeType::FIRING)
@@ -76,15 +77,18 @@ void QSRIREmitter::emit_declarations() {
       if (reactions_.contains(name))
         continue;
 
+      // Reaction Body Signature
       // Calling convention:
-      //   param 0:   self             (!qsrir.option<!llvm.ptr>  — from state container)
-      //   params 1..K: sources        (InputType → !qsrir.option<T>;
-      //                                Timer/Startup/Shutdown → !qsrir.option<i1>)
+      //   param 0:   self             (!llvm.ptr  — from state container)
+      //   params 1..K: sources        (InputType -> !qsrir.option<T>;
+      //                                Timer/Startup/Shutdown -> !qsrir.option<i1>)
       //   params K+1..M: effects      (!llvm.ptr — pre-allocated out-buffer)
       //   params M+1..N: observers    (same rules as sources)
       //   return: void
       llvm::SmallVector<mlir::Type> param_types;
-      param_types.push_back(option_ptr_ty);
+      param_types.push_back(ptr_ty);
+
+      // Put all sources into the param_types list
       for (mlir::Type ty : reaction_op.getSourcetypes().getTypes()) {
         if (auto input_ty = mlir::dyn_cast<mlir::rflow::InputType>(ty))
           param_types.push_back(mlir::qsrir::OptionType::get(ctx, input_ty.getElementType()));
@@ -93,10 +97,14 @@ void QSRIREmitter::emit_declarations() {
         else if (mlir::isa<mlir::rflow::TimerType, mlir::rflow::StartupType, mlir::rflow::ShutdownType>(ty))
           param_types.push_back(option_i1_ty);
       }
+
+      // Put all effects into the param_types list
       for (mlir::Type ty : reaction_op.getEffecttypes().getTypes()) {
         if (mlir::isa<mlir::rflow::OutputType, mlir::rflow::InputType>(ty))
           param_types.push_back(ptr_ty);
       }
+
+      // Put all observers into the param_types list
       for (mlir::Type ty : reaction_op.getObservertypes().getTypes()) {
         if (auto input_ty = mlir::dyn_cast<mlir::rflow::InputType>(ty))
           param_types.push_back(mlir::qsrir::OptionType::get(ctx, input_ty.getElementType()));
@@ -106,6 +114,7 @@ void QSRIREmitter::emit_declarations() {
           param_types.push_back(option_i1_ty);
       }
 
+      // Create function signature
       builder_.setInsertionPointToEnd(module_.getBody());
       auto funcOp = mlir::func::FuncOp::create(builder_, loc, name, builder_.getFunctionType(param_types, {}));
       funcOp.setPrivate();
@@ -261,11 +270,13 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
 
     llvm::SmallVector<mlir::Value> call_args;
 
-    // Arg 0: self — load from state container; stored back after the call.
+    // Arg 0: self — load option from state container, then unwrap to raw !llvm.ptr.
+    // The state is always initialised in the init phase so the unwrap is safe.
     auto state_sym = "Reactor_" + r_inst.current_reactor().getSymName().str() + "_state";
     auto state_sym_ref = mlir::FlatSymbolRefAttr::get(ctx, state_sym);
     auto option_ptr_ty = mlir::qsrir::OptionType::get(ctx, ptr_ty);
-    auto self_val = mlir::qsrir::LoadOp::create(b, scoped_loc, option_ptr_ty, state_sym_ref).getResult();
+    auto self_opt = mlir::qsrir::LoadOp::create(b, scoped_loc, option_ptr_ty, state_sym_ref).getResult();
+    auto self_val = mlir::qsrir::UnwrapOp::create(b, scoped_loc, ptr_ty, self_opt).getResult();
     call_args.push_back(self_val);
 
     // Load upstream input containers in order (matched to InputType sources below).
@@ -345,9 +356,6 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
     // Execute — void return.
     mlir::qsrir::ExecuteOp::create(b, scoped_loc, mlir::TypeRange{}, symbolRef, call_args);
 
-    // Persist the self pointer back to the state container (state may have been mutated).
-    mlir::qsrir::StoreOp::create(b, scoped_loc, state_sym_ref, self_val);
-
     // Store each output buffer to its downstream container.
     // StoreOpLowering sees a non-null !llvm.ptr and unconditionally copies the
     // value into the container's data global and sets its flag to true.
@@ -406,7 +414,6 @@ auto QSRIREmitter::emit_sync_node(ReactionFiringNode& current_node, mlir::Value 
 auto QSRIREmitter::emit_init_node(ReactionFiringNode& current_node) -> mlir::Value {
   auto* ctx = builder_.getContext();
   auto ptr_ty = mlir::LLVM::LLVMPointerType::get(ctx);
-  auto opt_ptr_ty = mlir::qsrir::OptionType::get(ctx, ptr_ty);
   mlir::Location loc = builder_.getUnknownLoc();
 
   auto& reactor_instance = current_node.get_reactor_instance();
@@ -426,6 +433,7 @@ auto QSRIREmitter::emit_init_node(ReactionFiringNode& current_node) -> mlir::Val
     }
   }
 
+  auto opt_ptr_ty = mlir::qsrir::OptionType::get(ctx, ptr_ty);
   auto state_ptr =
       mlir::func::CallOp::create(builder_, loc, alloc_sym, mlir::TypeRange{ptr_ty}, mlir::ValueRange{}).getResult(0);
   auto some_val = mlir::qsrir::SomeOp::create(builder_, loc, opt_ptr_ty, state_ptr);

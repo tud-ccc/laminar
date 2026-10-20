@@ -218,8 +218,6 @@ def QSRIR_NeedsExecutionOp : QSRIR_Op<"needs_exec"> {
   let arguments = (ins Variadic<I1>:$bool_args);
   let results = (outs I1:$res);
 
-  let hasVerifier = 1;
-
   let assemblyFormat = "`(` $bool_args `)` attr-dict";
 }
 
@@ -244,7 +242,6 @@ def QSRIR_IsSomeOp : QSRIR_Op<"is_some"> {
   let arguments = (ins FlatSymbolRefAttr:$container);
   let results = (outs I1:$res);
 
-  let hasVerifier = 1;
   let assemblyFormat = "$container attr-dict";
 }
 
@@ -290,6 +287,33 @@ def QSRIR_LoadOp : QSRIR_Op<"load"> {
   let arguments = (ins FlatSymbolRefAttr:$container);
   let results = (outs QSRIR_OptionalType:$res);
   let assemblyFormat = "$container attr-dict `:` `->` type($res)";
+  let hasVerifier = 1;
+}
+
+def QSRIR_UnwrapOp : QSRIR_Op<"unwrap"> {
+    let summary = "Unwrap a present optional value, asserting it is Some";
+
+    let description = [{
+        Extracts the inner value `T` from a `!qsrir.option<T>`, asserting that
+        the value is present (Some).  Behaviour is undefined if the value is None.
+
+        Used to pass the reactor self-pointer (always initialized in the init
+        phase) as a plain `!llvm.ptr` to reaction bodies, avoiding the nullable-
+        pointer overhead of the full optional calling convention.
+
+        Lowered in Phase 4 (after `qsrir.load` has been lowered to `!llvm.ptr`):
+        emits `llvm.load` on the pointer-to-data that `LoadOpLowering` produced,
+        with an `inttoptr` for the `!llvm.ptr`-as-i64 case.
+
+        Syntax:
+```mlir
+        %self = qsrir.unwrap %opt : !qsrir.option<!llvm.ptr> -> !llvm.ptr
+```
+    }];
+
+  let arguments = (ins QSRIR_OptionalType:$opt);
+  let results = (outs AnyType:$val);
+  let assemblyFormat = "$opt attr-dict `:` type($opt) `->` type($val)";
   let hasVerifier = 1;
 }
 

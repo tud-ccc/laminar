@@ -42,7 +42,7 @@ private:
   };
 
   static auto phase_name(EmitterPhase phase) -> std::string;
-  auto get_rfg(EmitterPhase phase) -> ReactionFiringGraph&;
+  auto get_rfg(EmitterPhase phase) const -> ReactionFiringGraph&;
 
   // Return the FlatSymbolRefAttr for a sync point (no op emitted).
   auto sync_sym(EmitterPhase phase, std::size_t src, std::size_t dst) -> mlir::FlatSymbolRefAttr;

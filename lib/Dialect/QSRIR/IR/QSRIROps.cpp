@@ -42,3 +42,13 @@ LogicalResult AwaitOp::verify() { return verifySyncPointRef(getOperation(), getS
 LogicalResult StoreOp::verify() { return verifyContainerRef(getOperation(), getContainerAttr()); }
 
 LogicalResult LoadOp::verify() { return verifyContainerRef(getOperation(), getContainerAttr()); }
+
+LogicalResult UnwrapOp::verify() {
+  auto opt_ty = llvm::dyn_cast<OptionType>(getOperation()->getOperand(0).getType());
+  if (!opt_ty)
+    return emitOpError("operand must be !qsrir.option<T>");
+  if (opt_ty.getElementType() != getVal().getType())
+    return emitOpError("option element type ")
+           << opt_ty.getElementType() << " does not match result type " << getVal().getType();
+  return success();
+}

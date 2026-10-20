@@ -9,6 +9,7 @@
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/NeedsExecutionOp.hpp"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/SignalOp.hpp"
 #include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/StoreOp.hpp"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/QSRIRToMLIR/UnwrapOp.hpp"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
@@ -216,7 +217,7 @@ public:
     // lowered to func.call with !llvm.ptr results, the dependent store is
     // re-queued and matched by StoreOpLowering.
     mlir::RewritePatternSet phase4_patterns(ctx);
-    phase4_patterns.add<ExecuteOpLowering, LoadOpLowering, StoreOpLowering>(ctx);
+    phase4_patterns.add<ExecuteOpLowering, LoadOpLowering, StoreOpLowering, LoadAndUnwrapLowering>(ctx);
 
     if (failed(mlir::applyPatternsGreedily(module_op, std::move(phase4_patterns))))
       return signalPassFailure();

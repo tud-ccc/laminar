@@ -41,22 +41,27 @@ public:
     // Erase every signal/await that names a self-sync point.
     llvm::SmallVector<mlir::Operation*> to_erase;
     moduleOp->walk([&](mlir::func::FuncOp func_op) {
-      if (!func_op.getSymName().contains("schedule"))
+      // we only inspect methods with these function names, because all other wont hold the schedule
+      if (const auto fn_name = func_op.getSymName();
+          !(fn_name.contains("startup_") || fn_name.contains("periodic_") || fn_name.contains("shutdown_"))) {
         return;
+      }
       for (auto& op : func_op.getBody().front()) {
         if (auto await_op = dyn_cast<qsrir::AwaitOp>(&op)) {
-          if (self_sync_names.count(await_op.getSyncPoint()))
+          if (self_sync_names.count(await_op.getSyncPoint())) {
             to_erase.push_back(await_op.getOperation());
+          }
         } else if (auto signal_op = dyn_cast<qsrir::SignalOp>(&op)) {
-          if (self_sync_names.count(signal_op.getSyncPoint()))
+          if (self_sync_names.count(signal_op.getSyncPoint())) {
             to_erase.push_back(signal_op.getOperation());
+          }
         }
       }
     });
 
-    for (auto* op : to_erase)
+    for (auto* op : to_erase) {
       op->erase();
-    // Dead qsrir.sync_point globals are cleaned up by DeadSyncPoints.
+    }
   }
 };
 
