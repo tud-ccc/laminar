@@ -147,8 +147,9 @@ mlir::LogicalResult emitReactionBodies(mlir::Operation* op, llvm::raw_ostream& o
     append_params(reaction.getEffects(), reaction.getEffecttypes());
     append_params(reaction.getObservers(), reaction.getObservertypes());
 
-    if (failed)
+    if (failed) {
       return;
+    }
 
     output << "void Reactor_" << reactor_name << "_" << reaction_name << "(" << params << ") {\n";
     output << "    Reactor_" << reactor_name << " *self = *(Reactor_" << reactor_name << " **)_self_raw;\n";

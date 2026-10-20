@@ -1,5 +1,5 @@
 add_mlir_translation_library(RFlowTargetReactionBodies
-    start_point.cpp
+    RFlowToReactionBodies.cpp
     TranslateRegistration.cpp
 
     LINK_LIBS PUBLIC

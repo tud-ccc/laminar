@@ -33,8 +33,6 @@
 namespace mlir {
 namespace qsrir {
 
-#define GEN_PASS_DECL_INJECTREACTIONBODIES
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h.inc"
 #define GEN_PASS_DEF_INJECTREACTIONBODIES
 #include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h.inc"
 
@@ -161,6 +159,10 @@ public:
 } // namespace
 
 std::unique_ptr<mlir::Pass> createInjectReactionBodiesPass() { return std::make_unique<InjectReactionBodiesPass>(); }
+
+std::unique_ptr<mlir::Pass> createInjectReactionBodiesPass(InjectReactionBodiesOptions options) {
+  return std::make_unique<InjectReactionBodiesPass>(std::move(options));
+}
 
 } // namespace qsrir
 } // namespace mlir
