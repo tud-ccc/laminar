@@ -1,0 +1,6 @@
+[workspace]
+members = [
+    "ulf-parser",
+    "drrc",
+]
+resolver = "2"

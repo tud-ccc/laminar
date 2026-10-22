@@ -152,7 +152,7 @@ mlir::LogicalResult emitReactionBodies(mlir::Operation* op, llvm::raw_ostream& o
     }
 
     output << "void Reactor_" << reactor_name << "_" << reaction_name << "(" << params << ") {\n";
-    output << "    Reactor_" << reactor_name << " *self = *(Reactor_" << reactor_name << " **)_self_raw;\n";
+    output << "    Reactor_" << reactor_name << " *self = (Reactor_" << reactor_name << " *)_self_raw;\n";
 
     if (mlir::ElementsAttr attr = reaction.getSourceblockAttr()) {
       if (auto dense = dyn_cast<mlir::DenseResourceElementsAttr>(attr)) {

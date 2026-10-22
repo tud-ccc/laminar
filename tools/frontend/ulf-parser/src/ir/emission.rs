@@ -24,9 +24,8 @@ use melior::{
 
 melior::dialect! {
     name: "rflow",
-    files: ["../../include/rflow-mlir/Dialect/RFlow/IR/RFlowOps.td"],
-    include_directories: ["../../include/rflow-mlir/Dialect/RFlow/IR/", "../../include/"],
-    include_directory_env_vars: ["LLVM_INCLUDE_DIR"],
+    files: ["rflow-mlir/Dialect/RFlow/IR/RFlowOps.td"],
+    include_directory_env_vars: ["RFLOW_INCLUDE_DIR", "LLVM_INCLUDE_DIR"],
 }
 
 /// Operations placed into the block of an enclosing reactor or module.

@@ -12,8 +12,13 @@
   outputs = { self, nixpkgs, flake-utils, mlir }:
     flake-utils.lib.eachDefaultSystem
       (system:
-        let pkgs = nixpkgs.legacyPackages.${system}; in
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          rflow = pkgs.callPackage ./nix/rflow.nix { mlir = mlir; };
+        in
         {
+          packages.default = rflow;
+          packages.drrc = pkgs.callPackage ./nix/drrc.nix { mlir = mlir; rflow = rflow; };
           devShells.default = import ./shell.nix { inherit pkgs; mlir = mlir; };
         }
       );

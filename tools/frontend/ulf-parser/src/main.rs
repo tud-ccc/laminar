@@ -1,7 +1,7 @@
 use clap::Parser as ArgParser;
 use std::{path::PathBuf, process};
 
-use rflow_parser::ULFParser;
+use ulf_parser::ULFParser;
 
 #[derive(ArgParser)]
 #[clap(version, long_about = None)]

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::{fs, process};
 
-use rflow_parser::{ir, ULFParser};
+use ulf_parser::{ir, ULFParser};
 
 #[derive(ArgParser)]
 #[clap(version, about = "uLF compiler")]

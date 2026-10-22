@@ -30,6 +30,7 @@ stdenv.mkDerivation {
     export MLIR_DIR=${mlir.packages.x86_64-linux.mlir}/lib/cmake/mlir
     export LLVM_DIR=${mlir.packages.x86_64-linux.mlir}/lib/cmake/llvm
     export LLVM_INCLUDE_DIR=${mlir.packages.x86_64-linux.mlir}/include
+    export RFLOW_INCLUDE_DIR=$(git rev-parse --show-toplevel)/include
     export LIBCLANG_PATH=${this_llvm.libclang.lib}/lib
     #export CC=clang
     #export CXX=clang++
