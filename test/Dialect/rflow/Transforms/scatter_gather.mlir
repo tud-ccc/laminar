@@ -1,4 +1,22 @@
-// RUN: rflow-opt --rflow-reactor-graph %s
+// RUN: rflow-opt %s -o /dev/null
+// RUN: rflow-opt --rflow-to-qsrir %s -o %t
+// RUN: FileCheck %s --implicit-check-not=rflow. < %t
+// RUN: rflow-opt %t -o /dev/null
+//
+// Check the converted IR structure, not runtime behavior or instance-state isolation.
+// CHECK: qsrir.container
+// CHECK: qsrir.sync_point
+// CHECK-LABEL: func.func @init_0()
+// CHECK: call @startup_0()
+// CHECK-LABEL: func.func @startup_0()
+// CHECK: call @periodic_0()
+// CHECK-LABEL: func.func @periodic_0()
+// CHECK: scf.while
+// CHECK-DAG: qsrir.execute @Reactor_Source_generate(
+// CHECK-DAG: qsrir.execute @Reactor_Worker_compute(
+// CHECK-DAG: qsrir.execute @Reactor_Sink_aggregate(
+// CHECK: qsrir.delay_until
+// CHECK-LABEL: func.func @shutdown_0()
 //
 // Scatter-Gather benchmark: one Source broadcasts to 3 parallel Workers,
 // each Worker feeds its own Sink instance.  A shared atomic counter in the

@@ -12,5 +12,5 @@ reactor HelloUC {
 }
 
 deployment {
-  instance blinky: Blinky = Blinky()
+  instance blinky: HelloUC = HelloUC()
 }

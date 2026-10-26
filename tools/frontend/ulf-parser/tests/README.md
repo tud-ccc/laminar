@@ -4,9 +4,9 @@ These tests run the CLI as a subprocess. They require a freshly built parser,
 not Cargo/CMake integration. Set its runtime library environment as needed.
 
 ```sh
-RFLOW_PARSER=/absolute/path/to/rflow-parser \
+RFLOW_PARSER=/absolute/path/to/ulf-parser \
 RFLOW_OPT=/absolute/path/to/rflow-opt \
-python3 tools/rflow-parser/tests/test_diagnostics.py -v
+python3 tools/frontend/ulf-parser/tests/test_diagnostics.py -v
 ```
 
 RFLOW_OPT is optional; when provided, positive repository examples also pass
@@ -14,9 +14,27 @@ through the RFlow verifier. Negative cases must exit with status 1, print no
 MLIR, report the source filename and expected context, and never print a panic.
 Each CLI invocation has a timeout.
 
-The fixtures directory deliberately includes unsupported programs, unlike the
-positive examples in test/ulf. ContainedPorts is reduced from Reactor-UC's LF
-test; ArrayState and Shutdown preserve the constructs that are not supported.
+The frontend now lives in the `tools/frontend` Cargo workspace. Build the
+parser package (not the entire compiler driver) before running these tests:
+
+```sh
+cargo build --locked --manifest-path tools/frontend/Cargo.toml -p ulf-parser
+cargo test --locked --manifest-path tools/frontend/Cargo.toml -p ulf-parser
+```
+
+Set `RFLOW_INCLUDE_DIR` to the repository's `include` directory. For a shared
+LLVM/MLIR installation, set `MLIR_SYS_220_PREFIX`, `TABLEGEN_220_PREFIX` and
+`LLVM_INCLUDE_DIR` to that toolchain, `MLIR_SYS_LINK_SHARED=1`, and runtime
+`LD_LIBRARY_PATH` to its `lib` directory. `LIBCLANG_PATH` must point to a
+directory that actually contains libclang; an MLIR-only installation may not
+include it. The CLI binary is now named `ulf-parser`; when using a custom
+`CARGO_TARGET_DIR`, set `RFLOW_PARSER` to its `debug/ulf-parser` binary.
+
+The fixtures directory includes positive and negative programs. ContainedPorts
+is reduced from Reactor-UC's LF test and checks nested instance ports, their
+SSA bindings and reaction sources/effects. With RFLOW_OPT set it also checks
+RFlow verification and a debug-location-preserving round trip. ArrayState and
+Shutdown preserve the constructs that are not supported.
 ActionBuffer and MinSpacingAction in test/ulf preserve their original reaction
 bodies while adapting target/main/instance syntax to the current frontend.
 
@@ -47,7 +65,7 @@ operations are verified before anything is printed to stdout.
 - Unknown reactor, mismatched constructor, unknown/duplicate/missing parameters.
 - Missing initializer/reaction references, including lookup in an empty block.
 - Missing connection instances and wrong or missing input/output port names.
-- Unsupported connection forms, aliases and nested reaction references.
+- Unsupported connection forms and aliases; missing nested instances and ports.
 - Missing parameter types, unsupported types and some literal/type mismatches.
 - Negative or overflowing time values and unsupported time expressions.
 - Unsupported C/string/time initializers, computed widths and invalid action
@@ -100,7 +118,7 @@ Normalized examples give deeper coverage:
 | --- | --- |
 | Existing seven test/ulf examples | Positive frontend and rflow-opt coverage |
 | ActionBuffer, MinSpacingAction | New positive action/state/timing coverage |
-| ContainedPorts | Emission limitation: nested reaction ports |
+| ContainedPorts | Positive nested reaction port emission and RFlow round-trip coverage |
 | ArrayState | Unsupported initializer syntax |
 | Shutdown | Unsupported one-argument timer syntax |
 | Synthetic missing names, parameters, ports | Invalid programs |
@@ -118,7 +136,7 @@ failing AST node. Parsing stops after the first syntax error.
 Scopes currently follow emission's declaration-before-use order. Forward
 references, cyclic reactor graphs, dependent parameter defaults and complete
 type checking of SSA references still need a resolution/type-analysis pass.
-Custom/array/generic types, numeric coercions, nested reaction ports, dynamic
+Custom/array/generic types, numeric coercions, reaction references to whole banks, dynamic
 time expressions, imports and arbitrary C initializers remain unsupported.
 RFlow-specific verification still requires rflow-opt, because the Rust context
 allows unregistered RFlow operations.
@@ -128,12 +146,21 @@ fallible results incrementally, and attach source spans to every expression and
 reaction. Extend timing/type checks from these shared resolved representations.
 No packaging, CMake or automatic lit integration is introduced here.
 
-## Warnings
+## Bank expansion coverage
+
+CLI tests check flattened instance names/counts, SSA endpoint pairings,
+nonzero port indices, explicit/default parameters, delays and connection group
+IDs. Reactor-body tests retain state-before-instance order and raw reaction
+code, and exercise naming collisions and deterministic output. Width-one and
+unconnected banks are included. With RFLOW_OPT set, connection tests also
+validate emitted MLIR; without it they check frontend output only.
+
+## Warning diagnostics
 
 ValidationError carries a miette severity (default Error; `.warning()` marks
 a warning). All diagnostics are printed in collection order with the same
 message, source label and help. Only errors stop compilation, and the summary
 `compilation stopped after N error(s)` counts errors only; with warnings alone,
 emission continues and MLIR is printed. No warning rules exist yet. Severity,
-ordering and the stop decision are covered by Rust unit tests in `main.rs`
+ordering and the stop decision are covered by Rust unit tests in `lib.rs`
 (`cargo test`), because the CLI cannot produce a warning without a rule.

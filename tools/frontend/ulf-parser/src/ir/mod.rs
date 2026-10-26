@@ -10,9 +10,9 @@ use melior::{
     Context,
 };
 
-use crate::ast::Model;
+use crate::elaboration::ElaboratedModel;
 
-use crate::ir::emission::{EmitMLIRComponent, EmitMLIRStructure, Named};
+use crate::ir::emission::{EmitMLIRComponent, EmitMLIRStructure, ExpandedStructure, Named};
 
 pub fn get_context() -> Context {
     let registry = DialectRegistry::new();
@@ -24,7 +24,8 @@ pub fn get_context() -> Context {
     context
 }
 
-pub fn model_to_mlir<'i>(model: &Model<'i>, context: &'i Context) -> Module<'i> {
+pub fn model_to_mlir<'i>(expanded: &ElaboratedModel<'_, 'i>, context: &'i Context) -> Module<'i> {
+    let model = expanded.source;
     let loc = Location::unknown(&context);
     let module = Module::new(loc);
 
@@ -38,13 +39,27 @@ pub fn model_to_mlir<'i>(model: &Model<'i>, context: &'i Context) -> Module<'i> 
         module.body().append_operation(op);
     }
 
-    for reactor in &model.reactors {
-        let op = reactor.emit_structure(&context, model, &module.body());
+    assert_eq!(
+        model.reactors.len(),
+        expanded.reactors.len(),
+        "validated reactor plans"
+    );
+    for (reactor, scope) in model.reactors.iter().zip(&expanded.reactors) {
+        let op = ExpandedStructure {
+            node: reactor,
+            scope,
+        }
+        .emit_structure(&context, model, &module.body());
         module.body().append_operation(op);
     }
 
     if let Some(dep) = &model.deployment {
-        let op = dep.emit_structure(&context, model, &module.body());
+        let scope = expanded
+            .deployment
+            .as_ref()
+            .expect("validated deployment plan");
+        let op =
+            ExpandedStructure { node: dep, scope }.emit_structure(&context, model, &module.body());
         module.body().append_operation(op);
     }
 

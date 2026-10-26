@@ -5,6 +5,7 @@ Before running Cargo build, please export the following env variables.
 
 ```bash
 export LLVM_INCLUDE_DIR=<LLVM_PATH>/install/include/
+export RFLOW_INCLUDE_DIR=<RFLOW_REPO>/include
 
 ```
 
@@ -20,13 +21,16 @@ Otherwise every invocation fails with exit code 127 before parsing.
   → pest parser (grammar/linguafranca.pest)
   → AST (ast/mod.rs, FromPest)
   → validation (validation/)
+  → bank expansion plan and invariant checks (elaboration/)
   → MLIR emission (ir/)
   → MLIR on stdout
 ```
 
 Syntax errors and out-of-range numeric literals stop before AST construction.
-Elaboration (macro expansion, bank expansion) is planned between validation
-and emission, followed by a second validation pass; it is not implemented.
+An initial bank expansion plan is built after validation and checked before
+emission. Emission uses its ordered body to generate scalar instances and
+connections, borrowing unchanged nodes from the original AST. See
+`src/elaboration/README.md` for supported shapes, limits and remaining work.
 
 ### Validation
 
@@ -46,7 +50,7 @@ that depend on it are skipped.
 `ValidationError` is a miette diagnostic with message, source label, help and
 severity. Errors stop compilation; warnings are printed and emission
 continues. Diagnostics are printed in collection order (`report_diagnostics`
-in `main.rs`).
+in `lib.rs`).
 
 ### Emission
 

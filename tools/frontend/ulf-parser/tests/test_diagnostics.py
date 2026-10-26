@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 PARSER = os.environ["RFLOW_PARSER"]
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 
 
 class Diagnostics(unittest.TestCase):
@@ -143,6 +143,109 @@ class Diagnostics(unittest.TestCase):
                                              capture_output=True, text=True, timeout=20)
                     self.assertEqual(checked.returncode, 0, checked.stderr)
 
+    def test_bank_elaboration_gate(self):
+        message = self.error(
+            "reactor A {} deployment { instance [10001] x:A=A() }",
+            "bank expansion requires a fixed width")
+        self.assertIn("1 error(s)", message)
+        message = self.error(
+            "reactor A { output o:int } reactor Host { instance [2] x:A=A() reaction(x.o) {= =} }",
+            "reaction reference to bank `x`")
+        self.assertIn("1 error(s)", message)
+        message = self.error(
+            "reactor A { output o:int } reactor B { input [2] i:int } "
+            "deployment { instance [2] x:A=A() instance y:B=B() x.o -> y.i }",
+            "bank expansion requires two banks of equal width")
+        self.assertIn("1 error(s)", message)
+
+    def test_validation_precedes_elaboration(self):
+        message = self.error(
+            "reactor A {} deployment { instance [10001] x:Missing=Missing() }",
+            "reactor `Missing` not found")
+        self.assertNotIn("bank expansion", message)
+        self.assertIn("1 error(s)", message)
+
+    def test_bank_emission_uses_independent_instances(self):
+        result = self.compile(
+            "reactor A { output o:int } reactor B { input i:int } "
+            "deployment { instance [2] x:A=A() instance [2] y:B=B() x.o -> y.i }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count('"rflow.instance"'), 4)
+        self.assertEqual(result.stdout.count('"rflow.connect"'), 2)
+        self.assertNotIn("width =", result.stdout)
+        self.assert_flat_channels(result.stdout, [("x_0", "y_0"), ("x_1", "y_1")])
+
+    def assert_flat_channels(self, mlir, expected):
+        # Resolve generated SSA operands via their NameLoc aliases, rather than
+        # merely counting operations (wrong pairings must fail this test).
+        locations = dict(re.findall(r'(#loc\w*) = loc\("([^"\n]+)"\)', mlir))
+        instances = {}
+        for line in mlir.splitlines():
+            if '"rflow.instance"' in line:
+                match = re.search(r'(%\w+) = .* loc\((#loc\w*)\)', line)
+                self.assertIsNotNone(match, line)
+                instances[match[1]] = locations[match[2]]
+        pairs = []
+        for line in mlir.splitlines():
+            if '"rflow.connect"' in line:
+                match = re.search(r'"rflow.connect"\((%\w+), (%\w+)\)', line)
+                self.assertIsNotNone(match, line)
+                pairs.append((instances[match[1]], instances[match[2]]))
+                for attr in ["source_bank_index", "dest_bank_index", "source_port_index", "dest_port_index"]:
+                    index = re.search(rf'\b{attr} = (\d+)', line)
+                    if index:
+                        self.assertEqual(index[1], "0", line)
+        self.assertEqual(pairs, expected)
+        if os.environ.get("RFLOW_OPT"):
+            checked = subprocess.run([os.environ["RFLOW_OPT"]], input=mlir,
+                                     capture_output=True, text=True, timeout=20)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+
+    def test_bank_emission_preserves_parameters_ports_delay_and_groups(self):
+        result = self.compile(
+            "reactor A(p:int=32) { output unused:int output o:int } "
+            "reactor B(q:int=7) { input unused:int input i:int } "
+            "deployment { instance [2] x:A=A(p=42) instance [2] y:B=B() "
+            "x.o -> y.i after 10 msec x.o -> y.i after 20 msec }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_flat_channels(result.stdout, [("x_0", "y_0"), ("x_1", "y_1")] * 2)
+        lines = [line for line in result.stdout.splitlines() if '"rflow.connect"' in line]
+        for line, group, delay in zip(lines, [0, 0, 1, 1], [10000000] * 2 + [20000000] * 2):
+            self.assertRegex(line, rf'unique_id = {group}\b')
+            self.assertRegex(line, rf'after = {delay}\b')
+            self.assertRegex(line, r'source_port = 1\b')
+            self.assertRegex(line, r'dest_port = 1\b')
+        self.assertEqual(result.stdout.count("arith.constant 42 : i32"), 2)
+        self.assertEqual(result.stdout.count("arith.constant 7 : i32"), 2)
+        self.assertNotIn("width =", result.stdout)
+
+    def test_bank_emission_in_reactor_preserves_order_and_collisions(self):
+        source = ("reactor A(p:int=0) { output o:int } reactor B { input i:int } "
+                  "reactor Host { state x_0:int=42; instance [2] x:A=A(p=x_0) "
+                  "timer t(0,1 sec) instance [2] y:B=B() x.o -> y.i "
+                  "reaction(t) {= unchanged_body(); =} }")
+        result = self.compile(source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_flat_channels(result.stdout, [("x_0_1", "y_0"), ("x_1", "y_1")])
+        self.assertLess(result.stdout.index('"rflow.state"'), result.stdout.index('"rflow.instance"'))
+        self.assertLess(result.stdout.index('"rflow.instance"'), result.stdout.index("rflow.timer"))
+        instances = [line for line in result.stdout.splitlines() if '"rflow.instance"' in line]
+        self.assertRegex(instances[0], r'"rflow.instance"\(%\w+\)')
+        self.assertRegex(instances[1], r'"rflow.instance"\(%\w+\)')
+        payloads = re.findall(r'"0x([0-9A-Fa-f]+)"', result.stdout)
+        self.assertTrue(any(b"unchanged_body();" in bytes.fromhex(p) for p in payloads))
+        repeated = self.compile(source)
+        self.assertEqual(repeated.returncode, 0, repeated.stderr)
+        self.assertEqual(repeated.stdout, result.stdout)
+
+    def test_width_one_and_unconnected_banks(self):
+        result = self.compile("reactor A {} deployment { instance [1] x:A=A() instance [3] y:A=A() }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count('"rflow.instance"'), 4)
+        self.assertNotIn("width =", result.stdout)
+        for name in ["x_0", "y_0", "y_1", "y_2"]:
+            self.assertIn(f'loc("{name}")', result.stdout)
+
     def test_connection_type_matrix(self):
         types = {"bool": "i1", "int": "i32", "i64": "i64", "double": "f64"}
         for source_type, source_ir in types.items():
@@ -249,7 +352,12 @@ class Diagnostics(unittest.TestCase):
         self.error("reactor R { state n:int={=foo()=} }", "unsupported C expression")
         self.error("reactor R { state n:Unknown=0 }", "unsupported type")
         self.error("reactor R { reaction(reset) {= =} }", "reaction reference `reset`")
-        self.error("reactor R { reaction(startup) => child.out {= =} }", "nested reaction port")
+
+    def test_missing_nested_reaction_instance(self):
+        message = self.error(
+            "reactor R { reaction(startup) => child.out {= =} }",
+            "reactor instance `child` not found")
+        self.assertIn("1 error(s)", message)
 
     def test_time_and_numeric_errors(self):
         self.error("reactor R { timer t(0,10 bogus) }", "time unit")
@@ -648,12 +756,60 @@ class Diagnostics(unittest.TestCase):
 
     def test_unsupported_lf_fixtures(self):
         for filename, message in [
-            ("ContainedPorts.ulf", "nested reaction port"),
             ("ArrayState.ulf", "syntax error"),
             ("Shutdown.ulf", "syntax error"),
         ]:
             with self.subTest(filename=filename):
                 self.error((Path(__file__).parent / "fixtures" / filename).read_text(), message)
+
+    def test_contained_ports(self):
+        source = (Path(__file__).parent / "fixtures" / "ContainedPorts.ulf").read_text()
+        result = self.compile(source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        mlir = result.stdout
+        locations = dict(re.findall(r'(#loc\w*) = loc\("([^"\n]+)"\)', mlir))
+        instances = {}
+        for reactor_type, name in [("Out", "producer"), ("In", "consumer")]:
+            lines = [line for line in mlir.splitlines()
+                     if '"rflow.instance"' in line and f'reactor_type = @{reactor_type}' in line]
+            self.assertEqual(len(lines), 1, mlir)
+            match = re.search(r'(%\w+) = .*loc\((#loc\w*)\)', lines[0])
+            self.assertIsNotNone(match, lines[0])
+            self.assertEqual(locations[match[2]], name)
+            instances[name] = match[1]
+
+        ports = {}
+        lines = [line for line in mlir.splitlines() if '"rflow.get_port"' in line]
+        self.assertEqual(len(lines), 2, mlir)
+        for line in lines:
+            match = re.search(r'(%\w+) = "rflow.get_port"\((%\w+)\).*loc\((#loc\w*)\)', line)
+            self.assertIsNotNone(match, line)
+            name = locations[match[3]]
+            self.assertIn(name, ["producer.out", "consumer.in"])
+            self.assertNotIn(name, ports)
+            ports[name] = match[1]
+            instance, port = name.split(".")
+            self.assertEqual(match[2], instances[instance])
+            self.assertRegex(line, r'\bport = 0 : i64')
+            self.assertIn(f'port_name = "{port}"', line)
+            self.assertEqual("isoutput" in line, instance == "producer")
+            direction = "output" if instance == "producer" else "input"
+            self.assertRegex(line, rf'-> !rflow\.{direction}<i32(?:\[1\])?>')
+
+        reactions = [line for line in mlir.splitlines()
+                     if '"rflow.reaction"' in line and 'sources = ["producer.out"]' in line]
+        self.assertEqual(len(reactions), 1, mlir)
+        self.assertIn(f'"rflow.reaction"({ports["producer.out"]}, {ports["consumer.in"]})', reactions[0])
+        self.assertIn('effects = ["consumer.in"]', reactions[0])
+        self.assertIn('observers = []', reactions[0])
+        self.assertIn('operand_segment_sizes = array<i32: 1, 0, 1>', reactions[0])
+        if os.environ.get("RFLOW_OPT"):
+            checked = subprocess.run([os.environ["RFLOW_OPT"], "--mlir-print-debuginfo"],
+                                     input=mlir, capture_output=True, text=True, timeout=20)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+            roundtrip = subprocess.run([os.environ["RFLOW_OPT"]], input=checked.stdout,
+                                       capture_output=True, text=True, timeout=20)
+            self.assertEqual(roundtrip.returncode, 0, roundtrip.stderr)
 
     def test_annotation_width_and_suggestion(self):
         self.error("reactor R { @max_pending_events(0) logical action a:int }", "positive integer")

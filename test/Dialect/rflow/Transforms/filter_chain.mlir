@@ -1,6 +1,24 @@
-// RUN: rflow-opt --rflow-reactor-graph %s
+// RUN: rflow-opt %s -o /dev/null
+// RUN: rflow-opt --rflow-to-qsrir %s -o %t
+// RUN: FileCheck %s --implicit-check-not=rflow. < %t
+// RUN: rflow-opt %t -o /dev/null
 //
-// Test for ReactorGraphPass - prints reactor instance topology
+// Check the converted IR structure, not runtime behavior or instance-state isolation.
+// CHECK: qsrir.container
+// CHECK: qsrir.sync_point
+// CHECK-LABEL: func.func @init_0()
+// CHECK: call @startup_0()
+// CHECK-LABEL: func.func @startup_0()
+// CHECK: call @periodic_0()
+// CHECK-LABEL: func.func @periodic_0()
+// CHECK: scf.while
+// CHECK-DAG: qsrir.execute @Reactor_Sender_send(
+// CHECK-DAG: qsrir.execute @Reactor_Filter_process(
+// CHECK-DAG: qsrir.execute @Reactor_Receiver_handle(
+// CHECK: qsrir.delay_until
+// CHECK-LABEL: func.func @shutdown_0()
+//
+// Verify RFlow input and conversion of the reactor topology to QSRIR.
 
 // TODO(reaction-bodies): The declarations and func.func bodies below are
 // temporary print-only reaction implementations added for end-to-end testing.

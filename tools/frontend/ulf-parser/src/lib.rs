@@ -4,7 +4,10 @@ extern crate pest_derive;
 extern crate pest_ast;
 extern crate pest;
 
-use std::{fs, path::{Path, PathBuf}};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use from_pest::FromPest;
 use miette::{IntoDiagnostic, NamedSource, WrapErr};
@@ -17,6 +20,7 @@ use std::collections::HashMap;
 pub struct LfParser;
 
 pub mod ast;
+pub mod elaboration;
 pub mod ir;
 pub mod validation;
 
@@ -97,33 +101,46 @@ impl ULFParser {
             }
         }
 
-        let ast = Model::from_pest(&mut parsed).map_err(|e| {
-            miette::miette!("AST construction failed for {}: {:?}", name, e)
-        })?;
+        let ast = Model::from_pest(&mut parsed)
+            .map_err(|e| miette::miette!("AST construction failed for {}: {:?}", name, e))?;
 
         let mut diagnostics = validate(&ast);
         diagnostics.extend(validation::emission_checks::validate(&ast));
 
-        if !diagnostics.is_empty() {
-            let count = report_diagnostics(diagnostics, name, src, &mut std::io::stderr());
-            return Err(miette::miette!("compilation stopped after {count} error(s)"));
+        let count = report_diagnostics(diagnostics, name, src, &mut std::io::stderr());
+        if count > 0 {
+            return Err(miette::miette!(
+                "compilation stopped after {count} error(s)"
+            ));
         }
 
         Ok(ast)
     }
 
-    /// Emit MLIR text from an AST model.
-    pub fn ast_to_mlir(ast: &ast::Model<'_>) -> miette::Result<String> {
+    /// Expand a validated AST and report diagnostics with the original source.
+    pub fn elaborate<'a, 'src>(
+        ast: &'a ast::Model<'src>,
+        name: &str,
+        src: &str,
+    ) -> miette::Result<elaboration::ElaboratedModel<'a, 'src>> {
+        elaboration::elaborate(ast).map_err(|diagnostics| {
+            let count = report_diagnostics(diagnostics, name, src, &mut std::io::stderr());
+            miette::miette!("compilation stopped after {count} error(s)")
+        })
+    }
+
+    /// Emit MLIR text from a checked expansion plan.
+    pub fn ast_to_mlir(expanded: &elaboration::ElaboratedModel<'_, '_>) -> miette::Result<String> {
         let context = ir::get_context();
-        let module = ir::model_to_mlir(ast, &context);
+        let module = ir::model_to_mlir(expanded, &context);
         if !module.as_operation().verify() {
             return Err(miette::miette!(
                 "IR emission produced invalid MLIR; see MLIR diagnostics above"
             ));
         }
 
-        let flags = melior::ir::operation::OperationPrintingFlags::new()
-            .enable_debug_info(true, false);
+        let flags =
+            melior::ir::operation::OperationPrintingFlags::new().enable_debug_info(true, false);
         module
             .as_operation()
             .to_string_with_flags(flags)

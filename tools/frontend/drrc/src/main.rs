@@ -57,12 +57,13 @@ fn run() -> miette::Result<()> {
     let mut parser = ULFParser::new(input_path.clone());
     let src = parser.load_source(input_path)?.to_string();
     let ast = ULFParser::parse_source(&src, &input_path.display().to_string())?;
+    let expanded = ULFParser::elaborate(&ast, &input_path.display().to_string(), &src)?;
 
     // ── Build MLIR module ────────────────────────────────────────────────────
     let context = ir::get_context();
     unsafe { ffi::registerDialects(context.to_raw()) };
 
-    let module = ir::model_to_mlir(&ast, &context);
+    let module = ir::model_to_mlir(&expanded, &context);
     if !module.as_operation().verify() {
         return Err(miette!("IR emission produced invalid MLIR"));
     }
