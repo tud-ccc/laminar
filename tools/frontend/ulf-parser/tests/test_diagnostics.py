@@ -165,6 +165,72 @@ class Diagnostics(unittest.TestCase):
         self.assertNotIn("bank expansion", message)
         self.assertIn("1 error(s)", message)
 
+    def test_bank_width_diagnostic_locations(self):
+        for width, expected in [
+            ("0", "unsupported width for `x`"),
+            ("n", "unsupported width for `x`"),
+            ("1 + 1", "unsupported width for `x`"),
+            ("10001", "bank expansion requires a fixed width between 1 and 10000"),
+        ]:
+            with self.subTest(width=width):
+                declaration = f"  instance [{width}] x:A=A()"
+                source = ("reactor A {} reactor Host(n:int=2) {\n"
+                          + declaration + "\n}")
+                message = self.error(source, expected)
+                self.assertIn(f"example.ulf:2:{declaration.index('x:A') + 1}", message)
+                self.assertIn(declaration.strip(), message)
+                self.assertIn("1 error(s)", message)
+                if width != "10001":
+                    self.assertIn("use a single positive integer width", message)
+                    self.assertNotIn("bank expansion", message)
+
+    def test_bank_connection_shape_diagnostics(self):
+        for sw, dw, sp, dp, expected, columns in [
+            ("[2]", "[3]", "", "", "connection width mismatch", [12]),
+            ("[1]", "", "", "", "bank expansion requires two banks of equal width", [3]),
+            ("", "[1]", "", "", "bank expansion requires two banks of equal width", [3]),
+            ("[2]", "", "", "[2]", "bank expansion requires two banks of equal width", [3]),
+            ("", "[2]", "[2]", "", "bank expansion requires two banks of equal width", [3]),
+            ("[2]", "[2]", "[2]", "[2]", "multiport on a reactor bank", [5, 12]),
+        ]:
+            with self.subTest(source_bank=sw, destination_bank=dw,
+                              source_port=sp, destination_port=dp):
+                source = (f"reactor A {{ output {sp} o:int }}\n"
+                          f"reactor B {{ input {dp} i:int }}\n"
+                          "deployment {\n"
+                          f"  instance {sw} x:A=A()\n"
+                          f"  instance {dw} y:B=B()\n"
+                          "  x.o -> y.i\n}")
+                message = self.error(source, expected)
+                for column in columns:
+                    self.assertIn(f"example.ulf:6:{column}", message)
+                self.assertIn("x.o -> y.i", message)
+                self.assertIn(f"{len(columns)} error(s)", message)
+                if expected == "multiport on a reactor bank":
+                    self.assertIn("endpoint `x.o`", message)
+                    self.assertIn("endpoint `y.i`", message)
+                    self.assertNotIn("bank expansion", message)
+
+    def test_bank_reaction_role_diagnostics(self):
+        for role, reaction, columns in [
+            ("source", "reaction(x.o)", [12]),
+            ("observer", "reaction(startup) => x.o", [24]),
+            ("effect", "reaction(startup) -> x.i", [24]),
+            ("all", "reaction(x.o) => x.o -> x.i", [12, 20, 27]),
+        ]:
+            with self.subTest(role=role):
+                source = ("reactor A { output o:int input i:int }\n"
+                          "reactor Host {\n"
+                          "  instance [2] x:A=A()\n"
+                          f"  {reaction} {{= =}}\n}}")
+                message = self.error(source, "reaction reference to bank `x`")
+                positions = [message.index(f"example.ulf:4:{column}")
+                             for column in columns]
+                self.assertEqual(positions, sorted(positions))
+                self.assertIn(reaction, message)
+                self.assertIn("use explicit scalar", message)
+                self.assertIn(f"{len(columns)} error(s)", message)
+
     def test_bank_emission_uses_independent_instances(self):
         result = self.compile(
             "reactor A { output o:int } reactor B { input i:int } "
@@ -215,9 +281,62 @@ class Diagnostics(unittest.TestCase):
             self.assertRegex(line, rf'after = {delay}\b')
             self.assertRegex(line, r'source_port = 1\b')
             self.assertRegex(line, r'dest_port = 1\b')
-        self.assertEqual(result.stdout.count("arith.constant 42 : i32"), 2)
-        self.assertEqual(result.stdout.count("arith.constant 7 : i32"), 2)
+        self.assert_literal_instance_parameters(result.stdout, {
+            "x_0": ("A", [(42, "i32")]), "x_1": ("A", [(42, "i32")]),
+            "y_0": ("B", [(7, "i32")]), "y_1": ("B", [(7, "i32")]),
+        })
         self.assertNotIn("width =", result.stdout)
+
+    def assert_literal_instance_parameters(self, mlir, expected):
+        # These fixtures have one instance-containing scope. Follow each operand
+        # to its constant instead of counting unrelated constant definitions.
+        locations = dict(re.findall(r'(#loc\w*) = loc\("([^"\n]+)"\)', mlir))
+        constants = {
+            value: (int(literal), ty)
+            for value, literal, ty in re.findall(
+                r'(%\w+) = arith.constant (-?\d+) : (i\d+)\b', mlir)
+        }
+        actual = {}
+        for line in mlir.splitlines():
+            if '"rflow.instance"' not in line:
+                continue
+            match = re.search(
+                r'"rflow.instance"\(([^)]*)\).*reactor_type = @(\w+).*'
+                r': \(([^)]*)\) -> !rflow.instance loc\((#loc\w*)\)', line)
+            self.assertIsNotNone(match, line)
+            operands, reactor, types, location = match.groups()
+            name = locations[location]
+            self.assertNotIn(name, actual)
+            operands = [operand.strip() for operand in operands.split(",") if operand.strip()]
+            types = [ty.strip() for ty in types.split(",") if ty.strip()]
+            self.assertEqual(len(operands), len(types), line)
+            values = []
+            for operand, ty in zip(operands, types):
+                self.assertIn(operand, constants, line)
+                literal, constant_type = constants[operand]
+                self.assertEqual(ty, constant_type, line)
+                values.append((literal, ty))
+            actual[name] = (reactor, values)
+        self.assertEqual(actual, expected)
+
+    def test_bank_parameter_operand_order_and_defaults(self):
+        result = self.compile(
+            "reactor A(p:int=32, q:int=7) {} "
+            "deployment { instance [2] x:A=A(q=9,p=42) "
+            "instance [2] y:A=A(q=11) instance single:A=A() }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_literal_instance_parameters(result.stdout, {
+            "x_0": ("A", [(42, "i32"), (9, "i32")]),
+            "x_1": ("A", [(42, "i32"), (9, "i32")]),
+            "y_0": ("A", [(32, "i32"), (11, "i32")]),
+            "y_1": ("A", [(32, "i32"), (11, "i32")]),
+            "single": ("A", [(32, "i32"), (7, "i32")]),
+        })
+        self.assertNotIn("width =", result.stdout)
+        if os.environ.get("RFLOW_OPT"):
+            checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                     capture_output=True, text=True, timeout=20)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
 
     def test_bank_emission_in_reactor_preserves_order_and_collisions(self):
         source = ("reactor A(p:int=0) { output o:int } reactor B { input i:int } "
@@ -230,8 +349,12 @@ class Diagnostics(unittest.TestCase):
         self.assertLess(result.stdout.index('"rflow.state"'), result.stdout.index('"rflow.instance"'))
         self.assertLess(result.stdout.index('"rflow.instance"'), result.stdout.index("rflow.timer"))
         instances = [line for line in result.stdout.splitlines() if '"rflow.instance"' in line]
-        self.assertRegex(instances[0], r'"rflow.instance"\(%\w+\)')
-        self.assertRegex(instances[1], r'"rflow.instance"\(%\w+\)')
+        state = re.search(r'(%\w+) = "rflow.state"\([^)]*\).*loc\((#loc\w*)\)',
+                          result.stdout)
+        self.assertIsNotNone(state, result.stdout)
+        self.assertIn(f'{state[2]} = loc("x_0")', result.stdout)
+        for instance in instances[:2]:
+            self.assertIn(f'"rflow.instance"({state[1]})', instance)
         payloads = re.findall(r'"0x([0-9A-Fa-f]+)"', result.stdout)
         self.assertTrue(any(b"unchanged_body();" in bytes.fromhex(p) for p in payloads))
         repeated = self.compile(source)
