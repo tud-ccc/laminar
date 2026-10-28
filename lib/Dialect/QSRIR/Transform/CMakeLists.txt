@@ -3,6 +3,7 @@ add_mlir_library(QSRIROptimizations
     Optimizations/SignalBeforeAwait.cpp
     Optimizations/StoreBeforeLoad.cpp
     Optimizations/RedundantSignals.cpp
+    Optimizations/VerifySyncPoints.cpp
     Lowering/QSRIRToMLIR.cpp
     Lowering/InjectReactionBodies.cpp
 

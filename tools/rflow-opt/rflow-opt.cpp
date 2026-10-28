@@ -60,9 +60,9 @@ int main(int argc, char* argv[]) {
         rflow::RFlowToQSRIRPassOptions pass_opts;
         pass_opts.cores = opts.cores;
         pm.addPass(rflow::createRFlowToQSRIRPass(pass_opts));
-        pm.addPass(qsrir::createNoAwaitAfterSignal());
-        pm.addPass(qsrir::createRedundantSignals());
-        pm.addPass(qsrir::createSignalBeforeAwait());
+        //pm.addPass(qsrir::createNoAwaitAfterSignal());
+        //pm.addPass(qsrir::createRedundantSignals());
+        //pm.addPass(qsrir::createSignalBeforeAwait());
         pm.addPass(mlir::createCSEPass());
         pm.addPass(mlir::createSymbolDCEPass());
         pm.addPass(mlir::createCSEPass());
@@ -71,8 +71,9 @@ int main(int argc, char* argv[]) {
         pm.addPass(mlir::createSymbolDCEPass());
         pm.addPass(mlir::createRemoveDeadValuesPass());
         pm.addPass(mlir::createCanonicalizerPass());
-        pm.addPass(qsrir::createSignalBeforeAwait());
+        //pm.addPass(qsrir::createSignalBeforeAwait());
         pm.addPass(mlir::createSymbolDCEPass());
+        pm.addPass(qsrir::createVerifySyncPoints());
       });
 
   PassPipelineRegistration<>("qsrir-to-mlir",

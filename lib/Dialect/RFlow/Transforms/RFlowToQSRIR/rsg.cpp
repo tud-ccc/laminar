@@ -7,7 +7,6 @@
 #include "llvm/Support/GraphWriter.h"
 
 #include <algorithm>
-#include <set>
 
 using mlir::rflow::analysis::resolveTimerOperand;
 
@@ -58,8 +57,16 @@ auto ReactorStructureGraph::symbolic_execution_internal(Phase exploration_phase)
   // The earliest event time; used by the periodic phase to record the phase offset.
   const auto execution_offset = events.front().time_value_;
 
+  // For PERIODIC_PHASE hyperperiod detection: track the normalized event queue
+  // (relative times) rather than just the current batch. The batch-repeat
+  // heuristic is wrong because {T_2} at T=1s and T=2s are different system
+  // states — T_1's next firing differs. The queue-repeat check correctly handles
+  // delayed connections and any combination of timer periods.
+  using NormalizedQueue = std::vector<std::pair<int64_t, const ReactorStructureNode*>>;
+  NormalizedQueue initial_event_queue;
+  bool initial_queue_captured = false;
+
   using Batch = std::vector<const ReactorStructureNode*>;
-  std::set<Batch> seen_batches;
   Batch current_batch;
   std::chrono::nanoseconds current_time{};
   std::chrono::nanoseconds prev_time{};
@@ -101,15 +108,23 @@ auto ReactorStructureGraph::symbolic_execution_internal(Phase exploration_phase)
 
     std::ranges::sort(current_batch);
 
-    if (exploration_phase == Phase::PERIODIC_PHASE && seen_batches.contains(current_batch)) {
-      llvm::errs() << "Hyperperiod found at t=" << current_time.count() << "ns\n";
-      graph.set_hyperperiod(current_time);
-      offset_periodic_phase_ = execution_offset;
-      duration_periodic_phase_ = current_time - execution_offset;
-      break;
-    }
+    if (exploration_phase == Phase::PERIODIC_PHASE) {
+      NormalizedQueue normalized_queue;
+      for (auto& e : events)
+        normalized_queue.push_back({(e.time_value_ - current_time).count(), e.node_});
+      std::ranges::sort(normalized_queue);
 
-    seen_batches.insert(current_batch);
+      if (!initial_queue_captured) {
+        initial_event_queue = std::move(normalized_queue);
+        initial_queue_captured = true;
+      } else if (normalized_queue == initial_event_queue) {
+        llvm::errs() << "Hyperperiod found at t=" << current_time.count() << "ns\n";
+        graph.set_hyperperiod(current_time);
+        offset_periodic_phase_ = execution_offset;
+        duration_periodic_phase_ = current_time - execution_offset;
+        break;
+      }
+    }
     SSFANode* ssfa_node = graph.makeNode(current_batch, current_time);
     graph.addNode(*ssfa_node);
 
@@ -121,10 +136,10 @@ auto ReactorStructureGraph::symbolic_execution_internal(Phase exploration_phase)
     if (exploration_phase == Phase::STARTUP_PHASE && !startup_done) {
       bool has_pending_startup = llvm::any_of(events, [](const Event& e) { return e.node_->is_startup(); });
       if (!has_pending_startup) {
-        duration_startup_ = current_time;
+        duration_startup_ = current_time + std::chrono::nanoseconds(1);
         startup_run_until =
-            ((duration_startup_ / duration_periodic_phase_)) * duration_periodic_phase_ + offset_periodic_phase_;
-        llvm::errs() << "Startup reactions end at t=" << current_time.count() << "ns, "
+            (static_cast<long>(duration_startup_.count() / duration_periodic_phase_.count()) + 1) * duration_periodic_phase_ + offset_periodic_phase_;
+        llvm::errs() << "Startup reactions end at t=" << duration_startup_.count() << "ns, hyperperiod =" << duration_periodic_phase_.count() << "ns, "
                      << "continuing until t=" << startup_run_until.count() << "ns\n";
         startup_done = true;
       }
@@ -151,10 +166,19 @@ auto ReactorStructureGraph::symbolic_execution_internal(Phase exploration_phase)
   return graph;
 }
 
-auto ReactorStructureGraph::symbolic_execution_startup() -> SSFA { return symbolic_execution_internal(STARTUP_PHASE); }
+auto ReactorStructureGraph::symbolic_execution_startup() -> SSFA {
+  SSFA ssfa = symbolic_execution_internal(STARTUP_PHASE);
+
+  llvm::errs() << "Duration Startup: " << duration_startup_.count() << "ns\n";
+  return ssfa;
+}
 
 auto ReactorStructureGraph::symbolic_execution_periodic() -> SSFA {
-  return symbolic_execution_internal(PERIODIC_PHASE);
+  auto ssfa = symbolic_execution_internal(PERIODIC_PHASE);
+
+  llvm::errs() << "Hyperperiod: " << duration_periodic_phase_.count() << "ns\n";
+  llvm::errs() << "Offset Periodic: " << offset_periodic_phase_.count() << "ns\n";
+  return ssfa;
 }
 
 auto ReactorStructureGraph::symbolic_execution_shutdown() -> SSFA {

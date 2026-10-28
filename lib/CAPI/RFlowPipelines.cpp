@@ -63,9 +63,6 @@ MlirLogicalResult runRFlowToQSRIR(MlirModule module, size_t cores) {
   mlir::rflow::RFlowToQSRIRPassOptions pass_opts;
   pass_opts.cores = cores;
   pm.addPass(mlir::rflow::createRFlowToQSRIRPass(pass_opts));
-  pm.addPass(mlir::qsrir::createNoAwaitAfterSignal());
-  pm.addPass(mlir::qsrir::createRedundantSignals());
-  pm.addPass(mlir::qsrir::createSignalBeforeAwait());
   pm.addPass(mlir::createCSEPass());
   pm.addPass(mlir::createSymbolDCEPass());
   pm.addPass(mlir::createCSEPass());
@@ -74,8 +71,8 @@ MlirLogicalResult runRFlowToQSRIR(MlirModule module, size_t cores) {
   pm.addPass(mlir::createSymbolDCEPass());
   pm.addPass(mlir::createRemoveDeadValuesPass());
   pm.addPass(mlir::createCanonicalizerPass());
-  pm.addPass(mlir::qsrir::createSignalBeforeAwait());
   pm.addPass(mlir::createSymbolDCEPass());
+  pm.addPass(mlir::qsrir::createVerifySyncPoints());
 
   return toC(pm.run(module_op));
 }

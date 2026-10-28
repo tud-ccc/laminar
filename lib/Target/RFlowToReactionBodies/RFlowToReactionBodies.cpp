@@ -64,7 +64,7 @@ mlir::LogicalResult emitReactionBodies(mlir::Operation* op, llvm::raw_ostream& o
     }
   });
 
-  output << "\n#define lf_set(port, value) *port = (value);\n";
+  output << "\n#define lf_set(port, value) do { *_##port##_present = 1; *(port) = (value); } while(0)\n";
   output << "#define lf_get(port) *port\n\n";
 
   // Emit a minimal struct typedef for each reactor that owns at least one reaction.
@@ -114,7 +114,8 @@ mlir::LogicalResult emitReactionBodies(mlir::Operation* op, llvm::raw_ostream& o
 
     std::string params = "void *_self_raw";
 
-    auto append_params = [&](mlir::ArrayAttr name_list, mlir::ValueRange type_vals) {
+    // Append source/observer parameters (inputs, timers, etc.) — no present flag needed.
+    auto append_source_params = [&](mlir::ArrayAttr name_list, mlir::ValueRange type_vals) {
       for (auto [name_attr, type_val] : llvm::zip(name_list, type_vals)) {
         if (failed)
           return;
@@ -143,9 +144,29 @@ mlir::LogicalResult emitReactionBodies(mlir::Operation* op, llvm::raw_ostream& o
       }
     };
 
-    append_params(reaction.getSources(), reaction.getSourcetypes());
-    append_params(reaction.getEffects(), reaction.getEffecttypes());
-    append_params(reaction.getObservers(), reaction.getObservertypes());
+    // Append effect parameters — each gets a preceding "bool *_name_present" flag.
+    auto append_effect_params = [&](mlir::ArrayAttr name_list, mlir::ValueRange type_vals) {
+      for (auto [name_attr, type_val] : llvm::zip(name_list, type_vals)) {
+        if (failed)
+          return;
+        auto name = mlir::cast<mlir::StringAttr>(name_attr).getValue().str();
+        auto mlir_type = type_val.getType();
+
+        std::string c_type;
+        if (auto output_ty = llvm::dyn_cast<mlir::rflow::OutputType>(mlir_type))
+          c_type = mlirTypeToCType(output_ty.getElementType());
+        else if (auto input_ty = llvm::dyn_cast<mlir::rflow::InputType>(mlir_type))
+          c_type = mlirTypeToCType(input_ty.getElementType());
+        else
+          c_type = "void";
+
+        params += ", bool *_" + name + "_present, " + c_type + " *" + name;
+      }
+    };
+
+    append_source_params(reaction.getSources(), reaction.getSourcetypes());
+    append_effect_params(reaction.getEffects(), reaction.getEffecttypes());
+    append_source_params(reaction.getObservers(), reaction.getObservertypes());
 
     if (failed) {
       return;

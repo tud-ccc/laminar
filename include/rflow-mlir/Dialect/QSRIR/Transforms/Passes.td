@@ -161,4 +161,27 @@ def InjectReactionBodies: Pass<"inject-reaction-bodies", "mlir::ModuleOp"> {
     ];
 }
 
+//===----------------------------------------------------------------------===//
+// VerifySyncPoints
+//===----------------------------------------------------------------------===//
+
+def VerifySyncPoints: Pass<"verify-sync-points", "mlir::ModuleOp"> {
+    let summary = "Verify that every sync point has equal signal and await counts";
+
+    let description = [{
+        Walks all schedule functions (startup_*, periodic_*, shutdown_*, init_*)
+        and counts qsrir.signal / qsrir.await operations per sync point symbol.
+        Reports any sync point whose signal count does not equal its await count.
+        The pass always succeeds (diagnostics go to stderr) so the pipeline
+        can continue for further analysis.
+    }];
+
+    let constructor = "mlir::qsrir::createVerifySyncPoints()";
+
+    let dependentDialects = [
+        "mlir::func::FuncDialect",
+        "mlir::qsrir::QSRIRDialect"
+    ];
+}
+
 #endif // QSRIR_PASSES_TD

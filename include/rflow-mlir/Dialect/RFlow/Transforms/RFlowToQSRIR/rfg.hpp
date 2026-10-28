@@ -164,20 +164,17 @@ public:
 
   private:
     void advance() {
-      if (ready_.empty()) {
-        current_ = nullptr;
-        return;
-      }
+      current_ = nullptr;
       while (!ready_.empty()) {
-        current_ = ready_.front();
+        auto* node = ready_.front();
         ready_.pop_front();
-        for (auto* edge : current_->getEdges()) {
+        for (auto* edge : node->getEdges()) {
           auto* succ = &edge->getTargetNode();
           if (--in_degree_[succ] == 0)
             ready_.push_back(succ);
         }
-        // llvm::errs() << "Advance: Current Core: " << current_->get_core() << " / " << current_core_ << "\n";
-        if (current_->get_core() == static_cast<int>(current_core_) or current_->get_core() == -1) {
+        if (node->get_core() == static_cast<int>(current_core_) || node->get_core() == -1) {
+          current_ = node;
           break;
         }
       }

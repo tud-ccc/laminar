@@ -28,6 +28,7 @@ std::unique_ptr<Pass> createStoreBeforeLoad();
 std::unique_ptr<Pass> createQSRIRToMLIRPass();
 
 std::unique_ptr<Pass> createInjectReactionBodiesPass();
+std::unique_ptr<Pass> createVerifySyncPoints();
 
 struct InjectReactionBodiesOptions {
   std::string file;

@@ -6,7 +6,10 @@ use melior::ir::operation::OperationLike;
 use miette::{IntoDiagnostic, miette};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::{fs, process};
+use std::{fs, process, fs::File};
+use std::fs::OpenOptions;
+use std::io::prelude::*;
+
 
 use ulf_parser::{ir, ULFParser};
 
@@ -27,7 +30,7 @@ struct Args {
 
     /// Extra object files to link with (triggers linking step)
     #[clap(long = "runtime")]
-    runtime: PathBuf,
+    runtime: Option<PathBuf>,
 }
 
 fn main() {
@@ -43,15 +46,18 @@ fn run() -> miette::Result<()> {
     let stem = input_path.file_stem().unwrap_or_default();
 
     // Decide output paths up front.
-    let obj_path = std::env::temp_dir().join(format!("dulfc_{}.o", stem.to_string_lossy()));
+    let obj_path = std::env::temp_dir().join(format!("drrc_{}.o", stem.to_string_lossy()));
     let exe_path = args
         .output
         .clone()
         .unwrap_or_else(|| input_path.with_extension(""));
 
     // Temp files for reaction bodies (cleaned up at end).
-    let bodies_c = std::env::temp_dir().join(format!("dulfc_{}_bodies.c", stem.to_string_lossy()));
-    let bodies_ll = std::env::temp_dir().join(format!("dulfc_{}_bodies.ll", stem.to_string_lossy()));
+    let bodies_c = std::env::temp_dir().join(format!("drrc_{}_bodies.c", stem.to_string_lossy()));
+    let bodies_ll = std::env::temp_dir().join(format!("drrc_{}_bodies.ll", stem.to_string_lossy()));
+    
+    // temp runtime file, in-case the user did not specify one
+    let runtime = std::env::temp_dir().join("drrc_runtime.c");
 
     // ── Parse ────────────────────────────────────────────────────────────────
     let mut parser = ULFParser::new(input_path.clone());
@@ -79,9 +85,12 @@ fn run() -> miette::Result<()> {
     // ── Step 4: RFlow → QSRIR ────────────────────────────────────────────────
     pipeline::run_rflow_to_qsrir(&module, args.cores).into_diagnostic()?;
 
+    let qsrir_operation = module.as_operation();
+    println!("{}", qsrir_operation);
+
     // ── Step 5: QSRIR → MLIR ─────────────────────────────────────────────────
     pipeline::run_qsrir_to_mlir(&module).into_diagnostic()?;
-
+        
     // ── Step 6: MLIR → LLVM dialect ──────────────────────────────────────────
     pipeline::run_mlir_to_llvm(&module).into_diagnostic()?;
 
@@ -92,7 +101,31 @@ fn run() -> miette::Result<()> {
     pipeline::emit_to_object_file(&module, &obj_path).into_diagnostic()?;
 
     // ── Step 9: link (subprocess, only when --runtime is given) ───────────────
-    link(&obj_path, &args.runtime, &exe_path)?;
+    let runtime_path = match args.runtime {
+        Some(value) => value,
+        None => {
+            static LONG_STRING: &'static str = include_str!("../src/external/runtime.c");
+            
+            if Path::new(&runtime).exists() {
+              fs::remove_file(&runtime).unwrap();
+            }
+
+            File::create(&runtime).unwrap();
+            let mut file = OpenOptions::new()
+                    //.create_new(true)
+                    .write(true)
+                    .append(true)
+                    .open(&runtime)
+                    .unwrap();
+
+            if let Err(e) = write!(file, "{}", LONG_STRING) {
+                eprintln!("Couldn't write to file: {}", e);
+            }
+
+            runtime
+        }
+    };
+    link(&obj_path, &runtime_path, &exe_path, args.cores)?;
     let _ = fs::remove_file(&obj_path);
 
     println!("Finished!");
@@ -119,10 +152,11 @@ fn compile_c_to_ll(c_path: &Path, ll_path: &Path) -> miette::Result<()> {
     Ok(())
 }
 
-fn link(obj: &Path, runtime: &PathBuf, output: &Path) -> miette::Result<()> {
+fn link(obj: &Path, runtime: &PathBuf, output: &Path, cores: usize) -> miette::Result<()> {
     let status = Command::new("clang")
         .arg(obj)
         .arg(runtime)
+        .arg(format!("-DCORES={cores}"))
         .arg("-o")
         .arg(output)
         .stderr(Stdio::inherit())
