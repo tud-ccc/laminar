@@ -8,7 +8,7 @@ preamble {=
 
 
 reactor Source {
-  timer t(0, 1nsec);
+  timer t(0, 10msec);
   output out: int;
 
   reaction (startup) {=
@@ -41,7 +41,7 @@ reactor Filter {
 
 reactor Sink {
   input in: int;
-  timer t(0, 1nsec);
+  timer t(0, 10msec);
 
   reaction(t) {=
     printf("Sink timer\n");

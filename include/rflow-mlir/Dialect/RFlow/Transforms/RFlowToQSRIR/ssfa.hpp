@@ -7,6 +7,8 @@
 
 #include "rfg.hpp"
 
+#include "mlir/Support/LogicalResult.h"
+
 #include <chrono>
 #include <memory>
 #include <vector>
@@ -70,7 +72,7 @@ public:
   }
 
   auto generate_dot_file() -> std::string;
-  auto generate_rfg() -> ReactionFiringGraph;
+  auto generate_rfg() -> mlir::FailureOr<ReactionFiringGraph>;
   auto construct_init_rfg() const -> ReactionFiringGraph;
 };
 

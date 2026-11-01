@@ -77,8 +77,18 @@ pub(crate) fn type_ref_to_mlir(ty: Option<&TypeRef<'_>>) -> String {
     match ty {
         None => "i64".to_string(),
         Some(TypeRef::Time(_)) => "i64".to_string(),
-        Some(TypeRef::Code(c)) => c.body.as_str().trim().to_string(),
+        Some(TypeRef::Code(c)) => {
+            let s = c.body.as_str().trim();
+            if s.ends_with('*') {
+                "!llvm.ptr".to_string()
+            } else {
+                s.to_string()
+            }
+        }
         Some(TypeRef::Generic(g)) => {
+            if !g.pointers.is_empty() {
+                return "!llvm.ptr".to_string();
+            }
             let base: Vec<&str> = g.name.parts.iter().map(|id| id.value).collect();
             let base_str = base.join("::");
             if g.type_args.is_empty() {

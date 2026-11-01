@@ -137,9 +137,11 @@ auto ReactorStructureGraph::symbolic_execution_internal(Phase exploration_phase)
       bool has_pending_startup = llvm::any_of(events, [](const Event& e) { return e.node_->is_startup(); });
       if (!has_pending_startup) {
         duration_startup_ = current_time + std::chrono::nanoseconds(1);
-        startup_run_until =
-            (static_cast<long>(duration_startup_.count() / duration_periodic_phase_.count()) + 1) * duration_periodic_phase_ + offset_periodic_phase_;
-        llvm::errs() << "Startup reactions end at t=" << duration_startup_.count() << "ns, hyperperiod =" << duration_periodic_phase_.count() << "ns, "
+        startup_run_until = (static_cast<long>(duration_startup_.count() / duration_periodic_phase_.count()) + 1) *
+                                duration_periodic_phase_ +
+                            offset_periodic_phase_;
+        llvm::errs() << "Startup reactions end at t=" << duration_startup_.count()
+                     << "ns, hyperperiod =" << duration_periodic_phase_.count() << "ns, "
                      << "continuing until t=" << startup_run_until.count() << "ns\n";
         startup_done = true;
       }

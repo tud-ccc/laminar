@@ -1,0 +1,42 @@
+reactor Source {
+    timer t(0msec, 1nsec);
+    output out: int;
+
+    reaction(t) -> out {=
+        lf_set(out, 5);
+    =}
+}
+
+reactor Filter {
+    input in: int;
+    output out: int;
+
+    reaction(in) -> out {=
+        lf_set(out, lf_get(in));
+    =}
+}
+
+reactor Sink {
+    input in: int;
+
+    reaction(in) {=
+        lf_print("Received: %d\n", lf_get(in));
+    =}
+}
+
+main reactor FilterChain {
+    source = new Source();
+    filter_0 = new Filter();
+    filter_1 = new Filter();
+    filter_2 = new Filter();
+    filter_3 = new Filter();
+    filter_4 = new Filter();
+    sink = new Sink();
+
+    source.out -> filter_0.in;
+    filter_0.out -> filter_1.in;
+    filter_1.out -> filter_2.in;
+    filter_2.out -> filter_3.in;
+    filter_3.out -> filter_4.in;
+    filter_4.out -> sink.in;
+}

@@ -1,7 +1,7 @@
 #include "rflow-mlir/CAPI/RFlowPipelines.h"
 
-#include "mlir/CAPI/IR.h"        // unwrap(MlirModule) → mlir::ModuleOp, etc.
-#include "mlir-c/Support.h"      // mlirLogicalResultSuccess/Failure
+#include "mlir/CAPI/IR.h"   // unwrap(MlirModule) → mlir::ModuleOp, etc.
+#include "mlir-c/Support.h" // mlirLogicalResultSuccess/Failure
 
 #include "mlir/Conversion/Passes.h"
 #include "mlir/Dialect/ControlFlow/IR/ControlFlow.h"
@@ -32,13 +32,11 @@
 // Forward-declare the internal translation function; defined in
 // lib/Target/RFlowToReactionBodies/RFlowToReactionBodies.cpp.
 namespace mlir::rflow {
-mlir::LogicalResult emitReactionBodies(mlir::Operation* op,
-                                       llvm::raw_ostream& output);
+mlir::LogicalResult emitReactionBodies(mlir::Operation* op, llvm::raw_ostream& output);
 } // namespace mlir::rflow
 
 static MlirLogicalResult toC(mlir::LogicalResult r) {
-  return mlir::succeeded(r) ? mlirLogicalResultSuccess()
-                            : mlirLogicalResultFailure();
+  return mlir::succeeded(r) ? mlirLogicalResultSuccess() : mlirLogicalResultFailure();
 }
 
 // ---------------------------------------------------------------------------
@@ -48,9 +46,7 @@ void registerDialects(MlirContext ctx) {
   mlir::DialectRegistry registry;
   mlir::registerAllDialects(registry);
   mlir::registerAllPasses();
-  registry.insert<mlir::rflow::RFlowDialect,
-                  mlir::qsrir::QSRIRDialect,
-                  mlir::scf::SCFDialect,
+  registry.insert<mlir::rflow::RFlowDialect, mlir::qsrir::QSRIRDialect, mlir::scf::SCFDialect,
                   mlir::cf::ControlFlowDialect>();
   context->appendDialectRegistry(registry);
   context->loadAllAvailableDialects();
@@ -109,8 +105,7 @@ MlirLogicalResult runMLIRToLLVM(MlirModule module) {
   return toC(pm.run(module_op));
 }
 
-MlirLogicalResult injectReactionBodies(MlirModule module,
-                                            const char* bodies_ll_path) {
+MlirLogicalResult injectReactionBodies(MlirModule module, const char* bodies_ll_path) {
   auto module_op = unwrap(module);
   mlir::PassManager pm(module_op.getContext());
 
@@ -170,8 +165,7 @@ MlirLogicalResult emitToObjectFile(MlirModule module, const char* output_path) {
   }
 
   llvm::TargetOptions opts;
-  auto tm = std::unique_ptr<llvm::TargetMachine>(
-      target->createTargetMachine(triple, cpu, "", opts, llvm::Reloc::PIC_));
+  auto tm = std::unique_ptr<llvm::TargetMachine>(target->createTargetMachine(triple, cpu, "", opts, llvm::Reloc::PIC_));
   llvmMod->setDataLayout(tm->createDataLayout());
 
   std::error_code ec;
@@ -182,8 +176,7 @@ MlirLogicalResult emitToObjectFile(MlirModule module, const char* output_path) {
   }
 
   llvm::legacy::PassManager codegenPM;
-  if (tm->addPassesToEmitFile(codegenPM, out, nullptr,
-                               llvm::CodeGenFileType::ObjectFile)) {
+  if (tm->addPassesToEmitFile(codegenPM, out, nullptr, llvm::CodeGenFileType::ObjectFile)) {
     mod.emitError("target cannot emit object files");
     return mlirLogicalResultFailure();
   }

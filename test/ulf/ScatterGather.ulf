@@ -1,0 +1,130 @@
+preamble {=
+
+#include <time.h>
+#include <stdio.h>
+#include <signal.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+long get_nanoseconds() {
+    struct timespec tms;
+
+    if (clock_gettime(CLOCK_REALTIME,&tms)) {
+        return -1;
+    }
+    int64_t nanos = tms.tv_sec * 1000000000;
+    nanos += tms.tv_nsec;
+    return nanos;
+}
+
+#define NUMBER_OF_RUNS 100000
+=}
+reactor Scatter {
+    timer t(0msec, 1nsec);
+    output out_0: int;
+    output out_1: int;
+    output out_2: int;
+    output out_3: int;
+    output out_4: int;
+
+    input in: int;
+
+    state start_time: long;
+    state global_start_time: long;
+    state runs_performed: long;
+    state accumulated_latencies: long;
+
+    reaction(startup) {=
+      printf("Scatter\n");
+      self->runs_performed = 0;
+      self->accumulated_latencies = 0;
+      self->global_start_time = get_nanoseconds();
+    =}
+
+    reaction(t) -> out_0, out_1, out_2, out_3, out_4 {=
+        self->start_time = get_nanoseconds();
+        lf_set(out_0, 42);
+        lf_set(out_1, 42);
+        lf_set(out_2, 42);
+        lf_set(out_3, 42);
+        lf_set(out_4, 42);
+    =}
+
+    reaction(in) {=
+        printf("Scatter Done: %i\n", self->runs_performed);
+        self->accumulated_latencies += (get_nanoseconds() - self->start_time);
+        self->runs_performed++;
+
+        if (self->runs_performed > NUMBER_OF_RUNS) {
+          long global_elapsed_time = (get_nanoseconds() - self->global_start_time);
+          double global_elapsed_time_double = (double)global_elapsed_time;
+          double number_of_runs = (double)NUMBER_OF_RUNS;
+          printf("Number of Iterations: %ld \n", NUMBER_OF_RUNS);
+          printf("Global Elapsed %ld ns\n", global_elapsed_time);
+          printf("Global Elapsed: %.3f ms\n", global_elapsed_time_double / 1000000.0);
+          printf("Messages per Second: %f m/ns\n", (1000000000.0 * number_of_runs) / global_elapsed_time_double);
+          printf("Average End-to-End Latency: %ld ns\n", self->accumulated_latencies / NUMBER_OF_RUNS);
+          exit(0);
+        }
+    =}
+}
+
+reactor Worker {
+    input in: int;
+    output out: int;
+
+    reaction(in) -> out {=
+        int computed_value = lf_get(in) * (int)1103515245;
+        *out = computed_value + 1;
+    =}
+}
+
+reactor Gather {
+    input in_0: int;
+    input in_1: int;
+    input in_2: int;
+    input in_3: int;
+    input in_4: int;
+
+    output out: int;
+
+    reaction(in_0, in_1, in_2, in_3, in_4) -> out {=
+        int sum = 0;
+        sum += lf_get(in_0);
+        sum += lf_get(in_1);
+        sum += lf_get(in_2);
+        sum += lf_get(in_3);
+        sum += lf_get(in_4);
+        lf_set(out, sum);
+        printf("gather\n");
+    =}
+}
+
+reactor ScatterGather {
+    instance scatter: Scatter = Scatter();
+    instance worker_0: Worker = Worker();
+    instance worker_1: Worker = Worker();
+    instance worker_2: Worker = Worker();
+    instance worker_3: Worker = Worker();
+    instance worker_4: Worker = Worker();
+    instance gather: Gather = Gather();
+
+    scatter.out_0 -> worker_0.in;
+    scatter.out_1 -> worker_1.in;
+    scatter.out_2 -> worker_2.in;
+    scatter.out_3 -> worker_3.in;
+    scatter.out_4 -> worker_4.in;
+  
+    worker_0.out -> gather.in_0;
+    worker_1.out -> gather.in_1;
+    worker_2.out -> gather.in_2;
+    worker_3.out -> gather.in_3;
+    worker_4.out -> gather.in_4;
+
+    gather.out -> scatter.in;
+
+}
+
+deployment {
+  instance main: ScatterGather = ScatterGather()
+}

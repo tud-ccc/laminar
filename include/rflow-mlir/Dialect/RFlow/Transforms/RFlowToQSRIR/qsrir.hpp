@@ -28,8 +28,8 @@ private:
   std::size_t number_of_cores_ = 1;
 
   std::map<std::string, mlir::func::FuncOp> reactions_{};
-  // sync_point symbol names: (phase, src_core, dst_core) -> sym_name
-  std::map<std::tuple<EmitterPhase, std::size_t, std::size_t>, std::string> sync_names_{};
+  // sync_point symbol names: (phase, edge*) -> sym_name  (one counter per cross-core dep edge)
+  std::map<std::pair<EmitterPhase, ReactionFiringEdge*>, std::string> edge_sync_names_{};
   // container info: (upstream_node, downstream_node) -> (sym_name, element_type)
   std::map<std::pair<ReactionFiringNode*, ReactionFiringNode*>, std::pair<std::string, mlir::Type>> container_info_{};
   std::size_t container_counter_ = 0;
@@ -44,8 +44,8 @@ private:
   static auto phase_name(EmitterPhase phase) -> std::string;
   auto get_rfg(EmitterPhase phase) const -> ReactionFiringGraph&;
 
-  // Return the FlatSymbolRefAttr for a sync point (no op emitted).
-  auto sync_sym(EmitterPhase phase, std::size_t src, std::size_t dst) -> mlir::FlatSymbolRefAttr;
+  // Return the FlatSymbolRefAttr for the sync point of a specific cross-core edge.
+  auto edge_sync_sym(EmitterPhase phase, ReactionFiringEdge* edge) -> mlir::FlatSymbolRefAttr;
 
   void emit_declarations();
   void emit_sync_points();

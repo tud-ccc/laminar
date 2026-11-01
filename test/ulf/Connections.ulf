@@ -31,7 +31,7 @@ reactor R2(expected: int = 0) {
 reactor Main {
   instance r1: R1 = R1()
   instance r2: R2 = R2(expected = 11)
-  r1.out -> r2.in
+  r1.out[10] -> r2.in
 
   instance r3: R1 = R1()
   instance r4: R2 = R2(expected = 10)

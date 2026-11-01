@@ -1,0 +1,28 @@
+reactor Inner {
+  input in: int
+  output out: int
+
+  reaction(in) -> out {=
+    lf_set(out, in->value + 1);
+  =}
+}
+
+reactor Host {
+  input in: int
+  output out: int
+
+  instance inner: Inner = Inner()
+
+  // Case 1: reaction triggered by nested output, effect on nested input
+  reaction(inner.out) -> inner.in {=
+    lf_set(inner.in, 42);
+  =}
+
+  // Case 2: port forwarding
+  in -> inner.in
+  inner.out -> out
+}
+
+deployment {
+  instance host: Host = Host()
+}

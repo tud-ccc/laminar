@@ -41,9 +41,24 @@ public:
 
     // 3.) From the symbolic execution we generate the reaction firing graph
     auto rfg_init = ssfa_periodic.construct_init_rfg();
-    auto rfg_periodic = ssfa_periodic.generate_rfg();
-    auto rfg_startup = ssfa_startup.generate_rfg();
-    auto rfg_shutdown = ssfa_shutdown.generate_rfg();
+    auto rfg_periodic_result = ssfa_periodic.generate_rfg();
+    if (mlir::failed(rfg_periodic_result)) {
+      signalPassFailure();
+      return;
+    }
+    auto& rfg_periodic = *rfg_periodic_result;
+    auto rfg_startup_result = ssfa_startup.generate_rfg();
+    if (mlir::failed(rfg_startup_result)) {
+      signalPassFailure();
+      return;
+    }
+    auto& rfg_startup = *rfg_startup_result;
+    auto rfg_shutdown_result = ssfa_shutdown.generate_rfg();
+    if (mlir::failed(rfg_shutdown_result)) {
+      signalPassFailure();
+      return;
+    }
+    auto& rfg_shutdown = *rfg_shutdown_result;
 
     // 4.) Now the perform dag scheduling on this graph, assigning cores to the the reactions
     rfg_init.assign_cores(cores);

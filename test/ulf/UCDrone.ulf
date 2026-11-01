@@ -1,0 +1,129 @@
+
+
+reactor Accelerometer {
+    output velocity: F64Vec
+    output acceleration: F64Vec
+
+    timer t(0msec, 10msec)
+    
+    reaction(startup) {=
+
+    =}
+
+    reaction(t) -> velocity, acceleration {=
+        // foorbar
+        lf_set(velocity, F64Vec(0.0, 0.0, 0.0));
+    =}
+}
+
+reactor Gyroscope {
+    output angular_velocity: F64Vec
+    timer t(0msec, 10msec)
+    
+    reaction(startup) {=
+
+    =}
+
+    reaction(t) -> angular_velocity {=
+
+    =}
+}
+
+reactor GPS {
+    output position: F64Vec
+    timer t(0msec, 10msec)
+
+    reaction(startup) {=
+
+    =}
+
+    reaction(t) -> position {=
+
+    =}
+}
+
+reactor Motor {
+    input throttle: float
+    
+    reaction(startup) {=
+
+    =}
+
+    reaction(throttle) {=
+    
+    =}
+}
+
+reactor Radio {
+    output command: string
+    input position: F64Vec
+    input velocity: F64Vec
+    input battery_percentage: float
+
+    timer t(0msec, 10msec)
+
+    reaction(t) -> command {=
+
+    =}
+
+    reaction (position, velocity, battery_percentage) {=
+
+    =}
+}
+
+reactor Battery {
+    output percentage: float
+    timer t(0msec, 10msec)
+
+    reaction(startup) {=
+
+    =}
+
+    reaction(t) -> percentage {=
+
+    =}
+}
+
+reactor Controller {
+    input velocity: F64Vec
+    input acceleration: F64Vec
+    input angular_velocity: F64Vec
+    input position: F64Vec
+    input command: string
+    output throttle: float
+
+    reaction(command) {=
+
+    =}
+
+    reaction(velocity, acceleration, angular_velocity, position) -> throttle {= 
+
+    =} deadline(10msec) {=
+    
+    =}
+}
+
+
+reactor Main {
+    instance accelerometer: Accelerometer = Accelerometer();
+    instance gyro: Gyroscope = Gyroscope();
+    instance gps: GPS = GPS();
+    instance motor: Motor = Motor();
+    instance radio: Radio = Radio();
+    instance battery: Battery = Battery();
+    instance controller: Controller = Controller();
+
+    accelerometer.velocity -> controller.velocity after 5msec;
+    accelerometer.acceleration -> controller.acceleration after 5msec;
+    gyro.angular_velocity -> controller.angular_velocity after 5msec;
+    gps.position -> controller.position after 5msec;
+    radio.command -> controller.command after 5msec;
+    controller.throttle -> motor.throttle after 2500usec;
+    battery.percentage -> radio.battery_percentage;
+    accelerometer.velocity -> radio.velocity;
+    gps.position -> radio.position;
+}
+
+deployment {
+  instance main: Main = Main()
+}

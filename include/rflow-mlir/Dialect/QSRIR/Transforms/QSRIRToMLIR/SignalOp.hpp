@@ -22,6 +22,11 @@ struct SignalOpLowering : mlir::OpRewritePattern<mlir::qsrir::SignalOp> {
     mlir::Location loc = op.getLoc();
     auto i32_ty = mlir::IntegerType::get(ctx, 32);
 
+    auto module_op = op->getParentOfType<mlir::ModuleOp>();
+
+    // Debug: log the signal before incrementing the counter.
+    emit_debug_sync_call(rewriter, loc, module_op, "__rflow_debug_signal", sym);
+
     auto ptr = mlir::memref::GetGlobalOp::create(rewriter, loc, sync_point_counter_type(ctx), sym);
     auto c0 = mlir::arith::ConstantIndexOp::create(rewriter, loc, 0);
     auto one = mlir::arith::ConstantOp::create(rewriter, loc, rewriter.getIntegerAttr(i32_ty, 1));

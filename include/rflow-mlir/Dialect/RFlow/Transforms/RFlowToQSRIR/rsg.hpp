@@ -48,24 +48,33 @@ public:
     return std::get<T>(contained_);
   }
 
-  bool isEqualTo(const ReactorStructureNode& N) const {
+  [[nodiscard]] auto isEqualTo(const ReactorStructureNode& N) const -> bool {
     return reactor_instance_ == N.reactor_instance_ && contained_ == N.contained_;
   }
 };
 
 class ReactorStructureEdge : public llvm::DGEdge<ReactorStructureNode, ReactorStructureEdge> {
 private:
+  // logical time delay on that edge
   std::chrono::nanoseconds time_delay_ = std::chrono::nanoseconds::zero();
+  // The index of the port the reaction reads from, we need this to correctly generate the containers. This because the
+  // if two reactions write to the same output/input port, the last written value wins, hence these two reaction need to
+  // write to the same container, then the downstream reaction only reads the single container.
+  std::optional<std::size_t> downstream_port_index_ = std::nullopt;
+  // Data-type on this connection
   mlir::Type data_type_;
 
 public:
   explicit ReactorStructureEdge(ReactorStructureNode& TargetNode)
       : DGEdge<ReactorStructureNode, ReactorStructureEdge>(TargetNode) {}
   void set_delay(std::chrono::nanoseconds delay) { time_delay_ = delay; }
-  auto get_delay() const noexcept -> std::chrono::nanoseconds { return time_delay_; }
+  [[nodiscard]] auto get_delay() const noexcept -> std::chrono::nanoseconds { return time_delay_; }
 
   void set_data_type(mlir::Type data_type) { data_type_ = data_type; }
-  auto get_data_type() -> mlir::Type { return data_type_; }
+  [[nodiscard]] auto get_data_type() const -> mlir::Type { return data_type_; }
+
+  void set_downstream_port_index(std::size_t index) { downstream_port_index_ = index; }
+  [[nodiscard]] auto get_downstream_port_index() const -> std::optional<std::size_t> { return downstream_port_index_; }
 };
 
 class ReactorStructureGraph : public llvm::DirectedGraph<ReactorStructureNode, ReactorStructureEdge> {

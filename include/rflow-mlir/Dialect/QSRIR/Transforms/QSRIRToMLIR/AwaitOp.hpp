@@ -30,6 +30,11 @@ struct AwaitOpLowering : mlir::OpRewritePattern<mlir::qsrir::AwaitOp> {
     mlir::Location loc = op.getLoc();
     auto i32_ty = mlir::IntegerType::get(ctx, 32);
 
+    auto module_op = op->getParentOfType<mlir::ModuleOp>();
+
+    // Debug: log when we enter the await (before spinning).
+    emit_debug_sync_call(rewriter, loc, module_op, "__rflow_debug_await_enter", sym);
+
     auto ptr = mlir::memref::GetGlobalOp::create(rewriter, loc, sync_point_counter_type(ctx), sym);
     auto c0 = mlir::arith::ConstantIndexOp::create(rewriter, loc, 0);
     auto zero = mlir::arith::ConstantOp::create(rewriter, loc, rewriter.getIntegerAttr(i32_ty, 0));
@@ -56,6 +61,9 @@ struct AwaitOpLowering : mlir::OpRewritePattern<mlir::qsrir::AwaitOp> {
     // Consume the signal by atomically decrementing the counter.
     mlir::memref::AtomicRMWOp::create(rewriter, loc, i32_ty, mlir::arith::AtomicRMWKind::addi, neg1, ptr,
                                       mlir::ValueRange{c0});
+
+    // Debug: log when the await is satisfied.
+    emit_debug_sync_call(rewriter, loc, module_op, "__rflow_debug_await_exit", sym);
 
     rewriter.eraseOp(op);
     return mlir::success();

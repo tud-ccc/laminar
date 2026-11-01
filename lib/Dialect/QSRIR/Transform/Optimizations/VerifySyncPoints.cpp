@@ -20,24 +20,17 @@ public:
     llvm::StringMap<int64_t> await_count;
 
     moduleOp.walk([&](mlir::func::FuncOp func_op) {
-      if (const auto fn_name = func_op.getSymName();
-          !(fn_name.contains("startup_") || fn_name.contains("periodic_") ||
-            fn_name.contains("shutdown_") || fn_name.contains("init_")))
+      if (const auto fn_name = func_op.getSymName(); !(fn_name.contains("startup_") || fn_name.contains("periodic_") ||
+                                                       fn_name.contains("shutdown_") || fn_name.contains("init_")))
         return;
 
-      func_op.walk([&](qsrir::SignalOp op) {
-        signal_count[op.getSyncPoint()]++;
-      });
-      func_op.walk([&](qsrir::AwaitOp op) {
-        await_count[op.getSyncPoint()]++;
-      });
+      func_op.walk([&](qsrir::SignalOp op) { signal_count[op.getSyncPoint()]++; });
+      func_op.walk([&](qsrir::AwaitOp op) { await_count[op.getSyncPoint()]++; });
     });
 
     // Collect all declared sync points.
     llvm::SmallVector<std::string> all_sp;
-    moduleOp.walk([&](qsrir::SyncPointOp op) {
-      all_sp.push_back(op.getSymName().str());
-    });
+    moduleOp.walk([&](qsrir::SyncPointOp op) { all_sp.push_back(op.getSymName().str()); });
     std::sort(all_sp.begin(), all_sp.end());
 
     bool any_imbalance = false;
@@ -46,11 +39,9 @@ public:
       int64_t awts = await_count.lookup(sp);
       if (sigs != awts) {
         any_imbalance = true;
-        llvm::errs() << "[VERIFY] IMBALANCE sync_point=" << sp
-                     << " signals=" << sigs << " awaits=" << awts << "\n";
+        llvm::errs() << "[VERIFY] IMBALANCE sync_point=" << sp << " signals=" << sigs << " awaits=" << awts << "\n";
       } else {
-        llvm::errs() << "[VERIFY] OK        sync_point=" << sp
-                     << " signals=" << sigs << " awaits=" << awts << "\n";
+        llvm::errs() << "[VERIFY] OK        sync_point=" << sp << " signals=" << sigs << " awaits=" << awts << "\n";
       }
     }
 
@@ -60,9 +51,7 @@ public:
 };
 } // namespace
 
-std::unique_ptr<Pass> createVerifySyncPoints() {
-  return std::make_unique<VerifySyncPointsPass>();
-}
+std::unique_ptr<Pass> createVerifySyncPoints() { return std::make_unique<VerifySyncPointsPass>(); }
 
 } // namespace qsrir
 } // namespace mlir

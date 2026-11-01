@@ -52,12 +52,13 @@ fn ty(t: Option<&TypeRef<'_>>) -> String {
 }
 
 fn supported_type(t: Option<&TypeRef<'_>>) -> Option<String> {
-    if matches!(t, Some(TypeRef::Generic(g)) if !g.pointers.is_empty() || g.array_spec.is_some() || !g.type_args.is_empty())
+    if matches!(t, Some(TypeRef::Generic(g)) if g.array_spec.is_some() || !g.type_args.is_empty())
     {
         return None;
     }
     let mapped = type_ref_to_mlir(t);
-    ["i1", "i8", "i32", "i64", "f32", "f64", "none"]
+    println!("Type: {:?}", mapped);
+    ["i1", "i8", "i32", "i64", "f32", "f64", "none", "!llvm.ptr"]
         .contains(&mapped.as_str())
         .then_some(mapped)
 }
@@ -67,18 +68,6 @@ fn check_type(
     id: &Identifier<'_>,
     errors: &mut Vec<ValidationError>,
 ) -> bool {
-    if let Some(TypeRef::Generic(g)) = t {
-        if let Some(pointer) = g.pointers.first() {
-            errors.push(
-                ValidationError::at(
-                    format!("pointer type for `{}` is not supported", id.value),
-                    pointer.span,
-                )
-                .help("pointer types are not implemented by frontend emission; use a supported non-pointer type only if it preserves the intended semantics"),
-            );
-            return false;
-        }
-    }
     // Validate the type text emission will actually parse. Code types bypass
     // LF alias mapping, so e.g. {=int=} must not pass just because int does.
     if supported_type(t).is_none() {

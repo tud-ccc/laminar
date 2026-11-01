@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <time.h>
+#include <stdatomic.h>
 
 #ifndef CORES
 #define CORES 1
@@ -23,6 +24,37 @@ extern void init_4(void);
 #endif
 
 static int64_t _phys_start_ns = 0;
+
+/* Debug helpers: printed to stderr so they don't interleave with benchmark
+   JSON on stdout.  Compile with -DRFLOW_DEBUG_SYNC to enable. */
+#ifdef RFLOW_DEBUG_SYNC
+static _Atomic int _dbg_seq = 0;
+
+void __rflow_debug_signal(const char* sp_name) {
+    int seq = atomic_fetch_add_explicit(&_dbg_seq, 1, memory_order_relaxed);
+    fprintf(stderr, "[SYNC %5d] SIGNAL  %s  tid=%lu\n",
+            seq, sp_name, (unsigned long)pthread_self());
+    fflush(stderr);
+}
+
+void __rflow_debug_await_enter(const char* sp_name) {
+    int seq = atomic_fetch_add_explicit(&_dbg_seq, 1, memory_order_relaxed);
+    fprintf(stderr, "[SYNC %5d] AWAIT   %s  tid=%lu  (enter)\n",
+            seq, sp_name, (unsigned long)pthread_self());
+    fflush(stderr);
+}
+
+void __rflow_debug_await_exit(const char* sp_name) {
+    int seq = atomic_fetch_add_explicit(&_dbg_seq, 1, memory_order_relaxed);
+    fprintf(stderr, "[SYNC %5d] AWAIT   %s  tid=%lu  (exit)\n",
+            seq, sp_name, (unsigned long)pthread_self());
+    fflush(stderr);
+}
+#else
+void __rflow_debug_signal(const char* sp_name) { (void)sp_name; }
+void __rflow_debug_await_enter(const char* sp_name) { (void)sp_name; }
+void __rflow_debug_await_exit(const char* sp_name) { (void)sp_name; }
+#endif
 
 int64_t __rflow_get_physical_start(void) {
     return _phys_start_ns;

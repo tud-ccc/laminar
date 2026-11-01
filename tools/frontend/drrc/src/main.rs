@@ -31,6 +31,10 @@ struct Args {
     /// Extra object files to link with (triggers linking step)
     #[clap(long = "runtime")]
     runtime: Option<PathBuf>,
+
+    /// Enable sync-point debug tracing (prints every signal/await to stderr)
+    #[clap(long, default_value_t = false)]
+    debug_sync: bool,
 }
 
 fn main() {
@@ -125,7 +129,7 @@ fn run() -> miette::Result<()> {
             runtime
         }
     };
-    link(&obj_path, &runtime_path, &exe_path, args.cores)?;
+    link(&obj_path, &runtime_path, &exe_path, args.cores, args.debug_sync)?;
     let _ = fs::remove_file(&obj_path);
 
     println!("Finished!");
@@ -152,11 +156,15 @@ fn compile_c_to_ll(c_path: &Path, ll_path: &Path) -> miette::Result<()> {
     Ok(())
 }
 
-fn link(obj: &Path, runtime: &PathBuf, output: &Path, cores: usize) -> miette::Result<()> {
-    let status = Command::new("clang")
-        .arg(obj)
+fn link(obj: &Path, runtime: &PathBuf, output: &Path, cores: usize, debug_sync: bool) -> miette::Result<()> {
+    let mut cmd = Command::new("clang");
+    cmd.arg(obj)
         .arg(runtime)
-        .arg(format!("-DCORES={cores}"))
+        .arg(format!("-DCORES={cores}"));
+    if debug_sync {
+        cmd.arg("-DRFLOW_DEBUG_SYNC");
+    }
+    let status = cmd
         .arg("-o")
         .arg(output)
         .stderr(Stdio::inherit())

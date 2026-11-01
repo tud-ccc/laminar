@@ -1,0 +1,22 @@
+
+
+reactor Test {
+    output out: int;
+    reaction(startup) -> out {=
+
+    =}
+}
+
+reactor Sink {
+    input in: int;
+    timer t(0msec, 10msec)
+    reaction(t, in) {=
+
+    =}
+}
+
+main reactor {
+    t = new Test();
+    s = new Sink();
+    t.out -> s.in after 100msec;
+}

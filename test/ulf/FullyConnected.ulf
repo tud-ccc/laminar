@@ -1,0 +1,22 @@
+
+reactor Node {
+    input[10] in: int;
+    output[10] out: int;
+
+    timer t(0msec, 1nsec);
+
+    reaction(t) -> out {=
+        for (int i = 0; i < 10; i++) {
+            lf_set(out[i], lf_get(in[i]) + 1);
+        }
+    =}
+
+    reaction(in) {=
+    =}
+}
+
+main reactor FullyConnected {
+    node = new[10] Node();
+
+    node.out -> interleaved(node.in)
+}

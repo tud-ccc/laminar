@@ -3,12 +3,15 @@
 //
 
 #include "llvm/Support/GraphWriter.h"
+#include "mlir/IR/Diagnostics.h"
 #include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/rsg.hpp"
 #include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/ssfa.hpp"
 
 #include <algorithm>
+#include <queue>
 #include <ranges>
 #include <unordered_map>
+#include <unordered_set>
 
 auto SSFA::generate_dot_file() -> std::string {
   std::string out;
@@ -33,7 +36,7 @@ auto SSFA::construct_init_rfg() const -> ReactionFiringGraph {
   return rfg;
 }
 
-auto SSFA::generate_rfg() -> ReactionFiringGraph {
+auto SSFA::generate_rfg() -> mlir::FailureOr<ReactionFiringGraph> {
   ReactionFiringGraph rfg;
 
   // Sort by logical time, not by pointer address.
@@ -81,6 +84,25 @@ auto SSFA::generate_rfg() -> ReactionFiringGraph {
     rfg.makeEdge(*delay_node, *trailing, ReactionFiringEdgeType::SYNC_DEP);
   }
 
+  // BFS reachability: can we reach `target` from `source` through existing edges?
+  // Used to detect cycle-forming ORDERING_DEP edges before adding them.
+  auto can_reach = [](ReactionFiringNode* source, ReactionFiringNode* target) -> bool {
+    std::unordered_set<ReactionFiringNode*> visited;
+    std::queue<ReactionFiringNode*> q;
+    q.push(source);
+    while (!q.empty()) {
+      auto* cur = q.front();
+      q.pop();
+      if (cur == target)
+        return true;
+      if (!visited.insert(cur).second)
+        continue;
+      for (auto* edge : cur->getEdges())
+        q.push(&edge->getTargetNode());
+    }
+    return false;
+  };
+
   // Pass 2: intra-reactor ordering and data dependencies.
   for (std::size_t idx = 0; idx < owned_nodes_.size(); idx++) {
     auto& task_map = task_maps[idx];
@@ -101,27 +123,10 @@ auto SSFA::generate_rfg() -> ReactionFiringGraph {
         it->second.push_back(rsg_node);
     }
 
-    // Intra-reactor ordering: sort by body-declaration order, then chain.
-    for (auto& rsg_nodes : reactor_groups | std::views::values) {
-      if (rsg_nodes.size() < 2)
-        continue;
-      std::ranges::stable_sort(rsg_nodes, [](const ReactorStructureNode* a, const ReactorStructureNode* b) {
-        auto op_a = a->get_value<mlir::rflow::ReactionOp>();
-        auto op_b = b->get_value<mlir::rflow::ReactionOp>();
-        return op_a.getOperation()->isBeforeInBlock(op_b.getOperation());
-      });
-      for (std::size_t j = 0; j + 1 < rsg_nodes.size(); j++) {
-        auto* first = task_map.contains(rsg_nodes[j]) ? task_map[rsg_nodes[j]] : nullptr;
-        auto* second = task_map.contains(rsg_nodes[j + 1]) ? task_map[rsg_nodes[j + 1]] : nullptr;
-        if (first && second) {
-          rfg.makeEdge(*first, *second, ReactionFiringEdgeType::ORDERING_DEP);
-        }
-      }
-    }
-
     // Data dependencies: copy RSG producer→consumer edges, including cross-step.
     // For each RSG edge, find the nearest consumer firing at or after the current
     // time step (a consumer at a later logical time is still a real data dep).
+    // Added BEFORE intra-reactor ordering so cycle detection below is accurate.
     for (const ReactorStructureNode* rsg_node : owned_nodes_[idx]->getNodes()) {
       if (!rsg_node->is_reaction())
         continue;
@@ -149,6 +154,37 @@ auto SSFA::generate_rfg() -> ReactionFiringGraph {
 
         auto rfg_edge = rfg.makeEdge(*src_it->second, *tgt_task, ReactionFiringEdgeType::DATA_DEP);
         rfg_edge->set_mlir_type(edge->get_data_type());
+      }
+    }
+
+    // Intra-reactor ordering: sort by body-declaration order, then chain.
+    // If adding an edge would form a cycle with existing DATA_DEP edges, the program
+    // contains a causality loop which is invalid in the reactor model — report and fail.
+    for (auto& rsg_nodes : reactor_groups | std::views::values) {
+      if (rsg_nodes.size() < 2)
+        continue;
+      std::ranges::stable_sort(rsg_nodes, [](const ReactorStructureNode* a, const ReactorStructureNode* b) {
+        auto op_a = a->get_value<mlir::rflow::ReactionOp>();
+        auto op_b = b->get_value<mlir::rflow::ReactionOp>();
+        return op_a.getOperation()->isBeforeInBlock(op_b.getOperation());
+      });
+      for (std::size_t j = 0; j + 1 < rsg_nodes.size(); j++) {
+        auto* first = task_map.contains(rsg_nodes[j]) ? task_map[rsg_nodes[j]] : nullptr;
+        auto* second = task_map.contains(rsg_nodes[j + 1]) ? task_map[rsg_nodes[j + 1]] : nullptr;
+        if (first && second) {
+          if (can_reach(second, first)) {
+            auto& [first_op, first_inst] = first->get_reaction();
+            auto& [second_op, second_inst] = second->get_reaction();
+            auto diag = first_op.emitError("causality loop detected: reaction '")
+                        << first_op.getSymName().value_or("reaction") << "' has priority over '"
+                        << second_op.getSymName().value_or("reaction")
+                        << "' (declared later in the same reactor), but depends on it "
+                           "transitively through inter-reactor connections";
+            diag.attachNote(second_op.getLoc()) << "lower-priority reaction that is an upstream data dependency";
+            return mlir::failure();
+          }
+          rfg.makeEdge(*first, *second, ReactionFiringEdgeType::ORDERING_DEP);
+        }
       }
     }
   }
