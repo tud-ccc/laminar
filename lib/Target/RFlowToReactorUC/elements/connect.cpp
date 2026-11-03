@@ -12,8 +12,8 @@
 #include <iostream>
 #include <mlir/Support/LogicalResult.h>
 
-auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size_t index, bool is_output)
-    -> std::string {
+auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size_t index,
+                                   bool is_output) -> std::string {
 
   auto parent_reactor = connect_op_->getParentOfType<mlir::rflow::ReactorOp>();
   std::string reactor_type;
@@ -30,6 +30,7 @@ auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size
       if (auto reactorOp = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp)) {
         if (is_output) {
           auto outputType = mlir::cast<mlir::rflow::OutputType>(reactorOp.getOutputTypes()[index]);
+          port_width_ = outputType.getWidth().value_or(1);
           payload_type_ = to_c_type(outputType.getElementType());
           return llvm::dyn_cast<mlir::StringAttr>(reactorOp.getOutputNames()[index]).str();
         }

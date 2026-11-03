@@ -1,8 +1,10 @@
-use crate::elaboration::{self, BodyItem, OriginalBodyItem};
+mod connection;
+
+use crate::elaboration::{self, BodyItem};
 use crate::{
     ast::{
-        Action, Connection, Deployment, DeploymentBodyItem, Initializer, Instantiation, Integer,
-        Model, Preamble, Reaction, Reactor, ReactorBodyItem, StateVar, Timer, VarRef, WidthTerm,
+        Action, Deployment, Initializer, Integer, Model, Preamble, Reaction, Reactor,
+        ReactorBodyItem, StateVar, Timer, VarRef, WidthTerm,
     },
     ir::{custom_attribute::DenseResourceElementsAttribute, utility},
 };
@@ -211,9 +213,9 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
             })
             .collect();
         let mut counter_reaction: u32 = 0;
-        for item in self.scope.body() {
+        for item in &self.scope.body {
             let item = match item {
-                BodyItem::Original(OriginalBodyItem::Reactor(item)) => item,
+                BodyItem::Original(item) => *item,
                 BodyItem::Instance(instance) => {
                     block.append_operation(instance.emit_structure(ctx, model, &block));
                     continue;
@@ -224,16 +226,13 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
                         model,
                         ConnectionParent::Reactor(reactor),
                         &block,
-                        u32::try_from(unique_id).expect("connection ID fits u32"),
+                        u32::try_from(*unique_id).expect("connection ID fits u32"),
                     ));
                     continue;
                 }
                 BodyItem::Channel(channel) => {
-                    block.append_operation(channel.emit_channel(ctx, model, self.scope, &block));
+                    block.append_operation(channel.emit_channel(ctx, &block));
                     continue;
-                }
-                BodyItem::Original(OriginalBodyItem::Deployment(_)) => {
-                    unreachable!("reactor scope contains reactor items")
                 }
             };
             match item {
@@ -503,326 +502,6 @@ impl EmitMLIRStructure for elaboration::Instance<'_, '_> {
     }
 }
 
-impl elaboration::Channel<'_, '_> {
-    fn emit_channel<'i>(
-        &self,
-        ctx: &'i Context,
-        model: &Model<'i>,
-        scope: &elaboration::Scope<'_, '_>,
-        block: &Block<'i>,
-    ) -> Operation<'i> {
-        let port_index = |instance_name: &str, port_name: &str, output: bool| {
-            let instance = scope
-                .instances
-                .iter()
-                .find(|i| i.name == instance_name)
-                .expect("validated expanded instance");
-            let reactor = model
-                .reactors
-                .iter()
-                .find(|r| {
-                    r.name
-                        .as_ref()
-                        .is_some_and(|name| name.value == instance.source.reactor.value)
-                })
-                .expect("validated reactor definition");
-            reactor
-                .body
-                .iter()
-                .filter_map(|item| match item {
-                    ReactorBodyItem::OutputPort(p) if output => Some(p.name.value),
-                    ReactorBodyItem::InputPort(p) if !output => Some(p.name.value),
-                    _ => None,
-                })
-                .position(|name| name == port_name)
-                .expect("validated scalar port")
-        };
-        let integer = |value| IntegerAttribute::new(IntegerType::new(ctx, 64).into(), value);
-        let mut op = rflow::connect(
-            ctx,
-            search_value_in_block(&self.source_instance, block)
-                .expect("expanded source precedes connection"),
-            search_value_in_block(&self.destination_instance, block)
-                .expect("expanded destination precedes connection"),
-            integer(port_index(&self.source_instance, self.source_port.value, true) as i64).into(),
-            integer(port_index(
-                &self.destination_instance,
-                self.destination_port.value,
-                false,
-            ) as i64)
-            .into(),
-            Location::unknown(ctx),
-        );
-        op.set_unique_id(integer(
-            i64::try_from(self.unique_id).expect("connection ID fits i64"),
-        ));
-        if let Some(after) = &self.source.after {
-            op.set_after(integer(utility::expr_to_ns(&after.expression)));
-        }
-        // Every member is a scalar instance. Bank/channel indices use the
-        // dialect's zero defaults, rather than the old bank member index.
-        op.into()
-    }
-}
-
-impl<'a> EmitMLIRConnection for Connection<'a> {
-    fn emit_connection<'i>(
-        &self,
-        ctx: &'i Context,
-        model: &Model<'i>,
-        parent: ConnectionParent<'_, 'i>,
-        block: &Block<'i>,
-        index_id: u32,
-    ) -> Operation<'i> {
-        let (reactor, deployment) = match parent {
-            ConnectionParent::Reactor(reactor) => (Some(reactor), None),
-            ConnectionParent::Deployment(deployment) => (None, Some(deployment)),
-        };
-        if self.lhs.ports.len() > 1 || self.rhs.len() > 1 {
-            todo!("multi-port connections are not yet handled");
-        }
-
-        let lhs = &self.lhs.ports[0];
-        let rhs = &self.rhs[0];
-
-        // Port-forwarding: one side is a Simple ref (enclosing reactor port) and
-        // the other is a Dotted ref (child instance port).
-        match (lhs, rhs) {
-            (VarRef::Simple(parent_in), VarRef::Dotted(child_in)) => {
-                // in -> x.in  (forward parent input down to child input)
-                let r = reactor.expect("port forwarding requires a reactor context");
-                let (port_index, payload_type) = find_port_on_nested_instance(
-                    child_in.container.value,
-                    child_in.variable.value,
-                    false, // input port on the child
-                    r,
-                    model,
-                );
-                let child_type = Type::parse(ctx, &format!("!rflow.input<{}>", payload_type))
-                    .expect("valid child input type");
-                let child_val = emit_get_port_op(
-                    ctx,
-                    block,
-                    child_in.container.value,
-                    child_in.variable.value,
-                    port_index,
-                    false,
-                    child_type,
-                );
-                let parent_val = search_value_in_block(parent_in.name.value, block)
-                    .unwrap_or_else(|| panic!("parent port '{}' not found", parent_in.name.value));
-                return build_port_forward_op(
-                    ctx,
-                    parent_val,
-                    child_val,
-                    index_id,
-                    Location::unknown(ctx),
-                );
-            }
-            (VarRef::Dotted(child_out), VarRef::Simple(parent_out)) => {
-                // x.out -> out  (forward child output up to parent output)
-                let r = reactor.expect("port forwarding requires a reactor context");
-                let (port_index, payload_type) = find_port_on_nested_instance(
-                    child_out.container.value,
-                    child_out.variable.value,
-                    true, // output port on the child
-                    r,
-                    model,
-                );
-                let child_type = Type::parse(ctx, &format!("!rflow.output<{}>", payload_type))
-                    .expect("valid child output type");
-                let child_val = emit_get_port_op(
-                    ctx,
-                    block,
-                    child_out.container.value,
-                    child_out.variable.value,
-                    port_index,
-                    true,
-                    child_type,
-                );
-                let parent_val = search_value_in_block(parent_out.name.value, block)
-                    .unwrap_or_else(|| panic!("parent port '{}' not found", parent_out.name.value));
-                return build_port_forward_op(
-                    ctx,
-                    child_val,
-                    parent_val,
-                    index_id,
-                    Location::unknown(ctx),
-                );
-            }
-            _ => {}
-        }
-
-        // Instance-to-instance connection (both sides are Dotted refs).
-        let extract_port = |var_ref: &VarRef<'a>| -> (&str, &str) {
-            let VarRef::Dotted(inst_dot_port) = var_ref else {
-                panic!("unsupported connection endpoint: {:?}", var_ref);
-            };
-            (inst_dot_port.container.value, inst_dot_port.variable.value)
-        };
-
-        let src_port = extract_port(lhs);
-        let dest_port = extract_port(rhs);
-        let src_reactor_instance: Option<(&'i str, u64)> = None;
-        let dest_reactor_instance: Option<(&'i str, u64)> = None;
-        let mut src_reactor_type: Option<(&str, u64)> = None;
-        let mut dest_reactor_type: Option<(&str, u64)> = None;
-
-        let find_reactor_type_fn = |i: &Instantiation<'i>,
-                                    reactor: &Option<(&'i str, u64)>,
-                                    port: (&str, &str)|
-         -> Option<(&str, u64)> {
-            let bank_width: u64 = i
-                .width
-                .as_ref()
-                .and_then(|w| w.terms.first())
-                .and_then(|term| match term {
-                    WidthTerm::Integer(ival) => Some(ival.value),
-                    _ => None,
-                })
-                .unwrap_or(0);
-            if i.instance.value == port.0 {
-                Some((i.reactor.value, bank_width))
-            } else {
-                None
-            }
-        };
-
-        if let Some(r) = reactor {
-            for item in &r.body {
-                if src_reactor_instance.is_some() && dest_reactor_instance.is_some() {
-                    break;
-                }
-                if let ReactorBodyItem::Instantiation(i) = item {
-                    if i.instance.value == src_port.0 {
-                        src_reactor_type =
-                            find_reactor_type_fn(&i, &src_reactor_instance, src_port);
-                    }
-
-                    if i.instance.value == dest_port.0 {
-                        dest_reactor_type =
-                            find_reactor_type_fn(&i, &dest_reactor_instance, dest_port);
-                    }
-                }
-            }
-        }
-        if let Some(d) = deployment {
-            for item in &d.body {
-                if src_reactor_instance.is_some() && dest_reactor_instance.is_some() {
-                    break;
-                }
-                if let DeploymentBodyItem::Instantiation(i) = item {
-                    if i.instance.value == src_port.0 {
-                        src_reactor_type =
-                            find_reactor_type_fn(&i, &src_reactor_instance, src_port);
-                    }
-
-                    if i.instance.value == dest_port.0 {
-                        dest_reactor_type =
-                            find_reactor_type_fn(&i, &dest_reactor_instance, dest_port);
-                    }
-                }
-            }
-        }
-
-        let src_reactor = src_reactor_type.expect("Connection Source Reactor not found");
-        let dest_reactor = dest_reactor_type.expect("Connection Destination Reactor not found");
-        let mut src_port_index: Option<(usize, u64)> = None;
-        let mut dst_port_index: Option<(usize, u64)> = None;
-
-        let width_index_fn = |width: &Option<crate::ast::WidthSpec<'i>>| -> u64 {
-            let mut portindex: u64 = 0;
-            if let Some(width) = width {
-                if width.terms.len() > 0 {
-                    if let WidthTerm::Integer(i) = &width.terms[0] {
-                        portindex = i.value;
-                    }
-                }
-            }
-            portindex
-        };
-
-        for reactor_i in &model.reactors {
-            if src_port_index.is_some() && dst_port_index.is_some() {
-                break;
-            }
-            let Some(nm) = &reactor_i.name else { continue };
-            if nm.value == src_reactor.0 {
-                src_port_index = reactor_i
-                    .body
-                    .iter()
-                    .filter_map(|b| match b {
-                        ReactorBodyItem::OutputPort(op) => Some(op),
-                        _ => None,
-                    })
-                    .enumerate()
-                    .find(|(_, op)| op.name.value == src_port.1)
-                    .map(|(pos, op)| (pos, width_index_fn(&op.width)));
-            }
-            if nm.value == dest_reactor.0 {
-                dst_port_index = reactor_i
-                    .body
-                    .iter()
-                    .filter_map(|b| match b {
-                        ReactorBodyItem::InputPort(ip) => Some(ip),
-                        _ => None,
-                    })
-                    .enumerate()
-                    .find(|(_, op)| op.name.value == dest_port.1)
-                    .map(|(pos, op)| (pos, width_index_fn(&op.width)));
-            }
-        }
-        let src_port_index = src_port_index.expect("src output port not found");
-        let dst_port_index = dst_port_index.expect("dst input port not found");
-
-        //TODO: For now we only handle single ports index
-        let mut connect_op_ = rflow::connect(
-            ctx,
-            search_value_in_block(src_port.0, block)
-                .expect(format!("Instance {} not found", src_port.1).as_str()),
-            search_value_in_block(dest_port.0, block)
-                .expect(format!("Instance {} not found", dest_port.1).as_str()),
-            IntegerAttribute::new(IntegerType::new(ctx, 64).into(), src_port_index.0 as i64).into(),
-            IntegerAttribute::new(IntegerType::new(ctx, 64).into(), dst_port_index.0 as i64).into(),
-            Location::unknown(ctx),
-        );
-        connect_op_.set_unique_id(IntegerAttribute::new(
-            IntegerType::new(ctx, 64).into(),
-            index_id as i64,
-        ));
-        if let Some(after) = self.after.as_ref() {
-            connect_op_.set_after(IntegerAttribute::new(
-                IntegerType::new(ctx, 64).into(),
-                utility::expr_to_ns(&after.expression),
-            ));
-        }
-
-        if src_reactor.1 != 0 && src_port_index.1 == 0 {
-            emit_bank_or_port_connections(
-                ctx,
-                &block,
-                &mut connect_op_,
-                index_id,
-                src_reactor.1,
-                true,
-                dest_reactor.1,
-                dst_port_index.1,
-            );
-        } else if src_reactor.1 == 0 && src_port_index.1 != 0 {
-            emit_bank_or_port_connections(
-                ctx,
-                &block,
-                &mut connect_op_,
-                index_id,
-                src_port_index.1,
-                false,
-                dest_reactor.1,
-                dst_port_index.1,
-            );
-        }
-        connect_op_.into()
-    }
-}
 impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Deployment<'_>> {
     fn emit_structure<'i>(
         &self,
@@ -841,7 +520,7 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Deployment<'_>> {
         let region = Region::new();
         let block = Block::new(&[]);
 
-        for item in self.scope.body() {
+        for item in &self.scope.body {
             match item {
                 BodyItem::Instance(instantiation) => {
                     let op = instantiation.emit_structure(ctx, model, &block);
@@ -856,12 +535,12 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Deployment<'_>> {
                         model,
                         ConnectionParent::Deployment(self.node),
                         &block,
-                        u32::try_from(unique_id).expect("connection ID fits u32"),
+                        u32::try_from(*unique_id).expect("connection ID fits u32"),
                     );
                     block.append_operation(op);
                 }
                 BodyItem::Channel(channel) => {
-                    block.append_operation(channel.emit_channel(ctx, model, self.scope, &block));
+                    block.append_operation(channel.emit_channel(ctx, &block));
                 }
                 BodyItem::Original(_) => {
                     unreachable!("deployment contains only instances and connections")
@@ -1034,54 +713,6 @@ impl EmitMLIRComponent for Named<'_, Preamble<'_>> {
         builder.build().expect("valid operation")
     }
 }
-fn emit_bank_or_port_connections<'i>(
-    ctx: &'i Context,
-    block: &Block<'i>,
-    connect_op_: &mut rflow::ConnectOperation<'i>,
-    index_id: u32,
-    src_width: u64,
-    src_is_bank: bool,
-    dest_reactor_width: u64,
-    dest_port_width: u64,
-) {
-    let mk = |v: i64| IntegerAttribute::new(IntegerType::new(ctx, 64).into(), v);
-    let src_indices = |i: u64| if src_is_bank { (i, 0) } else { (0, i) };
-
-    let mut src_curr_i: u64 = 0;
-    for i in 0..(src_width - 1) {
-        let (dest_bank, dest_port) = if dest_reactor_width == 0 && i < dest_port_width - 1 {
-            (0, i)
-        } else if dest_port_width == 0 && i < dest_reactor_width - 1 {
-            (i, 0)
-        } else {
-            todo!("Case of Multiports and multibanks need to be handled");
-        };
-
-        let (src_bank, src_port) = src_indices(i);
-        let mut connect_op_c = connect_op_.clone();
-        connect_op_c.set_source_bank_index(mk(src_bank as i64));
-        connect_op_c.set_source_port_index(mk(src_port as i64));
-        connect_op_c.set_dest_bank_index(mk(dest_bank as i64));
-        connect_op_c.set_dest_port_index(mk(dest_port as i64));
-        connect_op_c.set_unique_id(mk(index_id as i64));
-        block.append_operation(connect_op_c.into());
-
-        src_curr_i = i + 1;
-    }
-
-    let (src_bank, src_port) = src_indices(src_curr_i);
-    if dest_reactor_width == 0 && src_curr_i < dest_port_width {
-        connect_op_.set_source_bank_index(mk(src_bank as i64));
-        connect_op_.set_source_port_index(mk(src_port as i64));
-        connect_op_.set_dest_bank_index(mk(0));
-        connect_op_.set_dest_port_index(mk(src_curr_i as i64));
-    } else if dest_port_width == 0 && src_curr_i < dest_reactor_width {
-        connect_op_.set_source_bank_index(mk(src_bank as i64));
-        connect_op_.set_source_port_index(mk(src_port as i64));
-        connect_op_.set_dest_bank_index(mk(src_curr_i as i64));
-        connect_op_.set_dest_port_index(mk(0));
-    }
-}
 /// Finds the port index and MLIR payload type string for a named port on a
 /// nested reactor instance. `is_output` selects output vs input ports.
 fn find_port_on_nested_instance(
@@ -1225,25 +856,6 @@ fn resolve_varref_to_value<'i, 'b>(
         }
         VarRef::Interleaved(_) => panic!("interleaved VarRef not yet supported in reactions"),
     }
-}
-
-/// Builds and returns a `rflow.port_forward` operation. The caller is
-/// responsible for appending it to the block.
-fn build_port_forward_op<'i>(
-    ctx: &'i Context,
-    source: Value<'i, '_>,
-    dest: Value<'i, '_>,
-    unique_id: u32,
-    loc: Location<'i>,
-) -> Operation<'i> {
-    OperationBuilder::new("rflow.port_forward", loc)
-        .add_operands(&[source, dest])
-        .add_attributes(&[(
-            Identifier::new(ctx, "unique_id"),
-            IntegerAttribute::new(IntegerType::new(ctx, 64).into(), unique_id as i64).into(),
-        )])
-        .build()
-        .expect("valid rflow.port_forward")
 }
 
 fn search_value_in_block<'a, 'b>(name: &str, block: &'b Block<'a>) -> Option<Value<'a, 'b>> {

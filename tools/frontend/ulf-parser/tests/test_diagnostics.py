@@ -28,8 +28,8 @@ class Diagnostics(unittest.TestCase):
         return result.stderr
 
     def test_invalid_types_do_not_cascade(self):
-        for ty, expected in [("none*", "pointer type"), ("none[2]", "unsupported type"),
-                             ("int*", "pointer type"), ("{=int=}", "unsupported code type")]:
+        for ty, expected in [("none*[2]", "unsupported type"), ("none[2]", "unsupported type"),
+                             ("int*[2]", "unsupported type"), ("{=int=}", "unsupported code type")]:
             with self.subTest(type=ty):
                 message = self.error(f"reactor R {{ state n:{ty}=true; state m:bool=n; }}", expected)
                 self.assertIn("1 error(s)", message)
@@ -38,33 +38,33 @@ class Diagnostics(unittest.TestCase):
                 self.assertNotIn("initializer cannot", message)
 
     def test_invalid_type_preserves_independent_errors(self):
-        message = self.error("reactor R { state n:int*=missing; state n:int=0; }", "pointer type")
+        message = self.error("reactor R { state n:int*[2]=missing; state n:int=0; }", "unsupported type")
         self.assertIn("value `missing` not found", message)
         self.assertIn("duplicate declaration `n`", message)
         self.assertIn("3 error(s)", message)
 
     def test_invalid_parameter_types_do_not_cascade(self):
         for source in [
-            "reactor R(p:int*=true, q:bool=p) {} deployment { instance r:R=R(p=false) }",
-            "reactor Host { instance r:R=R(p=false) } reactor R(p:int*=true) {}",
-            "reactor R { state bad:int*; instance s:S=S(p=bad) } reactor S(p:bool=true) {}",
+            "reactor R(p:int*[2]=true, q:bool=p) {} deployment { instance r:R=R(p=false) }",
+            "reactor Host { instance r:R=R(p=false) } reactor R(p:int*[2]=true) {}",
+            "reactor R { state bad:int*[2]; instance s:S=S(p=bad) } reactor S(p:bool=true) {}",
         ]:
             with self.subTest(source=source):
-                message = self.error(source, "pointer type")
+                message = self.error(source, "unsupported type")
                 self.assertIn("1 error(s)", message)
 
     def test_invalid_port_type_preserves_connection_checks(self):
-        prefix = ("reactor A { output y:int* } reactor B { input x:bool } "
+        prefix = ("reactor A { output y:int*[2] } reactor B { input x:bool } "
                   "deployment { instance a:A=A() instance b:B=B() ")
-        message = self.error(prefix + "a.y -> b.x }", "pointer type")
+        message = self.error(prefix + "a.y -> b.x }", "unsupported type")
         self.assertIn("1 error(s)", message)
         self.assertNotIn("connection type mismatch", message)
-        message = self.error(prefix + "a.y -> b.missing after -1 }", "pointer type")
+        message = self.error(prefix + "a.y -> b.missing after -1 }", "unsupported type")
         self.assertIn("input port `missing` not found", message)
         self.assertIn("non-negative", message)
         self.assertIn("3 error(s)", message)
         message = self.error(prefix.replace("output y", "output [3] y").replace("input x", "input [2] x")
-                             + "a.y -> b.x }", "pointer type")
+                             + "a.y -> b.x }", "unsupported type")
         self.assertIn("connection width mismatch", message)
         self.assertIn("2 error(s)", message)
 
@@ -108,6 +108,19 @@ class Diagnostics(unittest.TestCase):
                                              capture_output=True, text=True, timeout=20)
                     self.assertEqual(checked.returncode, 0, checked.stderr)
 
+    def test_multiport_expansion_limit(self):
+        for parent in ["deployment", "reactor Host"]:
+            for width in [10001, 9223372036854775807]:
+                with self.subTest(parent=parent, width=width):
+                    source = (f"reactor A {{ output [{width}] out:int }} "
+                              f"reactor B {{ input [{width}] inp:int }} "
+                              f"{parent} {{ instance x:A=A() instance y:B=B()\n"
+                              "x.out -> y.inp }")
+                    message = self.error(source,
+                        "multiport connection expansion exceeds the limit of 10000 channel connections")
+                    self.assertIn("1 error(s)", message)
+                    self.assertIn("example.ulf:2:1", message)
+
     def test_connection_widths(self):
         def program(source_width, destination_width):
             return (f"reactor A {{ output {source_width} y:int }} "
@@ -128,11 +141,11 @@ class Diagnostics(unittest.TestCase):
         self.error(
             "reactor A { output [2] y:int } reactor B { input [2] x:int } "
             "deployment { instance [2] a:A=A() instance b:B=B() a.y -> b.x }",
-            "multiport on a reactor bank")
+            "connection width mismatch")
         self.error(
             "reactor A { output [2] y:int } reactor B { input [2] x:int } "
             "deployment { instance a:A=A() instance [2] b:B=B() a.y -> b.x }",
-            "multiport on a reactor bank")
+            "connection width mismatch")
 
         for width in ["", "[1]", "[2]"]:
             with self.subTest(valid_width=width):
@@ -142,6 +155,71 @@ class Diagnostics(unittest.TestCase):
                     checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
                                              capture_output=True, text=True, timeout=20)
                     self.assertEqual(checked.returncode, 0, checked.stderr)
+
+    def test_multiport_channel_pairing_and_metadata(self):
+        for width in [1, 2, 3]:
+            for container in ["deployment", "reactor Host"]:
+                with self.subTest(width=width, container=container):
+                    source = (
+                        f"reactor A {{ output unused:int output [{width}] out:int }} "
+                        f"reactor B {{ input unused0:int input unused1:int input [{width}] in:int }} "
+                        f"{container} {{ instance x:A=A() instance y:B=B() "
+                        "x.out -> y.in "
+                        "x.out -> y.in after 10 msec "
+                        "x.out -> y.in after 20 msec }")
+                    result = self.compile(source)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    mlir = result.stdout
+                    self.assertIn(f"!rflow.output<i32[{width}]>", mlir)
+                    self.assertIn(f"!rflow.input<i32[{width}]>", mlir)
+                    self.assertIn('output_names = ["unused", "out"]', mlir)
+                    self.assertIn('input_names = ["unused0", "unused1", "in"]', mlir)
+
+                    locations = dict(re.findall(r'(#loc\w*) = loc\("([^"\n]+)"\)', mlir))
+                    instances = {}
+                    for line in mlir.splitlines():
+                        if '"rflow.instance"' not in line:
+                            continue
+                        match = re.search(
+                            r'(%\w+) = "rflow.instance"\(\).*reactor_type = @(\w+).*'
+                            r'loc\((#loc\w*)\)', line)
+                        self.assertIsNotNone(match, line)
+                        self.assertNotIn(match[1], instances)
+                        instances[match[1]] = (locations[match[3]], match[2])
+                    self.assertCountEqual(instances.values(), [("x", "A"), ("y", "B")])
+
+                    # Port ordinals and channel indices are separate coordinates.
+                    # Each original connection remains a distinct group.
+                    channels = []
+                    for line in mlir.splitlines():
+                        if '"rflow.connect"' not in line:
+                            continue
+                        match = re.search(r'"rflow.connect"\((%\w+), (%\w+)\)', line)
+                        self.assertIsNotNone(match, line)
+                        attrs = dict(re.findall(r'\b(\w+) = (-?\d+) : i64', line))
+                        self.assertEqual(int(attrs.get("source_bank_index", "0")), 0, line)
+                        self.assertEqual(int(attrs.get("dest_bank_index", "0")), 0, line)
+                        channels.append((
+                            instances[match[1]][0], instances[match[2]][0],
+                            int(attrs["source_port"]), int(attrs["dest_port"]),
+                            int(attrs.get("source_port_index", "0")),
+                            int(attrs.get("dest_port_index", "0")),
+                            int(attrs["unique_id"]), int(attrs.get("after", "0")),
+                        ))
+                    self.assertEqual(channels, [
+                        ("x", "y", 1, 2, channel, channel, group, delay)
+                        for group, delay in enumerate([0, 10000000, 20000000])
+                        for channel in range(width)
+                    ])
+                    if os.environ.get("RFLOW_OPT"):
+                        checked = subprocess.run(
+                            [os.environ["RFLOW_OPT"], "--mlir-print-debuginfo"],
+                            input=mlir, capture_output=True, text=True, timeout=20)
+                        self.assertEqual(checked.returncode, 0, checked.stderr)
+                        roundtrip = subprocess.run(
+                            [os.environ["RFLOW_OPT"]], input=checked.stdout,
+                            capture_output=True, text=True, timeout=20)
+                        self.assertEqual(roundtrip.returncode, 0, roundtrip.stderr)
 
     def test_bank_elaboration_gate(self):
         message = self.error(
@@ -191,7 +269,9 @@ class Diagnostics(unittest.TestCase):
             ("", "[1]", "", "", "bank expansion requires two banks of equal width", [3]),
             ("[2]", "", "", "[2]", "bank expansion requires two banks of equal width", [3]),
             ("", "[2]", "[2]", "", "bank expansion requires two banks of equal width", [3]),
-            ("[2]", "[2]", "[2]", "[2]", "multiport on a reactor bank", [5, 12]),
+            ("[2]", "[2]", "[2]", "[3]", "bank multiport shape mismatch", [12]),
+            ("[2]", "[3]", "[3]", "[2]", "bank multiport shape mismatch", [12]),
+            ("[2]", "[3]", "[2]", "[2]", "bank multiport shape mismatch", [12]),
         ]:
             with self.subTest(source_bank=sw, destination_bank=dw,
                               source_port=sp, destination_port=dp):
@@ -206,10 +286,69 @@ class Diagnostics(unittest.TestCase):
                     self.assertIn(f"example.ulf:6:{column}", message)
                 self.assertIn("x.o -> y.i", message)
                 self.assertIn(f"{len(columns)} error(s)", message)
-                if expected == "multiport on a reactor bank":
-                    self.assertIn("endpoint `x.o`", message)
-                    self.assertIn("endpoint `y.i`", message)
-                    self.assertNotIn("bank expansion", message)
+
+    def test_bank_multiport_pairing_and_metadata(self):
+        for members, width in [(1, 1), (2, 2), (3, 2)]:
+            for parent in ["deployment", "reactor Host"]:
+                with self.subTest(members=members, width=width, parent=parent):
+                    source = (
+                        f"reactor A(p:int=32) {{ output unused:int output [{width}] out:int }} "
+                        f"reactor B(q:int=7) {{ input u:int input v:int input [{width}] inp:int }} "
+                        f"{parent} {{ instance x_0:A=A() "
+                        f"instance [{members}] x:A=A(p=42) instance [{members}] y:B=B() "
+                        "x.out -> y.inp x.out -> y.inp after 10 msec "
+                        "x.out -> y.inp after 20 msec }")
+                    result = self.compile(source)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    mlir = result.stdout
+                    self.assertIn(f"!rflow.output<i32[{width}]>", mlir)
+                    self.assertIn(f"!rflow.input<i32[{width}]>", mlir)
+                    self.assertNotIn("width =", mlir)
+                    x_names = ["x_0_1"] + [f"x_{i}" for i in range(1, members)]
+                    expected_parameters = {"x_0": ("A", [(32, "i32")])}
+                    expected_parameters.update({name: ("A", [(42, "i32")]) for name in x_names})
+                    expected_parameters.update({f"y_{i}": ("B", [(7, "i32")]) for i in range(members)})
+                    self.assert_literal_instance_parameters(mlir, expected_parameters)
+                    locations = dict(re.findall(r'(#loc\w*) = loc\("([^"\n]+)"\)', mlir))
+                    instances = {}
+                    for line in mlir.splitlines():
+                        if '"rflow.instance"' in line:
+                            match = re.search(r'(%\w+) = .* loc\((#loc\w*)\)', line)
+                            self.assertIsNotNone(match, line)
+                            instances[match[1]] = locations[match[2]]
+                    channels = []
+                    for line in mlir.splitlines():
+                        if '"rflow.connect"' not in line:
+                            continue
+                        match = re.search(r'"rflow.connect"\((%\w+), (%\w+)\)', line)
+                        self.assertIsNotNone(match, line)
+                        attrs = dict(re.findall(r'\b(\w+) = (-?\d+) : i64', line))
+                        self.assertEqual(int(attrs.get("source_bank_index", "0")), 0)
+                        self.assertEqual(int(attrs.get("dest_bank_index", "0")), 0)
+                        channels.append((instances[match[1]], instances[match[2]],
+                                         int(attrs["source_port"]), int(attrs["dest_port"]),
+                                         int(attrs.get("source_port_index", "0")),
+                                         int(attrs.get("dest_port_index", "0")),
+                                         int(attrs["unique_id"]), int(attrs.get("after", "0"))))
+                    self.assertEqual(channels, [
+                        (x_names[i], f"y_{i}", 1, 2, channel, channel, group, delay)
+                        for group, delay in enumerate([0, 10000000, 20000000])
+                        for i in range(members) for channel in range(width)
+                    ])
+                    if os.environ.get("RFLOW_OPT"):
+                        for _ in range(2):
+                            checked = subprocess.run(
+                                [os.environ["RFLOW_OPT"], "--mlir-print-debuginfo"],
+                                input=mlir, capture_output=True, text=True, timeout=20)
+                            self.assertEqual(checked.returncode, 0, checked.stderr)
+                            mlir = checked.stdout
+
+    def test_bank_multiport_expansion_limit(self):
+        for width in [5001, 9223372036854775807]:
+            source = (f"reactor A {{ output [{width}] o:int }} "
+                      f"reactor B {{ input [{width}] i:int }} "
+                      "deployment { instance [2] x:A=A() instance [2] y:B=B() x.o -> y.i }")
+            self.error(source, "bank connection expansion exceeds the limit of 10000")
 
     def test_bank_reaction_role_diagnostics(self):
         for role, reaction, columns in [
@@ -553,32 +692,78 @@ class Diagnostics(unittest.TestCase):
         self.error("reactor R(p:{=i1=}=true) { state n:{=i32=}=p; }",
                    "initializer reference `p` has type `i1`, but expected `i32`")
 
-    def test_pointer_types_rejected(self):
+    def test_pointer_types_supported(self):
         declarations = [
-            "reactor R {{ state value:{type}=0; }}",
-            "reactor R(value:{type}=0) {{}} deployment {{ instance r:R=R() }}",
+            "reactor R {{ state value:{type}; }}",
+            "reactor R(value:{type}) {{ state copy:{type}=value; }}",
             "reactor R {{ input value:{type} }}",
             "reactor R {{ output value:{type} }}",
             "reactor R {{ logical action value:{type} }}",
         ]
         for type_name in ["int*", "int**", "int *", "int /* gap */ *",
-                          "int * /* gap */ *", "int*[2]"]:
+                          "int * /* gap */ *", "char**", "none*", "{=int*=}"]:
             for declaration in declarations:
                 with self.subTest(type=type_name, declaration=declaration):
-                    message = self.error(declaration.format(type=type_name),
-                                         "pointer type for `value` is not supported")
-                    self.assertIn("pointer types are not implemented", message)
-                    self.assertIn("1 error(s)", message)
-                    self.assertNotIn("IR emission produced invalid MLIR", message)
+                    result = self.compile(declaration.format(type=type_name))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("!llvm.ptr", result.stdout)
+                    self.assertNotIn("Type:", result.stdout)
+                    if os.environ.get("RFLOW_OPT"):
+                        checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                                 capture_output=True, text=True, timeout=20)
+                        self.assertEqual(checked.returncode, 0, checked.stderr)
 
-        # Point at the pointer marker, not the declaration name or a comment.
-        lines = [" state first:int*=0;", " state second:int /* * */ **=0;"]
-        message = self.error("reactor R {\n" + "\n".join(lines) + "\n}",
-                             "pointer type for `first` is not supported")
-        self.assertIn("pointer type for `second` is not supported", message)
-        self.assertIn("2 error(s)", message)
-        self.assertIn(f"example.ulf:2:{lines[0].index('*') + 1}", message)
-        self.assertIn(f"example.ulf:3:{lines[1].index('**') + 1}", message)
+    def test_pointer_literal_initializers_rejected(self):
+        for type_name in ["int*", "bool*", "double*", "char**", "{=int*=}", "{=!llvm.ptr=}"]:
+            for value in ["0", "42", "-1", "true", "1.5", "{=0=}"]:
+                for source in [
+                    f"reactor R {{ state value:{type_name}={value}; }}",
+                    f"reactor R(value:{type_name}={value}) {{}}",
+                    f"reactor R(value:{type_name}) {{}} deployment {{ instance r:R=R(value={value}) }}",
+                ]:
+                    with self.subTest(type=type_name, value=value, source=source):
+                        message = self.error(source, "literal initializer for pointer type is not supported")
+                        self.assertIn("1 error(s)", message)
+                        self.assertIn("integer-to-pointer conversion", message)
+                        # The initializer span includes its leading '='.
+                        self.assertIn(f"example.ulf:1:{source.index('=' + value) + 1}", message)
+
+        message = self.error(
+            "reactor R { state p:int*=0; state q:bool*=true; state n:int=missing; }",
+            "literal initializer for pointer type is not supported")
+        self.assertIn("value `missing` not found", message)
+        self.assertIn("3 error(s)", message)
+
+    def test_pointer_initializer_references(self):
+        result = self.compile(
+            "reactor Child(p:int*) { state value:int*=p; } "
+            "reactor Host { state p:int*; state q:int*=p; instance c:Child=Child(p=q) } "
+            "deployment { instance h:Host=Host() }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("!llvm.ptr", result.stdout)
+        if os.environ.get("RFLOW_OPT"):
+            checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                     capture_output=True, text=True, timeout=20)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+        self.error("reactor R(p:int=0) { state q:int*=p; }",
+                   "initializer reference `p` has type `i32`, but expected `!llvm.ptr`")
+
+    def test_pointer_arrays_rejected(self):
+        declarations = [
+            "reactor R {{ state value:{type}; }}",
+            "reactor R(value:{type}) {{}}",
+            "reactor R {{ input value:{type} }}",
+            "reactor R {{ output value:{type} }}",
+            "reactor R {{ logical action value:{type} }}",
+        ]
+        for type_name in ["int*[2]", "char**[2]"]:
+            for declaration in declarations:
+                with self.subTest(type=type_name, declaration=declaration):
+                    source = declaration.format(type=type_name)
+                    message = self.error(source, "unsupported type for `value`")
+                    self.assertIn("1 error(s)", message)
+                    self.assertIn(f"example.ulf:1:{source.index('value') + 1}", message)
+                    self.assertNotIn("IR emission produced invalid MLIR", message)
 
     def test_non_pointer_type_comments(self):
         for type_name in ["int", "int /* * ** */", "int /* pointer * example */"]:
@@ -884,6 +1069,32 @@ class Diagnostics(unittest.TestCase):
         ]:
             with self.subTest(filename=filename):
                 self.error((Path(__file__).parent / "fixtures" / filename).read_text(), message)
+
+    def test_local_to_local_connection_rejected(self):
+        prefix = "reactor R { input x:int output y:int\n"
+        for suffix in ["", " after 10 msec"]:
+            with self.subTest(suffix=suffix):
+                message = self.error(prefix + "x -> y" + suffix + "\n} deployment { instance r:R=R() }",
+                                     "local-to-local connection `x -> y` is not supported")
+                self.assertIn("1 error(s)", message)
+                self.assertIn("example.ulf:2:6", message)
+                self.assertIn("child instance port", message)
+        message = self.error(prefix + "x -> missing after -1\n}", "local-to-local connection")
+        self.assertIn("output port `missing` not found", message)
+        self.assertIn("non-negative", message)
+        self.assertIn("3 error(s)", message)
+
+    def test_parent_child_port_forwarding(self):
+        result = self.compile(
+            "reactor Child { input x:int output y:int } "
+            "reactor Host { input x:int output y:int instance c:Child=Child() "
+            "x -> c.x c.y -> y } deployment { instance h:Host=Host() }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count('"rflow.port_forward"'), 2)
+        if os.environ.get("RFLOW_OPT"):
+            checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                     capture_output=True, text=True, timeout=20)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
 
     def test_contained_ports(self):
         source = (Path(__file__).parent / "fixtures" / "ContainedPorts.ulf").read_text()

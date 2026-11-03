@@ -1,0 +1,42 @@
+reactor Sender {
+    output [2] out:int
+    reaction(startup) -> out {=
+        static int next_member = 0;
+        int member = next_member++;
+        for (int channel = 0; channel < out_width; channel++) {
+            lf_set(out[channel], 100 * member + channel);
+        }
+    =}
+}
+
+reactor Receiver {
+    input [2] inp:int
+    state received:int=0;
+    reaction(inp) {=
+        validate(inp_width == 2);
+        validate(lf_is_present(inp[0]) && lf_is_present(inp[1]));
+        int member = inp[0]->value / 100;
+        validate(member == 0 || member == 1);
+        validate(inp[0]->value == 100 * member);
+        validate(inp[1]->value == 100 * member + 1);
+        static int seen_members = 0;
+        validate((seen_members & (1 << member)) == 0);
+        seen_members |= 1 << member;
+        self->received++;
+        printf("RECEIVED member=%d channels=%d,%d\n", member, inp[0]->value, inp[1]->value);
+    =}
+    reaction(shutdown) {=
+        validate(self->received == 1);
+        printf("RECEIVER PASSED\n");
+    =}
+}
+
+reactor Main {
+    instance [2] x:Sender=Sender()
+    instance [2] y:Receiver=Receiver()
+    x.out -> y.inp after 10 msec
+}
+
+deployment {
+    instance main:Main=Main()
+}

@@ -1,60 +1,30 @@
-# Bank elaboration prototype
+# Bank and multiport elaboration
 
-The CLI now calls `elaborate` after successful AST validation. It builds an
-owned expansion plan from borrowed AST declarations and checks that plan before
-emission. Emission consumes the ordered plan: each bank member becomes a
-scalar `rflow.instance`, and each planned channel becomes a `rflow.connect`.
-Non-bank nodes keep their existing emission paths. The original AST supplies
-reactor definitions and unchanged expressions; it is never mutated.
+The CLI calls `elaborate` after successful AST validation. Each reactor and the
+deployment becomes a `Scope` whose `body` lists the expanded items in source
+order. Unchanged items borrow the original AST, which is never mutated.
 
-Supported in this plan:
+- `mod.rs`: driver, reserved names, rejection of reaction references to banks.
+- `model.rs`: `Scope`, `BodyItem`, `Instance`, `Channel`, `Endpoint`.
+- `expansion.rs`: `expand_scope`, member naming and channel pairing.
 
-- Fixed positive integer banks become individual members (`x_0`, `x_1`, ...).
-- All original instance names are reserved before generating member names.
-  The caller also supplies other parent-scope names; collisions use suffixes.
-- Equal-width banks with scalar output/input ports connect member by member.
-- Each member borrows its declaration, preserving assignments and annotations.
-- Each channel borrows its connection, preserving delay and source positions.
-  Channels from one connection retain a shared connection identifier.
-- Connections not touching banks remain unchanged.
+Supported:
 
-The original AST is not mutated. `ElaboratedModel` borrows the model, while
-each scope owns generated instance names and channel data. `Scope::body()`
-provides an ordered view: unchanged AST items, generated instances, unchanged
-connections and generated channels. A bank is replaced at its original body
-position, not moved before states or other declarations. All channels of a
-connection keep its original group ID. References in this view borrow the
-scope's owned data; the scope does not store self-references.
+- A fixed bank `[n] x` becomes members `x_0` ... `x_{n-1}` at its original
+  position. All declared names of the parent are reserved; collisions get a
+  numeric suffix. Members borrow the declaration (assignments, annotations).
+- A connection touching a bank or a multiport becomes one `Channel` per
+  (member, channel) pair: equal bank sizes, equal port widths, same indices.
+  Each channel borrows its connection (delay, location) and keeps the original
+  connection ID. Endpoints carry the resolved port index in the definition.
+- Scalar connections and parent-port forwarding stay `BodyItem::Connection`.
 
-Unsupported expansion shapes report the existing `ValidationError`. Mixed
-bank/multiport connections, forwarding involving banks, broadcast and unequal
-banks are not expanded. The prototype has a temporary resource cap of 10000
-members per bank; this is not a ULF language rule or a total expansion budget.
+Not supported: mixed bank/non-bank connections, forwarding into banks,
+broadcast, interleaving, aliases, physical connections and unequal shapes.
+Source-level checks live in `validation`; elaboration only rejects shapes it
+cannot expand. Banks are capped at 10000 members. Each expanded bank or ordinary
+multiport connection is capped at 10000 channel connections before allocation;
+these are prototype limits, not language rules.
 
-All reactor and deployment scopes are traversed. Original declaration names
-(including parameters, ports, states and explicit reaction names) are reserved.
-Reaction source/observer/effect references to whole banks are rejected until
-their expansion semantics are implemented. These are prototype restrictions.
-
-Post-expansion checks verify unique valid names, member counts and ordering,
-connection group counts, member pairing and port identity. They rely on the
-first validation pass for source-level port and type validity, rather than
-duplicating those rules. An inconsistent generated plan reports an internal
-elaboration error with the original source location.
-
-Instance emission uses generated names and original parameter assignments,
-without a bank width attribute. Channel emission resolves the original port
-index on each reactor definition, uses the new scalar instance SSA values,
-and preserves delay and the original connection group ID. Bank/channel indices
-use the dialect's zero defaults. This changes generated IR for banks.
-
-CLI regressions check actual endpoint pairings, parameter values, nonzero port
-indices, delays, connection groups, ordering and name collisions. Full RFlow
-verification and generated C compatibility remain to be tested: rflow-opt is
-currently blocked by missing QSRIR verifier implementations. In particular,
-preserving connection group IDs does not prove backend grouping semantics.
-Raw C bodies are neither inspected nor rewritten here; direct bank access in
-raw C remains an unresolved compatibility case, not a supported guarantee.
-
-No dialect or codegen changes are included. Multiport definitions and their
-reaction-body access syntax remain unchanged.
+Fan-out to several inputs and several connections into one input are not
+handled here; see the open questions on connection semantics.

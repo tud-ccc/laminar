@@ -18,10 +18,12 @@
 class CodeGenReaction : public CodeGenElementInterface {
   typedef enum { PORT = 0, ACTION = 1, TIMER = 2, STARTUP = 3, SHUTDOWN = 4 } ReactionInputType;
 
-  typedef struct {
+  struct ReactionInput {
     ReactionInputType type;
     std::string name;
-  } ReactionInput;
+    std::size_t width = 1;
+    bool multiport = false;
+  };
 
 private:
   mlir::rflow::ReactionOp reaction_op_;
@@ -49,6 +51,13 @@ private:
       input.type = TIMER;
     } else {
       input.type = PORT;
+      if (auto port = mlir::dyn_cast<mlir::rflow::InputType>(type)) {
+        input.width = port.getWidth().value_or(1);
+        input.multiport = input.width > 1;
+      } else if (auto port = mlir::dyn_cast<mlir::rflow::OutputType>(type)) {
+        input.width = port.getWidth().value_or(1);
+        input.multiport = input.width > 1;
+      }
     }
     return input;
   }
@@ -154,7 +163,9 @@ public:
       observers_.push_back(makeReactionInput(observer, type.getType()));
     }
 
-    effect_size_ = effects_.size();
+    effect_size_ = 0;
+    for (const auto& effect : effects_)
+      effect_size_ += effect.width;
     priority_ = mlir::rflow::analysis::countPrecedingReactions(reaction_op_, parent_reactor);
   };
 

@@ -68,16 +68,19 @@ auto CodeGenInstance::generate_instantiation(llvm::raw_ostream& stream) -> mlir:
   auto out_ports = resolved_reactor_op_.getOutputPorts();
   for (unsigned i = 0; i < out_ports.size(); ++i) {
     auto pname = out_ports[i].name.str();
+    auto port_width = mlir::cast<mlir::rflow::OutputType>(out_ports[i].type).getWidth().value_or(1);
     unsigned nc = mlir::rflow::analysis::countInstanceOutputConnections(instance_name_, i, parent_block);
-    stream << llvm::formatv("    LF_CHILD_OUTPUT_CONNECTIONS({0}, {1}, {2}, 1, {3});\n", instance_name_, pname,
-                            bank_width_, nc);
-    stream << llvm::formatv("    LF_CHILD_OUTPUT_EFFECTS({0}, {1}, {2}, 1, 0);\n", instance_name_, pname, bank_width_);
-    stream << llvm::formatv("    LF_CHILD_OUTPUT_OBSERVERS({0}, {1}, {2}, 1, 0);\n", instance_name_, pname,
-                            bank_width_);
+    stream << llvm::formatv("    LF_CHILD_OUTPUT_CONNECTIONS({0}, {1}, {2}, {3}, {4});\n", instance_name_, pname,
+                            bank_width_, port_width, nc);
+    stream << llvm::formatv("    LF_CHILD_OUTPUT_EFFECTS({0}, {1}, {2}, {3}, 0);\n", instance_name_, pname, bank_width_,
+                            port_width);
+    stream << llvm::formatv("    LF_CHILD_OUTPUT_OBSERVERS({0}, {1}, {2}, {3}, 0);\n", instance_name_, pname,
+                            bank_width_, port_width);
   }
   for (auto& in_port : resolved_reactor_op_.getInputPorts()) {
-    stream << llvm::formatv("    LF_CHILD_INPUT_SOURCES({0}, {1}, {2}, 1, 0);\n", instance_name_, in_port.name.str(),
-                            bank_width_);
+    auto port_width = mlir::cast<mlir::rflow::InputType>(in_port.type).getWidth().value_or(1);
+    stream << llvm::formatv("    LF_CHILD_INPUT_SOURCES({0}, {1}, {2}, {3}, 0);\n", instance_name_, in_port.name.str(),
+                            bank_width_, port_width);
   }
   stream << "\n";
 
@@ -104,11 +107,11 @@ auto CodeGenInstance::generate_initialization(llvm::raw_ostream& stream) -> mlir
   stream << "\n"; // TODO: temporary fix
 
   for (auto& out : out_ports)
-    stream << llvm::formatv("    LF_DEFINE_CHILD_OUTPUT_ARGS({0}, {1}, {2}, 1);\n", instance_name_, out.name.str(),
-                            bank_width_);
+    stream << llvm::formatv("    LF_DEFINE_CHILD_OUTPUT_ARGS({0}, {1}, {2}, {3});\n", instance_name_, out.name.str(),
+                            bank_width_, mlir::cast<mlir::rflow::OutputType>(out.type).getWidth().value_or(1));
   for (auto& in : in_ports)
-    stream << llvm::formatv("    LF_DEFINE_CHILD_INPUT_ARGS({0}, {1}, {2}, 1);\n", instance_name_, in.name.str(),
-                            bank_width_);
+    stream << llvm::formatv("    LF_DEFINE_CHILD_INPUT_ARGS({0}, {1}, {2}, {3});\n", instance_name_, in.name.str(),
+                            bank_width_, mlir::cast<mlir::rflow::InputType>(in.type).getWidth().value_or(1));
 
   if (parameterArguments.empty() && out_ports.empty() && in_ports.empty()) {
     stream << llvm::formatv("    LF_INITIALIZE_CHILD_REACTOR(Reactor_{0}, {1}, {2});\n", reactor_type_, instance_name_,

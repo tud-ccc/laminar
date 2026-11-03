@@ -25,7 +25,8 @@ auto CodeGenReaction::generate_constructor(llvm::raw_ostream& stream) -> mlir::L
   auto generate_scope_string = [&](ReactionInput effect) {
     switch (effect.type) {
     case PORT:
-      stream << llvm::formatv("    LF_SCOPE_PORT(Reactor_{0}, {1});\n", reactor_name_, effect.name);
+      stream << llvm::formatv("    {0}(Reactor_{1}, {2});\n", effect.multiport ? "LF_SCOPE_MULTIPORT" : "LF_SCOPE_PORT",
+                              reactor_name_, effect.name);
       break;
     case ACTION:
       stream << llvm::formatv("    LF_SCOPE_ACTION(Reactor_{0}, {1});\n", reactor_name_, effect.name);
@@ -81,7 +82,8 @@ auto CodeGenReaction::generate_dependencies(llvm::raw_ostream& stream) -> mlir::
   for (auto& input : sources_) {
     switch (input.type) {
     case PORT:
-      stream << llvm::formatv("    LF_PORT_REGISTER_EFFECT(self->{0}, self->{1}, 1);\n", input.name, reaction_name_);
+      stream << llvm::formatv("    LF_PORT_REGISTER_EFFECT(self->{0}, self->{1}, {2});\n", input.name, reaction_name_,
+                              input.width);
       break;
     case ACTION:
       stream << llvm::formatv("    LF_ACTION_REGISTER_EFFECT(self->{0}, self->{1});\n", input.name, reaction_name_);
@@ -102,7 +104,8 @@ auto CodeGenReaction::generate_dependencies(llvm::raw_ostream& stream) -> mlir::
   for (auto& output : effects_) {
     switch (output.type) {
     case PORT:
-      stream << llvm::formatv("    LF_PORT_REGISTER_SOURCE(self->{0}, self->{1}, 1);\n", output.name, reaction_name_);
+      stream << llvm::formatv("    LF_PORT_REGISTER_SOURCE(self->{0}, self->{1}, {2});\n", output.name, reaction_name_,
+                              output.width);
       break;
     case ACTION:
       stream << llvm::formatv("    LF_ACTION_REGISTER_SOURCE(self->{0}, self->{1});\n", output.name, reaction_name_);
@@ -116,8 +119,8 @@ auto CodeGenReaction::generate_dependencies(llvm::raw_ostream& stream) -> mlir::
   for (auto& observer : observers_) {
     switch (observer.type) {
     case PORT:
-      stream << llvm::formatv("    LF_PORT_REGISTER_OBSERVER(self->{0}, self->{1}, 1);\n", observer.name,
-                              reaction_name_);
+      stream << llvm::formatv("    LF_PORT_REGISTER_OBSERVER(self->{0}, self->{1}, {2});\n", observer.name,
+                              reaction_name_, observer.width);
       break;
     case ACTION:
       stream << llvm::formatv("    LF_ACTION_REGISTER_OBSERVER(self->{0}, self->{1});\n", observer.name,

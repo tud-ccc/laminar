@@ -18,6 +18,8 @@
 // #include "clang/Format/Format.h"
 // #include "clang/Tooling/Core/Replacement.h"
 #include <string>
+#include <set>
+#include <tuple>
 #define DEBUG_TYPE "rflow-codegen"
 
 auto CodeGenReactor::analyze() -> mlir::LogicalResult {
@@ -133,13 +135,13 @@ auto CodeGenReactor::generate_struct(llvm::raw_ostream& stream) -> mlir::Logical
     RETURN_IF_FAILED(gen->generate_instantiation(reactor_os));
   }
 
-  int unique_id = -1;
+  // Expanded members share a statement ID but need separate connection arrays.
+  std::set<std::tuple<std::string, std::string, int>> connection_groups;
   for (auto& gen : connect_generators_) {
-    if (gen->unique_id != unique_id) {
+    if (connection_groups.emplace(gen->source_instance_name_, gen->source_port_name_, gen->unique_id).second) {
       RETURN_IF_FAILED(gen->generate_struct(comp_os));
       reactor_os << "    ";
       RETURN_IF_FAILED(gen->generate_instantiation(reactor_os));
-      unique_id = gen->unique_id;
     }
   }
   reactor_os << llvm::formatv("    LF_REACTOR_BOOKKEEPING_INSTANCES({0}, {1}, {2} );\n", num_reactions, num_triggers,
@@ -236,13 +238,12 @@ auto CodeGenReactor::generate_constructor(llvm::raw_ostream& stream) -> mlir::Lo
     reactor_os << "    ";
     RETURN_IF_FAILED(gen->generate_initialization(reactor_os));
   }
-  int unique_id = -1;
+  std::set<std::tuple<std::string, std::string, int>> connection_groups;
   for (auto& gen : connect_generators_) {
-    if (gen->unique_id != unique_id) {
+    if (connection_groups.emplace(gen->source_instance_name_, gen->source_port_name_, gen->unique_id).second) {
       RETURN_IF_FAILED(gen->generate_constructor(comp_os));
       reactor_os << "    ";
       RETURN_IF_FAILED(gen->generate_initialization(reactor_os));
-      unique_id = gen->unique_id;
     }
   }
 

@@ -76,10 +76,17 @@ operations are verified before anything is printed to stdout.
   passed through verbatim and must use a supported MLIR spelling such as
   `{=i32=}` or `{=i1=}`. Regressions cover state, parameter, port and action
   declarations, source labels, multiple diagnostics and valid reference types.
-- Pointer markers in types such as `int*` and `int**` are retained in the AST
-  and rejected during validation, instead of silently emitting an integer type.
-  Tests cover state, parameter, port and action declarations, pointer arrays,
-  source positions, and comments containing stars that are not pointer markers.
+- Pointer types such as `int*`, `int**` and `{=int*=}` map to `!llvm.ptr`.
+  Tests cover uninitialized states, parameter references, ports and actions,
+  and verify the generated MLIR with RFLOW_OPT when configured. Pointer arrays
+  remain unsupported and retain diagnostic/source-position coverage. Comments
+  containing stars do not turn ordinary integer types into pointers.
+  Pointer literal initialization (including `state value:int*=0`) is rejected
+  before emission: integer-to-pointer/null conversion is not implemented.
+  Tests cover numeric, boolean and integer-code initializers in states,
+  parameter defaults and instance arguments, source locations and independent
+  errors. Existing pointer references remain valid; these tests do not establish
+  downstream C codegen support or compatibility of pointer pointee types.
 - Reactor-local preambles are rejected with their source location and reactor
   name, instead of being silently dropped. Module-level preamble generation is
   unchanged; tests check the emitted code bytes and RFlow verification, not
@@ -95,7 +102,7 @@ operations are verified before anything is printed to stdout.
   emission, rather than failing later when creating an LLVM poison value.
   Tests retain `none` payload support for ports/actions and check ordinary
   initialized/uninitialized states, source locations and independent errors.
-- A declaration with an unsupported type (including pointer and rejected code
+- A declaration with an unsupported type (including arrays and rejected code
   types) is kept in scope with an unknown type. References to it are not
   reported as missing, and initializer, parameter and connection type
   comparisons that depend on it are skipped. Independent diagnostics remain:
@@ -154,6 +161,31 @@ IDs. Reactor-body tests retain state-before-instance order and raw reaction
 code, and exercise naming collisions and deterministic output. Width-one and
 unconnected banks are included. With RFLOW_OPT set, connection tests also
 validate emitted MLIR; without it they check frontend output only.
+
+## Multiport connection expansion
+
+Fixed, equal-width multiport connections between ordinary instances are now
+expanded in elaboration, before MLIR emission. Port names and widths remain in
+RFlow; each generated connection records separate source/destination channel
+indices. Banks can also connect multiports when both bank sizes and both port
+widths match: member i, channel j connects to member i, channel j. Equal total
+channel counts alone are not sufficient (2 x 3 does not match 3 x 2).
+Each original bank connection is limited to 10000 expanded channel connections
+in this prototype. Broadcast, interleaved and parameter-dependent widths remain
+unsupported; reaction C code is not rewritten.
+
+CLI regressions cover widths 1/2/3 in reactor and deployment bodies, instance
+bindings, nonzero port ordinals, channel pairing, delays and connection groups.
+With RFLOW_OPT set they also verify the IR and a debug-location round trip.
+Rust tests check that channels exist before emission and reject corrupted
+channel counts, indices, endpoints and group IDs.
+
+Bank-plus-multiport CLI tests cover reactor/deployment scopes, widths including
+one, generated-name collisions, parameter defaults/overrides, nonzero port
+ordinals, per-member channel ordering, delays and separate connection groups.
+Negative tests reject mismatched shapes and excessive channel products. Rust
+tests additionally corrupt the expanded plan and test the 10000-connection
+boundary. These tests do not establish generated C runtime correctness.
 
 ## Warning diagnostics
 
