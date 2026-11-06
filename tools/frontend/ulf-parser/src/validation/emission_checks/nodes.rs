@@ -1,18 +1,18 @@
 //! Validation implementations for non-connection AST nodes.
 use super::{checks::*, Scope, ValidateForEmission, ValidationContext, ValidationError};
-use crate::{ast::*, ir::type_ref_to_mlir};
+use crate::{ast::*, elaboration::EffectiveInstance, ir::type_ref_to_mlir};
 use std::collections::BTreeMap;
 
-impl ValidateForEmission for Instantiation<'_> {
+impl ValidateForEmission for EffectiveInstance<'_, '_, '_> {
     fn validate_for_emission(
         &self,
-        context: &ValidationContext<'_, '_>,
+        context: &ValidationContext<'_, '_, '_>,
         errors: &mut Vec<ValidationError>,
     ) {
-        let i = self;
+        let i = self.source;
         let model = context.model;
         let scope = context.scope;
-        width(i.width.as_ref(), &i.instance, errors);
+        width(self.width, &i.instance, errors);
         let target = model
             .reactors
             .iter()
@@ -72,7 +72,7 @@ impl ValidateForEmission for Instantiation<'_> {
                 errors.push(ValidationError::at(
                     format!(
                         "instance `{}` is missing required parameter `{}`",
-                        i.instance.value, p.name.value
+                        self.name, p.name.value
                     ),
                     i.instance.span,
                 ));
@@ -84,7 +84,7 @@ impl ValidateForEmission for Instantiation<'_> {
 fn reference<'a>(
     v: &'a VarRef<'a>,
     scope: &Scope<'_>,
-    instances: &BTreeMap<&str, &'a Instantiation<'a>>,
+    instances: &BTreeMap<&str, EffectiveInstance<'_, 'a, 'a>>,
     model: &'a Model<'a>,
     is_effect: bool,
     errors: &mut Vec<ValidationError>,
@@ -117,7 +117,7 @@ fn reference<'a>(
             let Some(r) = model.reactors.iter().find(|r| {
                 r.name
                     .as_ref()
-                    .is_some_and(|n| n.value == inst.reactor.value)
+                    .is_some_and(|n| n.value == inst.source.reactor.value)
             }) else {
                 return;
             };
@@ -160,7 +160,7 @@ fn reference<'a>(
 impl ValidateForEmission for Timer<'_> {
     fn validate_for_emission(
         &self,
-        _context: &ValidationContext<'_, '_>,
+        _context: &ValidationContext<'_, '_, '_>,
         errors: &mut Vec<ValidationError>,
     ) {
         for e in [&self.offset, &self.period] {
@@ -174,7 +174,7 @@ impl ValidateForEmission for Timer<'_> {
 impl ValidateForEmission for Action<'_> {
     fn validate_for_emission(
         &self,
-        _context: &ValidationContext<'_, '_>,
+        _context: &ValidationContext<'_, '_, '_>,
         errors: &mut Vec<ValidationError>,
     ) {
         check_type(self.type_ref.as_ref(), &self.name, errors);
@@ -197,7 +197,7 @@ impl ValidateForEmission for Action<'_> {
 impl ValidateForEmission for StateVar<'_> {
     fn validate_for_emission(
         &self,
-        context: &ValidationContext<'_, '_>,
+        context: &ValidationContext<'_, '_, '_>,
         errors: &mut Vec<ValidationError>,
     ) {
         let valid_type = check_type(self.type_ref.as_ref(), &self.name, errors);
@@ -223,7 +223,7 @@ impl ValidateForEmission for StateVar<'_> {
 impl ValidateForEmission for Reaction<'_> {
     fn validate_for_emission(
         &self,
-        context: &ValidationContext<'_, '_>,
+        context: &ValidationContext<'_, '_, '_>,
         errors: &mut Vec<ValidationError>,
     ) {
         for source in &self.sources {

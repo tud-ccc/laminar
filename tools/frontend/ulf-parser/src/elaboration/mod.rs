@@ -5,8 +5,8 @@
 mod expansion;
 mod model;
 
-pub use expansion::{expand_scope, SourceItem};
-pub use model::{BodyItem, Channel, ElaboratedModel, Endpoint, Instance, Scope};
+pub use expansion::{expand_scope, ElaborateInstances, SourceItem};
+pub use model::{BodyItem, Channel, EffectiveInstance, ElaboratedModel, Endpoint, Instance, Scope};
 
 use crate::ast::*;
 use crate::validation::ast_validation::ValidationError;
@@ -52,11 +52,17 @@ pub fn elaborate<'a, 'src>(
             .ok()
     });
     if errors.is_empty() {
-        Ok(ElaboratedModel {
+        let expanded = ElaboratedModel {
             source: model,
             reactors,
             deployment,
-        })
+        };
+        let errors = crate::validation::emission_checks::validate_elaborated(&expanded);
+        if errors.is_empty() {
+            Ok(expanded)
+        } else {
+            Err(errors)
+        }
     } else {
         Err(errors)
     }

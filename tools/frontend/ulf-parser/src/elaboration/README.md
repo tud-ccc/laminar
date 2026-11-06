@@ -28,3 +28,25 @@ these are prototype limits, not language rules.
 
 Fan-out to several inputs and several connections into one input are not
 handled here; see the open questions on connection semantics.
+
+After successful expansion, `validation::emission_checks::validate_elaborated`
+rechecks effective instances using the same instance rules as source validation.
+Source validation must have succeeded before calling `elaborate`. Reactor
+parameters and ports are registered first; other value declarations are
+registered in body order without revalidating their original nodes. Instances
+are checked before their effective names are registered. Deployment duplicate
+checks use the effective instance table. Diagnostics describe an elaboration
+invariant violation and retain the originating declaration's source span.
+Connection and Channel revalidation is deferred; this is not full expanded-model
+validation.
+
+Expanded instances are scalar by construction: `Instance::effective()` always
+provides `width: None`. Revalidation does not independently check that a bank
+width was removed. Source instance views retain the original width for source
+validation.
+
+The optional `successful_cli_corpus_has_no_revalidation_diagnostics` Rust test
+accepts a directory of successful `.ulf` inputs through
+`RFLOW_REVALIDATION_CORPUS`. Run it explicitly with `cargo test -p ulf-parser
+successful_cli_corpus_has_no_revalidation_diagnostics -- --ignored --nocapture`
+from the frontend workspace, after building a successful-input corpus.

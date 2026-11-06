@@ -48,3 +48,5 @@ const BANKS: &str = "reactor A(p:int=32) { output out:int } reactor B { input in
 mod bank;
 mod multiport;
 mod scope;
+
+mod revalidation;

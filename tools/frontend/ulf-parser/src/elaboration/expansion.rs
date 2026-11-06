@@ -8,6 +8,25 @@ const MAX_BANK_MEMBERS: u64 = 10_000;
 // Per original expanded connection, not a language-level limit.
 const MAX_CHANNEL_CONNECTIONS: u64 = 10_000;
 
+/// An instance declaration supplies the scalar members it contributes to a
+/// scope. The scope walker remains responsible for reserving names and for
+/// resolving connections between declarations.
+pub trait ElaborateInstances {
+    fn elaborate_instances(
+        &self,
+        reserved: &mut BTreeSet<String>,
+    ) -> Result<Vec<String>, ValidationError>;
+}
+
+impl ElaborateInstances for Instantiation<'_> {
+    fn elaborate_instances(
+        &self,
+        reserved: &mut BTreeSet<String>,
+    ) -> Result<Vec<String>, ValidationError> {
+        member_names(self, reserved)
+    }
+}
+
 /// A body item of either a reactor or the deployment.
 pub enum SourceItem<'a, 'src> {
     Instance(&'a Instantiation<'src>),
@@ -41,19 +60,21 @@ pub fn expand_scope<'a, 'src>(
     let mut unique_id = 0;
     for item in items {
         match item {
-            SourceItem::Instance(declaration) => match member_names(declaration, &mut reserved) {
-                Ok(names) => {
-                    body.extend(names.iter().enumerate().map(|(member, name)| {
-                        BodyItem::Instance(Instance {
-                            source: declaration,
-                            name: name.clone(),
-                            member: declaration.width.as_ref().map(|_| member as u64),
-                        })
-                    }));
-                    members.insert(declaration.instance.value, (*declaration, names));
+            SourceItem::Instance(declaration) => {
+                match declaration.elaborate_instances(&mut reserved) {
+                    Ok(names) => {
+                        body.extend(names.iter().enumerate().map(|(member, name)| {
+                            BodyItem::Instance(Instance {
+                                source: declaration,
+                                name: name.clone(),
+                                member: declaration.width.as_ref().map(|_| member as u64),
+                            })
+                        }));
+                        members.insert(declaration.instance.value, (*declaration, names));
+                    }
+                    Err(error) => errors.push(error),
                 }
-                Err(error) => errors.push(error),
-            },
+            }
             SourceItem::Connection(connection) => {
                 match expand_connection(model, &members, connection, unique_id) {
                     Ok(Some(channels)) => body.extend(channels.into_iter().map(BodyItem::Channel)),

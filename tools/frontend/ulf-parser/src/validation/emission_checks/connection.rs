@@ -8,7 +8,7 @@ use crate::ast::*;
 impl ValidateForEmission for Connection<'_> {
     fn validate_for_emission(
         &self,
-        context: &ValidationContext<'_, '_>,
+        context: &ValidationContext<'_, '_, '_>,
         errors: &mut Vec<ValidationError>,
     ) {
         let instances = context.instances;
@@ -106,11 +106,11 @@ impl ValidateForEmission for Connection<'_> {
                     ));
                     continue;
                 };
-                let Some(r) = model
-                    .reactors
-                    .iter()
-                    .find(|r| r.name.as_ref().is_some_and(|n| n.value == i.reactor.value))
-                else {
+                let Some(r) = model.reactors.iter().find(|r| {
+                    r.name
+                        .as_ref()
+                        .is_some_and(|n| n.value == i.source.reactor.value)
+                }) else {
                     continue;
                 };
                 let ports: Vec<_> = r
@@ -158,7 +158,7 @@ impl ValidateForEmission for Connection<'_> {
                         },
                     };
                     if let (Some(bank), Some(port)) =
-                        (fixed_width(i.width.as_ref()), fixed_width(port_width))
+                        (fixed_width(i.width), fixed_width(port_width))
                     {
                         endpoints.push((d, bank, port, i.width.is_some(), port_width.is_some()));
                     }

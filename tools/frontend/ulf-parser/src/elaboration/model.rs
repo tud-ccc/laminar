@@ -6,6 +6,41 @@ pub struct Instance<'a, 'src> {
     pub member: Option<u64>,
 }
 
+/// Effective instance identity and width consumed by emission validation.
+/// Source AST views retain bank widths; expanded views describe scalar members.
+/// Parameters and source diagnostics continue to use the original declaration.
+pub struct EffectiveInstance<'view, 'ast, 'src> {
+    pub source: &'ast Instantiation<'src>,
+    pub name: &'view str,
+    pub width: Option<&'ast WidthSpec<'src>>,
+    pub member: Option<u64>,
+}
+
+impl<'view, 'ast, 'src> EffectiveInstance<'view, 'ast, 'src> {
+    pub fn from_source(source: &'ast Instantiation<'src>) -> Self
+    where
+        'src: 'view,
+    {
+        Self {
+            source,
+            name: source.instance.value,
+            width: source.width.as_ref(),
+            member: None,
+        }
+    }
+}
+
+impl<'a, 'src> Instance<'a, 'src> {
+    pub fn effective<'view>(&'view self) -> EffectiveInstance<'view, 'a, 'src> {
+        EffectiveInstance {
+            source: self.source,
+            name: &self.name,
+            width: None,
+            member: self.member,
+        }
+    }
+}
+
 /// One side of a generated connection. `port` is the index in the reactor
 /// definition's input or output list; `channel` is the index within that port.
 pub struct Endpoint {
