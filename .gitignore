@@ -6,6 +6,8 @@ cmake-build-debug
 .idea
 settings.json
 tools/rflow-parser/target/
+tools/frontend/target/
+__pycache__/
 
 # VS Code
 .vscode/

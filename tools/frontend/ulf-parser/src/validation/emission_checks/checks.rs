@@ -20,6 +20,17 @@ pub(super) fn missing(
         .help(format!("available {kind}s: {}{hint}", names.join(", ")))
 }
 
+/// Scalar ports/instances have width one; explicit widths must be fixed and positive.
+pub(super) fn fixed_width(width: Option<&WidthSpec<'_>>) -> Option<u64> {
+    match width {
+        None => Some(1),
+        Some(w) => match w.terms.as_slice() {
+            [WidthTerm::Integer(n)] if n.value > 0 && n.value <= i64::MAX as u64 => Some(n.value),
+            _ => None,
+        },
+    }
+}
+
 pub(super) fn width(
     w: Option<&WidthSpec<'_>>,
     id: &Identifier<'_>,

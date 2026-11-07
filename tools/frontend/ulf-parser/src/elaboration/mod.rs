@@ -6,7 +6,10 @@ mod expansion;
 mod model;
 
 pub use expansion::{expand_scope, ElaborateInstances, SourceItem};
-pub use model::{BodyItem, Channel, EffectiveInstance, ElaboratedModel, Endpoint, Instance, Scope};
+pub use model::{
+    BodyItem, Channel, EffectiveConnection, EffectiveInstance, EffectivePort, ElaboratedModel,
+    Endpoint, Instance, Scope,
+};
 
 use crate::ast::*;
 use crate::validation::ast_validation::ValidationError;

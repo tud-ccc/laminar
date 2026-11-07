@@ -94,3 +94,89 @@ impl<'a, 'src> Scope<'a, 'src> {
         })
     }
 }
+
+/// Borrowed connection identity, retaining either source references or resolved
+/// scalar channel coordinates. Both forms share source locations and group IDs.
+pub enum EffectiveConnection<'view, 'ast, 'src> {
+    Original {
+        source: &'ast Connection<'src>,
+        unique_id: usize,
+    },
+    Channel(&'view Channel<'ast, 'src>),
+}
+
+impl<'view, 'ast, 'src> EffectiveConnection<'view, 'ast, 'src> {
+    pub fn source(&self) -> &'ast Connection<'src> {
+        match self {
+            Self::Original { source, .. } => source,
+            Self::Channel(c) => c.source,
+        }
+    }
+    pub fn unique_id(&self) -> usize {
+        match self {
+            Self::Original { unique_id, .. } => *unique_id,
+            Self::Channel(c) => c.unique_id,
+        }
+    }
+}
+
+impl<'ast, 'src> BodyItem<'ast, 'src> {
+    pub fn connection(&self) -> Option<EffectiveConnection<'_, 'ast, 'src>> {
+        match self {
+            Self::Connection { source, unique_id } => Some(EffectiveConnection::Original {
+                source,
+                unique_id: *unique_id,
+            }),
+            Self::Channel(c) => Some(EffectiveConnection::Channel(c)),
+            _ => None,
+        }
+    }
+}
+
+impl<'ast, 'src> Scope<'ast, 'src> {
+    pub fn instance(&self, name: &str) -> Option<EffectiveInstance<'_, 'ast, 'src>> {
+        self.instances()
+            .find(|i| i.name == name)
+            .map(Instance::effective)
+    }
+}
+
+/// A port on the reactor definition referenced by an effective instance.
+pub struct EffectivePort<'ast, 'src> {
+    pub name: &'ast Identifier<'src>,
+    pub width: Option<&'ast WidthSpec<'src>>,
+    pub type_ref: Option<&'ast TypeRef<'src>>,
+}
+
+impl EffectiveInstance<'_, '_, '_> {
+    pub fn ports<'ast, 'src>(
+        &self,
+        model: &'ast Model<'src>,
+        output: bool,
+    ) -> Vec<EffectivePort<'ast, 'src>> {
+        model
+            .reactors
+            .iter()
+            .find(|r| {
+                r.name
+                    .as_ref()
+                    .is_some_and(|n| n.value == self.source.reactor.value)
+            })
+            .into_iter()
+            .flat_map(|r| &r.body)
+            .filter_map(|b| match b {
+                ReactorBodyItem::OutputPort(p) if output => Some(EffectivePort {
+                    name: &p.name,
+                    width: p.width.as_ref(),
+                    type_ref: p.type_ref.as_ref(),
+                }),
+                ReactorBodyItem::InputPort(p) if !output => Some(EffectivePort {
+                    name: &p.name,
+                    width: p.width.as_ref(),
+                    type_ref: p.type_ref.as_ref(),
+                }),
+                _ => None,
+            })
+            .collect()
+    }
+}

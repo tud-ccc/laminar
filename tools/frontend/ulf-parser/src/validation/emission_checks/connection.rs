@@ -1,6 +1,6 @@
 //! Connection endpoint, payload and width validation.
 use super::{
-    checks::{missing, supported_type, time},
+    checks::{fixed_width, missing, supported_type, time},
     ValidateForEmission, ValidationContext, ValidationError,
 };
 use crate::ast::*;
@@ -106,62 +106,31 @@ impl ValidateForEmission for Connection<'_> {
                     ));
                     continue;
                 };
-                let Some(r) = model.reactors.iter().find(|r| {
+                if !model.reactors.iter().any(|r| {
                     r.name
                         .as_ref()
                         .is_some_and(|n| n.value == i.source.reactor.value)
-                }) else {
+                }) {
                     continue;
-                };
-                let ports: Vec<_> = r
-                    .body
-                    .iter()
-                    .filter_map(|b| match b {
-                        ReactorBodyItem::OutputPort(p) if output => Some(p.name.value),
-                        ReactorBodyItem::InputPort(p) if !output => Some(p.name.value),
-                        _ => None,
-                    })
-                    .collect();
-                if !ports.contains(&d.variable.value) {
-                    errors.push(missing(
-                        &d.variable,
-                        if output { "output port" } else { "input port" },
-                        ports.iter().map(|s| s.to_string()),
-                    ));
-                } else if refs.len() == 1 {
-                    let port = r.body.iter().find_map(|b| match b {
-                        ReactorBodyItem::OutputPort(p)
-                            if output && p.name.value == d.variable.value =>
-                        {
-                            Some((p.width.as_ref(), supported_type(p.type_ref.as_ref())))
-                        }
-                        ReactorBodyItem::InputPort(p)
-                            if !output && p.name.value == d.variable.value =>
-                        {
-                            Some((p.width.as_ref(), supported_type(p.type_ref.as_ref())))
-                        }
-                        _ => None,
-                    });
-                    let Some((port_width, payload_type)) = port else {
+                }
+                let ports = i.ports(model, output);
+                if let Some(port) = ports.iter().find(|p| p.name.value == d.variable.value) {
+                    if refs.len() != 1 {
                         continue;
-                    };
-                    endpoint_types.push((d, payload_type));
-                    let fixed_width = |w: Option<&WidthSpec<'_>>| match w {
-                        None => Some(1),
-                        Some(w) => match w.terms.as_slice() {
-                            [WidthTerm::Integer(n)]
-                                if n.value > 0 && n.value <= i64::MAX as u64 =>
-                            {
-                                Some(n.value)
-                            }
-                            _ => None,
-                        },
-                    };
+                    }
+                    let port_width = port.width;
+                    endpoint_types.push((d, supported_type(port.type_ref)));
                     if let (Some(bank), Some(port)) =
                         (fixed_width(i.width), fixed_width(port_width))
                     {
                         endpoints.push((d, bank, port, i.width.is_some(), port_width.is_some()));
                     }
+                } else {
+                    errors.push(missing(
+                        &d.variable,
+                        if output { "output port" } else { "input port" },
+                        ports.iter().map(|p| p.name.value.to_string()),
+                    ));
                 }
             }
         }

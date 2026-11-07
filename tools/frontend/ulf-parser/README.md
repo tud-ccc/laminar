@@ -63,7 +63,7 @@ a compile error.
 | --- | --- | --- |
 | `EmitMLIRComponent` | StateVar, Timer, Action, `Named<Reaction>`, `Named<Preamble>` | context, enclosing block |
 | `EmitMLIRStructure` | Reactor, Deployment, Instantiation | context, model, enclosing block |
-| `EmitMLIRConnection` | Connection | context, model, `ConnectionParent`, enclosing block, `unique_id` |
+| `EmitMLIRConnection` | Connection | context, model, expanded `Scope`, enclosing block, `unique_id` |
 
 - The block is the one the returned operation is appended to; nodes may
   insert helper operations (e.g. constants) into it first. Top-level nodes
@@ -71,8 +71,8 @@ a compile error.
 - The parent chooses symbol names. Reactor keeps explicit reaction names and
   gives unnamed reactions the next free `reactionN`; the module names
   preambles `preambleN`. `Named` passes the node and its name to emission.
-- `ConnectionParent` is the reactor or deployment that declares the
-  connected instances. `unique_id` numbers connections within that parent;
+- The expanded `Scope` provides effective instances for connections and nested
+  reaction references. `unique_id` numbers connections within that parent;
   ReactorUC codegen groups connections by it.
 
 Remaining `panic!`/`todo!`/`expect` calls in emission are internal

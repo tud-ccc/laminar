@@ -37,8 +37,20 @@ registered in body order without revalidating their original nodes. Instances
 are checked before their effective names are registered. Deployment duplicate
 checks use the effective instance table. Diagnostics describe an elaboration
 invariant violation and retain the originating declaration's source span.
-Connection and Channel revalidation is deferred; this is not full expanded-model
-validation.
+Connections are exposed through `EffectiveConnection`. Ordinary connections
+reuse source validation against the effective instance table. Generated channels
+check visible instances, port direction/ordinal, channel bounds, payload types,
+port widths, source endpoint identity and pair-wise member/channel coordinates.
+Group IDs must follow source connection order, and each group must contain its
+complete ordered set of channels. Forwarding compares parent and child port
+widths and payload types. Diagnostics point to the original connection.
+
+This checks generated instances and connections; unchanged reaction/state/timer
+nodes still rely on the preceding source validation. It does not rebuild or
+revalidate a second ordinary AST. Emission resolves child instances through the
+same effective views, including reaction references and port forwarding.
+Reaction references themselves are not revalidated here; references to banks
+are rejected before expansion, so retained child references target scalar instances.
 
 Expanded instances are scalar by construction: `Instance::effective()` always
 provides `width: None`. Revalidation does not independently check that a bank

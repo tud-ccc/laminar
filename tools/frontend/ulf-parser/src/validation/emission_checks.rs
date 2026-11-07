@@ -11,6 +11,7 @@ type Scope<'a> = BTreeMap<&'a str, Option<String>>;
 
 mod checks;
 mod connection;
+mod expanded_connection;
 mod nodes;
 
 use checks::{check_type, initializer, supported_type, typed_initializer, width};
@@ -361,6 +362,30 @@ fn validate_expanded_scope<'a>(
     mut scope: Scope<'a>,
     errors: &mut Vec<ValidationError>,
 ) {
+    let sources: Vec<_> = if let Some(name) = reactor_name {
+        model
+            .reactors
+            .iter()
+            .find(|r| r.name.as_ref().is_some_and(|n| n.value == name.value))
+            .into_iter()
+            .flat_map(|r| &r.body)
+            .filter_map(|b| match b {
+                ReactorBodyItem::Connection(c) => Some(c),
+                _ => None,
+            })
+            .collect()
+    } else {
+        model
+            .deployment
+            .iter()
+            .flat_map(|d| &d.body)
+            .filter_map(|b| match b {
+                DeploymentBodyItem::Connection(c) => Some(c),
+                _ => None,
+            })
+            .collect()
+    };
+    expanded_connection::validate_groups(model, body, &sources, errors);
     let mut instances = BTreeMap::new();
     for item in &body.body {
         match item {
@@ -424,8 +449,17 @@ fn validate_expanded_scope<'a>(
                     }
                 }
             }
-            // Connection and Channel revalidation is explicitly deferred.
-            BodyItem::Connection { .. } | BodyItem::Channel(_) => {}
+            BodyItem::Connection { .. } | BodyItem::Channel(_) => {
+                item.connection().unwrap().validate_for_emission(
+                    &ValidationContext {
+                        model,
+                        instances: &instances,
+                        scope: &scope,
+                        reactor_name,
+                    },
+                    errors,
+                );
+            }
         }
     }
 }

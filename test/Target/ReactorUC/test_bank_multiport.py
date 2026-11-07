@@ -1,0 +1,113 @@
+"""Opt-in C integration regression; requires a local ReactorUC checkout.
+
+RFLOW_PARSER=/path/ulf-parser RFLOW_OPT=/path/rflow-opt \
+RFLOW_TRANSLATE=/path/rflow-translate REACTOR_UC=/path/reactor-uc \
+python3 test/Target/ReactorUC/test_bank_multiport.py -v
+"""
+
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+class ReactorUCIntegration(unittest.TestCase):
+    def run_command(self, args, cwd, **kwargs):
+        result = subprocess.run(args, cwd=cwd, capture_output=True, text=True,
+                                timeout=120, **kwargs)
+        self.assertEqual(result.returncode, 0,
+                         f"{args}\n{result.stdout}\n{result.stderr}")
+        return result.stdout
+
+    def compile_and_run(self, source, inspect=None):
+        with tempfile.TemporaryDirectory(prefix="rflow-reactoruc-") as directory:
+            cwd = Path(directory)
+            (cwd / "input.ulf").write_text(source)
+            mlir = self.run_command([os.environ["RFLOW_PARSER"], "input.ulf"], cwd)
+            checked = self.run_command(
+                [os.environ["RFLOW_OPT"], "--mlir-print-debuginfo"], cwd, input=mlir)
+            (cwd / "input.mlir").write_text(checked)
+            self.run_command([os.environ["RFLOW_TRANSLATE"], "input.mlir",
+                              "--emit-reactor-uc"], cwd)
+            generated = cwd / "src-gen" / "deployment"
+            if inspect:
+                inspect(generated)
+            (generated / "reactor-uc").symlink_to(Path(os.environ["REACTOR_UC"]).resolve(),
+                                                 target_is_directory=True)
+            # The local runtime's Connection_register_downstream DEBUG message
+            # has four format placeholders but two arguments. Avoid that UB
+            # without modifying the runtime or generated sources.
+            self.run_command(["cmake", "-S", str(generated), "-B", "build", "-G", "Ninja",
+                              "-DBUILD_LF_TESTS=OFF",
+                              "-DCMAKE_C_FLAGS=-DLF_LOG_LEVEL_CONN=LF_LOG_LEVEL_INFO"], cwd)
+            self.run_command(["cmake", "--build", "build", "-j2"], cwd)
+            result = subprocess.run([str(cwd / "build" / "Main")], cwd=cwd,
+                                    capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return result.stdout
+
+    def test_bank_multiport(self):
+        fixture = (ROOT / "test/ulf/BankMultiport.ulf").read_text()
+        for delayed in [True, False]:
+            with self.subTest(delayed=delayed):
+                source = fixture if delayed else fixture.replace(" after 10 msec", "")
+
+                def inspect(generated):
+                    main_h = (generated / "Main/Main.h").read_text()
+                    main_c = (generated / "Main/Main.c").read_text()
+                    sender_h = (generated / "Main/Sender.h").read_text()
+                    sender_c = (generated / "Main/Sender.c").read_text()
+                    receiver_c = (generated / "Main/Receiver.c").read_text()
+                    kind = "DELAYED" if delayed else "LOGICAL"
+                    for member in range(2):
+                        self.assertIn(f"LF_{kind}_CONNECTION_INSTANCE(Reactor_Main, conn_x_{member}_out_0, 1, 2);", main_h)
+                        self.assertIn(f"LF_DEFINE_CHILD_OUTPUT_ARGS(x_{member}, out, 1, 2);", main_c)
+                        self.assertIn(f"LF_DEFINE_CHILD_INPUT_ARGS(y_{member}, inp, 1, 2);", main_c)
+                        if delayed:
+                            self.assertIn(f"LF_INITIALIZE_DELAYED_CONNECTION(Reactor_Main, conn_x_{member}_out_0, 10000000, 1, 2);", main_c)
+                        for channel in range(2):
+                            self.assertIn(f"&self->x_{member}[0].out[{channel}],(Port *) &self->y_{member}[0].inp[{channel}]", main_c)
+                    self.assertEqual(main_c.count("    lf_connect("), 4)
+                    self.assertIn("LF_SCOPE_MULTIPORT(Reactor_Sender, out);", sender_c)
+                    self.assertIn("LF_SCOPE_MULTIPORT(Reactor_Receiver, inp);", receiver_c)
+                    self.assertIn("LF_DEFINE_REACTION_STRUCT(Reactor_Sender, reaction0, 2);", sender_h)
+                    self.assertIn("LF_PORT_REGISTER_SOURCE(self->out, self->reaction0, 2);", sender_c)
+                    self.assertIn("LF_PORT_REGISTER_EFFECT(self->inp, self->reaction0, 2);", receiver_c)
+
+                output = self.compile_and_run(source, inspect)
+                self.assertIn("RECEIVED member=0 channels=0,1", output)
+                self.assertIn("RECEIVED member=1 channels=100,101", output)
+                self.assertEqual(output.count("RECEIVER PASSED"), 2)
+
+    def test_scalar_ports(self):
+        source = """
+reactor Sender {
+    output out:int
+    reaction(startup) -> out {= lf_set(out, 42); =}
+}
+reactor Receiver {
+    input inp:int
+    state received:int=0;
+    reaction(inp) {= validate(inp->value == 42); self->received++; =}
+    reaction(shutdown) {= validate(self->received == 1); printf("SCALAR PASSED\\n"); =}
+}
+reactor Main {
+    instance x:Sender=Sender()
+    instance y:Receiver=Receiver()
+    x.out -> y.inp
+}
+deployment { instance main:Main=Main() }
+"""
+        for members in [1, 2]:
+            with self.subTest(members=members):
+                program = source if members == 1 else source.replace(
+                    "instance x:", "instance [2] x:").replace("instance y:", "instance [2] y:")
+                self.assertEqual(self.compile_and_run(program).count("SCALAR PASSED"), members)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -47,22 +47,17 @@ pub trait EmitMLIRStructure {
     ) -> Operation<'i>;
 }
 
-/// Connections, which also need the enclosing reactor or deployment to find
-/// instance declarations. unique_id identifies the connection in codegen.
+/// Connections resolve effective instances through the enclosing expansion
+/// scope. unique_id identifies the source connection group in codegen.
 pub trait EmitMLIRConnection {
     fn emit_connection<'i>(
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
-        parent: ConnectionParent<'_, 'i>,
+        scope: &elaboration::Scope<'_, '_>,
         block: &Block<'i>,
         unique_id: u32,
     ) -> Operation<'i>;
-}
-
-pub enum ConnectionParent<'a, 'i> {
-    Reactor(&'a Reactor<'i>),
-    Deployment(&'a Deployment<'i>),
 }
 
 /// A reaction or preamble with the symbol name chosen by its parent.
@@ -224,7 +219,7 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
                     block.append_operation(source.emit_connection(
                         ctx,
                         model,
-                        ConnectionParent::Reactor(reactor),
+                        self.scope,
                         &block,
                         u32::try_from(*unique_id).expect("connection ID fits u32"),
                     ));
@@ -264,7 +259,7 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
                         node: a,
                         sym_name: &sym_name,
                     }
-                    .emit_with_context(ctx, model, reactor, &block);
+                    .emit_with_context(ctx, model, self.scope, &block);
                     block.append_operation(op);
                     counter_reaction += 1;
                 }
@@ -533,7 +528,7 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Deployment<'_>> {
                     let op = conn.emit_connection(
                         ctx,
                         model,
-                        ConnectionParent::Deployment(self.node),
+                        self.scope,
                         &block,
                         u32::try_from(*unique_id).expect("connection ID fits u32"),
                     );
@@ -558,7 +553,7 @@ impl<'a> Named<'_, Reaction<'a>> {
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
-        reactor: &Reactor<'i>,
+        scope: &elaboration::Scope<'_, '_>,
         block: &Block<'i>,
     ) -> Operation<'i> {
         let Named {
@@ -610,7 +605,7 @@ impl<'a> Named<'_, Reaction<'a>> {
                 }
                 crate::ast::TriggerRef::Var(varref) => {
                     let (name, val) =
-                        resolve_varref_to_value(varref, ctx, block, model, reactor, false);
+                        resolve_varref_to_value(varref, ctx, block, model, scope, false);
                     sources.push(StringAttribute::new(ctx, &name).into());
                     sourcetypes.push(val);
                 }
@@ -619,15 +614,14 @@ impl<'a> Named<'_, Reaction<'a>> {
 
         if let Some(obs) = reaction.observers.as_ref() {
             for varref in &obs.value {
-                let (name, val) =
-                    resolve_varref_to_value(varref, ctx, block, model, reactor, false);
+                let (name, val) = resolve_varref_to_value(varref, ctx, block, model, scope, false);
                 observers.push(StringAttribute::new(ctx, &name).into());
                 observertypes.push(val);
             }
         }
         if let Some(eff) = reaction.effects.as_ref() {
             for varref in &eff.value {
-                let (name, val) = resolve_varref_to_value(varref, ctx, block, model, reactor, true);
+                let (name, val) = resolve_varref_to_value(varref, ctx, block, model, scope, true);
                 effects.push(StringAttribute::new(ctx, &name).into());
                 effecttypes.push(val);
             }
@@ -719,52 +713,22 @@ fn find_port_on_nested_instance(
     instance_name: &str,
     port_name: &str,
     is_output: bool,
-    reactor: &crate::ast::Reactor<'_>,
+    scope: &elaboration::Scope<'_, '_>,
     model: &crate::ast::Model<'_>,
 ) -> (usize, String) {
-    let reactor_type_name = reactor
-        .body
+    let instance = scope
+        .instance(instance_name)
+        .unwrap_or_else(|| panic!("effective instance '{}' not found", instance_name));
+    instance
+        .ports(model, is_output)
         .iter()
-        .find_map(|b| match b {
-            ReactorBodyItem::Instantiation(inst) if inst.instance.value == instance_name => {
-                Some(inst.reactor.value)
-            }
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("instance '{}' not found in reactor body", instance_name));
-
-    let nested = model
-        .reactors
-        .iter()
-        .find(|r| {
-            r.name
-                .as_ref()
-                .is_some_and(|n| n.value == reactor_type_name)
-        })
-        .unwrap_or_else(|| panic!("reactor type '{}' not found in model", reactor_type_name));
-
-    nested
-        .body
-        .iter()
-        .filter_map(|b| match b {
-            ReactorBodyItem::OutputPort(p) if is_output => Some((
-                p.name.value,
-                crate::ir::utility::type_ref_to_mlir(p.type_ref.as_ref()),
-            )),
-            ReactorBodyItem::InputPort(p) if !is_output => Some((
-                p.name.value,
-                crate::ir::utility::type_ref_to_mlir(p.type_ref.as_ref()),
-            )),
-            _ => None,
-        })
         .enumerate()
-        .find(|(_, (name, _))| *name == port_name)
-        .map(|(idx, (_, ty))| (idx, ty))
+        .find(|(_, p)| p.name.value == port_name)
+        .map(|(index, p)| (index, crate::ir::utility::type_ref_to_mlir(p.type_ref)))
         .unwrap_or_else(|| {
-            let kind = if is_output { "output" } else { "input" };
             panic!(
-                "{} port '{}' not found on reactor '{}'",
-                kind, port_name, reactor_type_name
+                "port '{}' not found on effective instance '{}'",
+                port_name, instance_name
             )
         })
 }
@@ -819,7 +783,7 @@ fn resolve_varref_to_value<'i, 'b>(
     ctx: &'i Context,
     block: &'b Block<'i>,
     model: &crate::ast::Model<'_>,
-    reactor: &crate::ast::Reactor<'_>,
+    scope: &elaboration::Scope<'_, '_>,
     is_effect: bool,
 ) -> (String, Value<'i, 'b>) {
     match varref {
@@ -834,7 +798,7 @@ fn resolve_varref_to_value<'i, 'b>(
                 dt.container.value,
                 dt.variable.value,
                 is_output,
-                reactor,
+                scope,
                 model,
             );
             let type_str = if is_output {
@@ -1023,4 +987,25 @@ fn reaction_custom_builder<'c>(
         .add_operands(effecttypes);
 
     builder.build().expect("valid operation")
+}
+
+#[cfg(test)]
+mod effective_instance_tests {
+    use super::*;
+
+    #[test]
+    fn nested_port_lookup_uses_expanded_names() {
+        let source = "reactor R { output out:int } reactor Host { instance [2] x:R=R() }";
+        let model = crate::ULFParser::parse_source(source, "effective-emission.ulf").unwrap();
+        let mut expanded = elaboration::elaborate(&model).unwrap();
+        let scope = &mut expanded.reactors[1];
+        let BodyItem::Instance(instance) = &mut scope.body[0] else {
+            panic!()
+        };
+        instance.name = "generated_member".into();
+        assert_eq!(
+            find_port_on_nested_instance("generated_member", "out", true, scope, &model),
+            (0, "i32".into())
+        );
+    }
 }
