@@ -1,11 +1,14 @@
 // RUN: rflow-opt %s -o /dev/null
 // RUN: rflow-opt --rflow-to-qsrir %s -o %t
-// RUN: FileCheck %s --implicit-check-not=rflow. < %t
+// RUN: FileCheck %s --implicit-check-not=rflow. --implicit-check-not=qsrir.sync_point --implicit-check-not=qsrir.signal --implicit-check-not=qsrir.await < %t
 // RUN: rflow-opt %t -o /dev/null
+// RUN: rflow-opt --rflow-to-qsrir="cores=2" %s -o %t.multicore
+// RUN: FileCheck %s --check-prefix=MULTI --implicit-check-not=rflow. < %t.multicore
+// RUN: rflow-opt %t.multicore -o /dev/null
 //
+// Default single-core lowering needs no cross-core synchronization.
 // Check the converted IR structure, not runtime behavior or instance-state isolation.
 // CHECK: qsrir.container
-// CHECK: qsrir.sync_point
 // CHECK-LABEL: func.func @init_0()
 // CHECK: call @startup_0()
 // CHECK-LABEL: func.func @startup_0()
@@ -17,6 +20,16 @@
 // CHECK-DAG: qsrir.execute @Reactor_Receiver_handle(
 // CHECK: qsrir.delay_until
 // CHECK-LABEL: func.func @shutdown_0()
+// Two-core lowering must signal and await the same periodic dependency
+// across the two core functions. Capture the symbol instead of its numeric ID.
+// MULTI: qsrir.sync_point [[SYNC:@sp_periodic_e[0-9]+]]
+// MULTI-LABEL: func.func @periodic_0()
+// MULTI: qsrir.signal [[SYNC]]{{[[:space:]]*$}}
+// MULTI-LABEL: func.func @shutdown_0()
+// MULTI-LABEL: func.func @periodic_1()
+// MULTI: qsrir.await [[SYNC]]{{[[:space:]]*$}}
+// MULTI-LABEL: func.func @shutdown_1()
+//
 // TODO: QSRIR currently shares state containers between instances of the same
 // reactor type. Add instance-state isolation checks when that lowering is fixed.
 //

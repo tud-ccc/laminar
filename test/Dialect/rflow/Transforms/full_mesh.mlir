@@ -1,11 +1,11 @@
 // RUN: rflow-opt %s -o /dev/null
 // RUN: rflow-opt --rflow-to-qsrir %s -o %t
-// RUN: FileCheck %s --implicit-check-not=rflow. < %t
+// RUN: FileCheck %s --implicit-check-not=rflow. --implicit-check-not=qsrir.sync_point --implicit-check-not=qsrir.signal --implicit-check-not=qsrir.await < %t
 // RUN: rflow-opt %t -o /dev/null
 //
+// Default single-core lowering needs no cross-core synchronization.
 // Check the converted IR structure, not runtime behavior or instance-state isolation.
 // CHECK: qsrir.container
-// CHECK: qsrir.sync_point
 // CHECK-LABEL: func.func @init_0()
 // CHECK: call @startup_0()
 // CHECK-LABEL: func.func @startup_0()
