@@ -54,7 +54,7 @@ pub(super) fn ty(t: Option<&TypeRef<'_>>) -> String {
             .name
             .parts
             .iter()
-            .map(|p| p.value)
+            .map(|p| &*p.value)
             .collect::<Vec<_>>()
             .join("."),
     }
@@ -106,7 +106,7 @@ pub(super) fn initializer(
     errors: &mut Vec<ValidationError>,
 ) {
     match &i.expr {
-        Expression::ParamRef(p) if !scope.contains_key(p.name.value) => {
+        Expression::ParamRef(p) if !scope.contains_key(&*p.name.value) => {
             errors.push(missing(
                 &p.name,
                 "value",
@@ -143,7 +143,7 @@ pub(super) fn typed_initializer(
         return;
     };
     if let Expression::ParamRef(p) = &i.expr {
-        if let Some(Some(actual)) = scope.get(p.name.value) {
+        if let Some(Some(actual)) = scope.get(&*p.name.value) {
             if actual != &expected {
                 errors.push(ValidationError::at(
                     format!("initializer reference `{}` has type `{actual}`, but expected `{expected}`", p.name.value),
@@ -221,7 +221,7 @@ pub(super) fn time(e: &Expression<'_>, span: pest::Span<'_>, errors: &mut Vec<Va
             literal: Literal::Int(i),
         }) => Some(i.value as i128),
         Expression::Time(TimeVal::Duration(d)) => {
-            let factor: i128 = match d.unit.name.value {
+            let factor: i128 = match &*d.unit.name.value {
                 "ns" | "nsec" => 1,
                 "us" | "usec" => 1000,
                 "ms" | "msec" => 1_000_000,

@@ -19,11 +19,11 @@ pub struct EffectiveInstance<'view, 'ast, 'src> {
 impl<'view, 'ast, 'src> EffectiveInstance<'view, 'ast, 'src> {
     pub fn from_source(source: &'ast Instantiation<'src>) -> Self
     where
-        'src: 'view,
+        'ast: 'view,
     {
         Self {
             source,
-            name: source.instance.value,
+            name: &*source.instance.value,
             width: source.width.as_ref(),
             member: None,
         }

@@ -511,7 +511,7 @@ impl<'i> Visitor<'i> for AstValidator {
             "nsec", "ns", "usec", "us", "msec", "ms", "sec", "s", "min", "hour", "h", "day", "d",
             "week", "w",
         ];
-        if !known_units.contains(&node.name.value) {
+        if !known_units.contains(&&*node.name.value) {
             self.errors.push(ValidationError::at(
                 format!(
                     "Unknown time unit '{}'. Expected one of: {}",

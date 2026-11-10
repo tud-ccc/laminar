@@ -1,8 +1,13 @@
 use crate::Rule;
 use pest::Span;
+use std::borrow::Cow;
 
 fn span_into_str(span: Span) -> &str {
     span.as_str()
+}
+
+fn span_into_cow(span: Span<'_>) -> Cow<'_, str> {
+    Cow::Borrowed(span.as_str())
 }
 
 fn parse_boolean(value: &str) -> bool {
@@ -744,8 +749,9 @@ pub struct Boolean {
 pub struct Identifier<'i> {
     #[pest_ast(outer())]
     pub span: Span<'i>,
-    #[pest_ast(outer(with(span_into_str)))]
-    pub value: &'i str,
+    /// Borrowed from the source; elaboration may create owned names.
+    #[pest_ast(outer(with(span_into_cow)))]
+    pub value: Cow<'i, str>,
 }
 
 /// integer = @{ ASCII_DIGIT+ }

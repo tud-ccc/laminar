@@ -44,7 +44,7 @@ impl ValidateForEmission for EffectiveInstance<'_, '_, '_> {
             .unwrap_or_default();
         let mut seen = BTreeMap::new();
         for a in &i.assignments {
-            if seen.insert(a.param.value, "parameter").is_some() {
+            if seen.insert(&*a.param.value, "parameter").is_some() {
                 errors.push(ValidationError::at(
                     format!("duplicate parameter assignment `{}`", a.param.value),
                     a.param.span,
@@ -94,7 +94,8 @@ fn reference<'a>(
         VarRef::Dotted(d) => Some(&d.container),
         VarRef::Interleaved(i) => i.container.as_ref(),
     };
-    let is_bank = |id: &&Identifier<'_>| instances.get(id.value).is_some_and(|i| i.width.is_some());
+    let is_bank =
+        |id: &&Identifier<'_>| instances.get(&*id.value).is_some_and(|i| i.width.is_some());
     if let Some(id) = container.filter(is_bank) {
         errors.push(
             ValidationError::at(
@@ -110,7 +111,7 @@ fn reference<'a>(
     }
     match v {
         VarRef::Simple(s) => {
-            if !scope.contains_key(s.name.value) {
+            if !scope.contains_key(&*s.name.value) {
                 errors.push(missing(
                     &s.name,
                     "reaction reference",
@@ -125,7 +126,7 @@ fn reference<'a>(
             }
         }
         VarRef::Dotted(d) => {
-            let Some(inst) = instances.get(d.container.value) else {
+            let Some(inst) = instances.get(&*d.container.value) else {
                 errors.push(missing(
                     &d.container,
                     "reactor instance",
@@ -145,12 +146,12 @@ fn reference<'a>(
                 .body
                 .iter()
                 .filter_map(|b| match b {
-                    ReactorBodyItem::OutputPort(p) if !is_effect => Some(p.name.value),
-                    ReactorBodyItem::InputPort(p) if is_effect => Some(p.name.value),
+                    ReactorBodyItem::OutputPort(p) if !is_effect => Some(&*p.name.value),
+                    ReactorBodyItem::InputPort(p) if is_effect => Some(&*p.name.value),
                     _ => None,
                 })
                 .collect();
-            if !ports.contains(&d.variable.value) {
+            if !ports.contains(&&*d.variable.value) {
                 let kind = if is_effect {
                     "input port"
                 } else {

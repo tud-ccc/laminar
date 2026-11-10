@@ -19,7 +19,7 @@ pub trait Elaborate<'a, 'src> {
 /// Result of one node; errors of all children are collected.
 pub type Elaborated<T> = Result<T, Vec<ValidationError>>;
 
-type Members<'a, 'src> = BTreeMap<&'src str, (&'a Instantiation<'src>, Vec<String>)>;
+type Members<'a, 'src> = BTreeMap<&'a str, (&'a Instantiation<'src>, Vec<String>)>;
 
 /// State shared by the children of one reactor or deployment body.
 pub struct ElabContext<'a, 'src> {
@@ -144,7 +144,7 @@ impl<'a, 'src: 'a> Elaborate<'a, 'src> for Instantiation<'src> {
                 })
             })
             .collect();
-        cx.members.insert(self.instance.value, (self, names));
+        cx.members.insert(&*self.instance.value, (self, names));
         Ok(items)
     }
 }
@@ -207,7 +207,7 @@ fn expand_connection<'a, 'src>(
                 VarRef::Interleaved(i) => i.container.as_ref(),
                 VarRef::Simple(_) => None,
             }?;
-            let (declaration, _) = members.get(container.value)?;
+            let (declaration, _) = members.get(&*container.value)?;
             declaration.width.as_ref().map(|_| container.span)
         });
     let banked = bank_span.is_some();
@@ -224,8 +224,8 @@ fn expand_connection<'a, 'src>(
     };
     let reject = |message| Err(ValidationError::at(message, from.container.span));
     let (Some((src, src_names)), Some((dst, dst_names))) = (
-        members.get(from.container.value),
-        members.get(to.container.value),
+        members.get(&*from.container.value),
+        members.get(&*to.container.value),
     ) else {
         return if banked {
             reject("cannot resolve bank connection endpoints")
@@ -234,8 +234,8 @@ fn expand_connection<'a, 'src>(
         };
     };
     let (Some((src_port, width, src_multi)), Some((dst_port, dst_width, dst_multi))) = (
-        port(model, src, from.variable.value, true),
-        port(model, dst, to.variable.value, false),
+        port(model, src, &*from.variable.value, true),
+        port(model, dst, &*to.variable.value, false),
     ) else {
         return if banked {
             reject("bank expansion requires fixed-width output and input ports")
@@ -322,8 +322,8 @@ fn port(
         .body
         .iter()
         .filter_map(|item| match item {
-            ReactorBodyItem::OutputPort(p) if output => Some((p.name.value, &p.width)),
-            ReactorBodyItem::InputPort(p) if !output => Some((p.name.value, &p.width)),
+            ReactorBodyItem::OutputPort(p) if output => Some((&*p.name.value, &p.width)),
+            ReactorBodyItem::InputPort(p) if !output => Some((&*p.name.value, &p.width)),
             _ => None,
         })
         .enumerate()
