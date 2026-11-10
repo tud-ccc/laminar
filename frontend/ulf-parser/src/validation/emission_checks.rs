@@ -49,7 +49,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
             errors.push(ValidationError { message: "anonymous reactors are not supported; name the reactor and instantiate it in deployment".into(), span: None, label: None, help: None, severity: miette::Severity::Error });
             continue;
         };
-        if reactor_names.insert(name.value, "reactor").is_some() {
+        if reactor_names.insert(&*name.value, "reactor").is_some() {
             errors.push(ValidationError::at(
                 format!("duplicate reactor `{}`", name.value),
                 name.span,
@@ -82,7 +82,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                     }
                     if let Expression::ParamRef(reference) = &init.expr {
                         if let Some(expected) = parameter_type(p) {
-                            if scope.get(reference.name.value).and_then(Option::as_ref)
+                            if scope.get(&*reference.name.value).and_then(Option::as_ref)
                                 == Some(&expected)
                             {
                                 errors.push(ValidationError::at(
@@ -99,7 +99,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
         for b in &r.body {
             match b {
                 ReactorBodyItem::InputPort(p) => {
-                    if register_value(&mut scope, p.name.value, body_declaration(b).unwrap().1) {
+                    if register_value(&mut scope, &*p.name.value, body_declaration(b).unwrap().1) {
                         errors.push(ValidationError::at(
                             format!("duplicate declaration `{}`", p.name.value),
                             p.name.span,
@@ -109,7 +109,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                     check_type(p.type_ref.as_ref(), &p.name, &mut errors);
                 }
                 ReactorBodyItem::OutputPort(p) => {
-                    if register_value(&mut scope, p.name.value, body_declaration(b).unwrap().1) {
+                    if register_value(&mut scope, &*p.name.value, body_declaration(b).unwrap().1) {
                         errors.push(ValidationError::at(
                             format!("duplicate declaration `{}`", p.name.value),
                             p.name.span,
@@ -191,7 +191,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                 ReactorBodyItem::Reaction(reaction) => {
                     if let Some(reaction_name) = &reaction.name {
                         if reaction_names
-                            .insert(reaction_name.value, reaction_name.span)
+                            .insert(&*reaction_name.value, reaction_name.span)
                             .is_some()
                         {
                             errors.push(
@@ -237,7 +237,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                 _ => None,
             };
             if let Some((id, value_type)) = declared {
-                if register_value(&mut scope, id.value, value_type) {
+                if register_value(&mut scope, &*id.value, value_type) {
                     errors.push(ValidationError::at(
                         format!("duplicate declaration `{}`", id.value),
                         id.span,
@@ -337,7 +337,7 @@ pub fn validate_elaborated(expanded: &ElaboratedModel<'_, '_>) -> Vec<Validation
                 ReactorBodyItem::InputPort(_) | ReactorBodyItem::OutputPort(_)
             ) {
                 if let Some((id, ty)) = body_declaration(item) {
-                    register_value(&mut scope, id.value, ty);
+                    register_value(&mut scope, &*id.value, ty);
                 }
             }
         }
@@ -443,10 +443,10 @@ fn validate_expanded_scope<'a>(
                     continue;
                 }
                 if let Some((id, ty)) = body_declaration(original) {
-                    if register_value(&mut scope, id.value, ty) {
-                        errors.push(match instances.get(id.value) {
+                    if register_value(&mut scope, &*id.value, ty) {
+                        errors.push(match instances.get(&*id.value) {
                             Some(i) if i.member.is_some() => {
-                                bank_member_clash(id.value, i.source, i.source.instance.span)
+                                bank_member_clash(&*id.value, i.source, i.source.instance.span)
                             }
                             other => ValidationError::at(
                                 format!(
@@ -497,6 +497,6 @@ fn register_value<'a>(scope: &mut Scope<'a>, name: &'a str, ty: Option<String>) 
     scope.insert(name, ty).is_some()
 }
 
-fn register_parameter<'a>(scope: &mut Scope<'a>, p: &Parameter<'a>) -> bool {
-    register_value(scope, p.name.value, parameter_type(p))
+fn register_parameter<'a>(scope: &mut Scope<'a>, p: &'a Parameter<'a>) -> bool {
+    register_value(scope, &*p.name.value, parameter_type(p))
 }

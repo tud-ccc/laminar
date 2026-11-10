@@ -144,7 +144,7 @@ pub(super) fn validate_groups(
         .collect();
     let declarations: std::collections::BTreeMap<_, _> = scope
         .instances()
-        .map(|i| (i.source.instance.value, i))
+        .map(|i| (&*i.source.instance.value, i))
         .collect();
     let mut counts = vec![0u64; sources.len()];
     let expected: Vec<_> = sources
@@ -156,7 +156,7 @@ pub(super) fn validate_groups(
             if !matches!(source.rhs.as_slice(), [VarRef::Dotted(_)]) {
                 return 1;
             }
-            let Some(instance) = declarations.get(from.container.value) else {
+            let Some(instance) = declarations.get(&*from.container.value) else {
                 return 1;
             };
             let ports = instance.effective().ports(model, true);
@@ -240,7 +240,7 @@ fn validate_original_shape(
     for (refs, output) in [(&source.lhs.ports, true), (&source.rhs, false)] {
         for v in refs {
             let shape = match v {
-                VarRef::Dotted(d) => context.instances.get(d.container.value).and_then(|i| {
+                VarRef::Dotted(d) => context.instances.get(&*d.container.value).and_then(|i| {
                     let ports = i.ports(context.model, output);
                     ports
                         .iter()

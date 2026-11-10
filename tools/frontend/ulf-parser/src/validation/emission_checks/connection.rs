@@ -64,14 +64,16 @@ impl ValidateForEmission for Connection<'_> {
                         .body
                         .iter()
                         .filter_map(|b| match b {
-                            ReactorBodyItem::InputPort(p) if is_parent_input => Some(p.name.value),
+                            ReactorBodyItem::InputPort(p) if is_parent_input => {
+                                Some(&*p.name.value)
+                            }
                             ReactorBodyItem::OutputPort(p) if !is_parent_input => {
-                                Some(p.name.value)
+                                Some(&*p.name.value)
                             }
                             _ => None,
                         })
                         .collect();
-                    if !ports.contains(&s.name.value) {
+                    if !ports.contains(&&*s.name.value) {
                         let kind = if is_parent_input {
                             "input port"
                         } else {
@@ -98,7 +100,7 @@ impl ValidateForEmission for Connection<'_> {
                     errors.push(ValidationError::at("unsupported connection form", d.container.span)
                     .help("frontend emission currently supports one logical instance output connected to one instance input"));
                 }
-                let Some(i) = instances.get(d.container.value) else {
+                let Some(i) = instances.get(&*d.container.value) else {
                     errors.push(missing(
                         &d.container,
                         "reactor instance",

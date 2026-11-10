@@ -68,8 +68,8 @@ impl<'a> EmitMLIRConnection for Connection<'a> {
             (VarRef::Simple(parent_in), VarRef::Dotted(child_in)) => {
                 // in -> x.in  (forward parent input down to child input)
                 let (port_index, payload_type) = find_port_on_nested_instance(
-                    child_in.container.value,
-                    child_in.variable.value,
+                    &*child_in.container.value,
+                    &*child_in.variable.value,
                     false, // input port on the child
                     scope,
                     model,
@@ -79,13 +79,13 @@ impl<'a> EmitMLIRConnection for Connection<'a> {
                 let child_val = emit_get_port_op(
                     ctx,
                     block,
-                    child_in.container.value,
-                    child_in.variable.value,
+                    &*child_in.container.value,
+                    &*child_in.variable.value,
                     port_index,
                     false,
                     child_type,
                 );
-                let parent_val = search_value_in_block(parent_in.name.value, block)
+                let parent_val = search_value_in_block(&*parent_in.name.value, block)
                     .unwrap_or_else(|| panic!("parent port '{}' not found", parent_in.name.value));
                 return build_port_forward_op(
                     ctx,
@@ -98,8 +98,8 @@ impl<'a> EmitMLIRConnection for Connection<'a> {
             (VarRef::Dotted(child_out), VarRef::Simple(parent_out)) => {
                 // x.out -> out  (forward child output up to parent output)
                 let (port_index, payload_type) = find_port_on_nested_instance(
-                    child_out.container.value,
-                    child_out.variable.value,
+                    &*child_out.container.value,
+                    &*child_out.variable.value,
                     true, // output port on the child
                     scope,
                     model,
@@ -109,13 +109,13 @@ impl<'a> EmitMLIRConnection for Connection<'a> {
                 let child_val = emit_get_port_op(
                     ctx,
                     block,
-                    child_out.container.value,
-                    child_out.variable.value,
+                    &*child_out.container.value,
+                    &*child_out.variable.value,
                     port_index,
                     true,
                     child_type,
                 );
-                let parent_val = search_value_in_block(parent_out.name.value, block)
+                let parent_val = search_value_in_block(&*parent_out.name.value, block)
                     .unwrap_or_else(|| panic!("parent port '{}' not found", parent_out.name.value));
                 return build_port_forward_op(
                     ctx,
@@ -129,12 +129,15 @@ impl<'a> EmitMLIRConnection for Connection<'a> {
         }
 
         // Instance-to-instance connection (both sides are Dotted refs).
-        let extract_port = |var_ref: &VarRef<'a>| -> (&str, &str) {
+        fn extract_port<'v>(var_ref: &'v VarRef<'_>) -> (&'v str, &'v str) {
             let VarRef::Dotted(inst_dot_port) = var_ref else {
                 panic!("unsupported connection endpoint: {:?}", var_ref);
             };
-            (inst_dot_port.container.value, inst_dot_port.variable.value)
-        };
+            (
+                &inst_dot_port.container.value,
+                &inst_dot_port.variable.value,
+            )
+        }
 
         let src_port = extract_port(lhs);
         let dest_port = extract_port(rhs);

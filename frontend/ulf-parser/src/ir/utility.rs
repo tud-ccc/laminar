@@ -25,7 +25,7 @@ pub(super) fn expr_to_time(expr: Option<&Expression<'_>>) -> (i64, i64) {
     use crate::ast::{Expression::*, TimeVal::*};
     match expr {
         None => (0, 0),
-        Some(Time(Duration(d))) => (d.value.value as i64, time_unit_to_i32(d.unit.name.value)),
+        Some(Time(Duration(d))) => (d.value.value as i64, time_unit_to_i32(&*d.unit.name.value)),
         Some(Time(Never(_))) => (0, 0),
         Some(Time(Forever(_))) => panic!("'forever' is not a valid timer offset/period"),
         Some(Literal(le)) => {
@@ -47,7 +47,7 @@ pub(super) fn expr_to_ns(expr: &Expression<'_>) -> i64 {
     use crate::ast::{Expression::*, Literal::*, TimeVal::*};
     match expr {
         Time(Duration(d)) => {
-            let ns_per_unit: i64 = match d.unit.name.value {
+            let ns_per_unit: i64 = match &*d.unit.name.value {
                 "nsec" | "ns" => 1,
                 "usec" | "us" => 1_000,
                 "msec" | "ms" => 1_000_000,
@@ -89,7 +89,7 @@ pub(crate) fn type_ref_to_mlir(ty: Option<&TypeRef<'_>>) -> String {
             if !g.pointers.is_empty() {
                 return "!llvm.ptr".to_string();
             }
-            let base: Vec<&str> = g.name.parts.iter().map(|id| id.value).collect();
+            let base: Vec<&str> = g.name.parts.iter().map(|id| &*id.value).collect();
             let base_str = base.join("::");
             if g.type_args.is_empty() {
                 lf_primitive_to_mlir_type(&base_str)

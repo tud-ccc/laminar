@@ -80,7 +80,7 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
     ) -> Operation<'i> {
         let reactor = self.node;
         let loc = Location::unknown(ctx);
-        let name = reactor.name.as_ref().map(|id| id.value).unwrap_or("");
+        let name = reactor.name.as_ref().map(|id| &*id.value).unwrap_or("");
 
         let mut input_types: Vec<Type<'i>> = vec![];
         let mut output_types: Vec<Type<'i>> = vec![];
@@ -112,8 +112,8 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
                         )
                         .expect("valid rflow.input type syntax"),
                     );
-                    input_locs.push(Location::name(ctx, p.name.value, loc));
-                    input_name_attrs.push(StringAttribute::new(ctx, p.name.value).into());
+                    input_locs.push(Location::name(ctx, &*p.name.value, loc));
+                    input_name_attrs.push(StringAttribute::new(ctx, &*p.name.value).into());
                 }
                 ReactorBodyItem::OutputPort(p) => {
                     let width = p
@@ -136,8 +136,8 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
                         )
                         .expect("valid rflow.output type syntax"),
                     );
-                    output_locs.push(Location::name(ctx, p.name.value, loc));
-                    output_name_attrs.push(StringAttribute::new(ctx, p.name.value).into());
+                    output_locs.push(Location::name(ctx, &*p.name.value, loc));
+                    output_name_attrs.push(StringAttribute::new(ctx, &*p.name.value).into());
                 }
                 _ => {}
             }
@@ -166,8 +166,8 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
                     ));
                     parameter_typesattr.push(TypeAttribute::new(type_ref_mlir.into()).into());
                     parameter_types.push(type_ref_mlir);
-                    parameter_name_attrs.push(StringAttribute::new(ctx, p.name.value).into());
-                    parameter_locs.push(Location::name(ctx, p.name.value, loc));
+                    parameter_name_attrs.push(StringAttribute::new(ctx, &*p.name.value).into());
+                    parameter_locs.push(Location::name(ctx, &*p.name.value, loc));
                 } else {
                     panic!("Parameter Type missing for Reactor!");
                 }
@@ -202,7 +202,7 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
             .iter()
             .filter_map(|item| match item {
                 ReactorBodyItem::Reaction(reaction) => {
-                    reaction.name.as_ref().map(|name| name.value)
+                    reaction.name.as_ref().map(|name| &*name.value)
                 }
                 _ => None,
             })
@@ -307,7 +307,7 @@ impl<'a> EmitMLIRComponent for StateVar<'a> {
                     &ctx,
                     typekind,
                     expression_value,
-                    Location::name(ctx, self.name.value, Location::unknown(ctx)),
+                    Location::name(ctx, &*self.name.value, Location::unknown(ctx)),
                 )
                 .into()
             }
@@ -322,7 +322,7 @@ impl<'a> EmitMLIRComponent for StateVar<'a> {
                     )
                     .expect("Expected Valid Type for State Variable"),
                     inserted_op,
-                    Location::name(ctx, self.name.value, Location::unknown(ctx)),
+                    Location::name(ctx, &*self.name.value, Location::unknown(ctx)),
                 )
                 .into()
             }
@@ -334,7 +334,7 @@ impl<'a> EmitMLIRComponent for Action<'a> {
     fn emit_component<'i>(&self, ctx: &'i Context, _block: &Block<'i>) -> Operation<'i> {
         use crate::ir::utility::{expr_to_ns, type_ref_to_mlir};
 
-        let loc = Location::name(ctx, self.name.value, Location::unknown(ctx));
+        let loc = Location::name(ctx, &*self.name.value, Location::unknown(ctx));
         let i64_type = IntegerType::new(ctx, 64).into();
 
         let mut action = rflow::action(
@@ -384,7 +384,7 @@ impl<'a> EmitMLIRComponent for Action<'a> {
 
 impl EmitMLIRComponent for Timer<'_> {
     fn emit_component<'i>(&self, ctx: &'i Context, block: &Block<'i>) -> Operation<'i> {
-        let loc = Location::name(ctx, self.name.value, Location::unknown(ctx));
+        let loc = Location::name(ctx, &*self.name.value, Location::unknown(ctx));
         let timer_type = Type::parse(ctx, "!rflow.timer").expect("valid !rflow.timer type");
         let i64_type = IntegerType::new(ctx, 64).into();
 
@@ -464,7 +464,7 @@ impl EmitMLIRStructure for elaboration::Instance<'_, '_> {
                         )
                     });
                 let parameter_loc =
-                    Location::name(ctx, parameter.name.value, Location::unknown(ctx));
+                    Location::name(ctx, &*parameter.name.value, Location::unknown(ctx));
                 let parameter_type = Type::parse(
                     ctx,
                     utility::type_ref_to_mlir(parameter.type_ref.as_ref()).as_str(),
@@ -489,7 +489,7 @@ impl EmitMLIRStructure for elaboration::Instance<'_, '_> {
             ctx,
             Type::parse(ctx, "!rflow.instance").expect("Expected Valid Type for Instance"),
             &entries,
-            FlatSymbolRefAttribute::new(ctx, source.reactor.value),
+            FlatSymbolRefAttribute::new(ctx, &*source.reactor.value),
             loc,
         );
 
@@ -509,7 +509,7 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Deployment<'_>> {
             .node
             .name
             .as_ref()
-            .map(|id| id.value)
+            .map(|id| &*id.value)
             .unwrap_or("deployment");
 
         let region = Region::new();
@@ -627,7 +627,7 @@ impl<'a> Named<'_, Reaction<'a>> {
             }
         }
         let location_r: Location<'_> = if let Some(name) = &reaction.name {
-            Location::name(&ctx, name.value, loc)
+            Location::name(&ctx, &*name.value, loc)
         } else {
             loc
         };
@@ -652,7 +652,7 @@ impl<'a> Named<'_, Reaction<'a>> {
         .unwrap();*/
         let denseresourcename = format!("sourceelement_{}", &codeblock.len()); //TODO: Check if a dynamic uniquename be
         let denseresourcename = if let Some(nm) = &reaction.name {
-            nm.value
+            &*nm.value
         } else {
             denseresourcename.as_str()
         };
@@ -788,15 +788,15 @@ fn resolve_varref_to_value<'i, 'b>(
 ) -> (String, Value<'i, 'b>) {
     match varref {
         VarRef::Simple(s) => {
-            let val = search_value_in_block(s.name.value, block)
+            let val = search_value_in_block(&*s.name.value, block)
                 .unwrap_or_else(|| panic!("reference not found for '{}'", s.name.value));
             (s.name.value.to_string(), val)
         }
         VarRef::Dotted(dt) => {
             let is_output = !is_effect;
             let (port_index, payload_type) = find_port_on_nested_instance(
-                dt.container.value,
-                dt.variable.value,
+                &*dt.container.value,
+                &*dt.variable.value,
                 is_output,
                 scope,
                 model,
@@ -810,8 +810,8 @@ fn resolve_varref_to_value<'i, 'b>(
             let val = emit_get_port_op(
                 ctx,
                 block,
-                dt.container.value,
-                dt.variable.value,
+                &*dt.container.value,
+                &*dt.variable.value,
                 port_index,
                 is_output,
                 result_type,
@@ -901,7 +901,7 @@ where
                 .into()
         }
         ParamRef(p) => {
-            let referenced_operation = search_value_in_block(p.name.value, block);
+            let referenced_operation = search_value_in_block(&*p.name.value, block);
             match referenced_operation {
                 Some(op) => op,
                 None => panic!("Reference not found for {}", p.name.value),
