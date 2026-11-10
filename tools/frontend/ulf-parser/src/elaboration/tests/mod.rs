@@ -9,18 +9,11 @@ fn check(source: &str, inspect: impl FnOnce(&Model<'_>)) {
 }
 
 fn deployment<'a, 'src>(model: &'a Model<'src>) -> Result<Scope<'a, 'src>, Vec<ValidationError>> {
-    let items: Vec<_> = model
+    model
         .deployment
         .as_ref()
         .unwrap()
-        .body
-        .iter()
-        .map(|item| match item {
-            DeploymentBodyItem::Instantiation(i) => SourceItem::Instance(i),
-            DeploymentBodyItem::Connection(c) => SourceItem::Connection(c),
-        })
-        .collect();
-    expand_scope(model, &items, [])
+        .elaborate(&mut ElabContext::new(model))
 }
 
 fn names<'s>(scope: &'s Scope<'_, '_>) -> Vec<&'s str> {

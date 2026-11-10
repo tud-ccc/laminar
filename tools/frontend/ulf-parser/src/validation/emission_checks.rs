@@ -415,17 +415,22 @@ fn validate_expanded_scope<'a>(
                     instances.contains_key(name)
                 };
                 if duplicate {
-                    errors.push(ValidationError::at(
-                        format!(
-                            "elaboration produced duplicate {} `{name}`",
-                            if reactor_name.is_some() {
-                                "declaration"
-                            } else {
-                                "instance"
-                            }
+                    let earlier = instances.get(name).filter(|i| i.member.is_some());
+                    let bank = earlier.unwrap_or(&view);
+                    errors.push(match bank.member {
+                        Some(_) => bank_member_clash(name, bank.source, span),
+                        None => ValidationError::at(
+                            format!(
+                                "elaboration produced duplicate {} `{name}`",
+                                if reactor_name.is_some() {
+                                    "declaration"
+                                } else {
+                                    "instance"
+                                }
+                            ),
+                            span,
                         ),
-                        span,
-                    ));
+                    });
                 }
                 instances.insert(name, view);
             }
@@ -439,13 +444,18 @@ fn validate_expanded_scope<'a>(
                 }
                 if let Some((id, ty)) = body_declaration(original) {
                     if register_value(&mut scope, id.value, ty) {
-                        let span = instances
-                            .get(id.value)
-                            .map_or(id.span, |i| i.source.instance.span);
-                        errors.push(ValidationError::at(
-                            format!("elaboration produced duplicate declaration `{}`", id.value),
-                            span,
-                        ));
+                        errors.push(match instances.get(id.value) {
+                            Some(i) if i.member.is_some() => {
+                                bank_member_clash(id.value, i.source, i.source.instance.span)
+                            }
+                            other => ValidationError::at(
+                                format!(
+                                    "elaboration produced duplicate declaration `{}`",
+                                    id.value
+                                ),
+                                other.map_or(id.span, |i| i.source.instance.span),
+                            ),
+                        });
                     }
                 }
             }
@@ -462,6 +472,25 @@ fn validate_expanded_scope<'a>(
             }
         }
     }
+}
+
+/// A generated bank member name is already declared in the same scope.
+fn bank_member_clash(
+    name: &str,
+    bank: &Instantiation<'_>,
+    span: pest::Span<'_>,
+) -> ValidationError {
+    ValidationError::at(
+        format!(
+            "bank `{}` generates member `{name}`, which is already declared",
+            bank.instance.value
+        ),
+        span,
+    )
+    .help(format!(
+        "rename the bank `{}` or the other declaration `{name}`",
+        bank.instance.value
+    ))
 }
 
 fn register_value<'a>(scope: &mut Scope<'a>, name: &'a str, ty: Option<String>) -> bool {
