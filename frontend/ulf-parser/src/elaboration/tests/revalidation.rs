@@ -23,7 +23,7 @@ fn duplicate_generated_names_in_deployment() {
             assert_eq!(errors.len(), 1);
             assert_eq!(
                 errors[0].message,
-                "elaboration produced duplicate instance `x_0`"
+                "bank `x` generates member `x_0`, which is already declared"
             );
             assert_eq!(errors[0].span, Some((span.start(), span.end())));
         },
@@ -41,7 +41,7 @@ fn generated_names_conflict_with_reactor_declarations() {
             let span = instance.source.instance.span;
             let errors = validate_elaborated(expanded);
             assert_eq!(errors.len(), 1, "{name}: {errors:?}");
-            assert_eq!(errors[0].message, format!("elaboration produced duplicate declaration `{name}`"));
+            assert_eq!(errors[0].message, format!("bank `x` generates member `{name}`, which is already declared"));
             assert_eq!(errors[0].span, Some((span.start(), span.end())));
         });
     }

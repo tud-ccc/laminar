@@ -1,92 +1,102 @@
-use super::model::{BodyItem, Channel, Endpoint, Instance, Scope};
+use super::model::{BodyItem, Channel, ElaboratedModel, Endpoint, Instance, Scope};
 use crate::ast::*;
 use crate::validation::ast_validation::ValidationError;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 // Temporary per-bank resource bound for the prototype, not a language limit.
 const MAX_BANK_MEMBERS: u64 = 10_000;
 // Per original expanded connection, not a language-level limit.
 const MAX_CHANNEL_CONNECTIONS: u64 = 10_000;
 
-/// An instance declaration supplies the scalar members it contributes to a
-/// scope. The scope walker remains responsible for reserving names and for
-/// resolving connections between declarations.
-pub trait ElaborateInstances {
-    fn elaborate_instances(
-        &self,
-        reserved: &mut BTreeSet<String>,
-    ) -> Result<Vec<String>, ValidationError>;
+/// Elaboration of one AST node. Containers walk their children and splice the
+/// results in source order; nodes that need expansion own their own rule.
+/// Unchanged nodes keep borrowing the original AST.
+pub trait Elaborate<'a, 'src> {
+    type Output;
+    fn elaborate(&'a self, cx: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output>;
 }
 
-impl ElaborateInstances for Instantiation<'_> {
-    fn elaborate_instances(
-        &self,
-        reserved: &mut BTreeSet<String>,
-    ) -> Result<Vec<String>, ValidationError> {
-        member_names(self, reserved)
-    }
-}
-
-/// A body item of either a reactor or the deployment.
-pub enum SourceItem<'a, 'src> {
-    Instance(&'a Instantiation<'src>),
-    Connection(&'a Connection<'src>),
-    Other(&'a ReactorBodyItem<'src>),
-}
+/// Result of one node; errors of all children are collected.
+pub type Elaborated<T> = Result<T, Vec<ValidationError>>;
 
 type Members<'a, 'src> = BTreeMap<&'src str, (&'a Instantiation<'src>, Vec<String>)>;
 
-/// Expand one body, replacing each item at its original position.
-/// `reserved` holds the parent's other declared names, even later ones.
-/// Shapes outside the prototype are normally rejected by validation first.
-pub fn expand_scope<'a, 'src>(
+/// State shared by the children of one reactor or deployment body.
+pub struct ElabContext<'a, 'src> {
     model: &'a Model<'src>,
-    items: &[SourceItem<'a, 'src>],
-    reserved: impl IntoIterator<Item = &'src str>,
-) -> Result<Scope<'a, 'src>, Vec<ValidationError>> {
+    /// Members generated so far, for connections that follow their instances.
+    members: Members<'a, 'src>,
+    /// Group ID of the next source connection.
+    next_group: usize,
+}
+
+impl<'a, 'src: 'a> ElabContext<'a, 'src> {
+    pub fn new(model: &'a Model<'src>) -> Self {
+        Self {
+            model,
+            members: Members::new(),
+            next_group: 0,
+        }
+    }
+}
+
+impl<'a, 'src: 'a> Elaborate<'a, 'src> for Model<'src> {
+    type Output = ElaboratedModel<'a, 'src>;
+    fn elaborate(&'a self, _: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output> {
+        // Each body is its own naming and connection scope.
+        let mut errors = Vec::new();
+        let mut reactors = Vec::new();
+        for reactor in &self.reactors {
+            match reactor.elaborate(&mut ElabContext::new(self)) {
+                Ok(scope) => reactors.push(scope),
+                Err(e) => errors.extend(e),
+            }
+        }
+        let deployment = self.deployment.as_ref().and_then(|d| {
+            d.elaborate(&mut ElabContext::new(self))
+                .map_err(|e| errors.extend(e))
+                .ok()
+        });
+        if errors.is_empty() {
+            Ok(ElaboratedModel {
+                source: self,
+                reactors,
+                deployment,
+            })
+        } else {
+            Err(errors)
+        }
+    }
+}
+
+impl<'a, 'src: 'a> Elaborate<'a, 'src> for Reactor<'src> {
+    type Output = Scope<'a, 'src>;
+    fn elaborate(&'a self, cx: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output> {
+        elaborate_body(&self.body, cx)
+    }
+}
+
+impl<'a, 'src: 'a> Elaborate<'a, 'src> for Deployment<'src> {
+    type Output = Scope<'a, 'src>;
+    fn elaborate(&'a self, cx: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output> {
+        elaborate_body(&self.body, cx)
+    }
+}
+
+/// Elaborate every child in order, collecting the errors of all children.
+fn elaborate_body<'a, 'src: 'a, T>(
+    items: &'a [T],
+    cx: &mut ElabContext<'a, 'src>,
+) -> Elaborated<Scope<'a, 'src>>
+where
+    T: Elaborate<'a, 'src, Output = Vec<BodyItem<'a, 'src>>>,
+{
     let mut errors = Vec::new();
-    let instance_names = items.iter().filter_map(|item| match item {
-        SourceItem::Instance(i) => Some(i.instance.value),
-        _ => None,
-    });
-    let mut reserved: BTreeSet<String> = reserved
-        .into_iter()
-        .chain(instance_names)
-        .map(str::to_owned)
-        .collect();
-    // Validation guarantees that connections follow their instances.
-    let mut members = Members::new();
     let mut body = Vec::new();
-    let mut unique_id = 0;
     for item in items {
-        match item {
-            SourceItem::Instance(declaration) => {
-                match declaration.elaborate_instances(&mut reserved) {
-                    Ok(names) => {
-                        body.extend(names.iter().enumerate().map(|(member, name)| {
-                            BodyItem::Instance(Instance {
-                                source: declaration,
-                                name: name.clone(),
-                                member: declaration.width.as_ref().map(|_| member as u64),
-                            })
-                        }));
-                        members.insert(declaration.instance.value, (*declaration, names));
-                    }
-                    Err(error) => errors.push(error),
-                }
-            }
-            SourceItem::Connection(connection) => {
-                match expand_connection(model, &members, connection, unique_id) {
-                    Ok(Some(channels)) => body.extend(channels.into_iter().map(BodyItem::Channel)),
-                    Ok(None) => body.push(BodyItem::Connection {
-                        source: connection,
-                        unique_id,
-                    }),
-                    Err(error) => errors.push(error),
-                }
-                unique_id += 1;
-            }
-            SourceItem::Other(item) => body.push(BodyItem::Original(item)),
+        match item.elaborate(cx) {
+            Ok(items) => body.extend(items),
+            Err(e) => errors.extend(e),
         }
     }
     if errors.is_empty() {
@@ -96,10 +106,71 @@ pub fn expand_scope<'a, 'src>(
     }
 }
 
-fn member_names(
-    declaration: &Instantiation<'_>,
-    reserved: &mut BTreeSet<String>,
-) -> Result<Vec<String>, ValidationError> {
+impl<'a, 'src: 'a> Elaborate<'a, 'src> for ReactorBodyItem<'src> {
+    type Output = Vec<BodyItem<'a, 'src>>;
+    fn elaborate(&'a self, cx: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output> {
+        match self {
+            Self::Instantiation(i) => i.elaborate(cx),
+            Self::Connection(c) => c.elaborate(cx),
+            other => Ok(vec![BodyItem::Original(other)]),
+        }
+    }
+}
+
+impl<'a, 'src: 'a> Elaborate<'a, 'src> for DeploymentBodyItem<'src> {
+    type Output = Vec<BodyItem<'a, 'src>>;
+    fn elaborate(&'a self, cx: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output> {
+        match self {
+            Self::Instantiation(i) => i.elaborate(cx),
+            Self::Connection(c) => c.elaborate(cx),
+        }
+    }
+}
+
+/// A bank `[n] x` becomes `x_0` ... `x_{n-1}`; a scalar instance stays as is.
+/// Names that clash with other declarations are reported by revalidation.
+impl<'a, 'src: 'a> Elaborate<'a, 'src> for Instantiation<'src> {
+    type Output = Vec<BodyItem<'a, 'src>>;
+    fn elaborate(&'a self, cx: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output> {
+        let names = member_names(self).map_err(|e| vec![e])?;
+        let items = names
+            .iter()
+            .enumerate()
+            .map(|(member, name)| {
+                BodyItem::Instance(Instance {
+                    source: self,
+                    name: name.clone(),
+                    member: self.width.as_ref().map(|_| member as u64),
+                })
+            })
+            .collect();
+        cx.members.insert(self.instance.value, (self, names));
+        Ok(items)
+    }
+}
+
+/// A connection touching a bank or a multiport becomes one channel per member
+/// and channel; other connections stay as they are. Each source connection
+/// takes the next group ID.
+impl<'a, 'src: 'a> Elaborate<'a, 'src> for Connection<'src> {
+    type Output = Vec<BodyItem<'a, 'src>>;
+    fn elaborate(&'a self, cx: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output> {
+        let unique_id = cx.next_group;
+        cx.next_group += 1;
+        // Validation guarantees that connections follow their instances.
+        let channels =
+            expand_connection(cx.model, &cx.members, self, unique_id).map_err(|e| vec![e])?;
+        match channels {
+            Some(channels) => Ok(channels.into_iter().map(BodyItem::Channel).collect()),
+            None => Ok(vec![BodyItem::Connection {
+                source: self,
+                unique_id,
+            }]),
+        }
+    }
+}
+
+fn member_names(declaration: &Instantiation<'_>) -> Result<Vec<String>, ValidationError> {
     let Some(width) = &declaration.width else {
         return Ok(vec![declaration.instance.value.to_string()]);
     };
@@ -113,16 +184,7 @@ fn member_names(
         }
     };
     Ok((0..count)
-        .map(|member| {
-            let base = format!("{}_{member}", declaration.instance.value);
-            let mut name = base.clone();
-            let mut suffix = 1;
-            while !reserved.insert(name.clone()) {
-                name = format!("{base}_{suffix}");
-                suffix += 1;
-            }
-            name
-        })
+        .map(|member| format!("{}_{member}", declaration.instance.value))
         .collect())
 }
 

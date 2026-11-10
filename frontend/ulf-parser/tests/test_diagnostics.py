@@ -294,7 +294,7 @@ class Diagnostics(unittest.TestCase):
                     source = (
                         f"reactor A(p:int=32) {{ output unused:int output [{width}] out:int }} "
                         f"reactor B(q:int=7) {{ input u:int input v:int input [{width}] inp:int }} "
-                        f"{parent} {{ instance x_0:A=A() "
+                        f"{parent} {{ instance s:A=A() "
                         f"instance [{members}] x:A=A(p=42) instance [{members}] y:B=B() "
                         "x.out -> y.inp x.out -> y.inp after 10 msec "
                         "x.out -> y.inp after 20 msec }")
@@ -304,8 +304,8 @@ class Diagnostics(unittest.TestCase):
                     self.assertIn(f"!rflow.output<i32[{width}]>", mlir)
                     self.assertIn(f"!rflow.input<i32[{width}]>", mlir)
                     self.assertNotIn("width =", mlir)
-                    x_names = ["x_0_1"] + [f"x_{i}" for i in range(1, members)]
-                    expected_parameters = {"x_0": ("A", [(32, "i32")])}
+                    x_names = [f"x_{i}" for i in range(members)]
+                    expected_parameters = {"s": ("A", [(32, "i32")])}
                     expected_parameters.update({name: ("A", [(42, "i32")]) for name in x_names})
                     expected_parameters.update({f"y_{i}": ("B", [(7, "i32")]) for i in range(members)})
                     self.assert_literal_instance_parameters(mlir, expected_parameters)
@@ -477,21 +477,21 @@ class Diagnostics(unittest.TestCase):
                                      capture_output=True, text=True, timeout=20)
             self.assertEqual(checked.returncode, 0, checked.stderr)
 
-    def test_bank_emission_in_reactor_preserves_order_and_collisions(self):
+    def test_bank_emission_in_reactor_preserves_order(self):
         source = ("reactor A(p:int=0) { output o:int } reactor B { input i:int } "
-                  "reactor Host { state x_0:int=42; instance [2] x:A=A(p=x_0) "
+                  "reactor Host { state n:int=42; instance [2] x:A=A(p=n) "
                   "timer t(0,1 sec) instance [2] y:B=B() x.o -> y.i "
                   "reaction(t) {= unchanged_body(); =} }")
         result = self.compile(source)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_flat_channels(result.stdout, [("x_0_1", "y_0"), ("x_1", "y_1")])
+        self.assert_flat_channels(result.stdout, [("x_0", "y_0"), ("x_1", "y_1")])
         self.assertLess(result.stdout.index('"rflow.state"'), result.stdout.index('"rflow.instance"'))
         self.assertLess(result.stdout.index('"rflow.instance"'), result.stdout.index("rflow.timer"))
         instances = [line for line in result.stdout.splitlines() if '"rflow.instance"' in line]
         state = re.search(r'(%\w+) = "rflow.state"\([^)]*\).*loc\((#loc\w*)\)',
                           result.stdout)
         self.assertIsNotNone(state, result.stdout)
-        self.assertIn(f'{state[2]} = loc("x_0")', result.stdout)
+        self.assertIn(f'{state[2]} = loc("n")', result.stdout)
         for instance in instances[:2]:
             self.assertIn(f'"rflow.instance"({state[1]})', instance)
         payloads = re.findall(r'"0x([0-9A-Fa-f]+)"', result.stdout)
@@ -499,6 +499,18 @@ class Diagnostics(unittest.TestCase):
         repeated = self.compile(source)
         self.assertEqual(repeated.returncode, 0, repeated.stderr)
         self.assertEqual(repeated.stdout, result.stdout)
+
+    def test_bank_member_name_clash_is_reported(self):
+        for body in ["state x_0:int=42; instance [2] x:A=A()",
+                     "instance [2] x:A=A() timer x_1(0, 1 sec)",
+                     "instance x_0:A=A() instance [2] x:A=A()"]:
+            with self.subTest(body=body):
+                result = self.compile(f"reactor A {{}} reactor Host {{ {body} }}")
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("bank `x` generates member", result.stderr)
+                self.assertIn("rename the bank `x`", result.stderr)
+                self.assertNotIn("panicked", result.stderr)
 
     def test_width_one_and_unconnected_banks(self):
         result = self.compile("reactor A {} deployment { instance [1] x:A=A() instance [3] y:A=A() }")

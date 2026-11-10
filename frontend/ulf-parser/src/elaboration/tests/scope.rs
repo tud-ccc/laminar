@@ -63,38 +63,49 @@ fn deployment_body_preserves_connection_positions_and_ids() {
 }
 
 #[test]
-fn driver_checks_all_reaction_roles_and_reserves_names() {
-    check("reactor A { output o:int input i:int } reactor Host(x_0:int=0) { instance [2] x:A=A() reaction(x.o) => x.o -> x.i {= =} }", |model| {
-        let errors = elaborate(model).err().unwrap();
-        assert_eq!(errors.len(), 3);
+fn validation_rejects_reaction_references_to_banks() {
+    check("reactor A { output o:int input i:int } reactor Host { instance [2] x:A=A() reaction(x.o) => x.o -> x.i {= =} }", |model| {
+        let errors = crate::validation::emission_checks::validate(model);
+        assert_eq!(errors.len(), 3, "{errors:?}");
         assert!(errors.iter().all(|e| e.message.contains("reference to bank `x`")));
     });
-    check(
+}
+
+fn clash(source: &str, member: &str) {
+    check(source, |model| {
+        let errors = elaborate(model).err().unwrap();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0]
+            .message
+            .contains(&format!("generates member `{member}`")));
+        assert!(errors[0]
+            .help
+            .as_deref()
+            .unwrap()
+            .contains("rename the bank"));
+    });
+}
+
+#[test]
+fn generated_names_that_clash_are_reported() {
+    clash(
         "reactor A {} reactor Host(x_0:int=0) { instance [1] x:A=A() }",
-        |model| {
-            let plan = elaborate(model).unwrap();
-            assert_eq!(names(&plan.reactors[1]), ["x_0_1"]);
-        },
+        "x_0",
+    );
+    clash("reactor A { input i:int output o:int } deployment { instance [1] x:A=A() instance x_0:A=A() instance y:A=A() x_0.o -> y.i }", "x_0");
+    clash("reactor A { output o:int } reactor B { input i:int } reactor Host { state x_0:int=0; instance [2] x:A=A() instance [2] y:B=B() x.o -> y.i }", "x_0");
+    clash(
+        "reactor A {} reactor Host { instance [2] x:A=A() timer x_1(0, 1 sec) }",
+        "x_1",
     );
 }
 
 #[test]
-fn reserves_later_names_and_keeps_scalar_connections() {
-    check("reactor A { input i:int output o:int } deployment { instance [1] x:A=A() instance x_0:A=A() instance y:A=A() x_0.o -> y.i }", |model| {
+fn scalar_connections_stay_unexpanded() {
+    check("reactor A { input i:int output o:int } deployment { instance x_0:A=A() instance y:A=A() x_0.o -> y.i }", |model| {
         let plan = deployment(model).unwrap();
-        assert_eq!(names(&plan), ["x_0_1", "x_0", "y"]);
-        assert_eq!(plan.instances().nth(1).unwrap().member, None);
-        assert!(matches!(plan.body[3], BodyItem::Connection { .. }));
-    });
-}
-
-#[test]
-fn reactor_scope_reserves_non_instance_names() {
-    check("reactor A { output o:int } reactor B { input i:int } reactor Host { state x_0:int=0; instance [2] x:A=A() instance [2] y:B=B() x.o -> y.i }", |model| {
-        let plan = elaborate(model).unwrap();
-        let scope = &plan.reactors[2];
-        assert_eq!(names(scope), ["x_0_1", "x_1", "y_0", "y_1"]);
-        let sources: Vec<_> = scope.channels().map(|c| c.from.instance.as_str()).collect();
-        assert_eq!(sources, ["x_0_1", "x_1"]);
+        assert_eq!(names(&plan), ["x_0", "y"]);
+        assert_eq!(plan.instances().next().unwrap().member, None);
+        assert!(matches!(plan.body[2], BodyItem::Connection { .. }));
     });
 }
