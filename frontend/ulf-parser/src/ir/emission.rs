@@ -738,7 +738,14 @@ fn find_port_on_nested_instance(
         .iter()
         .enumerate()
         .find(|(_, p)| p.name.value == port_name)
-        .map(|(index, p)| (index, crate::ir::utility::type_ref_to_mlir(p.type_ref)))
+        .map(|(index, p)| {
+            // Match the reactor's port type, which carries the multiport width.
+            let payload = crate::ir::utility::type_ref_to_mlir(p.type_ref);
+            match p.width.map(|w| w.terms.as_slice()) {
+                Some([WidthTerm::Integer(n)]) => (index, format!("{payload}[{}]", n.value)),
+                _ => (index, payload),
+            }
+        })
         .unwrap_or_else(|| {
             panic!(
                 "port '{}' not found on instance '{}'",
