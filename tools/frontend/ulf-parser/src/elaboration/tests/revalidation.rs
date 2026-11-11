@@ -246,3 +246,24 @@ fn revalidation_checks_scalar_group_ids() {
         assert!(errors.iter().any(|e| e.message.contains("group ID 1")), "{errors:?}");
     });
 }
+
+#[test]
+fn revalidation_reuses_forwarding_rules_in_both_directions() {
+    validated("reactor R { input inp:int output out:int } reactor Bad { input [2] inp:bool output [2] out:bool } reactor Host { input p:int output q:int instance x:R=R() instance b:Bad=Bad() p -> x.inp x.out -> q }", |expanded| {
+        let body = &mut expanded.reactors[2].body;
+        let replacement = body.iter().find_map(|b| match b {
+            BodyItem::Instance(i) if i.name == "b" => Some(i.source), _ => None,
+        }).unwrap();
+        for b in body {
+            if let BodyItem::Instance(i) = b {
+                if i.name == "x" { i.source = replacement; }
+            }
+        }
+        let errors = validate_elaborated(expanded);
+        assert_eq!(errors.len(), 4, "{errors:?}");
+        assert!(errors.iter().all(|e| e.message.starts_with("elaboration produced invalid connection:") && e.span.is_some()));
+        for name in ["x.inp", "x.out", "p", "q"] {
+            assert!(errors.iter().any(|e| e.message.contains(&format!("`{name}`"))), "{errors:?}");
+        }
+    });
+}

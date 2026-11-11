@@ -1,5 +1,7 @@
 //! Validation implementations for non-connection AST nodes.
-use super::{checks::*, Scope, ValidateForEmission, ValidationContext, ValidationError};
+use super::{
+    checks::*, DeclarationKind, Scope, ValidateForEmission, ValidationContext, ValidationError,
+};
 use crate::{ast::*, elaboration::EffectiveInstance, ir::type_ref_to_mlir};
 use std::collections::BTreeMap;
 
@@ -81,12 +83,54 @@ impl ValidateForEmission for EffectiveInstance<'_, '_, '_> {
     }
 }
 
+/// Reaction reference positions, named after `Reaction::sources`, `observers`
+/// and `effects`. Sources and observers currently accept the same declarations.
+#[derive(Clone, Copy)]
+enum ReferenceRole {
+    Source,
+    Observer,
+    Effect,
+}
+
+impl ReferenceRole {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Source => "source",
+            Self::Observer => "observer",
+            Self::Effect => "effect",
+        }
+    }
+    fn allows(self, kind: DeclarationKind) -> bool {
+        match self {
+            Self::Source | Self::Observer => matches!(
+                kind,
+                DeclarationKind::Input | DeclarationKind::Action | DeclarationKind::Timer
+            ),
+            Self::Effect => matches!(kind, DeclarationKind::Output | DeclarationKind::Action),
+        }
+    }
+    fn help(self, kind: DeclarationKind) -> &'static str {
+        match kind {
+            DeclarationKind::State | DeclarationKind::Parameter => "read parameters and state in the reaction body; they are not reaction sources, observers or effects",
+            DeclarationKind::Instance => match self {
+                Self::Effect => "name an input port of the child, such as child.inp, instead of the whole instance",
+                _ => "name an output port of the child, such as child.out, instead of the whole instance",
+            },
+            _ => match self {
+                Self::Source => "use a local input, action or timer, a child output, or startup/shutdown",
+                Self::Observer => "use a local input, action or timer, or an output port of a child instance",
+                Self::Effect => "use a local output or action, or an input port of a child instance",
+            },
+        }
+    }
+}
+
 fn reference<'a>(
     v: &'a VarRef<'a>,
     scope: &Scope<'_>,
     instances: &BTreeMap<&str, EffectiveInstance<'_, 'a, 'a>>,
     model: &'a Model<'a>,
-    is_effect: bool,
+    role: ReferenceRole,
     errors: &mut Vec<ValidationError>,
 ) {
     let container = match v {
@@ -111,11 +155,29 @@ fn reference<'a>(
     }
     match v {
         VarRef::Simple(s) => {
-            if !scope.contains_key(&*s.name.value) {
+            if let Some(value) = scope.get(&*s.name.value) {
+                if !role.allows(value.kind) {
+                    errors.push(
+                        ValidationError::at(
+                            format!(
+                                "{} `{}` cannot be used as a reaction {}",
+                                value.kind.description(),
+                                s.name.value,
+                                role.name()
+                            ),
+                            s.name.span,
+                        )
+                        .help(role.help(value.kind)),
+                    );
+                }
+            } else {
                 errors.push(missing(
                     &s.name,
                     "reaction reference",
-                    scope.keys().map(|s| s.to_string()),
+                    scope
+                        .iter()
+                        .filter(|(_, value)| role.allows(value.kind))
+                        .map(|(name, _)| name.to_string()),
                 ));
             }
             if s.alias.is_some() {
@@ -141,7 +203,8 @@ fn reference<'a>(
             }) else {
                 return;
             };
-            // sources/observers reference child outputs; effects reference child inputs
+            let is_effect = matches!(role, ReferenceRole::Effect);
+            // Sources/observers reference child outputs; effects reference child inputs.
             let ports: Vec<&str> = r
                 .body
                 .iter()
@@ -253,7 +316,7 @@ impl ValidateForEmission for Reaction<'_> {
                     context.scope,
                     context.instances,
                     context.model,
-                    false,
+                    ReferenceRole::Source,
                     errors,
                 ),
                 TriggerRef::Builtin(b) if b.trigger.span.as_str() == "reset" => {
@@ -271,7 +334,7 @@ impl ValidateForEmission for Reaction<'_> {
                 context.scope,
                 context.instances,
                 context.model,
-                false,
+                ReferenceRole::Observer,
                 errors,
             );
         }
@@ -281,7 +344,7 @@ impl ValidateForEmission for Reaction<'_> {
                 context.scope,
                 context.instances,
                 context.model,
-                true,
+                ReferenceRole::Effect,
                 errors,
             );
         }
