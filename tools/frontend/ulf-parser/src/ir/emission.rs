@@ -1,10 +1,9 @@
 mod connection;
 
-use crate::elaboration::{self, BodyItem};
 use crate::{
     ast::{
-        Action, Deployment, Initializer, Integer, Model, Preamble, Reaction, Reactor,
-        ReactorBodyItem, StateVar, Timer, VarRef, WidthTerm,
+        Action, Connection, Deployment, DeploymentBodyItem, Initializer, Instantiation, Integer,
+        Model, Preamble, Reaction, Reactor, ReactorBodyItem, StateVar, Timer, VarRef, WidthTerm,
     },
     ir::{custom_attribute::DenseResourceElementsAttribute, utility},
 };
@@ -47,17 +46,43 @@ pub trait EmitMLIRStructure {
     ) -> Operation<'i>;
 }
 
-/// Connections resolve effective instances through the enclosing expansion
-/// scope. unique_id identifies the source connection group in codegen.
+/// Connections resolve instances of the enclosing body. unique_id identifies
+/// the source connection group in codegen. A multiport connection emits one
+/// operation per channel.
 pub trait EmitMLIRConnection {
     fn emit_connection<'i>(
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
-        scope: &elaboration::Scope<'_, '_>,
+        instances: &[&Instantiation<'_>],
         block: &Block<'i>,
         unique_id: u32,
-    ) -> Operation<'i>;
+    ) -> Vec<Operation<'i>>;
+}
+
+/// Connections copied by elaboration keep the location of their source
+/// connection, which gives them one shared group ID.
+#[derive(Default)]
+struct ConnectionGroups {
+    last: Option<(usize, usize)>,
+    count: u32,
+}
+
+impl ConnectionGroups {
+    fn id(&mut self, connection: &Connection<'_>) -> u32 {
+        let origin = match connection.lhs.ports.first() {
+            Some(VarRef::Simple(s)) => &s.name.span,
+            Some(VarRef::Dotted(d)) => &d.container.span,
+            Some(VarRef::Interleaved(i)) => &i.variable.span,
+            None => unreachable!("validated connection has a source"),
+        };
+        let origin = (origin.start(), origin.end());
+        if self.last != Some(origin) {
+            self.last = Some(origin);
+            self.count += 1;
+        }
+        self.count - 1
+    }
 }
 
 /// A reaction or preamble with the symbol name chosen by its parent.
@@ -66,19 +91,14 @@ pub struct Named<'a, T> {
     pub sym_name: &'a str,
 }
 
-pub struct ExpandedStructure<'plan, 'a, 'src, T> {
-    pub node: &'a T,
-    pub scope: &'plan elaboration::Scope<'a, 'src>,
-}
-
-impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
+impl EmitMLIRStructure for Reactor<'_> {
     fn emit_structure<'i>(
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
         _: &Block<'i>,
     ) -> Operation<'i> {
-        let reactor = self.node;
+        let reactor = self;
         let loc = Location::unknown(ctx);
         let name = reactor.name.as_ref().map(|id| &*id.value).unwrap_or("");
 
@@ -208,29 +228,26 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
             })
             .collect();
         let mut counter_reaction: u32 = 0;
-        for item in &self.scope.body {
-            let item = match item {
-                BodyItem::Original(item) => *item,
-                BodyItem::Instance(instance) => {
-                    block.append_operation(instance.emit_structure(ctx, model, &block));
-                    continue;
-                }
-                BodyItem::Connection { source, unique_id } => {
-                    block.append_operation(source.emit_connection(
-                        ctx,
-                        model,
-                        self.scope,
-                        &block,
-                        u32::try_from(*unique_id).expect("connection ID fits u32"),
-                    ));
-                    continue;
-                }
-                BodyItem::Channel(channel) => {
-                    block.append_operation(channel.emit_channel(ctx, &block));
-                    continue;
-                }
-            };
+        let instances: Vec<_> = reactor
+            .body
+            .iter()
+            .filter_map(|item| match item {
+                ReactorBodyItem::Instantiation(i) => Some(i),
+                _ => None,
+            })
+            .collect();
+        let mut groups = ConnectionGroups::default();
+        for item in &reactor.body {
             match item {
+                ReactorBodyItem::Instantiation(instance) => {
+                    block.append_operation(instance.emit_structure(ctx, model, &block));
+                }
+                ReactorBodyItem::Connection(connection) => {
+                    let id = groups.id(connection);
+                    for op in connection.emit_connection(ctx, model, &instances, &block, id) {
+                        block.append_operation(op);
+                    }
+                }
                 ReactorBodyItem::StateVar(s) => {
                     let op = s.emit_component(ctx, &block);
                     block.append_operation(op);
@@ -259,7 +276,7 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
                         node: a,
                         sym_name: &sym_name,
                     }
-                    .emit_with_context(ctx, model, self.scope, &block);
+                    .emit_with_context(ctx, model, &instances, &block);
                     block.append_operation(op);
                     counter_reaction += 1;
                 }
@@ -411,15 +428,15 @@ impl EmitMLIRComponent for Timer<'_> {
     }
 }
 
-impl EmitMLIRStructure for elaboration::Instance<'_, '_> {
+impl EmitMLIRStructure for Instantiation<'_> {
     fn emit_structure<'i>(
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
         block: &Block<'i>,
     ) -> Operation<'i> {
-        let source = self.source;
-        let loc = Location::name(ctx, &self.name, Location::unknown(ctx));
+        let source = self;
+        let loc = Location::name(ctx, &self.instance.value, Location::unknown(ctx));
         let reactor = model
             .reactors
             .iter()
@@ -497,7 +514,7 @@ impl EmitMLIRStructure for elaboration::Instance<'_, '_> {
     }
 }
 
-impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Deployment<'_>> {
+impl EmitMLIRStructure for Deployment<'_> {
     fn emit_structure<'i>(
         &self,
         ctx: &'i Context,
@@ -506,7 +523,6 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Deployment<'_>> {
     ) -> Operation<'i> {
         let loc = Location::unknown(ctx);
         let name = self
-            .node
             .name
             .as_ref()
             .map(|id| &*id.value)
@@ -515,30 +531,25 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Deployment<'_>> {
         let region = Region::new();
         let block = Block::new(&[]);
 
-        for item in &self.scope.body {
+        let instances: Vec<_> = self
+            .body
+            .iter()
+            .filter_map(|item| match item {
+                DeploymentBodyItem::Instantiation(i) => Some(i),
+                DeploymentBodyItem::Connection(_) => None,
+            })
+            .collect();
+        let mut groups = ConnectionGroups::default();
+        for item in &self.body {
             match item {
-                BodyItem::Instance(instantiation) => {
-                    let op = instantiation.emit_structure(ctx, model, &block);
-                    block.append_operation(op);
+                DeploymentBodyItem::Instantiation(instance) => {
+                    block.append_operation(instance.emit_structure(ctx, model, &block));
                 }
-                BodyItem::Connection {
-                    source: conn,
-                    unique_id,
-                } => {
-                    let op = conn.emit_connection(
-                        ctx,
-                        model,
-                        self.scope,
-                        &block,
-                        u32::try_from(*unique_id).expect("connection ID fits u32"),
-                    );
-                    block.append_operation(op);
-                }
-                BodyItem::Channel(channel) => {
-                    block.append_operation(channel.emit_channel(ctx, &block));
-                }
-                BodyItem::Original(_) => {
-                    unreachable!("deployment contains only instances and connections")
+                DeploymentBodyItem::Connection(connection) => {
+                    let id = groups.id(connection);
+                    for op in connection.emit_connection(ctx, model, &instances, &block, id) {
+                        block.append_operation(op);
+                    }
                 }
             }
         }
@@ -553,7 +564,7 @@ impl<'a> Named<'_, Reaction<'a>> {
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
-        scope: &elaboration::Scope<'_, '_>,
+        instances: &[&Instantiation<'_>],
         block: &Block<'i>,
     ) -> Operation<'i> {
         let Named {
@@ -605,7 +616,7 @@ impl<'a> Named<'_, Reaction<'a>> {
                 }
                 crate::ast::TriggerRef::Var(varref) => {
                     let (name, val) =
-                        resolve_varref_to_value(varref, ctx, block, model, scope, false);
+                        resolve_varref_to_value(varref, ctx, block, model, instances, false);
                     sources.push(StringAttribute::new(ctx, &name).into());
                     sourcetypes.push(val);
                 }
@@ -614,14 +625,16 @@ impl<'a> Named<'_, Reaction<'a>> {
 
         if let Some(obs) = reaction.observers.as_ref() {
             for varref in &obs.value {
-                let (name, val) = resolve_varref_to_value(varref, ctx, block, model, scope, false);
+                let (name, val) =
+                    resolve_varref_to_value(varref, ctx, block, model, instances, false);
                 observers.push(StringAttribute::new(ctx, &name).into());
                 observertypes.push(val);
             }
         }
         if let Some(eff) = reaction.effects.as_ref() {
             for varref in &eff.value {
-                let (name, val) = resolve_varref_to_value(varref, ctx, block, model, scope, true);
+                let (name, val) =
+                    resolve_varref_to_value(varref, ctx, block, model, instances, true);
                 effects.push(StringAttribute::new(ctx, &name).into());
                 effecttypes.push(val);
             }
@@ -713,21 +726,22 @@ fn find_port_on_nested_instance(
     instance_name: &str,
     port_name: &str,
     is_output: bool,
-    scope: &elaboration::Scope<'_, '_>,
+    instances: &[&Instantiation<'_>],
     model: &crate::ast::Model<'_>,
 ) -> (usize, String) {
-    let instance = scope
-        .instance(instance_name)
-        .unwrap_or_else(|| panic!("effective instance '{}' not found", instance_name));
-    instance
-        .ports(model, is_output)
+    let instance = instances
+        .iter()
+        .find(|i| i.instance.value == instance_name)
+        .unwrap_or_else(|| panic!("instance '{}' not found", instance_name));
+    model
+        .instance_ports(instance, is_output)
         .iter()
         .enumerate()
         .find(|(_, p)| p.name.value == port_name)
         .map(|(index, p)| (index, crate::ir::utility::type_ref_to_mlir(p.type_ref)))
         .unwrap_or_else(|| {
             panic!(
-                "port '{}' not found on effective instance '{}'",
+                "port '{}' not found on instance '{}'",
                 port_name, instance_name
             )
         })
@@ -783,7 +797,7 @@ fn resolve_varref_to_value<'i, 'b>(
     ctx: &'i Context,
     block: &'b Block<'i>,
     model: &crate::ast::Model<'_>,
-    scope: &elaboration::Scope<'_, '_>,
+    instances: &[&Instantiation<'_>],
     is_effect: bool,
 ) -> (String, Value<'i, 'b>) {
     match varref {
@@ -798,7 +812,7 @@ fn resolve_varref_to_value<'i, 'b>(
                 &*dt.container.value,
                 &*dt.variable.value,
                 is_output,
-                scope,
+                instances,
                 model,
             );
             let type_str = if is_output {
@@ -990,21 +1004,24 @@ fn reaction_custom_builder<'c>(
 }
 
 #[cfg(test)]
-mod effective_instance_tests {
+mod instance_tests {
     use super::*;
 
     #[test]
     fn nested_port_lookup_uses_expanded_names() {
         let source = "reactor R { output out:int } reactor Host { instance [2] x:R=R() }";
-        let model = crate::ULFParser::parse_source(source, "effective-emission.ulf").unwrap();
-        let mut expanded = elaboration::elaborate(&model).unwrap();
-        let scope = &mut expanded.reactors[1];
-        let BodyItem::Instance(instance) = &mut scope.body[0] else {
-            panic!()
-        };
-        instance.name = "generated_member".into();
+        let model = crate::ULFParser::parse_source(source, "instance-emission.ulf").unwrap();
+        let expanded = crate::elaboration::elaborate(&model).unwrap();
+        let instances: Vec<_> = expanded.reactors[1]
+            .body
+            .iter()
+            .filter_map(|item| match item {
+                ReactorBodyItem::Instantiation(i) => Some(i),
+                _ => None,
+            })
+            .collect();
         assert_eq!(
-            find_port_on_nested_instance("generated_member", "out", true, scope, &model),
+            find_port_on_nested_instance("x_1", "out", true, &instances, &expanded),
             (0, "i32".into())
         );
     }

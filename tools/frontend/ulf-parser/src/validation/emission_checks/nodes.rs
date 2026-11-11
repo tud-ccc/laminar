@@ -2,19 +2,19 @@
 use super::{
     checks::*, DeclarationKind, Scope, ValidateForEmission, ValidationContext, ValidationError,
 };
-use crate::{ast::*, elaboration::EffectiveInstance, ir::type_ref_to_mlir};
+use crate::{ast::*, ir::type_ref_to_mlir};
 use std::collections::BTreeMap;
 
-impl ValidateForEmission for EffectiveInstance<'_, '_, '_> {
+impl ValidateForEmission for Instantiation<'_> {
     fn validate_for_emission(
         &self,
         context: &ValidationContext<'_, '_, '_>,
         errors: &mut Vec<ValidationError>,
     ) {
-        let i = self.source;
+        let i = self;
         let model = context.model;
         let scope = context.scope;
-        width(self.width, &i.instance, errors);
+        width(i.width.as_ref(), &i.instance, errors);
         let target = model
             .reactors
             .iter()
@@ -74,7 +74,7 @@ impl ValidateForEmission for EffectiveInstance<'_, '_, '_> {
                 errors.push(ValidationError::at(
                     format!(
                         "instance `{}` is missing required parameter `{}`",
-                        self.name, p.name.value
+                        i.instance.value, p.name.value
                     ),
                     i.instance.span,
                 ));
@@ -128,7 +128,7 @@ impl ReferenceRole {
 fn reference<'a>(
     v: &'a VarRef<'a>,
     scope: &Scope<'_>,
-    instances: &BTreeMap<&str, EffectiveInstance<'_, 'a, 'a>>,
+    instances: &BTreeMap<&str, &'a Instantiation<'a>>,
     model: &'a Model<'a>,
     role: ReferenceRole,
     errors: &mut Vec<ValidationError>,
@@ -199,7 +199,7 @@ fn reference<'a>(
             let Some(r) = model.reactors.iter().find(|r| {
                 r.name
                     .as_ref()
-                    .is_some_and(|n| n.value == inst.source.reactor.value)
+                    .is_some_and(|n| n.value == inst.reactor.value)
             }) else {
                 return;
             };

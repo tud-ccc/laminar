@@ -8,7 +8,8 @@ fn check(source: &str, inspect: impl FnOnce(&Model<'_>)) {
     inspect(&model);
 }
 
-fn deployment<'a, 'src>(model: &'a Model<'src>) -> Result<Scope<'a, 'src>, Vec<ValidationError>> {
+/// The elaborated deployment, without the following validation.
+fn deployment<'src>(model: &Model<'src>) -> Elaborated<Deployment<'src>> {
     model
         .deployment
         .as_ref()
@@ -16,24 +17,72 @@ fn deployment<'a, 'src>(model: &'a Model<'src>) -> Result<Scope<'a, 'src>, Vec<V
         .elaborate(&mut ElabContext::new(model))
 }
 
-fn names<'s>(scope: &'s Scope<'_, '_>) -> Vec<&'s str> {
-    scope.instances().map(|i| i.name.as_str()).collect()
-}
-
-/// (source instance, destination instance, source channel, destination channel, group)
-fn pairs(scope: &Scope<'_, '_>) -> Vec<(String, String, u64, u64, usize)> {
-    scope
-        .channels()
-        .map(|c| {
-            (
-                c.from.instance.clone(),
-                c.to.instance.clone(),
-                c.from.channel,
-                c.to.channel,
-                c.unique_id,
-            )
+fn names(deployment: &Deployment<'_>) -> Vec<String> {
+    deployment
+        .body
+        .iter()
+        .filter_map(|item| match item {
+            DeploymentBodyItem::Instantiation(i) => Some(i.instance.value.to_string()),
+            DeploymentBodyItem::Connection(_) => None,
         })
         .collect()
+}
+
+fn reactor_names(reactor: &Reactor<'_>) -> Vec<String> {
+    reactor
+        .body
+        .iter()
+        .filter_map(|item| match item {
+            ReactorBodyItem::Instantiation(i) => Some(i.instance.value.to_string()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn endpoint(v: &VarRef<'_>) -> String {
+    match v {
+        VarRef::Dotted(d) => format!("{}.{}", d.container.value, d.variable.value),
+        VarRef::Simple(s) => s.name.value.to_string(),
+        VarRef::Interleaved(i) => i.variable.value.to_string(),
+    }
+}
+
+/// (source endpoint, destination endpoint) of every connection, in order.
+fn links(deployment: &Deployment<'_>) -> Vec<(String, String)> {
+    deployment
+        .body
+        .iter()
+        .filter_map(|item| match item {
+            DeploymentBodyItem::Connection(c) => {
+                Some((endpoint(&c.lhs.ports[0]), endpoint(&c.rhs[0])))
+            }
+            DeploymentBodyItem::Instantiation(_) => None,
+        })
+        .collect()
+}
+
+/// The `rflow.connect` and `rflow.port_forward` lines of the full pipeline.
+fn connects(source: &str) -> Vec<String> {
+    let model = crate::ULFParser::parse_source(source, "elaboration.ulf").unwrap();
+    let expanded = crate::ULFParser::elaborate(&model, "elaboration.ulf", source).unwrap();
+    crate::ULFParser::ast_to_mlir(&expanded)
+        .unwrap()
+        .lines()
+        .filter(|l| l.contains("rflow.connect") || l.contains("rflow.port_forward"))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The value of an integer attribute on one emitted line.
+fn attribute(line: &str, name: &str) -> Option<u64> {
+    let attributes = &line[line.find('{')? + 1..];
+    attributes
+        .split(", ")
+        .find_map(|a| a.strip_prefix(&format!("{name} = ")))?
+        .split(' ')
+        .next()?
+        .parse()
+        .ok()
 }
 
 const BANKS: &str = "reactor A(p:int=32) { output out:int } reactor B { input inp:int } deployment { instance [3] x:A=A(p=42) instance [3] y:B=B() x.out -> y.inp after 10 msec }";
