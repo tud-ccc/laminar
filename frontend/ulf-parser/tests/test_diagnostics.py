@@ -915,6 +915,92 @@ class Diagnostics(unittest.TestCase):
             self.assertEqual(checked.returncode, 0, checked.stderr)
         self.error("reactor R(n:u32=0) {} deployment { instance r:R=R(n={=-1=}) }", "declared type")
 
+    def test_reaction_local_reference_roles(self):
+        kinds = {
+            "p": "parameter", "s": "state variable", "inp": "input port",
+            "out": "output port", "t": "timer", "a": "action", "child": "reactor instance",
+        }
+        allowed = {"source": {"inp", "t", "a"}, "observer": {"inp", "t", "a"}, "effect": {"out", "a"}}
+        forms = {"source": "reaction({name})", "observer": "reaction(startup) => {name}", "effect": "reaction(startup) -> {name}"}
+        prefix = ("reactor Child { input inp:int output out:int }\n"
+                  "reactor Host(p:int=1) { state s:int=0; input inp:int output out:int "
+                  "timer t(0, 1 sec) logical action a:int instance child:Child=Child()\n")
+        for role, form in forms.items():
+            for name, kind in kinds.items():
+                with self.subTest(role=role, name=name):
+                    source = prefix + form.format(name=name) + " {= =}\n} deployment { instance h:Host=Host() }"
+                    if name in allowed[role]:
+                        result = self.compile(source)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertNotIn("panicked", result.stderr)
+                        if os.environ.get("RFLOW_OPT"):
+                            checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                                     capture_output=True, text=True, timeout=20)
+                            self.assertEqual(checked.returncode, 0, checked.stderr)
+                    else:
+                        message = self.error(source, f"{kind} `{name}` cannot be used as a reaction {role}")
+                        self.assertIn("example.ulf:3:", message)
+                        self.assertIn("1 error(s)", message)
+                        self.assertIn("help:", message)
+                        self.assertNotIn("elaboration produced", message)
+
+    def test_reaction_child_reference_roles(self):
+        forms = {"source": "reaction(c.{port})", "observer": "reaction(startup) => c.{port}", "effect": "reaction(startup) -> c.{port}"}
+        for role, form in forms.items():
+            for port in ["inp", "out"]:
+                with self.subTest(role=role, port=port):
+                    source = ("reactor Child { input inp:int output out:int } "
+                              "reactor Host { instance c:Child=Child() " + form.format(port=port) + " {= =} }")
+                    expected_port = "inp" if role == "effect" else "out"
+                    if port == expected_port:
+                        result = self.compile(source)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertIn('"rflow.get_port"', result.stdout)
+                    else:
+                        self.error(source, f"{'input' if role == 'effect' else 'output'} port `{port}` not found")
+
+    def test_reaction_role_errors_are_independent_of_type_errors(self):
+        message = self.error(
+            "reactor R { output x:Unknown reaction(x) {= =} }",
+            "output port `x` cannot be used as a reaction source")
+        self.assertIn("unsupported type", message)
+        self.assertIn("2 error(s)", message)
+        # A valid category with an invalid payload only reports the payload error.
+        message = self.error("reactor R { input x:Unknown reaction(x) {= =} }", "unsupported type")
+        self.assertNotIn("cannot be used", message)
+        self.assertIn("1 error(s)", message)
+
+    def test_reaction_roles_collect_errors_and_keep_scope(self):
+        message = self.error(
+            "reactor R(p:int=1) { state s:int=0; input inp:int output out:int "
+            "reaction(s) => p -> inp {= =} reaction(out) {= =} }",
+            "state variable `s` cannot be used as a reaction source")
+        for detail in ["parameter `p` cannot be used as a reaction observer",
+                       "input port `inp` cannot be used as a reaction effect",
+                       "output port `out` cannot be used as a reaction source", "4 error(s)"]:
+            self.assertIn(detail, message)
+        # Same spelling in different scopes has different roles; reaction symbols
+        # must not replace lexical declarations with the same spelling.
+        result = self.compile(
+            "reactor R { input x:int reaction x(x) {= =} } "
+            "reactor S { output x:int reaction x(startup) -> x {= =} }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        message = self.error("reactor R { reaction(t) {= =} timer t(0, 1 sec) }", "reaction reference `t` not found")
+        self.assertIn("1 error(s)", message)
+
+    def test_reaction_missing_reference_suggests_eligible_names(self):
+        message = self.error(
+            "reactor R { input count:int state counz:int=0; reaction(startup) => counx {= =} }", "reaction reference `counx` not found")
+        self.assertIn("did you mean `count`", message)
+        self.assertNotIn("did you mean `counz`", message)
+        self.assertNotIn("counz", message.split("help:", 1)[1])
+        message = self.error(
+            "reactor R { input incoming:int output outgoing:int reaction(startup) -> missing {= =} }",
+            "reaction reference `missing` not found")
+        help_text = message.split("help:", 1)[1]
+        self.assertIn("outgoing", help_text)
+        self.assertNotIn("incoming", help_text)
+
     def test_reaction_and_duplicates(self):
         self.error("reactor R { reaction(missing) {= =} }", "reaction reference")
         self.error("reactor R {} reactor R {}", "duplicate reactor")
@@ -1096,6 +1182,73 @@ class Diagnostics(unittest.TestCase):
         self.assertIn("non-negative", message)
         self.assertIn("3 error(s)", message)
 
+    def test_forwarding_shape_diagnostics_before_elaboration(self):
+        for connection in ["p -> c.inp", "c.out -> p"]:
+            parent_kind = "input" if connection.startswith("p") else "output"
+            for width, ty, expected in [
+                ("", "bool", ["payload types differ"]),
+                ("[2]", "int", ["widths differ"]),
+                ("[2]", "bool", ["widths differ", "payload types differ"]),
+            ]:
+                with self.subTest(connection=connection, width=width, ty=ty):
+                    source = (f"reactor Child {{ input {width} inp:{ty} output {width} out:{ty} }}\n"
+                              f"reactor Host {{ {parent_kind} p:int instance c:Child=Child()\n"
+                              f"{connection}\n}}")
+                    message = self.error(source, "forwarding endpoint")
+                    for detail in expected:
+                        self.assertIn(detail, message)
+                    self.assertIn("`p`", message)
+                    self.assertIn("`c.inp`" if parent_kind == "input" else "`c.out`", message)
+                    self.assertIn("example.ulf:3:", message)
+                    self.assertIn(f"{len(expected)} error(s)", message)
+                    self.assertNotIn("elaboration produced", message)
+                    self.assertNotIn("IR emission produced invalid MLIR", message)
+                    self.assertIn("help:", message)
+
+    def test_forwarding_shape_errors_are_independent(self):
+        # One invalid payload should not suppress the independently known width.
+        source = ("reactor Child { input [2] inp:int } "
+                  "reactor Host { input p:Unknown instance c:Child=Child() p -> c.inp }")
+        message = self.error(source, "unsupported type")
+        self.assertIn("forwarding endpoint widths differ", message)
+        self.assertNotIn("payload types differ", message)
+        self.assertIn("2 error(s)", message)
+        # Likewise, an invalid width should not suppress a known type mismatch.
+        source = ("reactor Child { input inp:bool } "
+                  "reactor Host { input [0] p:int instance c:Child=Child() p -> c.inp }")
+        message = self.error(source, "unsupported width")
+        self.assertIn("forwarding endpoint payload types differ", message)
+        self.assertNotIn("widths differ", message)
+        self.assertIn("2 error(s)", message)
+
+    def test_forwarding_missing_endpoint_does_not_cascade(self):
+        for connection, expected in [
+            ("missing -> c.inp", "input port `missing` not found"),
+            ("p -> missing.inp", "reactor instance `missing` not found"),
+            ("p -> c.missing", "input port `missing` not found"),
+            ("c.missing -> q", "output port `missing` not found"),
+            ("c.out -> missing", "output port `missing` not found"),
+        ]:
+            with self.subTest(connection=connection):
+                message = self.error(
+                    "reactor Child { input [2] inp:bool output [2] out:bool } "
+                    "reactor Host { input p:int output q:int instance c:Child=Child() "
+                    + connection + " }", expected)
+                self.assertNotIn("forwarding endpoint", message)
+                self.assertIn("1 error(s)", message)
+
+    def test_forwarding_supported_shape_matrix(self):
+        for width in ["", "[1]", "[2]"]:
+            for ty in ["int", "bool", "double", "none", "int*"]:
+                with self.subTest(width=width, ty=ty):
+                    result = self.compile(
+                        f"reactor Child {{ input {width} inp:{ty} output {width} out:{ty} }} "
+                        f"reactor Host {{ input {width} p:{ty} output {width} q:{ty} "
+                        "instance c:Child=Child() p -> c.inp c.out -> q } "
+                        "deployment { instance h:Host=Host() }")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.count('"rflow.port_forward"'), 2)
+
     def test_parent_child_port_forwarding(self):
         result = self.compile(
             "reactor Child { input x:int output y:int } "
@@ -1160,7 +1313,7 @@ class Diagnostics(unittest.TestCase):
     def test_annotation_width_and_suggestion(self):
         self.error("reactor R { @max_pending_events(0) logical action a:int }", "positive integer")
         self.error("reactor R { input [0] x:int }", "unsupported width")
-        text = self.error("reactor R { state count:int=0; reaction(startup) => counx {= =} }", "counx")
+        text = self.error("reactor R { input count:int reaction(startup) => counx {= =} }", "counx")
         self.assertIn("did you mean `count`", text)
         self.error("reactor R { input x:int output x:int }", "duplicate declaration")
 

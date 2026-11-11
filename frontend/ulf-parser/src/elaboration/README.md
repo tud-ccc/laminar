@@ -59,7 +59,10 @@ check visible instances, port direction/ordinal, channel bounds, payload types,
 port widths, source endpoint identity and pair-wise member/channel coordinates.
 Group IDs must follow source connection order, and each group must contain its
 complete ordered set of channels. Forwarding compares parent and child port
-widths and payload types. Diagnostics point to the original connection.
+widths and payload types through the same Connection validation rules used on
+the source AST. Invalid user forwarding is rejected before expansion; shape
+errors introduced in the plan are reported as elaboration invariant failures.
+Diagnostics point to the original connection endpoint.
 
 This checks generated instances and connections; unchanged reaction/state/timer
 nodes still rely on the preceding source validation. It does not rebuild or

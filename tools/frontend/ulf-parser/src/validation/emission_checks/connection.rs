@@ -15,6 +15,11 @@ impl ValidateForEmission for Connection<'_> {
         let model = context.model;
         let mut endpoints = Vec::new();
         let mut endpoint_types = Vec::new();
+        let forwarding = matches!(
+            (self.lhs.ports.as_slice(), self.rhs.as_slice()),
+            ([VarRef::Simple(_)], [VarRef::Dotted(_)]) | ([VarRef::Dotted(_)], [VarRef::Simple(_)])
+        );
+        let mut forwarding_endpoints = Vec::new();
         if let Some(after) = &self.after {
             time(&after.expression, after.span, errors);
         }
@@ -60,26 +65,41 @@ impl ValidateForEmission for Connection<'_> {
                     // LHS (is_child_output_side=true) → must be a parent input port
                     // RHS (is_child_output_side=false) → must be a parent output port
                     let is_parent_input = is_child_output_side;
-                    let ports: Vec<&str> = reactor
+                    let ports: Vec<_> = reactor
                         .body
                         .iter()
                         .filter_map(|b| match b {
                             ReactorBodyItem::InputPort(p) if is_parent_input => {
-                                Some(&*p.name.value)
+                                Some((&p.name, p.width.as_ref(), p.type_ref.as_ref()))
                             }
                             ReactorBodyItem::OutputPort(p) if !is_parent_input => {
-                                Some(&*p.name.value)
+                                Some((&p.name, p.width.as_ref(), p.type_ref.as_ref()))
                             }
                             _ => None,
                         })
                         .collect();
-                    if !ports.contains(&&*s.name.value) {
+                    if let Some((name, width, ty)) =
+                        ports.iter().find(|(name, _, _)| name.value == s.name.value)
+                    {
+                        if forwarding {
+                            forwarding_endpoints.push(ForwardingEndpoint {
+                                name: name.value.to_string(),
+                                span: s.name.span,
+                                width: fixed_width(*width),
+                                payload: supported_type(*ty),
+                            });
+                        }
+                    } else {
                         let kind = if is_parent_input {
                             "input port"
                         } else {
                             "output port"
                         };
-                        errors.push(missing(&s.name, kind, ports.iter().map(|s| s.to_string())));
+                        errors.push(missing(
+                            &s.name,
+                            kind,
+                            ports.iter().map(|(name, _, _)| name.value.to_string()),
+                        ));
                     }
                     continue;
                 }
@@ -121,6 +141,14 @@ impl ValidateForEmission for Connection<'_> {
                         continue;
                     }
                     let port_width = port.width;
+                    if forwarding {
+                        forwarding_endpoints.push(ForwardingEndpoint {
+                            name: format!("{}.{}", d.container.value, d.variable.value),
+                            span: d.variable.span,
+                            width: fixed_width(port_width),
+                            payload: supported_type(port.type_ref),
+                        });
+                    }
                     endpoint_types.push((d, supported_type(port.type_ref)));
                     if let (Some(bank), Some(port)) =
                         (fixed_width(i.width), fixed_width(port_width))
@@ -135,6 +163,9 @@ impl ValidateForEmission for Connection<'_> {
                     ));
                 }
             }
+        }
+        if let [source, destination] = forwarding_endpoints.as_slice() {
+            validate_forwarding_shapes(source, destination, errors);
         }
         if let [(source, Some(source_type)), (destination, Some(destination_type))] =
             endpoint_types.as_slice()
@@ -173,6 +204,39 @@ impl ValidateForEmission for Connection<'_> {
                 destination.variable.span,
             ).help("frontend emission currently requires equal endpoint widths; implicit expansion or truncation is not implemented"));
             }
+        }
+    }
+}
+
+/// Resolved parent/child port shapes. Unresolved endpoints are diagnosed by
+/// the normal connection checks and do not produce cascading shape errors.
+struct ForwardingEndpoint<'src> {
+    name: String,
+    span: pest::Span<'src>,
+    width: Option<u64>,
+    payload: Option<String>,
+}
+
+fn validate_forwarding_shapes(
+    source: &ForwardingEndpoint<'_>,
+    destination: &ForwardingEndpoint<'_>,
+    errors: &mut Vec<ValidationError>,
+) {
+    // Check independently: an unsupported type must not hide a width error.
+    if let (Some(from), Some(to)) = (source.width, destination.width) {
+        if from != to {
+            errors.push(ValidationError::at(
+                format!("forwarding endpoint widths differ: `{}` has width {from}, but `{}` has width {to}", source.name, destination.name),
+                destination.span,
+            ).help("forward parent and child ports with equal widths; implicit expansion or truncation is not supported"));
+        }
+    }
+    if let (Some(from), Some(to)) = (&source.payload, &destination.payload) {
+        if from != to {
+            errors.push(ValidationError::at(
+                format!("forwarding endpoint payload types differ: `{}` has payload type `{from}`, but `{}` has payload type `{to}`", source.name, destination.name),
+                destination.span,
+            ).help("forward parent and child ports with matching payload types; implicit conversions are not supported"));
         }
     }
 }

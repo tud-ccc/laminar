@@ -196,3 +196,26 @@ message, source label and help. Only errors stop compilation, and the summary
 emission continues and MLIR is printed. No warning rules exist yet. Severity,
 ordering and the stop decision are covered by Rust unit tests in `lib.rs`
 (`cargo test`), because the CLI cannot produce a warning without a rule.
+
+## Parent/child forwarding validation
+
+Forwarding (`parent_input -> child.input` and `child.output -> parent_output`)
+uses the same `Connection::validate_for_emission` shape rules before and after
+elaboration. Source type/width mismatches are user diagnostics, not elaboration
+invariant failures. Only diagnostics found while revalidating an expanded plan
+receive the `elaboration produced invalid connection` prefix.
+
+The forwarding regression matrix classifies failures as follows:
+
+| Programs | Classification | Expected behavior |
+| --- | --- | --- |
+| Different payload types or port widths, in either direction | Invalid program; previously a validation-stage/diagnostic bug | Source diagnostic with both endpoints, shape details, destination span and help |
+| Unsupported payload type plus a width mismatch | Unsupported feature plus independent invalid-program error | Collect both diagnostics |
+| Invalid width plus a payload mismatch | Invalid program | Collect both diagnostics |
+| Missing parent port, child instance or child port | Invalid program | Name diagnostic without cascading shape errors |
+| Matching scalar, width-one and width-two ports with int/bool/double/none/pointer payloads | Supported frontend input | Emit two forwarding operations |
+| Valid source whose expanded instance is deliberately replaced with a different reactor type | Internal elaboration invariant violation | The same shape rules reject the transformed plan |
+
+The positive matrix checks frontend MLIR emission, not C runtime semantics for
+all these payload/width combinations. The separate ReactorUC integration suite
+remains the C end-to-end check for its documented bank/multiport/scalar cases.

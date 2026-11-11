@@ -5,9 +5,41 @@ use crate::elaboration::{BodyItem, EffectiveInstance, ElaboratedModel};
 use crate::ir::type_ref_to_mlir;
 use std::collections::BTreeMap;
 
-// Types match emitted SSA values, including wrappers for ports and actions.
-// None preserves a declaration whose type is invalid, avoiding cascading errors.
-type Scope<'a> = BTreeMap<&'a str, Option<String>>;
+/// Declaration identity is independent of its payload type. Even an invalid
+/// type retains its kind so role errors can be checked without guessing types.
+#[derive(Clone, Copy)]
+enum DeclarationKind {
+    Parameter,
+    State,
+    Input,
+    Output,
+    Timer,
+    Action,
+    Instance,
+}
+
+impl DeclarationKind {
+    fn description(self) -> &'static str {
+        match self {
+            Self::Parameter => "parameter",
+            Self::State => "state variable",
+            Self::Input => "input port",
+            Self::Output => "output port",
+            Self::Timer => "timer",
+            Self::Action => "action",
+            Self::Instance => "reactor instance",
+        }
+    }
+}
+
+struct ScopeValue {
+    kind: DeclarationKind,
+    // Matches emitted SSA types, including port/action wrappers. None keeps an
+    // invalid declaration visible without cascading initializer type errors.
+    ty: Option<String>,
+}
+
+type Scope<'a> = BTreeMap<&'a str, ScopeValue>;
 
 mod checks;
 mod connection;
@@ -82,7 +114,9 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                     }
                     if let Expression::ParamRef(reference) = &init.expr {
                         if let Some(expected) = parameter_type(p) {
-                            if scope.get(&*reference.name.value).and_then(Option::as_ref)
+                            if scope
+                                .get(&*reference.name.value)
+                                .and_then(|value| value.ty.as_ref())
                                 == Some(&expected)
                             {
                                 errors.push(ValidationError::at(
@@ -291,29 +325,38 @@ fn parameter_type(p: &Parameter<'_>) -> Option<String> {
 /// Declarations use the same type and namespace rules in both scope walks.
 fn body_declaration<'a, 'src>(
     item: &'a ReactorBodyItem<'src>,
-) -> Option<(&'a Identifier<'src>, Option<String>)> {
-    match item {
-        ReactorBodyItem::InputPort(p) => Some((
+) -> Option<(&'a Identifier<'src>, ScopeValue)> {
+    let (id, kind, ty) = match item {
+        ReactorBodyItem::InputPort(p) => (
             &p.name,
+            DeclarationKind::Input,
             supported_type(p.type_ref.as_ref()).map(|t| format!("!rflow.input<{t}>")),
-        )),
-        ReactorBodyItem::OutputPort(p) => Some((
+        ),
+        ReactorBodyItem::OutputPort(p) => (
             &p.name,
+            DeclarationKind::Output,
             supported_type(p.type_ref.as_ref()).map(|t| format!("!rflow.output<{t}>")),
-        )),
-        ReactorBodyItem::StateVar(s) => Some((
+        ),
+        ReactorBodyItem::StateVar(s) => (
             &s.name,
+            DeclarationKind::State,
             supported_type(s.type_ref.as_ref()).filter(|t| t != "none"),
-        )),
-        ReactorBodyItem::Timer(t) => Some((&t.name, Some("!rflow.timer".into()))),
-        ReactorBodyItem::Action(a) => Some((
+        ),
+        ReactorBodyItem::Timer(t) => (&t.name, DeclarationKind::Timer, Some("!rflow.timer".into())),
+        ReactorBodyItem::Action(a) => (
             &a.name,
+            DeclarationKind::Action,
             supported_type(a.type_ref.as_ref()).map(|_| "!rflow.action".into()),
-        )),
-        ReactorBodyItem::Instantiation(i) => Some((&i.instance, Some("!rflow.instance".into()))),
-        // Reaction symbols are not values in initializer scope.
-        _ => None,
-    }
+        ),
+        ReactorBodyItem::Instantiation(i) => (
+            &i.instance,
+            DeclarationKind::Instance,
+            Some("!rflow.instance".into()),
+        ),
+        // Reaction symbols are separate from lexical values.
+        _ => return None,
+    };
+    Some((id, ScopeValue { kind, ty }))
 }
 
 /// Revalidate generated instances only. The source model must already have
@@ -410,7 +453,14 @@ fn validate_expanded_scope<'a>(
                 let name = view.name;
                 let span = view.source.instance.span;
                 let duplicate = if reactor_name.is_some() {
-                    register_value(&mut scope, name, Some("!rflow.instance".into()))
+                    register_value(
+                        &mut scope,
+                        name,
+                        ScopeValue {
+                            kind: DeclarationKind::Instance,
+                            ty: Some("!rflow.instance".into()),
+                        },
+                    )
                 } else {
                     instances.contains_key(name)
                 };
@@ -493,10 +543,17 @@ fn bank_member_clash(
     ))
 }
 
-fn register_value<'a>(scope: &mut Scope<'a>, name: &'a str, ty: Option<String>) -> bool {
-    scope.insert(name, ty).is_some()
+fn register_value<'a>(scope: &mut Scope<'a>, name: &'a str, value: ScopeValue) -> bool {
+    scope.insert(name, value).is_some()
 }
 
 fn register_parameter<'a>(scope: &mut Scope<'a>, p: &'a Parameter<'a>) -> bool {
-    register_value(scope, &*p.name.value, parameter_type(p))
+    register_value(
+        scope,
+        &*p.name.value,
+        ScopeValue {
+            kind: DeclarationKind::Parameter,
+            ty: parameter_type(p),
+        },
+    )
 }

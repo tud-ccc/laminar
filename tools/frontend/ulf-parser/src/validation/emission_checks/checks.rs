@@ -143,7 +143,10 @@ pub(super) fn typed_initializer(
         return;
     };
     if let Expression::ParamRef(p) = &i.expr {
-        if let Some(Some(actual)) = scope.get(&*p.name.value) {
+        if let Some(actual) = scope
+            .get(&*p.name.value)
+            .and_then(|value| value.ty.as_ref())
+        {
             if actual != &expected {
                 errors.push(ValidationError::at(
                     format!("initializer reference `{}` has type `{actual}`, but expected `{expected}`", p.name.value),
