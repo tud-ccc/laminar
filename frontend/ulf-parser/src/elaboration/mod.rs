@@ -1,31 +1,49 @@
-//! Bank and multiport connection expansion consumed by MLIR emission.
+//! Bank expansion as an AST-to-AST transformation consumed by MLIR emission.
 //!
-//! Call after AST validation. Source nodes remain borrowed so parameter
-//! assignments, annotations, delays and source locations are not lost.
+//! Call after validation. The result is an ordinary `Model` that passes the
+//! same `validation::validate` again; generated nodes keep the source
+//! locations of the declarations they come from.
 mod expansion;
-mod model;
 
-pub use expansion::{ElabContext, Elaborate};
-pub use model::{
-    BodyItem, Channel, EffectiveConnection, EffectiveInstance, EffectivePort, ElaboratedModel,
-    Endpoint, Instance, Scope,
-};
+pub use expansion::{ElabContext, Elaborate, Elaborated};
 
 use crate::ast::*;
-use crate::validation::ast_validation::ValidationError;
 
-/// AST validation must succeed first. Elaborates the model recursively, then
-/// revalidates the result. Errors of independent scopes are collected.
-pub fn elaborate<'a, 'src>(
-    model: &'a Model<'src>,
-) -> Result<ElaboratedModel<'a, 'src>, Vec<ValidationError>> {
+/// Validation must succeed first. Elaborates the model recursively, then
+/// validates the result with the same rules. Errors of independent scopes are
+/// collected.
+pub fn elaborate<'src>(model: &Model<'src>) -> Elaborated<Model<'src>> {
     let expanded = model.elaborate(&mut ElabContext::new(model))?;
-    let errors = crate::validation::emission_checks::validate_elaborated(&expanded);
-    if errors.is_empty() {
-        Ok(expanded)
-    } else {
+    let errors = crate::validation::validate(&expanded);
+    if errors.iter().any(|e| e.is_error()) {
         Err(errors)
+    } else {
+        Ok(expanded)
     }
+}
+
+/// Emission requires a model without banks. One round expands every bank
+/// today; later constructs may need further rounds.
+pub fn is_elaborated(model: &Model<'_>) -> bool {
+    let instances = model
+        .reactors
+        .iter()
+        .flat_map(|r| &r.body)
+        .filter_map(|b| match b {
+            ReactorBodyItem::Instantiation(i) => Some(i),
+            _ => None,
+        })
+        .chain(
+            model
+                .deployment
+                .iter()
+                .flat_map(|d| &d.body)
+                .filter_map(|b| match b {
+                    DeploymentBodyItem::Instantiation(i) => Some(i),
+                    _ => None,
+                }),
+        );
+    instances.into_iter().all(|i| i.width.is_none())
 }
 
 #[cfg(test)]

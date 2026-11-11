@@ -19,7 +19,7 @@ fn parse_boolean(value: &str) -> bool {
 // ============================================================================
 
 /// model = { SOI ~ module_decl* ~ use_decl* ~ preamble* ~ reactor+ ~ deployment? ~ EOI }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::model))]
 pub struct Model<'i> {
     pub modules: Vec<ModuleDecl<'i>>,
@@ -30,7 +30,7 @@ pub struct Model<'i> {
     _eoi: Eoi,
 }
 
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::EOI))]
 struct Eoi;
 
@@ -39,7 +39,7 @@ struct Eoi;
 // ============================================================================
 
 /// module_decl = { "mod" ~ identifier ~ ";"? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::module_decl))]
 pub struct ModuleDecl<'i> {
     pub name: Identifier<'i>,
@@ -50,7 +50,7 @@ pub struct ModuleDecl<'i> {
 // ============================================================================
 
 /// use_decl = { "use" ~ module_path ~ "::" ~ imported_modules ~ ";"? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::use_decl))]
 pub struct UseDecl<'i> {
     pub path: ModulePath<'i>,
@@ -58,14 +58,14 @@ pub struct UseDecl<'i> {
 }
 
 /// module_path = { identifier ~ ("::" ~ identifier)* }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::module_path))]
 pub struct ModulePath<'i> {
     pub parts: Vec<Identifier<'i>>,
 }
 
 /// imported_module = { identifier }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::imported_module))]
 pub struct ImportedModule<'i> {
     pub name: Identifier<'i>,
@@ -76,7 +76,7 @@ pub struct ImportedModule<'i> {
 // ============================================================================
 
 /// preamble = { visibility? ~ "preamble" ~ code }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::preamble))]
 pub struct Preamble<'i> {
     pub code: Code<'i>,
@@ -89,7 +89,7 @@ pub struct Preamble<'i> {
 /// reactor = { annotation* ~ "reactor" ~ identifier? ~ type_parms?
 ///           ~ reactor_params? ~ ("at" ~ host)? ~ ("extends" ~ identifier ~ ("," ~ identifier)*)?
 ///           ~ "{" ~ reactor_body_item* ~ "}" }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::reactor))]
 pub struct Reactor<'i> {
     pub annotations: Vec<Annotation<'i>>,
@@ -100,14 +100,14 @@ pub struct Reactor<'i> {
 }
 
 /// type_parms = { "<" ~ type_parm ~ ("," ~ type_parm)* ~ ">" }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::type_parms))]
 pub struct TypeParms<'i> {
     pub parms: Vec<TypeParm<'i>>,
 }
 
 /// type_parm = { code | type_expr }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::type_parm))]
 pub enum TypeParm<'i> {
     Code(Code<'i>),
@@ -115,14 +115,14 @@ pub enum TypeParm<'i> {
 }
 
 /// type_expr = { identifier+ }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::type_expr))]
 pub struct TypeExpr<'i> {
     pub parts: Vec<Identifier<'i>>,
 }
 
 /// reactor_params = { "(" ~ (parameter ~ ("," ~ parameter)*)? ~ ")" }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::reactor_params))]
 pub struct ReactorParams<'i> {
     pub params: Vec<Parameter<'i>>,
@@ -134,7 +134,7 @@ pub struct ReactorParams<'i> {
 
 /// reactor_body_item = { preamble | init | reaction | state_var | method | input_port
 ///                     | output_port | timer | action | connection | instantiation }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::reactor_body_item))]
 pub enum ReactorBodyItem<'i> {
     Preamble(Preamble<'i>),
@@ -155,7 +155,7 @@ pub enum ReactorBodyItem<'i> {
 // ============================================================================
 
 /// state_var = { annotation* ~ "reset"? ~ "state" ~ identifier ~ (":" ~ type_ref)? ~ initializer? ~ ";"? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::state_var))]
 pub struct StateVar<'i> {
     pub annotations: Vec<Annotation<'i>>,
@@ -166,7 +166,7 @@ pub struct StateVar<'i> {
 }
 
 /// state_var_reset = { "reset" }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::state_var_reset))]
 pub struct Reset<'i> {
     #[pest_ast(outer(with(span_into_str)))]
@@ -178,7 +178,7 @@ pub struct Reset<'i> {
 // ============================================================================
 
 /// initializer = { ("=" ~ expression) }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::initializer))]
 pub struct Initializer<'i> {
     #[pest_ast(outer())]
@@ -192,7 +192,7 @@ pub struct Initializer<'i> {
 
 /// method = { method_const? ~ "method" ~ identifier? ~ "(" ~ (method_argument ~ ("," ~ method_argument)*)? ~ ")"
 ///           ~ (":" ~ type_ref)? ~ code ~ ";"? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::method))]
 pub struct Method<'i> {
     pub is_const: Option<MethodConst<'i>>,
@@ -203,14 +203,14 @@ pub struct Method<'i> {
 }
 
 /// method_const = { "const" }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::method_const))]
 pub struct MethodConst<'i> {
     #[pest_ast(outer(with(span_into_str)))]
     pub value: &'i str,
 }
 /// method_argument = { identifier ~ (":" ~ type_ref)? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::method_argument))]
 pub struct MethodArgument<'i> {
     pub name: Identifier<'i>,
@@ -222,7 +222,7 @@ pub struct MethodArgument<'i> {
 // ============================================================================
 
 /// init = { "init" ~ "(" ~ (method_argument ~ ("," ~ method_argument)*)? ~ ")" ~ code ~ ";"? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::init))]
 pub struct Init<'i> {
     pub arguments: Vec<MethodArgument<'i>>,
@@ -234,7 +234,7 @@ pub struct Init<'i> {
 // ============================================================================
 
 /// input_port = { annotation* ~ input_port_mutable? ~ "input" ~ width_spec? ~ identifier ~ (":" ~ type_ref)?  ~ ";"? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::input_port))]
 pub struct InputPort<'i> {
     pub annotations: Vec<Annotation<'i>>,
@@ -245,14 +245,14 @@ pub struct InputPort<'i> {
 }
 
 /// input_port_mutable = { "mutable" }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::input_port_mutable))]
 pub struct InputPortMutable<'i> {
     #[pest_ast(outer(with(span_into_str)))]
     pub value: &'i str,
 }
 /// output_port = { annotation* ~ "output" ~ width_spec? ~ identifier ~ (":" ~ type_ref)? ~ ";"? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::output_port))]
 pub struct OutputPort<'i> {
     pub annotations: Vec<Annotation<'i>>,
@@ -266,7 +266,7 @@ pub struct OutputPort<'i> {
 // ============================================================================
 
 /// timer = { annotation* ~ "timer" ~ identifier ~ ("(" ~ expression ~ ("," ~ expression)? ~ ")")? ~ ";"? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::timer))]
 pub struct Timer<'i> {
     pub annotations: Vec<Annotation<'i>>,
@@ -282,7 +282,7 @@ pub struct Timer<'i> {
 /// action = { annotation* ~ action_origin? ~ "action" ~ identifier
 ///           ~ ("(" ~ expression ~ ("," ~ expression ~ ("," ~ string_lit)?)? ~ ")")?
 ///           ~ (":" ~ type_ref)? ~ ";"? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::action))]
 pub struct Action<'i> {
     pub annotations: Vec<Annotation<'i>>,
@@ -295,7 +295,7 @@ pub struct Action<'i> {
 }
 
 /// action_origin = { "logical" | "physical" }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::action_origin))]
 pub struct ActionOrigin<'i> {
     #[pest_ast(outer(with(span_into_str)))]
@@ -311,7 +311,7 @@ pub struct ActionOrigin<'i> {
 ///            ~ observers?
 ///            ~ effects?
 ///            ~ code? ~ tardy? ~ deadline? ~ ";"? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::reaction))]
 pub struct Reaction<'i> {
     pub annotations: Vec<Annotation<'i>>,
@@ -324,20 +324,20 @@ pub struct Reaction<'i> {
     pub deadline: Option<Deadline<'i>>,
 }
 
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::observers))]
 pub struct ReactionObserver<'i> {
     pub value: Vec<VarRef<'i>>,
 }
 
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::effects))]
 pub struct ReactionEffects<'i> {
     pub value: Vec<VarRef<'i>>,
 }
 
 /// trigger_ref = { builtin_trigger_ref | var_ref }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::trigger_ref))]
 pub enum TriggerRef<'i> {
     Builtin(BuiltinTriggerRef<'i>),
@@ -345,14 +345,14 @@ pub enum TriggerRef<'i> {
 }
 
 /// builtin_trigger_ref = { builtin_trigger }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::builtin_trigger_ref))]
 pub struct BuiltinTriggerRef<'i> {
     pub trigger: BuiltinTrigger<'i>,
 }
 
 /// builtin_trigger = { "startup" | "shutdown" | "reset" }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::builtin_trigger))]
 pub struct BuiltinTrigger<'i> {
     #[pest_ast(outer())]
@@ -360,7 +360,7 @@ pub struct BuiltinTrigger<'i> {
 }
 
 /// deadline = { "deadline" ~ "(" ~ expression ~ ")" ~ code }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::deadline))]
 pub struct Deadline<'i> {
     pub delay: Expression<'i>,
@@ -368,7 +368,7 @@ pub struct Deadline<'i> {
 }
 
 /// tardy = { "tardy" ~ code }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::tardy))]
 pub struct Tardy<'i> {
     pub body: Code<'i>,
@@ -392,7 +392,7 @@ pub struct Tardy<'i> {
 //     ~ ")"
 //     ~ ";"?
 // }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::instantiation))]
 pub struct Instantiation<'i> {
     pub annotations: Vec<Annotation<'i>>,
@@ -410,7 +410,7 @@ pub struct Instantiation<'i> {
 
 /// connection = { annotation* ~ connection_lhs ~ ("->" | physical_port) ~ var_ref ~ ("," ~ var_ref)*
 ///             ~ ("after" ~ connection_delay)? ~ ";"? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::connection))]
 pub struct Connection<'i> {
     pub annotations: Vec<Annotation<'i>>,
@@ -420,7 +420,7 @@ pub struct Connection<'i> {
     pub after: Option<ConnectionDelay<'i>>,
 }
 
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::connection_delay))]
 pub struct ConnectionDelay<'i> {
     #[pest_ast(outer())]
@@ -429,7 +429,7 @@ pub struct ConnectionDelay<'i> {
 }
 
 /// connection_lhs = { ("(" ~ var_ref ~ ("," ~ var_ref)* ~ ")" ~ connection_lhs_plus?) | (var_ref ~ ("," ~ var_ref)*) }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::connection_lhs))]
 pub struct ConnectionLhs<'i> {
     pub ports: Vec<VarRef<'i>>,
@@ -437,7 +437,7 @@ pub struct ConnectionLhs<'i> {
 }
 
 /// physical_port = { "~>" }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::physical_port))]
 pub struct PhysicalPort<'i> {
     #[pest_ast(outer(with(span_into_str)))]
@@ -445,7 +445,7 @@ pub struct PhysicalPort<'i> {
 }
 
 /// connection_lhs_plus = { "+" }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::connection_lhs_plus))]
 pub struct ConnectionLhsIterated<'i> {
     #[pest_ast(outer(with(span_into_str)))]
@@ -457,7 +457,7 @@ pub struct ConnectionLhsIterated<'i> {
 // ============================================================================
 
 /// annotation = { "@" ~ identifier ~ ("(" ~ (attr_parm ~ ("," ~ attr_parm)* ~ ","?)? ~ ")")? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::annotation))]
 pub struct Annotation<'i> {
     pub name: Identifier<'i>,
@@ -465,7 +465,7 @@ pub struct Annotation<'i> {
 }
 
 /// attr_parm = { (identifier ~ "=")? ~ attr_parm_val }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::attr_parm))]
 pub struct AttrParm<'i> {
     pub key: Option<Identifier<'i>>,
@@ -473,7 +473,7 @@ pub struct AttrParm<'i> {
 }
 
 /// attr_parm_val = { (identifier ~ "=")? ~ (time_val | literal ) }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::attr_parm_val))]
 pub enum AttrParmValue<'i> {
     Time(TimeVal<'i>),
@@ -485,7 +485,7 @@ pub enum AttrParmValue<'i> {
 // ============================================================================
 
 /// var_ref = { interleaved_var_ref | dotted_var_ref | simple_var_ref }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::var_ref))]
 pub enum VarRef<'i> {
     Interleaved(InterleavedVarRef<'i>),
@@ -494,7 +494,7 @@ pub enum VarRef<'i> {
 }
 
 /// simple_var_ref = { identifier ~ ("as" ~ identifier)? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::simple_var_ref))]
 pub struct SimpleVarRef<'i> {
     pub name: Identifier<'i>,
@@ -502,7 +502,7 @@ pub struct SimpleVarRef<'i> {
 }
 
 /// dotted_var_ref = { identifier ~ "." ~ identifier ~ ("as" ~ identifier)? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::dotted_var_ref))]
 pub struct DottedVarRef<'i> {
     pub container: Identifier<'i>,
@@ -512,7 +512,7 @@ pub struct DottedVarRef<'i> {
 
 /// interleaved_var_ref = { "interleaved" ~ "(" ~ ((identifier ~ "." ~ identifier) | identifier) ~ ")"
 ///                       ~ ("as" ~ identifier)? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::interleaved_var_ref))]
 pub struct InterleavedVarRef<'i> {
     pub container: Option<Identifier<'i>>, // present when written "a.b"
@@ -525,7 +525,7 @@ pub struct InterleavedVarRef<'i> {
 // ============================================================================
 
 /// assignment = { identifier ~ initializer }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::assignment))]
 pub struct Assignment<'i> {
     pub param: Identifier<'i>,
@@ -537,7 +537,7 @@ pub struct Assignment<'i> {
 // ============================================================================
 
 /// parameter = { annotation* ~ identifier ~ (":" ~ type_ref)? ~ initializer? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::parameter))]
 pub struct Parameter<'i> {
     pub annotations: Vec<Annotation<'i>>,
@@ -551,7 +551,7 @@ pub struct Parameter<'i> {
 // ============================================================================
 
 /// expression = { code_expr | time_val | parameter_reference | literal_expr }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::expression))]
 pub enum Expression<'i> {
     Code(CodeExpr<'i>),
@@ -560,20 +560,20 @@ pub enum Expression<'i> {
     Literal(LiteralExpr<'i>),
 }
 
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::code_expr))]
 pub struct CodeExpr<'i> {
     pub code: Code<'i>,
 }
 
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::literal_expr))]
 pub struct LiteralExpr<'i> {
     pub literal: Literal<'i>,
 }
 
 /// parameter_reference = { identifier }  // resolved in semantic pass
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::parameter_reference))]
 pub struct ParameterReference<'i> {
     pub name: Identifier<'i>,
@@ -584,7 +584,7 @@ pub struct ParameterReference<'i> {
 // ============================================================================
 
 /// time_val = { forever | never | time_val_variable }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::time_val))]
 pub enum TimeVal<'i> {
     Forever(Forever<'i>),
@@ -593,21 +593,21 @@ pub enum TimeVal<'i> {
 }
 
 /// time_val_variable = { integer ~ time_unit }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::time_val_variable))]
 pub struct TimeDuration<'i> {
     pub value: Integer,
     pub unit: TimeUnit<'i>,
 }
 
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::forever))]
 pub struct Forever<'i> {
     #[pest_ast(outer(with(span_into_str)))]
     pub value: &'i str,
 }
 
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::never))]
 pub struct Never<'i> {
     #[pest_ast(outer(with(span_into_str)))]
@@ -615,7 +615,7 @@ pub struct Never<'i> {
 }
 
 /// time_unit = { identifier }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::time_unit))]
 pub struct TimeUnit<'i> {
     pub name: Identifier<'i>,
@@ -626,7 +626,7 @@ pub struct TimeUnit<'i> {
 // ============================================================================
 
 /// type_ref = { time_type | generic_type | code }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::type_ref))]
 pub enum TypeRef<'i> {
     Time(TimeType<'i>),
@@ -635,7 +635,7 @@ pub enum TypeRef<'i> {
 }
 
 /// time_type = { "time" }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::time_type))]
 pub struct TimeType<'i> {
     #[pest_ast(outer(with(span_into_str)))]
@@ -643,7 +643,7 @@ pub struct TimeType<'i> {
 }
 
 /// generic_type = { dotted_name ~ ("<" ~ type_ref ~ ("," ~ type_ref)* ~ ">")? ~ pointer_marker* ~ c_style_array_spec? }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::generic_type))]
 pub struct GenericType<'i> {
     pub name: DottedName<'i>,
@@ -652,7 +652,7 @@ pub struct GenericType<'i> {
     pub array_spec: Option<CStyleArraySpec>,
 }
 
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::pointer_marker))]
 pub struct PointerMarker<'i> {
     #[pest_ast(outer())]
@@ -660,7 +660,7 @@ pub struct PointerMarker<'i> {
 }
 
 /// c_style_array_spec = { "[" ~ ("]" | (integer ~ "]")) }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::c_style_array_spec))]
 pub struct CStyleArraySpec {
     pub size: Option<Integer>, // None means `[]` (unsized)
@@ -671,14 +671,14 @@ pub struct CStyleArraySpec {
 // ============================================================================
 
 /// width_spec = { "[" ~ ("]" | (width_term ~ ("+" ~ width_term)*)) ~ "]" }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::width_spec))]
 pub struct WidthSpec<'i> {
     pub terms: Vec<WidthTerm<'i>>, // empty → `[]` (inferred)
 }
 
 /// width_term = { ("widthof(" ~ var_ref ~ ")") | code | integer | identifier }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::width_term))]
 pub enum WidthTerm<'i> {
     WidthOf(VarRef<'i>),
@@ -692,7 +692,7 @@ pub enum WidthTerm<'i> {
 // ============================================================================
 
 /// literal = { string_lit | char_lit | signed_float | signed_int | boolean }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::literal))]
 pub enum Literal<'i> {
     Str(StringLit<'i>),
@@ -703,28 +703,28 @@ pub enum Literal<'i> {
 }
 
 /// string_lit = @{ ... }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::string_lit))]
 pub struct StringLit<'i> {
     #[pest_ast(outer())]
     pub span: Span<'i>,
 }
 
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::char_lit))]
 pub struct CharLit<'i> {
     #[pest_ast(outer())]
     pub span: Span<'i>,
 }
 
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::signed_int))]
 pub struct SignedInt {
     #[pest_ast(outer(with(span_into_str), with(str::parse), with(Result::unwrap)))]
     pub value: i64,
 }
 
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::signed_float))]
 pub struct SignedFloat {
     #[pest_ast(outer(with(span_into_str), with(str::parse), with(Result::unwrap)))]
@@ -732,7 +732,7 @@ pub struct SignedFloat {
 }
 
 /// boolean = { TRUE | FALSE }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::boolean))]
 pub struct Boolean {
     #[pest_ast(outer(with(span_into_str), with(parse_boolean)))]
@@ -744,7 +744,7 @@ pub struct Boolean {
 // ============================================================================
 
 /// identifier = @{ (ASCII_ALPHA | "_") ~ (ASCII_ALPHANUMERIC | "_")* }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::identifier))]
 pub struct Identifier<'i> {
     #[pest_ast(outer())]
@@ -755,7 +755,7 @@ pub struct Identifier<'i> {
 }
 
 /// integer = @{ ASCII_DIGIT+ }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::integer))]
 pub struct Integer {
     #[pest_ast(outer(with(span_into_str), with(str::parse), with(Result::unwrap)))]
@@ -763,21 +763,21 @@ pub struct Integer {
 }
 
 /// dotted_name = { identifier ~ (("." | "::") ~ identifier)* }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::dotted_name))]
 pub struct DottedName<'i> {
     pub parts: Vec<Identifier<'i>>,
 }
 
 /// code = { "{=" ~ body ~ "=}" }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::code))]
 pub struct Code<'i> {
     pub body: Body<'i>,
 }
 
 /// body = @{ (!("=}") ~ ANY)* }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::body))]
 pub struct Body<'i> {
     #[pest_ast(outer())]
@@ -795,7 +795,7 @@ impl<'i> Body<'i> {
 // ============================================================================
 
 /// deployment_body_item =  { instantiation | connection }
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::deployment_body_item))]
 pub enum DeploymentBodyItem<'i> {
     Instantiation(Instantiation<'i>),
@@ -805,10 +805,71 @@ pub enum DeploymentBodyItem<'i> {
 // ============================================================================
 // Deployment declaration
 // ============================================================================
-#[derive(Debug, FromPest)]
+#[derive(Debug, Clone, FromPest)]
 #[pest_ast(rule(Rule::deployment))]
 pub struct Deployment<'i> {
     pub annotations: Vec<Annotation<'i>>,
     pub name: Option<Identifier<'i>>,
     pub body: Vec<DeploymentBodyItem<'i>>,
+}
+
+// ============================================================================
+// Lookups shared by validation, elaboration and emission
+// ============================================================================
+
+/// A port declaration of a reactor, read the same way for inputs and outputs.
+pub struct PortRef<'a, 'i> {
+    pub name: &'a Identifier<'i>,
+    pub width: Option<&'a WidthSpec<'i>>,
+    pub type_ref: Option<&'a TypeRef<'i>>,
+}
+
+impl<'i> Model<'i> {
+    /// The reactor definition with the given name.
+    pub fn reactor(&self, name: &str) -> Option<&Reactor<'i>> {
+        self.reactors
+            .iter()
+            .find(|r| r.name.as_ref().is_some_and(|n| n.value == name))
+    }
+
+    /// Output or input ports of the reactor an instance refers to, in
+    /// declaration order. Empty when the reactor is unknown.
+    pub fn instance_ports(
+        &self,
+        instance: &Instantiation<'_>,
+        output: bool,
+    ) -> Vec<PortRef<'_, 'i>> {
+        self.reactor(&instance.reactor.value)
+            .map(|r| r.ports(output))
+            .unwrap_or_default()
+    }
+}
+
+impl<'i> Reactor<'i> {
+    pub fn ports(&self, output: bool) -> Vec<PortRef<'_, 'i>> {
+        self.body
+            .iter()
+            .filter_map(|b| match b {
+                ReactorBodyItem::OutputPort(p) if output => Some(PortRef {
+                    name: &p.name,
+                    width: p.width.as_ref(),
+                    type_ref: p.type_ref.as_ref(),
+                }),
+                ReactorBodyItem::InputPort(p) if !output => Some(PortRef {
+                    name: &p.name,
+                    width: p.width.as_ref(),
+                    type_ref: p.type_ref.as_ref(),
+                }),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+impl Identifier<'_> {
+    /// Names created by elaboration differ from the source text they point to,
+    /// e.g. `x_0` generated from the bank `x`.
+    pub fn is_generated(&self) -> bool {
+        self.value != self.span.as_str()
+    }
 }

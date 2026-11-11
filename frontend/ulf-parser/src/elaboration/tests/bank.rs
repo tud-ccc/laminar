@@ -1,30 +1,54 @@
 use super::*;
 
 #[test]
-fn expands_members_and_channels_preserving_sources() {
+fn expands_members_and_connections_preserving_sources() {
     check(BANKS, |model| {
-        let plan = deployment(model).unwrap();
-        assert_eq!(names(&plan), ["x_0", "x_1", "x_2", "y_0", "y_1", "y_2"]);
-        let instances: Vec<_> = plan.instances().collect();
-        assert_eq!(instances[2].member, Some(2));
-        assert_eq!(instances[0].source.assignments.len(), 1);
-        assert!(std::ptr::eq(instances[0].source, instances[2].source));
-        assert_eq!(instances[0].source.instance.span.as_str(), "x");
+        let expanded = deployment(model).unwrap();
+        assert_eq!(names(&expanded), ["x_0", "x_1", "x_2", "y_0", "y_1", "y_2"]);
+        let DeploymentBodyItem::Instantiation(x_2) = &expanded.body[2] else {
+            panic!()
+        };
+        assert!(x_2.width.is_none());
+        assert!(x_2.instance.is_generated());
+        assert_eq!(x_2.instance.span.as_str(), "x");
+        assert_eq!(x_2.assignments.len(), 1);
         assert_eq!(
-            pairs(&plan),
+            links(&expanded),
             (0..3)
-                .map(|i| (format!("x_{i}"), format!("y_{i}"), 0, 0, 0))
+                .map(|i| (format!("x_{i}.out"), format!("y_{i}.inp")))
                 .collect::<Vec<_>>()
         );
-        for (i, channel) in plan.channels().enumerate() {
-            assert_eq!(channel.member, Some(i as u64));
-            assert_eq!((channel.from.port, channel.to.port), (0, 0));
-            assert_eq!(
-                channel.source.after.as_ref().unwrap().span.as_str(),
-                "10 msec"
-            );
+        for item in &expanded.body[6..] {
+            let DeploymentBodyItem::Connection(c) = item else {
+                panic!()
+            };
+            assert_eq!(c.after.as_ref().unwrap().span.as_str(), "10 msec");
+            let VarRef::Dotted(from) = &c.lhs.ports[0] else {
+                panic!()
+            };
+            assert_eq!(from.container.span.as_str(), "x");
         }
     });
+}
+
+#[test]
+fn elaborated_model_passes_the_same_validation() {
+    check(BANKS, |model| {
+        let expanded = elaborate(model).unwrap();
+        assert!(is_elaborated(&expanded));
+        assert!(!is_elaborated(model));
+        assert!(crate::validation::validate(&expanded).is_empty());
+    });
+}
+
+#[test]
+fn bank_connections_share_one_group() {
+    let lines = connects(BANKS);
+    assert_eq!(lines.len(), 3);
+    assert!(lines.iter().all(|l| attribute(l, "unique_id") == Some(0)));
+    assert!(lines
+        .iter()
+        .all(|l| attribute(l, "source_port_index").is_none()));
 }
 
 #[test]
@@ -51,7 +75,7 @@ fn limits_bank_channel_product_before_allocation() {
     for (width, accepted) in [(5000, true), (5001, false), (i64::MAX as u64, false)] {
         let source = format!("reactor A {{ output [{width}] out:int }} reactor B {{ input [{width}] inp:int }} deployment {{ instance [2] x:A=A() instance [2] y:B=B() x.out -> y.inp }}");
         check(&source, |model| {
-            let result = elaborate(model);
+            let result = deployment(model);
             assert_eq!(result.is_ok(), accepted);
             if let Err(errors) = result {
                 assert_eq!(errors.len(), 1);

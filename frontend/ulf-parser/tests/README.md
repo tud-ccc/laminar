@@ -201,9 +201,8 @@ ordering and the stop decision are covered by Rust unit tests in `lib.rs`
 
 Forwarding (`parent_input -> child.input` and `child.output -> parent_output`)
 uses the same `Connection::validate_for_emission` shape rules before and after
-elaboration. Source type/width mismatches are user diagnostics, not elaboration
-invariant failures. Only diagnostics found while revalidating an expanded plan
-receive the `elaboration produced invalid connection` prefix.
+elaboration, because both runs call the same `validation::validate`. Source
+type/width mismatches are user diagnostics and carry no elaboration prefix.
 
 The forwarding regression matrix classifies failures as follows:
 
@@ -214,7 +213,7 @@ The forwarding regression matrix classifies failures as follows:
 | Invalid width plus a payload mismatch | Invalid program | Collect both diagnostics |
 | Missing parent port, child instance or child port | Invalid program | Name diagnostic without cascading shape errors |
 | Matching scalar, width-one and width-two ports with int/bool/double/none/pointer payloads | Supported frontend input | Emit two forwarding operations |
-| Valid source whose expanded instance is deliberately replaced with a different reactor type | Internal elaboration invariant violation | The same shape rules reject the transformed plan |
+| Valid source whose elaborated instance is deliberately retargeted to a different reactor | Internal elaboration invariant violation | The same validation rejects the transformed AST |
 
 The positive matrix checks frontend MLIR emission, not C runtime semantics for
 all these payload/width combinations. The separate ReactorUC integration suite

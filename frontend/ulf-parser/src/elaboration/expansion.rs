@@ -1,6 +1,6 @@
-use super::model::{BodyItem, Channel, ElaboratedModel, Endpoint, Instance, Scope};
 use crate::ast::*;
 use crate::validation::ast_validation::ValidationError;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 // Temporary per-bank resource bound for the prototype, not a language limit.
@@ -8,47 +8,43 @@ const MAX_BANK_MEMBERS: u64 = 10_000;
 // Per original expanded connection, not a language-level limit.
 const MAX_CHANNEL_CONNECTIONS: u64 = 10_000;
 
-/// Elaboration of one AST node. Containers walk their children and splice the
-/// results in source order; nodes that need expansion own their own rule.
-/// Unchanged nodes keep borrowing the original AST.
-pub trait Elaborate<'a, 'src> {
+/// Elaboration of one AST node into ordinary AST nodes. Containers walk their
+/// children and splice the results in source order; nodes that need expansion
+/// own their own rule. Unchanged nodes are cloned as they are.
+pub trait Elaborate<'src> {
     type Output;
-    fn elaborate(&'a self, cx: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output>;
+    fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output>;
 }
 
 /// Result of one node; errors of all children are collected.
 pub type Elaborated<T> = Result<T, Vec<ValidationError>>;
 
-type Members<'a, 'src> = BTreeMap<&'a str, (&'a Instantiation<'src>, Vec<String>)>;
-
 /// State shared by the children of one reactor or deployment body.
-pub struct ElabContext<'a, 'src> {
-    model: &'a Model<'src>,
-    /// Members generated so far, for connections that follow their instances.
-    members: Members<'a, 'src>,
-    /// Group ID of the next source connection.
-    next_group: usize,
+pub struct ElabContext<'m, 'src> {
+    model: &'m Model<'src>,
+    /// Instances declared so far, with the member names of banks. Validation
+    /// guarantees that connections follow their instances.
+    instances: BTreeMap<String, (Instantiation<'src>, Option<Vec<String>>)>,
 }
 
-impl<'a, 'src: 'a> ElabContext<'a, 'src> {
-    pub fn new(model: &'a Model<'src>) -> Self {
+impl<'m, 'src> ElabContext<'m, 'src> {
+    pub fn new(model: &'m Model<'src>) -> Self {
         Self {
             model,
-            members: Members::new(),
-            next_group: 0,
+            instances: BTreeMap::new(),
         }
     }
 }
 
-impl<'a, 'src: 'a> Elaborate<'a, 'src> for Model<'src> {
-    type Output = ElaboratedModel<'a, 'src>;
-    fn elaborate(&'a self, _: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output> {
+impl<'src> Elaborate<'src> for Model<'src> {
+    type Output = Model<'src>;
+    fn elaborate(&self, _: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         // Each body is its own naming and connection scope.
         let mut errors = Vec::new();
         let mut reactors = Vec::new();
         for reactor in &self.reactors {
             match reactor.elaborate(&mut ElabContext::new(self)) {
-                Ok(scope) => reactors.push(scope),
+                Ok(r) => reactors.push(r),
                 Err(e) => errors.extend(e),
             }
         }
@@ -57,39 +53,40 @@ impl<'a, 'src: 'a> Elaborate<'a, 'src> for Model<'src> {
                 .map_err(|e| errors.extend(e))
                 .ok()
         });
-        if errors.is_empty() {
-            Ok(ElaboratedModel {
-                source: self,
-                reactors,
-                deployment,
-            })
-        } else {
-            Err(errors)
+        if !errors.is_empty() {
+            return Err(errors);
         }
+        let mut model = self.clone();
+        model.reactors = reactors;
+        model.deployment = deployment;
+        Ok(model)
     }
 }
 
-impl<'a, 'src: 'a> Elaborate<'a, 'src> for Reactor<'src> {
-    type Output = Scope<'a, 'src>;
-    fn elaborate(&'a self, cx: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output> {
-        elaborate_body(&self.body, cx)
+impl<'src> Elaborate<'src> for Reactor<'src> {
+    type Output = Reactor<'src>;
+    fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
+        Ok(Reactor {
+            body: elaborate_body(&self.body, cx)?,
+            ..self.clone()
+        })
     }
 }
 
-impl<'a, 'src: 'a> Elaborate<'a, 'src> for Deployment<'src> {
-    type Output = Scope<'a, 'src>;
-    fn elaborate(&'a self, cx: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output> {
-        elaborate_body(&self.body, cx)
+impl<'src> Elaborate<'src> for Deployment<'src> {
+    type Output = Deployment<'src>;
+    fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
+        Ok(Deployment {
+            body: elaborate_body(&self.body, cx)?,
+            ..self.clone()
+        })
     }
 }
 
 /// Elaborate every child in order, collecting the errors of all children.
-fn elaborate_body<'a, 'src: 'a, T>(
-    items: &'a [T],
-    cx: &mut ElabContext<'a, 'src>,
-) -> Elaborated<Scope<'a, 'src>>
+fn elaborate_body<'src, T>(items: &[T], cx: &mut ElabContext<'_, 'src>) -> Elaborated<Vec<T>>
 where
-    T: Elaborate<'a, 'src, Output = Vec<BodyItem<'a, 'src>>>,
+    T: Elaborate<'src, Output = Vec<T>>,
 {
     let mut errors = Vec::new();
     let mut body = Vec::new();
@@ -100,79 +97,105 @@ where
         }
     }
     if errors.is_empty() {
-        Ok(Scope { body })
+        Ok(body)
     } else {
         Err(errors)
     }
 }
 
-impl<'a, 'src: 'a> Elaborate<'a, 'src> for ReactorBodyItem<'src> {
-    type Output = Vec<BodyItem<'a, 'src>>;
-    fn elaborate(&'a self, cx: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output> {
-        match self {
-            Self::Instantiation(i) => i.elaborate(cx),
-            Self::Connection(c) => c.elaborate(cx),
-            other => Ok(vec![BodyItem::Original(other)]),
-        }
+impl<'src> Elaborate<'src> for ReactorBodyItem<'src> {
+    type Output = Vec<ReactorBodyItem<'src>>;
+    fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
+        Ok(match self {
+            Self::Instantiation(i) => i
+                .elaborate(cx)?
+                .into_iter()
+                .map(Self::Instantiation)
+                .collect(),
+            Self::Connection(c) => c.elaborate(cx)?.into_iter().map(Self::Connection).collect(),
+            other => vec![other.clone()],
+        })
     }
 }
 
-impl<'a, 'src: 'a> Elaborate<'a, 'src> for DeploymentBodyItem<'src> {
-    type Output = Vec<BodyItem<'a, 'src>>;
-    fn elaborate(&'a self, cx: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output> {
-        match self {
-            Self::Instantiation(i) => i.elaborate(cx),
-            Self::Connection(c) => c.elaborate(cx),
-        }
+impl<'src> Elaborate<'src> for DeploymentBodyItem<'src> {
+    type Output = Vec<DeploymentBodyItem<'src>>;
+    fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
+        Ok(match self {
+            Self::Instantiation(i) => i
+                .elaborate(cx)?
+                .into_iter()
+                .map(Self::Instantiation)
+                .collect(),
+            Self::Connection(c) => c.elaborate(cx)?.into_iter().map(Self::Connection).collect(),
+        })
     }
 }
 
-/// A bank `[n] x` becomes `x_0` ... `x_{n-1}`; a scalar instance stays as is.
-/// Names that clash with other declarations are reported by revalidation.
-impl<'a, 'src: 'a> Elaborate<'a, 'src> for Instantiation<'src> {
-    type Output = Vec<BodyItem<'a, 'src>>;
-    fn elaborate(&'a self, cx: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output> {
+/// A bank `[n] x` becomes the scalar instances `x_0` ... `x_{n-1}`, which keep
+/// the bank's source location; a scalar instance stays as is. Names that clash
+/// with other declarations are reported by the following validation.
+impl<'src> Elaborate<'src> for Instantiation<'src> {
+    type Output = Vec<Instantiation<'src>>;
+    fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         let names = member_names(self).map_err(|e| vec![e])?;
-        let items = names
-            .iter()
-            .enumerate()
-            .map(|(member, name)| {
-                BodyItem::Instance(Instance {
-                    source: self,
-                    name: name.clone(),
-                    member: self.width.as_ref().map(|_| member as u64),
-                })
+        let members = names.as_ref().map_or_else(
+            || vec![self.clone()],
+            |names| {
+                names
+                    .iter()
+                    .map(|name| Instantiation {
+                        width: None,
+                        instance: rename(&self.instance, name),
+                        ..self.clone()
+                    })
+                    .collect()
+            },
+        );
+        cx.instances
+            .insert(self.instance.value.to_string(), (self.clone(), names));
+        Ok(members)
+    }
+}
+
+/// A connection between two banks becomes one connection per member pair,
+/// `x_i.out -> y_i.in`. Multiport channels stay inside one connection; emission
+/// splits them by port width. All copies keep the source location, which
+/// identifies their connection group.
+impl<'src> Elaborate<'src> for Connection<'src> {
+    type Output = Vec<Connection<'src>>;
+    fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
+        let pairs = member_pairs(cx, self).map_err(|e| vec![e])?;
+        let Some(pairs) = pairs else {
+            return Ok(vec![self.clone()]);
+        };
+        Ok(pairs
+            .into_iter()
+            .map(|(from, to)| {
+                let mut copy = self.clone();
+                for (endpoint, name) in [(&mut copy.lhs.ports[0], from), (&mut copy.rhs[0], to)] {
+                    if let VarRef::Dotted(d) = endpoint {
+                        d.container = rename(&d.container, &name);
+                    }
+                }
+                copy
             })
-            .collect();
-        cx.members.insert(&*self.instance.value, (self, names));
-        Ok(items)
+            .collect())
     }
 }
 
-/// A connection touching a bank or a multiport becomes one channel per member
-/// and channel; other connections stay as they are. Each source connection
-/// takes the next group ID.
-impl<'a, 'src: 'a> Elaborate<'a, 'src> for Connection<'src> {
-    type Output = Vec<BodyItem<'a, 'src>>;
-    fn elaborate(&'a self, cx: &mut ElabContext<'a, 'src>) -> Elaborated<Self::Output> {
-        let unique_id = cx.next_group;
-        cx.next_group += 1;
-        // Validation guarantees that connections follow their instances.
-        let channels =
-            expand_connection(cx.model, &cx.members, self, unique_id).map_err(|e| vec![e])?;
-        match channels {
-            Some(channels) => Ok(channels.into_iter().map(BodyItem::Channel).collect()),
-            None => Ok(vec![BodyItem::Connection {
-                source: self,
-                unique_id,
-            }]),
-        }
+/// The same identifier, with a generated name and the original location.
+fn rename<'src>(id: &Identifier<'src>, name: &str) -> Identifier<'src> {
+    Identifier {
+        span: id.span,
+        value: Cow::Owned(name.to_owned()),
     }
 }
 
-fn member_names(declaration: &Instantiation<'_>) -> Result<Vec<String>, ValidationError> {
+/// `None` for a scalar instance.
+fn member_names(declaration: &Instantiation<'_>) -> Result<Option<Vec<String>>, ValidationError> {
     let Some(width) = &declaration.width else {
-        return Ok(vec![declaration.instance.value.to_string()]);
+        return Ok(None);
     };
     let count = match width.terms.as_slice() {
         [WidthTerm::Integer(n)] if n.value > 0 && n.value <= MAX_BANK_MEMBERS => n.value,
@@ -183,19 +206,19 @@ fn member_names(declaration: &Instantiation<'_>) -> Result<Vec<String>, Validati
             ))
         }
     };
-    Ok((0..count)
-        .map(|member| format!("{}_{member}", declaration.instance.value))
-        .collect())
+    Ok(Some(
+        (0..count)
+            .map(|member| format!("{}_{member}", declaration.instance.value))
+            .collect(),
+    ))
 }
 
-/// Pair equal bank members and equal port channels by index. `Ok(None)` keeps
-/// scalar connections and parent-port forwarding on their existing path.
-fn expand_connection<'a, 'src>(
-    model: &Model<'src>,
-    members: &Members<'a, 'src>,
-    connection: &'a Connection<'src>,
-    unique_id: usize,
-) -> Result<Option<Vec<Channel<'a, 'src>>>, ValidationError> {
+/// Member names on both sides, paired by index. `Ok(None)` keeps connections
+/// without banks unchanged. Shapes outside the prototype are rejected.
+fn member_pairs(
+    cx: &ElabContext<'_, '_>,
+    connection: &Connection<'_>,
+) -> Result<Option<Vec<(String, String)>>, ValidationError> {
     let bank_span = connection
         .lhs
         .ports
@@ -207,8 +230,8 @@ fn expand_connection<'a, 'src>(
                 VarRef::Interleaved(i) => i.container.as_ref(),
                 VarRef::Simple(_) => None,
             }?;
-            let (declaration, _) = members.get(&*container.value)?;
-            declaration.width.as_ref().map(|_| container.span)
+            let (_, members) = cx.instances.get(&*container.value)?;
+            members.as_ref().map(|_| container.span)
         });
     let banked = bank_span.is_some();
     let ([VarRef::Dotted(from)], [VarRef::Dotted(to)]) =
@@ -223,9 +246,9 @@ fn expand_connection<'a, 'src>(
         };
     };
     let reject = |message| Err(ValidationError::at(message, from.container.span));
-    let (Some((src, src_names)), Some((dst, dst_names))) = (
-        members.get(&*from.container.value),
-        members.get(&*to.container.value),
+    let (Some((src, src_members)), Some((dst, dst_members))) = (
+        cx.instances.get(&*from.container.value),
+        cx.instances.get(&*to.container.value),
     ) else {
         return if banked {
             reject("cannot resolve bank connection endpoints")
@@ -233,9 +256,9 @@ fn expand_connection<'a, 'src>(
             Ok(None)
         };
     };
-    let (Some((src_port, width, src_multi)), Some((dst_port, dst_width, dst_multi))) = (
-        port(model, src, &*from.variable.value, true),
-        port(model, dst, &*to.variable.value, false),
+    let (Some((width, src_multi)), Some((dst_width, dst_multi))) = (
+        port_width(cx.model, src, &from.variable.value, true),
+        port_width(cx.model, dst, &to.variable.value, false),
     ) else {
         return if banked {
             reject("bank expansion requires fixed-width output and input ports")
@@ -258,10 +281,14 @@ fn expand_connection<'a, 'src>(
             unsupported_multiport
         });
     }
-    if banked && (src.width.is_none() || dst.width.is_none() || src_names.len() != dst_names.len())
-    {
-        return reject("bank expansion requires two banks of equal width");
-    }
+    let (src_names, dst_names) = match (src_members, dst_members) {
+        (Some(s), Some(d)) if s.len() == d.len() => (s.clone(), d.clone()),
+        _ if banked => return reject("bank expansion requires two banks of equal width"),
+        _ => (
+            vec![from.container.value.to_string()],
+            vec![to.container.value.to_string()],
+        ),
+    };
     if width != dst_width {
         return reject(if banked {
             "bank expansion requires equal port widths"
@@ -280,59 +307,26 @@ fn expand_connection<'a, 'src>(
             "multiport connection expansion exceeds the limit of 10000 channel connections"
         });
     }
-    let channels = src_names
-        .iter()
-        .zip(dst_names)
-        .enumerate()
-        .flat_map(|(member, (src_name, dst_name))| {
-            (0..width).map(move |channel| Channel {
-                source: connection,
-                from: Endpoint {
-                    instance: src_name.clone(),
-                    port: src_port,
-                    channel,
-                },
-                to: Endpoint {
-                    instance: dst_name.clone(),
-                    port: dst_port,
-                    channel,
-                },
-                member: src.width.as_ref().map(|_| member as u64),
-                unique_id,
-            })
-        })
-        .collect();
-    Ok(Some(channels))
+    if !banked {
+        return Ok(None);
+    }
+    Ok(Some(src_names.into_iter().zip(dst_names).collect()))
 }
 
-/// Port index in the reactor definition, channel count, and whether the port
-/// declares an explicit width.
-fn port(
+/// Channel count of a port and whether the port declares an explicit width.
+fn port_width(
     model: &Model<'_>,
     instance: &Instantiation<'_>,
     name: &str,
     output: bool,
-) -> Option<(usize, u64, bool)> {
-    let reactor = model.reactors.iter().find(|r| {
-        r.name
-            .as_ref()
-            .is_some_and(|n| n.value == instance.reactor.value)
-    })?;
-    let (index, width) = reactor
-        .body
-        .iter()
-        .filter_map(|item| match item {
-            ReactorBodyItem::OutputPort(p) if output => Some((&*p.name.value, &p.width)),
-            ReactorBodyItem::InputPort(p) if !output => Some((&*p.name.value, &p.width)),
-            _ => None,
-        })
-        .enumerate()
-        .find_map(|(index, (port, width))| (port == name).then_some((index, width)))?;
-    match width {
-        None => Some((index, 1, false)),
+) -> Option<(u64, bool)> {
+    let ports = model.instance_ports(instance, output);
+    let port = ports.iter().find(|p| p.name.value == name)?;
+    match port.width {
+        None => Some((1, false)),
         Some(w) => match w.terms.as_slice() {
             [WidthTerm::Integer(n)] if n.value > 0 && n.value <= i64::MAX as u64 => {
-                Some((index, n.value, true))
+                Some((n.value, true))
             }
             _ => None,
         },

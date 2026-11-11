@@ -60,7 +60,6 @@ impl ULFParser {
     /// lifetime is tied to `src`.
     pub fn parse_source<'a>(src: &'a str, name: &str) -> miette::Result<ast::Model<'a>> {
         use crate::ast::Model;
-        use crate::validation::ast_validation::validate;
 
         let mut parsed = LfParser::parse(Rule::model, src).map_err(|e| {
             let (start, end) = match e.location {
@@ -104,8 +103,7 @@ impl ULFParser {
         let ast = Model::from_pest(&mut parsed)
             .map_err(|e| miette::miette!("AST construction failed for {}: {:?}", name, e))?;
 
-        let mut diagnostics = validate(&ast);
-        diagnostics.extend(validation::emission_checks::validate(&ast));
+        let diagnostics = validation::validate(&ast);
 
         let count = report_diagnostics(diagnostics, name, src, &mut std::io::stderr());
         if count > 0 {
@@ -118,19 +116,19 @@ impl ULFParser {
     }
 
     /// Expand a validated AST and report diagnostics with the original source.
-    pub fn elaborate<'a, 'src>(
-        ast: &'a ast::Model<'src>,
+    pub fn elaborate<'src>(
+        ast: &ast::Model<'src>,
         name: &str,
         src: &str,
-    ) -> miette::Result<elaboration::ElaboratedModel<'a, 'src>> {
+    ) -> miette::Result<ast::Model<'src>> {
         elaboration::elaborate(ast).map_err(|diagnostics| {
             let count = report_diagnostics(diagnostics, name, src, &mut std::io::stderr());
             miette::miette!("compilation stopped after {count} error(s)")
         })
     }
 
-    /// Emit MLIR text from a checked expansion plan.
-    pub fn ast_to_mlir(expanded: &elaboration::ElaboratedModel<'_, '_>) -> miette::Result<String> {
+    /// Emit MLIR text from an elaborated, validated model.
+    pub fn ast_to_mlir(expanded: &ast::Model<'_>) -> miette::Result<String> {
         let context = ir::get_context();
         let module = ir::model_to_mlir(expanded, &context);
         if !module.as_operation().verify() {

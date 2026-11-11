@@ -128,14 +128,14 @@ impl ValidateForEmission for Connection<'_> {
                     ));
                     continue;
                 };
-                if !model.reactors.iter().any(|r| {
-                    r.name
-                        .as_ref()
-                        .is_some_and(|n| n.value == i.source.reactor.value)
-                }) {
+                if !model
+                    .reactors
+                    .iter()
+                    .any(|r| r.name.as_ref().is_some_and(|n| n.value == i.reactor.value))
+                {
                     continue;
                 }
-                let ports = i.ports(model, output);
+                let ports = model.instance_ports(i, output);
                 if let Some(port) = ports.iter().find(|p| p.name.value == d.variable.value) {
                     if refs.len() != 1 {
                         continue;
@@ -151,7 +151,7 @@ impl ValidateForEmission for Connection<'_> {
                     }
                     endpoint_types.push((d, supported_type(port.type_ref)));
                     if let (Some(bank), Some(port)) =
-                        (fixed_width(i.width), fixed_width(port_width))
+                        (fixed_width(i.width.as_ref()), fixed_width(port_width))
                     {
                         endpoints.push((d, bank, port, i.width.is_some(), port_width.is_some()));
                     }
