@@ -129,21 +129,73 @@ impl ULFParser {
 
     /// Emit MLIR text from an elaborated, validated model.
     pub fn ast_to_mlir(expanded: &ast::Model<'_>) -> miette::Result<String> {
-        let context = ir::get_context();
-        let module = ir::model_to_mlir(expanded, &context);
-        if !module.as_operation().verify() {
-            return Err(miette::miette!(
-                "IR emission produced invalid MLIR; see MLIR diagnostics above"
-            ));
-        }
+        catch_internal_error("IR emission", || {
+            let context = ir::get_context();
+            let module = ir::model_to_mlir(expanded, &context);
+            if !module.as_operation().verify() {
+                return Err(miette::miette!(
+                    "IR emission produced invalid MLIR; see MLIR diagnostics above"
+                ));
+            }
 
-        let flags =
-            melior::ir::operation::OperationPrintingFlags::new().enable_debug_info(true, false);
-        module
-            .as_operation()
-            .to_string_with_flags(flags)
-            .into_diagnostic()
+            let flags =
+                melior::ir::operation::OperationPrintingFlags::new().enable_debug_info(true, false);
+            module
+                .as_operation()
+                .to_string_with_flags(flags)
+                .into_diagnostic()
+        })?
     }
+}
+
+thread_local! {
+    /// Set while `catch_internal_error` runs; holds the caught panic's message.
+    static CAUGHT_PANIC: std::cell::RefCell<Option<Option<String>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `f` and reports a panic as an internal compiler error instead of a
+/// crash. Validation should reject every input emission cannot handle, so a
+/// panic here is a frontend bug, never a user error.
+fn catch_internal_error<T>(stage: &str, f: impl FnOnce() -> T) -> miette::Result<T> {
+    static HOOK: std::sync::Once = std::sync::Once::new();
+    HOOK.call_once(|| {
+        let default = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let captured = CAUGHT_PANIC.with(|caught| {
+                let mut caught = caught.borrow_mut();
+                let capturing = caught.is_some();
+                if capturing {
+                    let payload = info.payload();
+                    let message = payload
+                        .downcast_ref::<&str>()
+                        .map(|s| s.to_string())
+                        .or_else(|| payload.downcast_ref::<String>().cloned())
+                        .unwrap_or_else(|| "unknown panic".into());
+                    let location = info
+                        .location()
+                        .map(|l| format!(" at {}:{}", l.file(), l.line()))
+                        .unwrap_or_default();
+                    *caught = Some(Some(format!("{message}{location}")));
+                }
+                capturing
+            });
+            if !captured {
+                default(info);
+            }
+        }));
+    });
+
+    CAUGHT_PANIC.with(|caught| *caught.borrow_mut() = Some(None));
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+    let message = CAUGHT_PANIC.with(|caught| caught.borrow_mut().take().flatten());
+    result.map_err(|_| {
+        miette::miette!(
+            help = "this is a frontend bug, not an error in the input; please report it with the input file",
+            "internal compiler error during {stage}: {}",
+            message.unwrap_or_else(|| "unknown panic".into())
+        )
+    })
 }
 
 pub fn report_diagnostics(
@@ -164,7 +216,7 @@ pub fn report_diagnostics(
 
 #[cfg(test)]
 mod tests {
-    use super::report_diagnostics;
+    use super::{catch_internal_error, report_diagnostics};
     use crate::validation::ast_validation::ValidationError;
     use miette::Diagnostic;
 
@@ -227,5 +279,20 @@ mod tests {
     #[test]
     fn no_diagnostics_no_output() {
         assert_eq!(render(Vec::new()), (0, String::new()));
+    }
+
+    #[test]
+    fn panics_become_internal_errors() {
+        assert_eq!(catch_internal_error("test", || 7).unwrap(), 7);
+        let error = catch_internal_error("test", || -> u8 { panic!("boom {}", 1) }).unwrap_err();
+        let message = error.to_string();
+        assert!(
+            message.starts_with("internal compiler error during test: boom 1 at "),
+            "{message}"
+        );
+        assert!(message.contains("lib.rs"), "{message}");
+        assert!(error.help().unwrap().to_string().contains("frontend bug"));
+        // The capture ends with the call; the next call starts clean.
+        assert_eq!(catch_internal_error("test", || "ok").unwrap(), "ok");
     }
 }
