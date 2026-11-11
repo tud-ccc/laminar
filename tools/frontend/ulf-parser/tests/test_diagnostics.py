@@ -156,6 +156,41 @@ class Diagnostics(unittest.TestCase):
                                              capture_output=True, text=True, timeout=20)
                     self.assertEqual(checked.returncode, 0, checked.stderr)
 
+    def test_instantiation_cycles(self):
+        deployment = " deployment { instance a:A=A() }"
+        message = self.error("reactor A { instance a:A=A() }" + deployment,
+                             "instantiation of `A` in `A` is part of a cycle: A -> A")
+        self.assertIn("cannot contain itself", message)
+        message = self.error(
+            "reactor A { instance b:B=B() } reactor B { instance [2] a:A=A() }" + deployment,
+            "instantiation of `B` in `A` is part of a cycle: A -> B -> A")
+        self.assertIn("instantiation of `A` in `B` is part of a cycle: B -> A -> B", message)
+        self.assertIn("2 error(s)", message)
+        # Sharing a child is not a cycle.
+        result = self.compile("reactor D {} reactor B { instance d:D=D() } "
+                              "reactor C { instance d:D=D() } "
+                              "reactor A { instance b:B=B() instance c:C=C() instance d:D=D() }"
+                              + deployment)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_nested_multiport_get_port_types(self):
+        # get_port must carry the child's multiport width in forwarding and reactions.
+        child = "reactor B { input [2] i:int output [2] o:int } "
+        for body, expected in [
+            ("input [2] j:int instance b:B=B() j -> b.i", "!rflow.input<i32[2]>"),
+            ("output [2] k:int instance b:B=B() b.o -> k", "!rflow.output<i32[2]>"),
+            ("instance b:B=B() reaction(b.o) -> b.i {= =}", "!rflow.output<i32[2]>"),
+        ]:
+            with self.subTest(body=body):
+                result = self.compile(
+                    child + f"reactor H {{ {body} }} deployment {{ instance h:H=H() }}")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"-> {expected}", result.stdout)
+                if os.environ.get("RFLOW_OPT"):
+                    checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                             capture_output=True, text=True, timeout=20)
+                    self.assertEqual(checked.returncode, 0, checked.stderr)
+
     def test_multiport_channel_pairing_and_metadata(self):
         for width in [1, 2, 3]:
             for container in ["deployment", "reactor Host"]:
