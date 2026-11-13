@@ -113,7 +113,8 @@ pub(super) fn lf_primitive_to_mlir_type(name: &str) -> String {
     match name {
         "int" | "int32_t" | "i32" => "i32",
         "uint32_t" | "u32" => "i32",
-        "int64_t" | "i64" | "long" | "size_t" => "i64",
+        // reactor-uc defines instant_t and interval_t as int64_t.
+        "int64_t" | "i64" | "long" | "size_t" | "instant_t" | "interval_t" => "i64",
         //TODO: size_t To be later changed to check processor type
         "uint64_t" | "u64" => "i64",
         "float" | "f32" => "f32",

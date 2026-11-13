@@ -199,6 +199,21 @@ class Diagnostics(unittest.TestCase):
                              "time value `3` requires a unit")
         self.assertIn("1 error(s)", message)
 
+    def test_reactor_uc_time_type_names(self):
+        # reactor-uc defines instant_t and interval_t as int64_t.
+        result = self.compile("reactor A { output o:instant_t input i:interval_t "
+                              "state e:interval_t=9223372036854775807; } "
+                              "deployment { instance a:A=A() instance b:A=A() a.o -> b.i }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("!rflow.output<i64[1]>", result.stdout)
+        if os.environ.get("RFLOW_OPT"):
+            checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                     capture_output=True, text=True, timeout=20)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+        # The backend chooses C types by width only, so unsigned would lose its sign.
+        self.error("reactor A { state n:unsigned=1; } deployment { instance a:A=A() }",
+                   "unsupported type for `n`: unsigned")
+
     def test_unsupported_types_are_shown_as_written(self):
         message = self.error("reactor A { output o:int[3] output q:int[] } "
                              "deployment { instance a:A=A() }", "unsupported type for `o`: int[3]")
