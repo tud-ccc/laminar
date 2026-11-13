@@ -85,3 +85,37 @@ fn limits_bank_channel_product_before_allocation() {
         });
     }
 }
+
+#[test]
+fn banks_need_one_round_and_elaboration_is_a_fixed_point() {
+    check(BANKS, |model| {
+        let (expanded, rounds) = elaborate_rounds(model).unwrap();
+        assert_eq!(rounds, 1);
+        let again = elaborate(&expanded).unwrap();
+        let (first, second) = (
+            expanded.deployment.as_ref().unwrap(),
+            again.deployment.as_ref().unwrap(),
+        );
+        assert_eq!(names(first), names(second));
+        assert_eq!(links(first), links(second));
+    });
+}
+
+#[test]
+fn members_are_named_by_one_rule() {
+    check(BANKS, |model| {
+        let expanded = deployment(model).unwrap();
+        let expected: Vec<_> = ["x", "y"]
+            .iter()
+            .flat_map(|bank| (0..3).map(move |i| member_name(bank, i)))
+            .collect();
+        assert_eq!(names(&expanded), expected);
+        assert_eq!(
+            links(&expanded)[2],
+            (
+                format!("{}.out", member_name("x", 2)),
+                format!("{}.inp", member_name("y", 2))
+            )
+        );
+    });
+}

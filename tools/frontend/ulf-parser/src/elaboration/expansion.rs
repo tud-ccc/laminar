@@ -22,9 +22,10 @@ pub type Elaborated<T> = Result<T, Vec<ValidationError>>;
 /// State shared by the children of one reactor or deployment body.
 pub struct ElabContext<'m, 'src> {
     model: &'m Model<'src>,
-    /// Instances declared so far, with the member names of banks. Validation
+    /// Instances declared so far, with the member count of banks. Member
+    /// names follow from `member_name`, so none are stored. Validation
     /// guarantees that connections follow their instances.
-    instances: BTreeMap<String, (Instantiation<'src>, Option<Vec<String>>)>,
+    instances: BTreeMap<String, (Instantiation<'src>, Option<u64>)>,
 }
 
 impl<'m, 'src> ElabContext<'m, 'src> {
@@ -138,22 +139,19 @@ impl<'src> Elaborate<'src> for DeploymentBodyItem<'src> {
 impl<'src> Elaborate<'src> for Instantiation<'src> {
     type Output = Vec<Instantiation<'src>>;
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
-        let names = member_names(self).map_err(|e| vec![e])?;
-        let members = names.as_ref().map_or_else(
-            || vec![self.clone()],
-            |names| {
-                names
-                    .iter()
-                    .map(|name| Instantiation {
-                        width: None,
-                        instance: rename(&self.instance, name),
-                        ..self.clone()
-                    })
-                    .collect()
-            },
-        );
+        let count = member_count(self).map_err(|e| vec![e])?;
+        let members = match count {
+            None => vec![self.clone()],
+            Some(count) => (0..count)
+                .map(|i| Instantiation {
+                    width: None,
+                    instance: rename(&self.instance, &member_name(&self.instance.value, i)),
+                    ..self.clone()
+                })
+                .collect(),
+        };
         cx.instances
-            .insert(self.instance.value.to_string(), (self.clone(), names));
+            .insert(self.instance.value.to_string(), (self.clone(), count));
         Ok(members)
     }
 }
@@ -192,8 +190,15 @@ fn rename<'src>(id: &Identifier<'src>, name: &str) -> Identifier<'src> {
     }
 }
 
-/// `None` for a scalar instance.
-fn member_names(declaration: &Instantiation<'_>) -> Result<Option<Vec<String>>, ValidationError> {
+/// The deterministic name of member `index` of a bank. Duplicates in the
+/// source are rejected by validation before elaboration, and clashes with a
+/// generated name by the validation after it.
+pub fn member_name(bank: &str, index: u64) -> String {
+    format!("{bank}_{index}")
+}
+
+/// The member count of a bank; `None` for a scalar instance.
+fn member_count(declaration: &Instantiation<'_>) -> Result<Option<u64>, ValidationError> {
     let Some(width) = &declaration.width else {
         return Ok(None);
     };
@@ -206,11 +211,7 @@ fn member_names(declaration: &Instantiation<'_>) -> Result<Option<Vec<String>>, 
             ))
         }
     };
-    Ok(Some(
-        (0..count)
-            .map(|member| format!("{}_{member}", declaration.instance.value))
-            .collect(),
-    ))
+    Ok(Some(count))
 }
 
 /// Member names on both sides, paired by index. `Ok(None)` keeps connections
@@ -281,13 +282,10 @@ fn member_pairs(
             unsupported_multiport
         });
     }
-    let (src_names, dst_names) = match (src_members, dst_members) {
-        (Some(s), Some(d)) if s.len() == d.len() => (s.clone(), d.clone()),
+    let members = match (src_members, dst_members) {
+        (Some(s), Some(d)) if s == d => *s,
         _ if banked => return reject("bank expansion requires two banks of equal width"),
-        _ => (
-            vec![from.container.value.to_string()],
-            vec![to.container.value.to_string()],
-        ),
+        _ => 1,
     };
     if width != dst_width {
         return reject(if banked {
@@ -296,7 +294,7 @@ fn member_pairs(
             unsupported_multiport
         });
     }
-    if (src_names.len() as u64)
+    if members
         .checked_mul(width)
         .filter(|n| *n <= MAX_CHANNEL_CONNECTIONS)
         .is_none()
@@ -310,7 +308,16 @@ fn member_pairs(
     if !banked {
         return Ok(None);
     }
-    Ok(Some(src_names.into_iter().zip(dst_names).collect()))
+    Ok(Some(
+        (0..members)
+            .map(|i| {
+                (
+                    member_name(&from.container.value, i),
+                    member_name(&to.container.value, i),
+                )
+            })
+            .collect(),
+    ))
 }
 
 /// Channel count of a port and whether the port declares an explicit width.

@@ -3,12 +3,17 @@
 Elaboration is an AST-to-AST transformation. The pipeline is
 
 ```text
-parse -> validate(&Model) -> elaborate(&Model) -> Model -> validate(&Model) -> emit
+parse -> validate -> [ elaborate one round -> validate ]* -> emit
+                       repeated until is_elaborated
 ```
 
-Both validation runs use the same `validation::validate`. The elaborated model
-is an ordinary LF AST, so the second run checks it like user input and thereby
-also checks the elaboration itself.
+Every validation run uses the same `validation::validate`. The elaborated model
+is an ordinary LF AST, so each later run checks it like user input and thereby
+also checks the elaboration itself. A round does not have to lower everything:
+`elaborate` repeats rounds until `is_elaborated` holds, up to `MAX_ROUNDS` as a
+guard. Banks need one round; a future construct (a compile-time loop, say) may
+expand into constructs that need another. Elaborating a fully elaborated model
+changes nothing.
 
 Elaboration is a recursive walk through the `Elaborate` trait:
 
@@ -23,10 +28,12 @@ Model::elaborate          one ElabContext per reactor and for the deployment
 
 Containers only orchestrate; each expandable node owns its rule. The
 `ElabContext` carries the model (for port lookup) and the instances declared so
-far in the current body, with the member names of banks.
+far in the current body, with the member count of banks. No member names are
+stored: `member_name(bank, i)` is the one naming rule, used both for the new
+instances and for the connections between them.
 
-- `mod.rs`: `elaborate`, which runs the walk and then `validate`, and
-  `is_elaborated`, which emission asserts.
+- `mod.rs`: `elaborate`, which runs rounds of the walk and `validate`, and
+  `is_elaborated`, which ends the rounds and which emission asserts.
 - `expansion.rs`: the `Elaborate` impls, member naming and member pairing.
 
 Supported:
