@@ -5,25 +5,46 @@
 //! locations of the declarations they come from.
 mod expansion;
 
-pub use expansion::{ElabContext, Elaborate, Elaborated};
+pub use expansion::{member_name, ElabContext, Elaborate, Elaborated};
 
 use crate::ast::*;
+use crate::validation::ast_validation::ValidationError;
 
-/// Validation must succeed first. Elaborates the model recursively, then
-/// validates the result with the same rules. Errors of independent scopes are
-/// collected.
+/// Upper bound on elaboration rounds; a guard, not a language limit.
+pub const MAX_ROUNDS: usize = 16;
+
+/// Validation must succeed first. Each round elaborates the model recursively
+/// and validates the result with the same rules, until no expandable construct
+/// is left. Banks need one round; later constructs may expand into constructs
+/// that need another. Errors of independent scopes are collected.
 pub fn elaborate<'src>(model: &Model<'src>) -> Elaborated<Model<'src>> {
-    let expanded = model.elaborate(&mut ElabContext::new(model))?;
-    let errors = crate::validation::validate(&expanded);
-    if errors.iter().any(|e| e.is_error()) {
-        Err(errors)
-    } else {
-        Ok(expanded)
-    }
+    elaborate_rounds(model).map(|(model, _)| model)
 }
 
-/// Emission requires a model without banks. One round expands every bank
-/// today; later constructs may need further rounds.
+/// `elaborate`, also returning the number of rounds it took.
+pub fn elaborate_rounds<'src>(model: &Model<'src>) -> Elaborated<(Model<'src>, usize)> {
+    let mut current = model.clone();
+    for round in 1..=MAX_ROUNDS {
+        current = current.elaborate(&mut ElabContext::new(&current))?;
+        let errors = crate::validation::validate(&current);
+        if errors.iter().any(|e| e.is_error()) {
+            return Err(errors);
+        }
+        if is_elaborated(&current) {
+            return Ok((current, round));
+        }
+    }
+    Err(vec![ValidationError {
+        message: format!("elaboration did not finish within {MAX_ROUNDS} rounds"),
+        span: None,
+        label: None,
+        help: Some("an expandable construct keeps producing new expandable constructs".into()),
+        severity: miette::Severity::Error,
+    }])
+}
+
+/// Whether nothing expandable is left; emission requires this. Today only
+/// banks are expandable.
 pub fn is_elaborated(model: &Model<'_>) -> bool {
     let instances = model
         .reactors
