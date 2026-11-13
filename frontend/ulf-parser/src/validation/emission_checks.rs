@@ -108,7 +108,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
             // the caller's scope or repeating diagnostics for each instance.
             for p in &params.params {
                 if let Some(init) = &p.initializer {
-                    initializer(init, &scope, &mut errors);
+                    initializer(init, p.type_ref.as_ref(), &scope, &mut errors);
                     if p.type_ref.is_some() {
                         typed_initializer(init, p.type_ref.as_ref(), &scope, &mut errors);
                     }

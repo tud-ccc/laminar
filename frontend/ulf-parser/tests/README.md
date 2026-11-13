@@ -33,8 +33,8 @@ include it. The CLI binary is now named `ulf-parser`; when using a custom
 The fixtures directory includes positive and negative programs. ContainedPorts
 is reduced from Reactor-UC's LF test and checks nested instance ports, their
 SSA bindings and reaction sources/effects. With RFLOW_OPT set it also checks
-RFlow verification and a debug-location-preserving round trip. ArrayState and
-Shutdown preserve the constructs that are not supported.
+RFlow verification and a debug-location-preserving round trip. ArrayState
+preserves constructs that are not supported; Shutdown checks a one-shot timer.
 ActionBuffer and MinSpacingAction in test/ulf preserve their original reaction
 bodies while adapting target/main/instance syntax to the current frontend.
 

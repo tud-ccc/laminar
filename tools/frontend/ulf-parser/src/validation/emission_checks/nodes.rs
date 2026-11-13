@@ -59,8 +59,10 @@ impl ValidateForEmission for Instantiation<'_> {
                     params.iter().map(|p| p.name.value.to_string()),
                 ));
             }
-            initializer(&a.initializer, scope, errors);
-            if let Some(p) = params.iter().find(|p| p.name.value == a.param.value) {
+            let declared = params.iter().find(|p| p.name.value == a.param.value);
+            let declared_type = declared.and_then(|p| p.type_ref.as_ref());
+            initializer(&a.initializer, declared_type, scope, errors);
+            if let Some(p) = declared {
                 if p.type_ref.is_some() {
                     typed_initializer(&a.initializer, p.type_ref.as_ref(), scope, errors);
                 }
@@ -243,12 +245,40 @@ fn reference<'a>(
 impl ValidateForEmission for Timer<'_> {
     fn validate_for_emission(
         &self,
-        _context: &ValidationContext<'_, '_, '_>,
+        context: &ValidationContext<'_, '_, '_>,
         errors: &mut Vec<ValidationError>,
     ) {
-        for e in [&self.offset, &self.period] {
-            if let Some(e) = e {
-                time(e, self.name.span, errors);
+        // The reactor's `time` parameters, which a timer may use directly.
+        let time_parameters: Vec<&str> = context
+            .reactor_name
+            .and_then(|name| context.model.reactor(&name.value))
+            .and_then(|r| r.params.as_ref())
+            .map(|ps| {
+                ps.params
+                    .iter()
+                    .filter(|p| matches!(p.type_ref, Some(TypeRef::Time(_))))
+                    .map(|p| &*p.name.value)
+                    .collect()
+            })
+            .unwrap_or_default();
+        for e in [&self.offset, &self.period].into_iter().flatten() {
+            match e {
+                Expression::ParamRef(p) if time_parameters.contains(&&*p.name.value) => {}
+                Expression::ParamRef(p) => errors.push(
+                    ValidationError::at(
+                        format!(
+                            "timer `{}` uses `{}`, which is not a `time` parameter",
+                            self.name.value, p.name.value
+                        ),
+                        p.name.span,
+                    )
+                    .help(if time_parameters.is_empty() {
+                        "declare a reactor parameter of type `time`".to_string()
+                    } else {
+                        format!("available time parameters: {}", time_parameters.join(", "))
+                    }),
+                ),
+                _ => time(e, self.name.span, errors),
             }
         }
     }
@@ -295,7 +325,7 @@ impl ValidateForEmission for StateVar<'_> {
             );
         }
         if let Some(i) = &self.initializer {
-            initializer(i, context.scope, errors);
+            initializer(i, self.type_ref.as_ref(), context.scope, errors);
             if !is_none {
                 typed_initializer(i, self.type_ref.as_ref(), context.scope, errors);
             }
