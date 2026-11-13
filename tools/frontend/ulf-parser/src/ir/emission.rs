@@ -405,26 +405,28 @@ impl EmitMLIRComponent for Timer<'_> {
         let timer_type = Type::parse(ctx, "!rflow.timer").expect("valid !rflow.timer type");
         let i64_type = IntegerType::new(ctx, 64).into();
 
-        let offset_val_ = crate::ir::utility::expr_to_ns(self.offset.as_ref().unwrap());
-        let period_val_ = crate::ir::utility::expr_to_ns(self.period.as_ref().unwrap());
-        let offset_val = block
-            .append_operation(arith::constant(
-                ctx,
-                IntegerAttribute::new(i64_type, offset_val_).into(),
-                Location::unknown(ctx),
-            ))
-            .result(0)
-            .unwrap();
-        let period_val = block
-            .append_operation(arith::constant(
-                ctx,
-                IntegerAttribute::new(i64_type, period_val_).into(),
-                Location::unknown(ctx),
-            ))
-            .result(0)
-            .unwrap();
+        // As in LF, a missing offset or period is zero. A `time` parameter is
+        // the reactor's block argument of that name.
+        let operand = |e: Option<&crate::ast::Expression<'_>>| -> Value<'i, '_> {
+            if let Some(crate::ast::Expression::ParamRef(p)) = e {
+                return search_value_in_block(&p.name.value, block)
+                    .expect("validated time parameter");
+            }
+            let ns = e.map_or(0, crate::ir::utility::expr_to_ns);
+            block
+                .append_operation(arith::constant(
+                    ctx,
+                    IntegerAttribute::new(i64_type, ns).into(),
+                    Location::unknown(ctx),
+                ))
+                .result(0)
+                .unwrap()
+                .into()
+        };
+        let offset_val = operand(self.offset.as_ref());
+        let period_val = operand(self.period.as_ref());
 
-        rflow::timer(ctx, timer_type, offset_val.into(), period_val.into(), loc).into()
+        rflow::timer(ctx, timer_type, offset_val, period_val, loc).into()
     }
 }
 
@@ -947,7 +949,20 @@ where
                 .unwrap()
                 .into()
         }
-        Time(_) => panic!("Time values are currently unhandled for variables"),
+        // Validation allows time values only for `time`, emitted as i64 nanoseconds.
+        Time(_) => block
+            .append_operation(arith::constant(
+                ctx,
+                IntegerAttribute::new(
+                    IntegerType::new(ctx, 64).into(),
+                    crate::ir::utility::expr_to_ns(&initializer.expr),
+                )
+                .into(),
+                location,
+            ))
+            .result(0)
+            .unwrap()
+            .into(),
     };
     expression_value
 }

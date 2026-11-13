@@ -156,6 +156,54 @@ class Diagnostics(unittest.TestCase):
                                              capture_output=True, text=True, timeout=20)
                     self.assertEqual(checked.returncode, 0, checked.stderr)
 
+    def test_timer_arguments_are_optional(self):
+        # As in LF, a missing offset or period is zero.
+        for timer, offset, period in [("t", 0, 0), ("t(10 msec)", 10000000, 0),
+                                      ("t(0, 1 sec)", 0, 1000000000)]:
+            with self.subTest(timer=timer):
+                result = self.compile(f"reactor A {{ timer {timer} reaction(t) {{= =}} }} "
+                                      "deployment { instance a:A=A() }")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                constants = re.findall(r"arith.constant (\d+) : i64", result.stdout)
+                self.assertEqual(constants[:2], [str(offset), str(period)])
+                if os.environ.get("RFLOW_OPT"):
+                    checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                             capture_output=True, text=True, timeout=20)
+                    self.assertEqual(checked.returncode, 0, checked.stderr)
+        self.error("reactor A { timer t(forever) } deployment { instance a:A=A() }",
+                   "unsupported time expression")
+
+    def test_time_parameters_and_state(self):
+        deployment = " deployment { instance c:C=C() }"
+        result = self.compile("reactor C(offset: time = 0, period: time = 1 sec) "
+                              "{ state last: time = 10 msec; timer t(offset, period) "
+                              "reaction(t) {= =} } deployment { instance c:C=C(period = 500 msec) }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('"rflow.timer"(%arg0, %arg1)', result.stdout)
+        for value in ["10000000", "500000000"]:
+            self.assertIn(f"arith.constant {value} : i64", result.stdout)
+        if os.environ.get("RFLOW_OPT"):
+            checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                     capture_output=True, text=True, timeout=20)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+        for source, expected in [
+            ("reactor C(p: int = 1 sec) {}", "a time value requires the declared type `time`"),
+            ("reactor C { state s: int = 1 sec; }", "a time value requires the declared type `time`"),
+            ("reactor C(p: time = 5) {}", "time value `5` requires a unit"),
+            ("reactor C(n: int = 1) { timer t(0, n) }", "timer `t` uses `n`, which is not a `time` parameter"),
+            ("reactor C(p: time = never) {}", "unsupported time expression"),
+        ]:
+            with self.subTest(source=source):
+                self.error(source + deployment, expected)
+        message = self.error("reactor C(p: time = 1 sec) {} deployment { instance c:C=C(p = 3) }",
+                             "time value `3` requires a unit")
+        self.assertIn("1 error(s)", message)
+
+    def test_unsupported_types_are_shown_as_written(self):
+        message = self.error("reactor A { output o:int[3] output q:int[] } "
+                             "deployment { instance a:A=A() }", "unsupported type for `o`: int[3]")
+        self.assertIn("unsupported type for `q`: int[]", message)
+
     def test_instantiation_cycles(self):
         deployment = " deployment { instance a:A=A() }"
         message = self.error("reactor A { instance a:A=A() }" + deployment,
@@ -657,7 +705,7 @@ class Diagnostics(unittest.TestCase):
                     self.assertEqual(checked.returncode, 0, checked.stderr)
 
     def test_unsupported(self):
-        self.error("reactor R { timer t(0,period) }", "unsupported time expression")
+        self.error("reactor R { timer t(0,period) }", "`period`, which is not a `time` parameter")
         self.error("reactor R { state n:int={=foo()=} }", "unsupported C expression")
         self.error("reactor R { state n:Unknown=0 }", "unsupported type")
         self.error("reactor R { reaction(reset) {= =} }", "reaction reference `reset`")
@@ -908,7 +956,7 @@ class Diagnostics(unittest.TestCase):
 
     def test_syntax(self):
         self.error("target uC { platform: Native } main reactor {}", "syntax error")
-        self.error("reactor R { timer t(10 msec) }", "syntax error")
+        self.error("reactor R { timer t(10 msec, ) }", "syntax error")
         self.error("reactor R { a.x -> }", "syntax error")
 
     def test_integer_ranges(self):
@@ -1198,10 +1246,18 @@ class Diagnostics(unittest.TestCase):
     def test_unsupported_lf_fixtures(self):
         for filename, message in [
             ("ArrayState.ulf", "syntax error"),
-            ("Shutdown.ulf", "syntax error"),
         ]:
             with self.subTest(filename=filename):
                 self.error((Path(__file__).parent / "fixtures" / filename).read_text(), message)
+
+    def test_one_shot_timer_fixture(self):
+        result = self.compile((Path(__file__).parent / "fixtures" / "Shutdown.ulf").read_text())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('arith.constant 10000000 : i64', result.stdout)
+        if os.environ.get("RFLOW_OPT"):
+            checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                     capture_output=True, text=True, timeout=20)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
 
     def test_local_to_local_connection_rejected(self):
         prefix = "reactor R { input x:int output y:int\n"

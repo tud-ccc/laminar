@@ -60,6 +60,26 @@ pub(super) fn ty(t: Option<&TypeRef<'_>>) -> String {
     }
 }
 
+/// The type as written, including type arguments, pointers and array size.
+fn written(t: Option<&TypeRef<'_>>) -> String {
+    let Some(TypeRef::Generic(g)) = t else {
+        return ty(t);
+    };
+    let mut text = ty(t);
+    if !g.type_args.is_empty() {
+        let args: Vec<_> = g.type_args.iter().map(|a| written(Some(a))).collect();
+        text += &format!("<{}>", args.join(", "));
+    }
+    text += &"*".repeat(g.pointers.len());
+    if let Some(array) = &g.array_spec {
+        match &array.size {
+            Some(n) => text += &format!("[{}]", n.value),
+            None => text += "[]",
+        }
+    }
+    text
+}
+
 pub(super) fn supported_type(t: Option<&TypeRef<'_>>) -> Option<String> {
     if matches!(t, Some(TypeRef::Generic(g)) if g.array_spec.is_some() || !g.type_args.is_empty()) {
         return None;
@@ -90,7 +110,7 @@ pub(super) fn check_type(
         }
         errors.push(
             ValidationError::at(
-                format!("unsupported type for `{}`: {}", id.value, ty(t)),
+                format!("unsupported type for `{}`: {}", id.value, written(t)),
                 id.span,
             )
             .help("array, generic and custom types are not yet supported by frontend emission"),
@@ -102,10 +122,24 @@ pub(super) fn check_type(
 
 pub(super) fn initializer(
     i: &Initializer<'_>,
+    t: Option<&TypeRef<'_>>,
     scope: &Scope<'_>,
     errors: &mut Vec<ValidationError>,
 ) {
+    let is_time = matches!(t, Some(TypeRef::Time(_)));
     match &i.expr {
+        // Time values are i64 nanoseconds, as for timers and delays.
+        Expression::Time(_) if is_time => time(&i.expr, i.span, errors),
+        Expression::Time(_) => errors.push(
+            ValidationError::at("a time value requires the declared type `time`", i.span)
+                .help("declare the parameter or state variable as `time`"),
+        ),
+        Expression::Literal(LiteralExpr {
+            literal: Literal::Int(n),
+        }) if is_time && n.value != 0 => errors.push(
+            ValidationError::at(format!("time value `{}` requires a unit", n.value), i.span)
+                .help("write a duration such as 10 msec; only 0 may omit the unit"),
+        ),
         Expression::ParamRef(p) if !scope.contains_key(&*p.name.value) => {
             errors.push(missing(
                 &p.name,
@@ -119,8 +153,7 @@ pub(super) fn initializer(
                     .help("only integer constants such as {=42=} are currently supported"),
             );
         }
-        Expression::Time(_)
-        | Expression::Literal(LiteralExpr {
+        Expression::Literal(LiteralExpr {
             literal: Literal::Str(_) | Literal::Char(_),
             ..
         }) => {

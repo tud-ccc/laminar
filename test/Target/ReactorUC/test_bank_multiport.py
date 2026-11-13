@@ -109,5 +109,25 @@ deployment { instance main:Main=Main() }
                 self.assertEqual(self.compile_and_run(program).count("SCALAR PASSED"), members)
 
 
+    def test_time_parameters(self):
+        # Time parameters are i64 nanoseconds; the instance overrides both defaults.
+        source = """
+reactor Clock(offset: time = 0, period: time = 1 sec) {
+    state count:int=0;
+    timer t(offset, period)
+    reaction(t) {=
+        validate(self->period == MSEC(100));
+        validate(env->get_elapsed_logical_time(env) == self->offset + self->count * self->period);
+        if (++self->count == 3) { env->request_shutdown(env); }
+    =}
+    reaction(shutdown) {= validate(self->count == 3); printf("TIME PASSED\\n"); =}
+}
+reactor Main {
+    instance c:Clock=Clock(offset = 20 msec, period = 100 msec)
+}
+deployment { instance main:Main=Main() }
+"""
+        self.assertIn("TIME PASSED", self.compile_and_run(source))
+
 if __name__ == "__main__":
     unittest.main()
