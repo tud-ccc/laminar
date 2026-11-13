@@ -129,5 +129,30 @@ deployment { instance main:Main=Main() }
 """
         self.assertIn("TIME PASSED", self.compile_and_run(source))
 
+    def test_c_type_names(self):
+        # instant_t and interval_t are int64_t in reactor-uc.
+        source = """
+reactor Sender {
+    output out:instant_t
+    reaction(startup) -> out {= lf_set(out, env->get_logical_time(env)); =}
+}
+reactor Receiver {
+    input inp:instant_t
+    state elapsed:interval_t=0;
+    reaction(inp) {=
+        validate(inp->value == env->get_logical_time(env));
+        validate(sizeof(inp->value) == 8 && sizeof(self->elapsed) == 8);
+        printf("C TYPES PASSED\\n");
+    =}
+}
+reactor Main {
+    instance x:Sender=Sender()
+    instance y:Receiver=Receiver()
+    x.out -> y.inp
+}
+deployment { instance main:Main=Main() }
+"""
+        self.assertIn("C TYPES PASSED", self.compile_and_run(source))
+
 if __name__ == "__main__":
     unittest.main()

@@ -212,7 +212,9 @@ pub(super) fn typed_initializer(
         "bool" | "i1" => Some(1),
         "char" | "i8" => Some(8),
         "int" | "i32" | "int32_t" | "uint32_t" | "u32" => Some(32),
-        "i64" | "long" | "size_t" | "int64_t" | "uint64_t" | "u64" => Some(64),
+        "i64" | "long" | "size_t" | "int64_t" | "uint64_t" | "u64" | "instant_t" | "interval_t" => {
+            Some(64)
+        }
         _ => None,
     };
     let number = match &i.expr {
