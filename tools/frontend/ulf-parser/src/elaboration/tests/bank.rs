@@ -119,3 +119,29 @@ fn members_are_named_by_one_rule() {
         );
     });
 }
+
+#[test]
+fn trace_shows_containers_walking_and_banks_expanding() {
+    check(BANKS, |model| {
+        let trace = elaborate_traced(model).unwrap().trace;
+        let at = |text: &str| {
+            trace
+                .iter()
+                .position(|l| l.contains(text))
+                .unwrap_or_else(|| panic!("{text} missing in {trace:#?}"))
+        };
+        let order = [
+            at("round 1"),
+            at("Model::elaborate"),
+            at("Deployment::elaborate  (container, 3 body items)"),
+            at("instance [3] x: A  -> EXPANDED into x_0, x_1, x_2"),
+            at("x.out -> y.inp after 10 msec  -> REPLACED by 3 connections"),
+            at("validate(): 0 error(s)"),
+            at("is_elaborated(): true"),
+        ];
+        assert!(order.windows(2).all(|w| w[0] < w[1]), "{trace:#?}");
+        // Children are indented one level below their container.
+        let depth = |i: usize| trace[i].len() - trace[i].trim_start().len();
+        assert_eq!(depth(order[3]), depth(order[2]) + 2);
+    });
+}

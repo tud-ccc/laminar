@@ -22,6 +22,7 @@ pub struct LfParser;
 pub mod ast;
 pub mod elaboration;
 pub mod ir;
+pub mod stages;
 pub mod validation;
 
 use melior::ir::operation::OperationLike;
@@ -59,6 +60,21 @@ impl ULFParser {
     /// Parse and validate a source string, returning an AST model whose
     /// lifetime is tied to `src`.
     pub fn parse_source<'a>(src: &'a str, name: &str) -> miette::Result<ast::Model<'a>> {
+        let ast = Self::parse_syntax(src, name)?;
+        let diagnostics = validation::validate(&ast);
+
+        let count = report_diagnostics(diagnostics, name, src, &mut std::io::stderr());
+        if count > 0 {
+            return Err(miette::miette!(
+                "compilation stopped after {count} error(s)"
+            ));
+        }
+
+        Ok(ast)
+    }
+
+    /// Parse `src` into an AST without validating it.
+    pub fn parse_syntax<'a>(src: &'a str, name: &str) -> miette::Result<ast::Model<'a>> {
         use crate::ast::Model;
 
         let mut parsed = LfParser::parse(Rule::model, src).map_err(|e| {
@@ -70,10 +86,7 @@ impl ULFParser {
                 message: format!("syntax error: {}", e.variant.message()),
                 span: Some((start, end)),
                 label: Some((start, end - start).into()),
-                help: Some(
-                    "use the current uLF grammar: named reactors, deployment, and two timer arguments"
-                        .into(),
-                ),
+                help: Some("use the current uLF grammar: named reactors and a deployment".into()),
                 severity: miette::Severity::Error,
             };
             miette::Report::new(error).with_source_code(NamedSource::new(name, src.to_string()))
@@ -102,16 +115,6 @@ impl ULFParser {
 
         let ast = Model::from_pest(&mut parsed)
             .map_err(|e| miette::miette!("AST construction failed for {}: {:?}", name, e))?;
-
-        let diagnostics = validation::validate(&ast);
-
-        let count = report_diagnostics(diagnostics, name, src, &mut std::io::stderr());
-        if count > 0 {
-            return Err(miette::miette!(
-                "compilation stopped after {count} error(s)"
-            ));
-        }
-
         Ok(ast)
     }
 

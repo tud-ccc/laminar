@@ -23,15 +23,44 @@ pub fn elaborate<'src>(model: &Model<'src>) -> Elaborated<Model<'src>> {
 
 /// `elaborate`, also returning the number of rounds it took.
 pub fn elaborate_rounds<'src>(model: &Model<'src>) -> Elaborated<(Model<'src>, usize)> {
+    elaborate_traced(model).map(|e| (e.model, e.rounds))
+}
+
+/// The result of `elaborate_traced`.
+pub struct Elaboration<'src> {
+    pub model: Model<'src>,
+    pub rounds: usize,
+    /// The recursive calls of every round, then that round's validation.
+    pub trace: Vec<String>,
+}
+
+/// `elaborate`, also recording which node elaborated what in each round.
+pub fn elaborate_traced<'src>(model: &Model<'src>) -> Elaborated<Elaboration<'src>> {
     let mut current = model.clone();
+    let mut trace = Vec::new();
     for round in 1..=MAX_ROUNDS {
-        current = current.elaborate(&mut ElabContext::new(&current))?;
+        trace.push(format!("round {round}"));
+        let mut cx = ElabContext::new(&current);
+        let next = current.elaborate(&mut cx);
+        trace.extend(cx.trace.into_iter().map(|line| format!("  {line}")));
+        current = next?;
         let errors = crate::validation::validate(&current);
-        if errors.iter().any(|e| e.is_error()) {
+        let failed = errors.iter().filter(|e| e.is_error()).count();
+        trace.push(format!(
+            "  validate(): {failed} error(s), {} warning(s)",
+            errors.len() - failed
+        ));
+        if failed > 0 {
             return Err(errors);
         }
-        if is_elaborated(&current) {
-            return Ok((current, round));
+        let done = is_elaborated(&current);
+        trace.push(format!("  is_elaborated(): {done}"));
+        if done {
+            return Ok(Elaboration {
+                model: current,
+                rounds: round,
+                trace,
+            });
         }
     }
     Err(vec![ValidationError {

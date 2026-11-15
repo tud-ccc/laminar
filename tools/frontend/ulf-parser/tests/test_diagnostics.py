@@ -173,6 +173,76 @@ class Diagnostics(unittest.TestCase):
         self.error("reactor A { timer t(forever) } deployment { instance a:A=A() }",
                    "unsupported time expression")
 
+    def test_stages_example(self):
+        examples = Path(__file__).parents[1] / "examples" / "stages"
+        result = subprocess.run([PARSER, "--stages", str(examples / "Workers.ulf")],
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        out = result.stdout
+        headers = re.findall(r"^== (\d)\. ", out, re.M)
+        self.assertEqual(headers, list("1234567"))
+
+        def position(text):
+            self.assertIn(text, out)
+            return out.index(text)
+
+        # Parents walk their children; the bank nodes expand themselves.
+        calls = [position(text) for text in [
+            "  Model::elaborate",
+            "    Reactor Main::elaborate  (container, 3 body items)",
+            "      Instantiation::elaborate  instance [3] workers: Worker  "
+            "-> EXPANDED into workers_0, workers_1, workers_2",
+            "      Connection::elaborate  workers.out -> sinks.inp  -> REPLACED by 3 connections",
+            "    Deployment::elaborate",
+            "  validate(): 0 error(s), 0 warning(s)",
+            "  is_elaborated(): true",
+        ]]
+        self.assertEqual(calls, sorted(calls))
+        expanded = out[position("== 5."):position("== 6.")]
+        self.assertEqual(expanded.count("+ generated from bank `workers` (line 10)"), 3)
+        self.assertIn("workers_2.out -> sinks_2.inp      ~ copy of the connection on line 12",
+                      expanded)
+        mlir = out[position("== 7."):]
+        self.assertEqual(mlir.count("unique_id = 0 : i64"), 3)
+        self.assertIn("// sinks_2", mlir)
+
+        for n in "1234567":
+            result = subprocess.run([PARSER, "--stage", n, str(examples / "Workers.ulf")],
+                                    capture_output=True, text=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(re.findall(r"^== (\d)\. ", result.stdout, re.M), [n])
+            self.assertIn(result.stdout.strip(), out)
+
+        result = subprocess.run([PARSER, "--stages", str(examples / "Groups.ulf")],
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(re.findall(r"unique_id = (\d+)", result.stdout), ["0", "1", "2", "2"])
+
+    def test_stages_stop_at_the_failing_stage(self):
+        bad = Path(__file__).parents[1] / "examples" / "stages" / "Bad.ulf"
+
+        def stage(*args):
+            return subprocess.run([PARSER, *args, str(bad)], capture_output=True, text=True,
+                                  timeout=20, env={**os.environ, "NO_COLOR": "1"})
+
+        # Stages before the error still run; showing source or tree succeeds.
+        for n, text in [("1", "    a.o -> b.i"), ("2", "│   └── a.o -> b.i")]:
+            result = stage("--stage", n)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(text, result.stdout)
+        result = stage("--stage", "3")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("connection type mismatch", result.stdout)
+        self.assertIn("Bad.ulf:10:14", result.stdout)
+        self.assertIn("stopped here with 1 error(s)", result.stdout)
+        result = stage("--stage", "5")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout,
+                         "== 5. not run: stopped at stage 3 with 1 error(s) ==\n")
+        result = stage("--stages")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(re.findall(r"^== (\d)\. ", result.stdout, re.M), list("123"))
+
     def test_time_parameters_and_state(self):
         deployment = " deployment { instance c:C=C() }"
         result = self.compile("reactor C(offset: time = 0, period: time = 1 sec) "
