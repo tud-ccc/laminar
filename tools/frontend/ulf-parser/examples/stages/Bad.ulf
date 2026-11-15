@@ -1,0 +1,14 @@
+reactor A {
+    output o: int 
+}
+reactor B { 
+    input i: bool 
+}
+reactor Main {  
+    instance a: A = A()
+    instance b: B = B()  
+    a.o -> b.i
+}
+deployment { 
+    instance m: Main = Main() 
+}

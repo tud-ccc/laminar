@@ -26,6 +26,10 @@ pub struct ElabContext<'m, 'src> {
     /// names follow from `member_name`, so none are stored. Validation
     /// guarantees that connections follow their instances.
     instances: BTreeMap<String, (Instantiation<'src>, Option<u64>)>,
+    /// One line per elaborated node, indented by call depth; shown by
+    /// `ulf-parser --stages`.
+    pub trace: Vec<String>,
+    depth: usize,
 }
 
 impl<'m, 'src> ElabContext<'m, 'src> {
@@ -33,26 +37,45 @@ impl<'m, 'src> ElabContext<'m, 'src> {
         Self {
             model,
             instances: BTreeMap::new(),
+            trace: Vec::new(),
+            depth: 0,
+        }
+    }
+
+    fn note(&mut self, line: String) {
+        self.trace
+            .push(format!("{}{line}", "  ".repeat(self.depth)));
+    }
+
+    /// A fresh scope for one body, nested one level deeper in the trace.
+    fn child(&self) -> Self {
+        Self {
+            depth: self.depth + 1,
+            ..Self::new(self.model)
         }
     }
 }
 
 impl<'src> Elaborate<'src> for Model<'src> {
     type Output = Model<'src>;
-    fn elaborate(&self, _: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
+    fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
+        cx.note("Model::elaborate".into());
         // Each body is its own naming and connection scope.
         let mut errors = Vec::new();
         let mut reactors = Vec::new();
         for reactor in &self.reactors {
-            match reactor.elaborate(&mut ElabContext::new(self)) {
+            let mut body = cx.child();
+            match reactor.elaborate(&mut body) {
                 Ok(r) => reactors.push(r),
                 Err(e) => errors.extend(e),
             }
+            cx.trace.append(&mut body.trace);
         }
         let deployment = self.deployment.as_ref().and_then(|d| {
-            d.elaborate(&mut ElabContext::new(self))
-                .map_err(|e| errors.extend(e))
-                .ok()
+            let mut body = cx.child();
+            let result = d.elaborate(&mut body);
+            cx.trace.append(&mut body.trace);
+            result.map_err(|e| errors.extend(e)).ok()
         });
         if !errors.is_empty() {
             return Err(errors);
@@ -67,6 +90,11 @@ impl<'src> Elaborate<'src> for Model<'src> {
 impl<'src> Elaborate<'src> for Reactor<'src> {
     type Output = Reactor<'src>;
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
+        let name = self.name.as_ref().map_or("", |n| &*n.value);
+        cx.note(format!(
+            "Reactor {name}::elaborate  (container, {} body items)",
+            self.body.len()
+        ));
         Ok(Reactor {
             body: elaborate_body(&self.body, cx)?,
             ..self.clone()
@@ -77,6 +105,10 @@ impl<'src> Elaborate<'src> for Reactor<'src> {
 impl<'src> Elaborate<'src> for Deployment<'src> {
     type Output = Deployment<'src>;
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
+        cx.note(format!(
+            "Deployment::elaborate  (container, {} body items)",
+            self.body.len()
+        ));
         Ok(Deployment {
             body: elaborate_body(&self.body, cx)?,
             ..self.clone()
@@ -91,12 +123,14 @@ where
 {
     let mut errors = Vec::new();
     let mut body = Vec::new();
+    cx.depth += 1;
     for item in items {
         match item.elaborate(cx) {
             Ok(items) => body.extend(items),
             Err(e) => errors.extend(e),
         }
     }
+    cx.depth -= 1;
     if errors.is_empty() {
         Ok(body)
     } else {
@@ -114,7 +148,10 @@ impl<'src> Elaborate<'src> for ReactorBodyItem<'src> {
                 .map(Self::Instantiation)
                 .collect(),
             Self::Connection(c) => c.elaborate(cx)?.into_iter().map(Self::Connection).collect(),
-            other => vec![other.clone()],
+            other => {
+                cx.note(format!("{}  -> cloned unchanged", other.summary()));
+                vec![other.clone()]
+            }
         })
     }
 }
@@ -140,7 +177,7 @@ impl<'src> Elaborate<'src> for Instantiation<'src> {
     type Output = Vec<Instantiation<'src>>;
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         let count = member_count(self).map_err(|e| vec![e])?;
-        let members = match count {
+        let members: Vec<_> = match count {
             None => vec![self.clone()],
             Some(count) => (0..count)
                 .map(|i| Instantiation {
@@ -150,6 +187,18 @@ impl<'src> Elaborate<'src> for Instantiation<'src> {
                 })
                 .collect(),
         };
+        cx.note(match count {
+            None => format!("Instantiation::elaborate  {}  -> unchanged", self.summary()),
+            Some(_) => format!(
+                "Instantiation::elaborate  {}  -> EXPANDED into {}",
+                self.summary(),
+                members
+                    .iter()
+                    .map(|m| &*m.instance.value)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        });
         cx.instances
             .insert(self.instance.value.to_string(), (self.clone(), count));
         Ok(members)
@@ -165,8 +214,17 @@ impl<'src> Elaborate<'src> for Connection<'src> {
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         let pairs = member_pairs(cx, self).map_err(|e| vec![e])?;
         let Some(pairs) = pairs else {
+            cx.note(format!(
+                "Connection::elaborate  {}  -> unchanged",
+                self.summary()
+            ));
             return Ok(vec![self.clone()]);
         };
+        cx.note(format!(
+            "Connection::elaborate  {}  -> REPLACED by {} connections",
+            self.summary(),
+            pairs.len()
+        ));
         Ok(pairs
             .into_iter()
             .map(|(from, to)| {

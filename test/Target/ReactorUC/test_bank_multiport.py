@@ -7,6 +7,7 @@ python3 test/Target/ReactorUC/test_bank_multiport.py -v
 
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -153,6 +154,26 @@ reactor Main {
 deployment { instance main:Main=Main() }
 """
         self.assertIn("C TYPES PASSED", self.compile_and_run(source))
+
+    def test_stages_examples(self):
+        # The examples of `ulf-parser --stages` (tools/frontend/ulf-parser/examples/stages).
+        examples = ROOT / "tools/frontend/ulf-parser/examples/stages"
+        output = self.compile_and_run((examples / "Workers.ulf").read_text())
+        self.assertEqual(output.count("got 42"), 3)
+
+        # Groups.ulf is only translated: a.out feeds two groups, but the backend
+        # still reserves one outgoing connection per port
+        # (countInstanceOutputConnections returns 1), so running it fails.
+        with tempfile.TemporaryDirectory(prefix="rflow-groups-") as directory:
+            cwd = Path(directory)
+            mlir = self.run_command([os.environ["RFLOW_PARSER"], str(examples / "Groups.ulf")], cwd)
+            (cwd / "input.mlir").write_text(
+                self.run_command([os.environ["RFLOW_OPT"], "--mlir-print-debuginfo"], cwd, input=mlir))
+            self.run_command([os.environ["RFLOW_TRANSLATE"], "input.mlir", "--emit-reactor-uc"], cwd)
+            header = (cwd / "src-gen" / "deployment" / "Main" / "Main.h").read_text()
+            # One reactor-uc connection object per connection group (unique_id).
+            self.assertEqual(re.findall(r"CONNECTION_STRUCT\(Reactor_Main, +(\w+),", header),
+                             ["conn_a_out_0", "conn_a_out_1", "conn_a_many_2"])
 
 if __name__ == "__main__":
     unittest.main()
