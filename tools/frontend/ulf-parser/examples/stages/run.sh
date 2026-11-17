@@ -6,7 +6,7 @@
 #
 # stages  ulf-parser --stages Workers.ulf: AST, elaborate() calls, MLIR
 # c       Workers.ulf through rflow-opt, rflow-translate, CMake, and run it
-# groups  Groups.ulf: how unique_id becomes one C connection object per group
+# groups  Groups.ulf: one C connection object per rflow.connect, and run it
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 : "${RFLOW_PARSER:?source .cache/frontend-env.sh first}"
@@ -35,6 +35,11 @@ c() {
   ls src-gen/deployment/Main
   step "grep lf_connect src-gen/deployment/Main/Main.c"
   grep lf_connect src-gen/deployment/Main/Main.c | sed 's/^ *//'
+  build_and_run
+}
+
+# Build the C in the current directory against reactor-uc and run it.
+build_and_run() {
   step "cmake --build build && ./build/Main"
   ln -s "$(cd "$REACTOR_UC" && pwd)" src-gen/deployment/reactor-uc
   # As in test/Target/ReactorUC: the runtime's Connection_register_downstream
@@ -46,13 +51,14 @@ c() {
 }
 
 groups() {
-  step "ulf-parser --stages Groups.ulf   (MLIR: one unique_id per connection statement)"
+  step "ulf-parser --stages Groups.ulf   (MLIR: four rflow.connect)"
   "$RFLOW_PARSER" --stages "$here/Groups.ulf" 2>/dev/null | sed -n '/== 7/,$p'
   lower Groups
-  step "grep CONNECTION_STRUCT src-gen/deployment/Main/Main.h   (C: one object per group)"
-  grep CONNECTION_STRUCT src-gen/deployment/Main/Main.h | sed 's/^ *//'
+  step "grep CONNECTION src-gen/deployment/Main/Main.h   (C: one object per connect, two slots on a.out)"
+  grep -E 'CONNECTION_STRUCT|CHILD_OUTPUT_CONNECTIONS' src-gen/deployment/Main/Main.h | sed 's/^ *//'
   step "grep lf_connect src-gen/deployment/Main/Main.c"
   grep lf_connect src-gen/deployment/Main/Main.c | sed 's/^ *//'
+  build_and_run
 }
 
 case "${1:-all}" in

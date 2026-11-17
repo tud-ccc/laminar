@@ -268,10 +268,7 @@ pub fn run(src: &str, name: &str) -> miette::Result<Stages> {
     );
 
     let mlir = crate::ULFParser::ast_to_mlir(&elaboration.model)?;
-    header(
-        &mut out,
-        "7. MLIR emission: instances and connections (unique_id = connection group)",
-    );
+    header(&mut out, "7. MLIR emission: instances and connections");
     out.push_str(&mlir_structure(&mlir));
     Ok(Stages {
         text: out,

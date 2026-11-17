@@ -42,10 +42,11 @@ fn elaborated_model_passes_the_same_validation() {
 }
 
 #[test]
-fn bank_connections_share_one_group() {
+fn bank_connections_are_ordinary_connections() {
+    // Each member connection is emitted as if written by hand: no group ID.
     let lines = connects(BANKS);
     assert_eq!(lines.len(), 3);
-    assert!(lines.iter().all(|l| attribute(l, "unique_id") == Some(0)));
+    assert!(lines.iter().all(|l| attribute(l, "unique_id").is_none()));
     assert!(lines
         .iter()
         .all(|l| attribute(l, "source_port_index").is_none()));

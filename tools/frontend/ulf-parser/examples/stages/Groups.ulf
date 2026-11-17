@@ -1,4 +1,4 @@
-// Three connection statements from one reactor `a`; each is one group.
+// One output fanned out to a logical and a delayed connection, plus a multiport.
 reactor W {
   output out: int
   output [2] many: int

@@ -10,7 +10,7 @@ use crate::{
 use melior::{
     ir::{
         attribute::IntegerAttribute, operation::OperationBuilder, r#type::IntegerType, Block,
-        Identifier, Location, Operation, Type, Value,
+        Location, Operation, Type, Value,
     },
     Context,
 };
@@ -22,7 +22,6 @@ impl<'a> EmitMLIRConnection for Connection<'a> {
         model: &Model<'i>,
         instances: &[&Instantiation<'_>],
         block: &Block<'i>,
-        index_id: u32,
     ) -> Vec<Operation<'i>> {
         if self.lhs.ports.len() > 1 || self.rhs.len() > 1 {
             todo!("multi-port connections are not yet handled");
@@ -57,10 +56,8 @@ impl<'a> EmitMLIRConnection for Connection<'a> {
                 let parent_val = search_value_in_block(&*parent_in.name.value, block)
                     .unwrap_or_else(|| panic!("parent port '{}' not found", parent_in.name.value));
                 return vec![build_port_forward_op(
-                    ctx,
                     parent_val,
                     child_val,
-                    index_id,
                     Location::unknown(ctx),
                 )];
             }
@@ -87,10 +84,8 @@ impl<'a> EmitMLIRConnection for Connection<'a> {
                 let parent_val = search_value_in_block(&*parent_out.name.value, block)
                     .unwrap_or_else(|| panic!("parent port '{}' not found", parent_out.name.value));
                 return vec![build_port_forward_op(
-                    ctx,
                     child_val,
                     parent_val,
-                    index_id,
                     Location::unknown(ctx),
                 )];
             }
@@ -146,7 +141,6 @@ impl<'a> EmitMLIRConnection for Connection<'a> {
                 integer(dst_port_index as i64).into(),
                 Location::unknown(ctx),
             );
-            op.set_unique_id(integer(index_id as i64));
             if let Some(after) = self.after.as_ref() {
                 op.set_after(integer(utility::expr_to_ns(&after.expression)));
             }
@@ -170,18 +164,12 @@ impl<'a> EmitMLIRConnection for Connection<'a> {
 /// Builds and returns a `rflow.port_forward` operation. The caller is
 /// responsible for appending it to the block.
 fn build_port_forward_op<'i>(
-    ctx: &'i Context,
     source: Value<'i, '_>,
     dest: Value<'i, '_>,
-    unique_id: u32,
     loc: Location<'i>,
 ) -> Operation<'i> {
     OperationBuilder::new("rflow.port_forward", loc)
         .add_operands(&[source, dest])
-        .add_attributes(&[(
-            Identifier::new(ctx, "unique_id"),
-            IntegerAttribute::new(IntegerType::new(ctx, 64).into(), unique_id as i64).into(),
-        )])
         .build()
         .expect("valid rflow.port_forward")
 }

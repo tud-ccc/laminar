@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn unchanged_scalar_connections_and_forwarding_keep_their_groups() {
+fn unchanged_scalar_connections_and_forwarding_are_cloned() {
     let source = "reactor C { input i:int output o:int }
            reactor Host { input i:int output o:int
              instance a:C=C() instance b:C=C()
@@ -13,11 +13,9 @@ fn unchanged_scalar_connections_and_forwarding_keep_their_groups() {
             model.reactors[1].body.len()
         );
     });
-    let ids: Vec<_> = connects(source)
-        .iter()
-        .map(|l| attribute(l, "unique_id"))
-        .collect();
-    assert_eq!(ids, [Some(0), Some(1), Some(2)]);
+    let lines = connects(source);
+    assert_eq!(lines.len(), 3);
+    assert!(lines.iter().all(|l| attribute(l, "unique_id").is_none()));
 }
 
 #[test]
@@ -41,7 +39,7 @@ fn expanded_body_preserves_order_state_and_parameters() {
 }
 
 #[test]
-fn deployment_body_preserves_connection_positions_and_ids() {
+fn deployment_body_preserves_connection_positions() {
     let source = "reactor A { input i:int output o:int } deployment { instance a:A=A() instance b:A=A() a.o -> b.i instance [2] x:A=A() instance [2] y:A=A() x.o -> y.i }";
     check(source, |model| {
         let expanded = deployment(model).unwrap();
@@ -58,11 +56,7 @@ fn deployment_body_preserves_connection_positions_and_ids() {
             ]
         );
     });
-    let ids: Vec<_> = connects(source)
-        .iter()
-        .map(|l| attribute(l, "unique_id"))
-        .collect();
-    assert_eq!(ids, [Some(0), Some(1), Some(1)]);
+    assert_eq!(connects(source).len(), 3);
 }
 
 #[test]
