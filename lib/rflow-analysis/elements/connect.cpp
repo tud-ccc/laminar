@@ -7,6 +7,9 @@
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
 
+#include <algorithm>
+#include <map>
+
 namespace mlir {
 namespace rflow {
 namespace analysis {
@@ -67,18 +70,20 @@ unsigned countUpstreams(unsigned portIdx, ReactorOp reactor, DeploymentOp deploy
 }
 
 unsigned countInstanceOutputConnections(llvm::StringRef instanceName, unsigned portIdx, mlir::Block& container) {
-  unsigned count = 0;
+  // Each connect op leaves one (bank member, channel) of the port; the
+  // per-channel slot array must fit the busiest channel.
+  std::map<std::pair<uint64_t, uint64_t>, unsigned> perChannel;
+  unsigned most = 1; // an unconnected port keeps one slot
   for (auto& op : container) {
     if (auto conn = dyn_cast<ConnectOp>(&op))
       if (auto conn_source_defining_op = conn.getSource().getDefiningOp())
         if (auto src_name_loc = mlir::dyn_cast<mlir::NameLoc>(conn_source_defining_op->getLoc()))
-          if (src_name_loc.getName().str() == instanceName && static_cast<unsigned>(conn.getSourcePort()) == portIdx)
-            count++;
+          if (src_name_loc.getName().str() == instanceName && static_cast<unsigned>(conn.getSourcePort()) == portIdx) {
+            auto channel = std::make_pair(conn.getSourceBankIndex().value_or(0), conn.getSourcePortIndex().value_or(0));
+            most = std::max(most, ++perChannel[channel]);
+          }
   }
-
-  // return count;
-  // TODO: Need Discussion
-  return 1;
+  return most;
 }
 
 unsigned countInstanceInputSources(llvm::StringRef instanceName, unsigned portIdx, DeploymentOp deployment) {

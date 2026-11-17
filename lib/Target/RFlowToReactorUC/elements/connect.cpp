@@ -46,60 +46,58 @@ auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size
 auto CodeGenConnect::generate_struct(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   if (is_delayed_) {
     stream << llvm::formatv("LF_DEFINE_DELAYED_CONNECTION_STRUCT(Reactor_{0}, conn_{1}_{2}_{3}, {4}, {5}, {6});\n",
-                            reactor_name_, source_instance_name_, source_port_name_, unique_id, number_of_downstreams_,
+                            reactor_name_, source_instance_name_, source_port_name_, connection_index_, number_of_downstreams_,
                             payload_type_, buffer_size_);
     return mlir::success();
   }
   stream << llvm::formatv("LF_DEFINE_LOGICAL_CONNECTION_STRUCT(Reactor_{0},  conn_{1}_{2}_{3}, "
                           "{4});\n",
-                          reactor_name_, source_instance_name_, source_port_name_, unique_id, number_of_downstreams_);
+                          reactor_name_, source_instance_name_, source_port_name_, connection_index_, number_of_downstreams_);
   return mlir::success();
 }
 
 auto CodeGenConnect::generate_constructor(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   if (is_delayed_) {
     stream << llvm::formatv("LF_DEFINE_DELAYED_CONNECTION_CTOR(Reactor_{0}, conn_{1}_{2}_{3}, {4}, {5}, {6});\n",
-                            reactor_name_, source_instance_name_, source_port_name_, unique_id, number_of_downstreams_,
+                            reactor_name_, source_instance_name_, source_port_name_, connection_index_, number_of_downstreams_,
                             buffer_size_, is_physical_ ? "true" : "false");
     return mlir::success();
   }
   stream << llvm::formatv("LF_DEFINE_LOGICAL_CONNECTION_CTOR(Reactor_{0}, conn_{1}_{2}_{3}, "
                           "{4});\n",
-                          reactor_name_, source_instance_name_, source_port_name_, unique_id, number_of_downstreams_);
+                          reactor_name_, source_instance_name_, source_port_name_, connection_index_, number_of_downstreams_);
   return mlir::success();
 }
 
 auto CodeGenConnect::generate_instantiation(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   if (is_delayed_) {
     stream << llvm::formatv("LF_DELAYED_CONNECTION_INSTANCE(Reactor_{0}, conn_{1}_{2}_{3}, {4}, {5});\n", reactor_name_,
-                            source_instance_name_, source_port_name_, unique_id, source_bank_width, port_width_);
+                            source_instance_name_, source_port_name_, connection_index_, 1, 1);
     return mlir::success();
   }
   stream << llvm::formatv("LF_LOGICAL_CONNECTION_INSTANCE(Reactor_{0}, conn_{1}_{2}_{3}, {4}, "
                           "{5});\n",
-                          reactor_name_, source_instance_name_, source_port_name_, unique_id, source_bank_width,
-                          port_width_);
+                          reactor_name_, source_instance_name_, source_port_name_, connection_index_, 1, 1);
   return mlir::success();
 }
 
 auto CodeGenConnect::generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult {
   if (is_delayed_) {
     stream << llvm::formatv("LF_INITIALIZE_DELAYED_CONNECTION(Reactor_{0}, conn_{1}_{2}_{3}, {4}, {5}, {6});\n",
-                            reactor_name_, source_instance_name_, source_port_name_, unique_id, delay_,
-                            source_bank_width, port_width_);
+                            reactor_name_, source_instance_name_, source_port_name_, connection_index_, delay_, 1, 1);
     return mlir::success();
   }
   stream << llvm::formatv("LF_INITIALIZE_LOGICAL_CONNECTION(Reactor_{0}, conn_{1}_{2}_{3}, {4}, "
                           "{5});\n",
-                          reactor_name_, source_instance_name_, source_port_name_, unique_id, source_bank_width,
-                          port_width_);
+                          reactor_name_, source_instance_name_, source_port_name_, connection_index_, 1, 1);
   return mlir::success();
 }
 
 auto CodeGenConnect::generate_connect_channel(llvm::raw_ostream& stream) -> mlir::LogicalResult {
-  stream << llvm::formatv("    lf_connect((Connection *)&self->conn_{0}_{1}_{2}[{3}][{4}], (Port *) "
+  // One connection object per connect op, so its array has a single element.
+  stream << llvm::formatv("    lf_connect((Connection *)&self->conn_{0}_{1}_{2}[0][0], (Port *) "
                           "&self->{0}[{3}].{1}[{4}],(Port *) &self->{5}[{6}].{7}[{8}]);\n",
-                          source_instance_name_, source_port_name_, unique_id,
+                          source_instance_name_, source_port_name_, connection_index_,
                           connect_op_.getSourceBankIndex().value_or(0), connect_op_.getSourcePortIndex().value_or(0),
                           dest_instance_name_, connect_op_.getDestBankIndex().value_or(0), dest_port_name_,
                           connect_op_.getDestPortIndex().value_or(0));
