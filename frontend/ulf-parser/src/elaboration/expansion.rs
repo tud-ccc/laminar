@@ -2,6 +2,7 @@ use crate::ast::*;
 use crate::validation::ast_validation::ValidationError;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 // Temporary per-bank resource bound for the prototype, not a language limit.
 const MAX_BANK_MEMBERS: u64 = 10_000;
@@ -19,13 +20,114 @@ pub trait Elaborate<'src> {
 /// Result of one node; errors of all children are collected.
 pub type Elaborated<T> = Result<T, Vec<ValidationError>>;
 
-/// State shared by the children of one reactor or deployment body.
+/// A reactor body or the deployment body: the scope of instance names.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Body {
+    Reactor(String),
+    Deployment,
+}
+
+/// A declaration that a round deletes and replaces.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Declared {
+    /// `instance [n] x` in a body.
+    Instance { body: Body, name: String },
+}
+
+/// Phase 1 of a round: every deleted declaration of the whole model, with the
+/// names that replace it in order. Phase 2 renames references only through
+/// this table, so a new transformation adds entries here and the reference
+/// sites stay unchanged.
+#[derive(Debug, Default)]
+pub struct Rewrites(BTreeMap<Declared, Vec<String>>);
+
+impl Rewrites {
+    /// Visits every body before any of them is rebuilt, so that phase 2 does
+    /// not depend on the order of reactors or of declarations in a body.
+    /// Invalid banks get no entry; phase 2 reports them where they are
+    /// declared.
+    fn collect(model: &Model<'_>) -> Self {
+        let mut rewrites = Self::default();
+        let reactors = model.reactors.iter().map(|r| {
+            let name = r.name.as_ref().map_or("", |n| &*n.value);
+            (
+                Body::Reactor(name.to_owned()),
+                r.body
+                    .iter()
+                    .filter_map(|item| match item {
+                        ReactorBodyItem::Instantiation(i) => Some(i),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>(),
+            )
+        });
+        let deployment = model.deployment.iter().map(|d| {
+            (
+                Body::Deployment,
+                d.body
+                    .iter()
+                    .filter_map(|item| match item {
+                        DeploymentBodyItem::Instantiation(i) => Some(i),
+                        DeploymentBodyItem::Connection(_) => None,
+                    })
+                    .collect::<Vec<_>>(),
+            )
+        });
+        for (body, instances) in reactors.chain(deployment) {
+            for instance in instances {
+                if let Ok(Some(count)) = member_count(instance) {
+                    let bank = &instance.instance.value;
+                    rewrites.0.insert(
+                        Declared::Instance {
+                            body: body.clone(),
+                            name: bank.to_string(),
+                        },
+                        (0..count).map(|i| member_name(bank, i)).collect(),
+                    );
+                }
+            }
+        }
+        rewrites
+    }
+
+    /// The names that replace instance `name` of `body`, if it is deleted.
+    fn instance(&self, body: &Body, name: &str) -> Option<&[String]> {
+        self.0
+            .get(&Declared::Instance {
+                body: body.clone(),
+                name: name.to_owned(),
+            })
+            .map(Vec::as_slice)
+    }
+
+    /// The references that replace `reference` in `body`, in order. A
+    /// reference to a declaration that is not replaced comes back unchanged.
+    fn rewrite<'src>(&self, body: &Body, reference: &VarRef<'src>) -> Vec<VarRef<'src>> {
+        if let VarRef::Dotted(d) = reference {
+            if let Some(members) = self.instance(body, &d.container.value) {
+                return members
+                    .iter()
+                    .map(|member| {
+                        let mut copy = d.clone();
+                        copy.container = rename(&d.container, member);
+                        VarRef::Dotted(copy)
+                    })
+                    .collect();
+            }
+        }
+        vec![reference.clone()]
+    }
+}
+
+/// State of one round, and of the body being rebuilt in phase 2.
 pub struct ElabContext<'m, 'src> {
     model: &'m Model<'src>,
-    /// Instances declared so far, with the member count of banks. Member
-    /// names follow from `member_name`, so none are stored. Validation
-    /// guarantees that connections follow their instances.
-    instances: BTreeMap<String, (Instantiation<'src>, Option<u64>)>,
+    /// Phase 1, computed once for the whole model.
+    rewrites: Rc<Rewrites>,
+    /// The body being rebuilt and all of its instance declarations, in any
+    /// order.
+    body: Body,
+    declared: BTreeMap<String, Instantiation<'src>>,
     /// One line per elaborated node, indented by call depth; shown by
     /// `ulf-parser --stages`.
     pub trace: Vec<String>,
@@ -33,10 +135,13 @@ pub struct ElabContext<'m, 'src> {
 }
 
 impl<'m, 'src> ElabContext<'m, 'src> {
+    /// Runs phase 1 for `model`.
     pub fn new(model: &'m Model<'src>) -> Self {
         Self {
             model,
-            instances: BTreeMap::new(),
+            rewrites: Rc::new(Rewrites::collect(model)),
+            body: Body::Deployment,
+            declared: BTreeMap::new(),
             trace: Vec::new(),
             depth: 0,
         }
@@ -50,9 +155,42 @@ impl<'m, 'src> ElabContext<'m, 'src> {
     /// A fresh scope for one body, nested one level deeper in the trace.
     fn child(&self) -> Self {
         Self {
+            model: self.model,
+            rewrites: Rc::clone(&self.rewrites),
+            body: Body::Deployment,
+            declared: BTreeMap::new(),
+            trace: Vec::new(),
             depth: self.depth + 1,
-            ..Self::new(self.model)
         }
+    }
+
+    /// Enters `body` with the instances it declares.
+    fn enter<'a>(&mut self, body: Body, instances: impl Iterator<Item = &'a Instantiation<'src>>)
+    where
+        'src: 'a,
+    {
+        self.body = body;
+        self.declared = instances
+            .map(|i| (i.instance.value.to_string(), i.clone()))
+            .collect();
+    }
+
+    /// The declaration of instance `name` in the current body and, for a
+    /// bank, its member count. `None` for an unknown name or an invalid bank.
+    fn instance(&self, name: &str) -> Option<(&Instantiation<'src>, Option<u64>)> {
+        let declaration = self.declared.get(name)?;
+        let members = self
+            .rewrites
+            .instance(&self.body, name)
+            .map(|m| m.len() as u64);
+        if declaration.width.is_some() && members.is_none() {
+            return None;
+        }
+        Some((declaration, members))
+    }
+
+    fn rewrite(&self, reference: &VarRef<'src>) -> Vec<VarRef<'src>> {
+        self.rewrites.rewrite(&self.body, reference)
     }
 }
 
@@ -60,6 +198,20 @@ impl<'src> Elaborate<'src> for Model<'src> {
     type Output = Model<'src>;
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         cx.note("Model::elaborate".into());
+        cx.depth += 1;
+        cx.note("phase 1: collect replacements".into());
+        let rewrites = Rc::clone(&cx.rewrites);
+        for (declared, names) in &rewrites.0 {
+            let Declared::Instance { body, name } = declared;
+            let body = match body {
+                Body::Reactor(r) => r.as_str(),
+                Body::Deployment => "deployment",
+            };
+            let line = format!("  {body}: {name} -> {}", names.join(", "));
+            cx.note(line);
+        }
+        cx.note("phase 2: rebuild bodies, rewriting references".into());
+        cx.depth -= 1;
         // Each body is its own naming and connection scope.
         let mut errors = Vec::new();
         let mut reactors = Vec::new();
@@ -95,6 +247,13 @@ impl<'src> Elaborate<'src> for Reactor<'src> {
             "Reactor {name}::elaborate  (container, {} body items)",
             self.body.len()
         ));
+        cx.enter(
+            Body::Reactor(name.to_owned()),
+            self.body.iter().filter_map(|item| match item {
+                ReactorBodyItem::Instantiation(i) => Some(i),
+                _ => None,
+            }),
+        );
         Ok(Reactor {
             body: elaborate_body(&self.body, cx)?,
             ..self.clone()
@@ -109,6 +268,13 @@ impl<'src> Elaborate<'src> for Deployment<'src> {
             "Deployment::elaborate  (container, {} body items)",
             self.body.len()
         ));
+        cx.enter(
+            Body::Deployment,
+            self.body.iter().filter_map(|item| match item {
+                DeploymentBodyItem::Instantiation(i) => Some(i),
+                DeploymentBodyItem::Connection(_) => None,
+            }),
+        );
         Ok(Deployment {
             body: elaborate_body(&self.body, cx)?,
             ..self.clone()
@@ -170,24 +336,27 @@ impl<'src> Elaborate<'src> for DeploymentBodyItem<'src> {
     }
 }
 
-/// A bank `[n] x` becomes the scalar instances `x_0` ... `x_{n-1}`, which keep
-/// the bank's source location; a scalar instance stays as is. Names that clash
-/// with other declarations are reported by the following validation.
+/// A bank `[n] x` is deleted and replaced by the scalar instances named in
+/// phase 1, `x_0` ... `x_{n-1}`, which keep the bank's source location; a
+/// scalar instance stays as is. Names that clash with other declarations are
+/// reported by the following validation.
 impl<'src> Elaborate<'src> for Instantiation<'src> {
     type Output = Vec<Instantiation<'src>>;
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
-        let count = member_count(self).map_err(|e| vec![e])?;
-        let members: Vec<_> = match count {
+        member_count(self).map_err(|e| vec![e])?;
+        let replacement = cx.rewrites.instance(&cx.body, &self.instance.value);
+        let members: Vec<_> = match replacement {
             None => vec![self.clone()],
-            Some(count) => (0..count)
-                .map(|i| Instantiation {
+            Some(names) => names
+                .iter()
+                .map(|name| Instantiation {
                     width: None,
-                    instance: rename(&self.instance, &member_name(&self.instance.value, i)),
+                    instance: rename(&self.instance, name),
                     ..self.clone()
                 })
                 .collect(),
         };
-        cx.note(match count {
+        cx.note(match replacement {
             None => format!("Instantiation::elaborate  {}  -> unchanged", self.summary()),
             Some(_) => format!(
                 "Instantiation::elaborate  {}  -> EXPANDED into {}",
@@ -199,41 +368,39 @@ impl<'src> Elaborate<'src> for Instantiation<'src> {
                     .join(", ")
             ),
         });
-        cx.instances
-            .insert(self.instance.value.to_string(), (self.clone(), count));
         Ok(members)
     }
 }
 
 /// A connection between two banks becomes one connection per member pair,
-/// `x_i.out -> y_i.in`. Multiport channels stay inside one connection; emission
-/// splits them by port width. All copies keep the source location, which
-/// identifies their connection group.
+/// `x_i.out -> y_i.in`: both endpoints are rewritten through phase 1 and
+/// zipped. Multiport channels stay inside one connection; emission splits
+/// them by port width. All copies keep the source location for diagnostics.
 impl<'src> Elaborate<'src> for Connection<'src> {
     type Output = Vec<Connection<'src>>;
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
-        let pairs = member_pairs(cx, self).map_err(|e| vec![e])?;
-        let Some(pairs) = pairs else {
+        if !check_bank_connection(cx, self).map_err(|e| vec![e])? {
             cx.note(format!(
                 "Connection::elaborate  {}  -> unchanged",
                 self.summary()
             ));
             return Ok(vec![self.clone()]);
-        };
+        }
+        let from = cx.rewrite(&self.lhs.ports[0]);
+        let to = cx.rewrite(&self.rhs[0]);
+        assert_eq!(from.len(), to.len(), "checked: banks of equal width");
         cx.note(format!(
             "Connection::elaborate  {}  -> REPLACED by {} connections",
             self.summary(),
-            pairs.len()
+            from.len()
         ));
-        Ok(pairs
+        Ok(from
             .into_iter()
+            .zip(to)
             .map(|(from, to)| {
                 let mut copy = self.clone();
-                for (endpoint, name) in [(&mut copy.lhs.ports[0], from), (&mut copy.rhs[0], to)] {
-                    if let VarRef::Dotted(d) = endpoint {
-                        d.container = rename(&d.container, &name);
-                    }
-                }
+                copy.lhs.ports[0] = from;
+                copy.rhs[0] = to;
                 copy
             })
             .collect())
@@ -272,12 +439,12 @@ fn member_count(declaration: &Instantiation<'_>) -> Result<Option<u64>, Validati
     Ok(Some(count))
 }
 
-/// Member names on both sides, paired by index. `Ok(None)` keeps connections
-/// without banks unchanged. Shapes outside the prototype are rejected.
-fn member_pairs(
+/// Whether `connection` joins two banks and must be rewritten. Connections
+/// without banks stay unchanged. Shapes outside the prototype are rejected.
+fn check_bank_connection(
     cx: &ElabContext<'_, '_>,
     connection: &Connection<'_>,
-) -> Result<Option<Vec<(String, String)>>, ValidationError> {
+) -> Result<bool, ValidationError> {
     let bank_span = connection
         .lhs
         .ports
@@ -289,8 +456,8 @@ fn member_pairs(
                 VarRef::Interleaved(i) => i.container.as_ref(),
                 VarRef::Simple(_) => None,
             }?;
-            let (_, members) = cx.instances.get(&*container.value)?;
-            members.as_ref().map(|_| container.span)
+            let (_, members) = cx.instance(&container.value)?;
+            members.map(|_| container.span)
         });
     let banked = bank_span.is_some();
     let ([VarRef::Dotted(from)], [VarRef::Dotted(to)]) =
@@ -301,18 +468,18 @@ fn member_pairs(
                 "bank expansion supports only one instance.port endpoint on each side",
                 span,
             )),
-            None => Ok(None),
+            None => Ok(false),
         };
     };
     let reject = |message| Err(ValidationError::at(message, from.container.span));
     let (Some((src, src_members)), Some((dst, dst_members))) = (
-        cx.instances.get(&*from.container.value),
-        cx.instances.get(&*to.container.value),
+        cx.instance(&from.container.value),
+        cx.instance(&to.container.value),
     ) else {
         return if banked {
             reject("cannot resolve bank connection endpoints")
         } else {
-            Ok(None)
+            Ok(false)
         };
     };
     let (Some((width, src_multi)), Some((dst_width, dst_multi))) = (
@@ -322,11 +489,11 @@ fn member_pairs(
         return if banked {
             reject("bank expansion requires fixed-width output and input ports")
         } else {
-            Ok(None)
+            Ok(false)
         };
     };
     if !banked && !src_multi && !dst_multi {
-        return Ok(None);
+        return Ok(false);
     }
     let unsupported_multiport = "multiport expansion requires an equal-width one-to-one connection";
     if connection.lhs.iterated.is_some()
@@ -341,7 +508,7 @@ fn member_pairs(
         });
     }
     let members = match (src_members, dst_members) {
-        (Some(s), Some(d)) if s == d => *s,
+        (Some(s), Some(d)) if s == d => s,
         _ if banked => return reject("bank expansion requires two banks of equal width"),
         _ => 1,
     };
@@ -363,19 +530,7 @@ fn member_pairs(
             "multiport connection expansion exceeds the limit of 10000 channel connections"
         });
     }
-    if !banked {
-        return Ok(None);
-    }
-    Ok(Some(
-        (0..members)
-            .map(|i| {
-                (
-                    member_name(&from.container.value, i),
-                    member_name(&to.container.value, i),
-                )
-            })
-            .collect(),
-    ))
+    Ok(banked)
 }
 
 /// Channel count of a port and whether the port declares an explicit width.
