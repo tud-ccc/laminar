@@ -18,7 +18,9 @@ changes nothing.
 Elaboration is a recursive walk through the `Elaborate` trait:
 
 ```text
-Model::elaborate          one ElabContext per reactor and for the deployment
+ElabContext::new          phase 1: Rewrites, every deleted declaration of the
+                          model with the names that replace it
+Model::elaborate          phase 2: one scope per reactor and for the deployment
  ├─ Reactor::elaborate    walks the body and splices the children's results
  │   ├─ Instantiation::elaborate   bank [n] x -> x_0 ... x_{n-1}
  │   ├─ Connection::elaborate      x.out -> y.in -> x_i.out -> y_i.in
@@ -26,15 +28,19 @@ Model::elaborate          one ElabContext per reactor and for the deployment
  └─ Deployment::elaborate  same walk as Reactor
 ```
 
-Containers only orchestrate; each expandable node owns its rule. The
-`ElabContext` carries the model (for port lookup) and the instances declared so
-far in the current body, with the member count of banks. No member names are
-stored: `member_name(bank, i)` is the one naming rule, used both for the new
-instances and for the connections between them.
+Each round has two phases. Phase 1 (`Rewrites::collect`) visits every body
+and records each bank, with the member names from `member_name(bank, i)`, the
+one naming rule. Phase 2 rebuilds the bodies: a bank is replaced by the members
+named in phase 1, and every reference to it, today the connection endpoints, is
+renamed only through `Rewrites::rewrite`. Phase 2 therefore does not depend on
+the order of reactors or declarations. Containers only orchestrate; each
+expandable node owns its rule. The `ElabContext` carries the model (for port
+lookup), the phase 1 table, and the instance declarations of the current body.
 
 - `mod.rs`: `elaborate`, which runs rounds of the walk and `validate`, and
   `is_elaborated`, which ends the rounds and which emission asserts.
-- `expansion.rs`: the `Elaborate` impls, member naming and member pairing.
+- `expansion.rs`: `Rewrites` (phase 1 and `rewrite`), the `Elaborate` impls,
+  member naming and the bank connection checks.
 
 Supported:
 

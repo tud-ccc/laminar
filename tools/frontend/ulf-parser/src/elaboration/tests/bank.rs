@@ -134,6 +134,10 @@ fn trace_shows_containers_walking_and_banks_expanding() {
         let order = [
             at("round 1"),
             at("Model::elaborate"),
+            at("phase 1: collect replacements"),
+            at("deployment: x -> x_0, x_1, x_2"),
+            at("deployment: y -> y_0, y_1, y_2"),
+            at("phase 2: rebuild bodies, rewriting references"),
             at("Deployment::elaborate  (container, 3 body items)"),
             at("instance [3] x: A  -> EXPANDED into x_0, x_1, x_2"),
             at("x.out -> y.inp after 10 msec  -> REPLACED by 3 connections"),
@@ -143,6 +147,37 @@ fn trace_shows_containers_walking_and_banks_expanding() {
         assert!(order.windows(2).all(|w| w[0] < w[1]), "{trace:#?}");
         // Children are indented one level below their container.
         let depth = |i: usize| trace[i].len() - trace[i].trim_start().len();
-        assert_eq!(depth(order[3]), depth(order[2]) + 2);
+        assert_eq!(depth(order[7]), depth(order[6]) + 2);
+    });
+}
+
+#[test]
+fn phase_one_covers_every_body_before_any_is_rebuilt() {
+    // The replacements of all bodies are known before the first body is
+    // rebuilt, whatever the order of the reactors in the file.
+    let source = "reactor Host { instance [2] a:A=A() instance [2] b:B=B() a.out -> b.inp }
+                  reactor A { output out:int } reactor B { input inp:int }
+                  deployment { instance [2] h:Host=Host() }";
+    check(source, |model| {
+        let trace = elaborate_traced(model).unwrap().trace;
+        let at = |text: &str| {
+            trace
+                .iter()
+                .position(|l| l.contains(text))
+                .unwrap_or_else(|| panic!("{text} missing in {trace:#?}"))
+        };
+        let table = [
+            at("Host: a -> a_0, a_1"),
+            at("Host: b -> b_0, b_1"),
+            at("deployment: h -> h_0, h_1"),
+        ];
+        let rebuilt = at("Reactor Host::elaborate");
+        assert!(table.iter().all(|&line| line < rebuilt), "{trace:#?}");
+        let expanded = elaborate(model).unwrap();
+        assert_eq!(
+            reactor_names(&expanded.reactors[0]),
+            ["a_0", "a_1", "b_0", "b_1"]
+        );
+        assert_eq!(names(expanded.deployment.as_ref().unwrap()), ["h_0", "h_1"]);
     });
 }
