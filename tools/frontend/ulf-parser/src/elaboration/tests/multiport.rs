@@ -53,7 +53,6 @@ fn bank_multiports_pair_members_then_channels() {
     for (n, line) in lines.iter().enumerate() {
         assert_eq!(attribute(line, "source_port_index"), Some(n as u64 % 2));
         assert_eq!(attribute(line, "dest_port_index"), Some(n as u64 % 2));
-        assert_eq!(attribute(line, "unique_id"), Some(0));
     }
 }
 
@@ -71,17 +70,15 @@ fn emits_one_operation_per_channel() {
             );
             let lines = connects(&source);
             assert_eq!(lines.len(), 1 + 2 * width as usize);
-            assert_eq!(attribute(&lines[0], "unique_id"), Some(0));
             assert_eq!(attribute(&lines[0], "source_port_index"), None);
             for (n, line) in lines[1..].iter().enumerate() {
-                let group = 1 + (n as u64) / width;
-                assert_eq!(attribute(line, "unique_id"), Some(group));
+                let statement = 1 + (n as u64) / width;
                 assert_eq!(attribute(line, "source_port_index"), Some(n as u64 % width));
                 assert_eq!(
                     (attribute(line, "source_port"), attribute(line, "dest_port")),
                     (Some(1), Some(1))
                 );
-                assert_eq!(attribute(line, "after"), Some(group * 10_000_000));
+                assert_eq!(attribute(line, "after"), Some(statement * 10_000_000));
             }
         }
     }

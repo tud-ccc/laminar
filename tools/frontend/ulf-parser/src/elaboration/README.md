@@ -45,8 +45,9 @@ Supported:
   another declaration fails the second validation, and the diagnostic names
   the bank.
 - A connection between two banks of equal size becomes one connection per
-  member pair, `x_i.out -> y_i.in`. The copies keep the source location, which
-  emission uses to give them one shared `unique_id` (connection group).
+  member pair, `x_i.out -> y_i.in`. The copies keep the source location for
+  diagnostics; afterwards they are ordinary connections, exactly as if the user
+  had written them out by hand.
 - Multiport channels stay inside one connection. Emission emits one
   `rflow.connect` per channel with explicit bank and port indices; validation
   already requires equal widths.
@@ -63,7 +64,7 @@ Fan-out to several inputs and several connections into one input are not
 handled here; see the open questions on connection semantics.
 
 The second validation checks LF invariants, not that every member connection
-of a group is present: an AST with one connection fewer is still valid LF.
+of an expanded connection is present: an AST with one connection fewer is still valid LF.
 
 The optional `successful_cli_corpus_has_no_revalidation_diagnostics` Rust test
 accepts a directory of successful `.ulf` inputs through

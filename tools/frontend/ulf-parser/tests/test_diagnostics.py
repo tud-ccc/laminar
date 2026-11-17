@@ -203,7 +203,8 @@ class Diagnostics(unittest.TestCase):
         self.assertIn("workers_2.out -> sinks_2.inp      ~ copy of the connection on line 12",
                       expanded)
         mlir = out[position("== 7."):]
-        self.assertEqual(mlir.count("unique_id = 0 : i64"), 3)
+        self.assertEqual(mlir.count('"rflow.connect"'), 3)
+        self.assertNotIn("unique_id", mlir)
         self.assertIn("// sinks_2", mlir)
 
         for n in "1234567":
@@ -216,7 +217,8 @@ class Diagnostics(unittest.TestCase):
         result = subprocess.run([PARSER, "--stages", str(examples / "Groups.ulf")],
                                 capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(re.findall(r"unique_id = (\d+)", result.stdout), ["0", "1", "2", "2"])
+        self.assertEqual(result.stdout.count('"rflow.connect"'), 4)
+        self.assertNotIn("unique_id", result.stdout)
 
     def test_stages_stop_at_the_failing_stage(self):
         bad = Path(__file__).parents[1] / "examples" / "stages" / "Bad.ulf"
@@ -357,7 +359,7 @@ class Diagnostics(unittest.TestCase):
                     self.assertCountEqual(instances.values(), [("x", "A"), ("y", "B")])
 
                     # Port ordinals and channel indices are separate coordinates.
-                    # Each original connection remains a distinct group.
+                    # Each original connection keeps its own delay.
                     channels = []
                     for line in mlir.splitlines():
                         if '"rflow.connect"' not in line:
@@ -372,11 +374,12 @@ class Diagnostics(unittest.TestCase):
                             int(attrs["source_port"]), int(attrs["dest_port"]),
                             int(attrs.get("source_port_index", "0")),
                             int(attrs.get("dest_port_index", "0")),
-                            int(attrs["unique_id"]), int(attrs.get("after", "0")),
+                            int(attrs.get("after", "0")),
                         ))
+                        self.assertNotIn("unique_id", attrs, line)
                     self.assertEqual(channels, [
-                        ("x", "y", 1, 2, channel, channel, group, delay)
-                        for group, delay in enumerate([0, 10000000, 20000000])
+                        ("x", "y", 1, 2, channel, channel, delay)
+                        for delay in [0, 10000000, 20000000]
                         for channel in range(width)
                     ])
                     if os.environ.get("RFLOW_OPT"):
@@ -497,10 +500,11 @@ class Diagnostics(unittest.TestCase):
                                          int(attrs["source_port"]), int(attrs["dest_port"]),
                                          int(attrs.get("source_port_index", "0")),
                                          int(attrs.get("dest_port_index", "0")),
-                                         int(attrs["unique_id"]), int(attrs.get("after", "0"))))
+                                         int(attrs.get("after", "0"))))
+                        self.assertNotIn("unique_id", attrs, line)
                     self.assertEqual(channels, [
-                        (x_names[i], f"y_{i}", 1, 2, channel, channel, group, delay)
-                        for group, delay in enumerate([0, 10000000, 20000000])
+                        (x_names[i], f"y_{i}", 1, 2, channel, channel, delay)
+                        for delay in [0, 10000000, 20000000]
                         for i in range(members) for channel in range(width)
                     ])
                     if os.environ.get("RFLOW_OPT"):
@@ -574,7 +578,7 @@ class Diagnostics(unittest.TestCase):
                                      capture_output=True, text=True, timeout=20)
             self.assertEqual(checked.returncode, 0, checked.stderr)
 
-    def test_bank_emission_preserves_parameters_ports_delay_and_groups(self):
+    def test_bank_emission_preserves_parameters_ports_and_delay(self):
         result = self.compile(
             "reactor A(p:int=32) { output unused:int output o:int } "
             "reactor B(q:int=7) { input unused:int input i:int } "
@@ -583,8 +587,8 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assert_flat_channels(result.stdout, [("x_0", "y_0"), ("x_1", "y_1")] * 2)
         lines = [line for line in result.stdout.splitlines() if '"rflow.connect"' in line]
-        for line, group, delay in zip(lines, [0, 0, 1, 1], [10000000] * 2 + [20000000] * 2):
-            self.assertRegex(line, rf'unique_id = {group}\b')
+        for line, delay in zip(lines, [10000000] * 2 + [20000000] * 2):
+            self.assertNotIn("unique_id", line)
             self.assertRegex(line, rf'after = {delay}\b')
             self.assertRegex(line, r'source_port = 1\b')
             self.assertRegex(line, r'dest_port = 1\b')

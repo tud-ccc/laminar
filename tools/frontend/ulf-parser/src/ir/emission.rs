@@ -2,8 +2,8 @@ mod connection;
 
 use crate::{
     ast::{
-        Action, Connection, Deployment, DeploymentBodyItem, Initializer, Instantiation, Integer,
-        Model, Preamble, Reaction, Reactor, ReactorBodyItem, StateVar, Timer, VarRef, WidthTerm,
+        Action, Deployment, DeploymentBodyItem, Initializer, Instantiation, Integer, Model,
+        Preamble, Reaction, Reactor, ReactorBodyItem, StateVar, Timer, VarRef, WidthTerm,
     },
     ir::{custom_attribute::DenseResourceElementsAttribute, utility},
 };
@@ -46,9 +46,8 @@ pub trait EmitMLIRStructure {
     ) -> Operation<'i>;
 }
 
-/// Connections resolve instances of the enclosing body. unique_id identifies
-/// the source connection group in codegen. A multiport connection emits one
-/// operation per channel.
+/// Connections resolve instances of the enclosing body. A multiport
+/// connection emits one operation per channel.
 pub trait EmitMLIRConnection {
     fn emit_connection<'i>(
         &self,
@@ -56,33 +55,7 @@ pub trait EmitMLIRConnection {
         model: &Model<'i>,
         instances: &[&Instantiation<'_>],
         block: &Block<'i>,
-        unique_id: u32,
     ) -> Vec<Operation<'i>>;
-}
-
-/// Connections copied by elaboration keep the location of their source
-/// connection, which gives them one shared group ID.
-#[derive(Default)]
-struct ConnectionGroups {
-    last: Option<(usize, usize)>,
-    count: u32,
-}
-
-impl ConnectionGroups {
-    fn id(&mut self, connection: &Connection<'_>) -> u32 {
-        let origin = match connection.lhs.ports.first() {
-            Some(VarRef::Simple(s)) => &s.name.span,
-            Some(VarRef::Dotted(d)) => &d.container.span,
-            Some(VarRef::Interleaved(i)) => &i.variable.span,
-            None => unreachable!("validated connection has a source"),
-        };
-        let origin = (origin.start(), origin.end());
-        if self.last != Some(origin) {
-            self.last = Some(origin);
-            self.count += 1;
-        }
-        self.count - 1
-    }
 }
 
 /// A reaction or preamble with the symbol name chosen by its parent.
@@ -236,15 +209,13 @@ impl EmitMLIRStructure for Reactor<'_> {
                 _ => None,
             })
             .collect();
-        let mut groups = ConnectionGroups::default();
         for item in &reactor.body {
             match item {
                 ReactorBodyItem::Instantiation(instance) => {
                     block.append_operation(instance.emit_structure(ctx, model, &block));
                 }
                 ReactorBodyItem::Connection(connection) => {
-                    let id = groups.id(connection);
-                    for op in connection.emit_connection(ctx, model, &instances, &block, id) {
+                    for op in connection.emit_connection(ctx, model, &instances, &block) {
                         block.append_operation(op);
                     }
                 }
@@ -541,15 +512,13 @@ impl EmitMLIRStructure for Deployment<'_> {
                 DeploymentBodyItem::Connection(_) => None,
             })
             .collect();
-        let mut groups = ConnectionGroups::default();
         for item in &self.body {
             match item {
                 DeploymentBodyItem::Instantiation(instance) => {
                     block.append_operation(instance.emit_structure(ctx, model, &block));
                 }
                 DeploymentBodyItem::Connection(connection) => {
-                    let id = groups.id(connection);
-                    for op in connection.emit_connection(ctx, model, &instances, &block, id) {
+                    for op in connection.emit_connection(ctx, model, &instances, &block) {
                         block.append_operation(op);
                     }
                 }
