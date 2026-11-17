@@ -65,13 +65,15 @@ class ReactorUCIntegration(unittest.TestCase):
                     receiver_c = (generated / "Main/Receiver.c").read_text()
                     kind = "DELAYED" if delayed else "LOGICAL"
                     for member in range(2):
-                        self.assertIn(f"LF_{kind}_CONNECTION_INSTANCE(Reactor_Main, conn_x_{member}_out_0, 1, 2);", main_h)
                         self.assertIn(f"LF_DEFINE_CHILD_OUTPUT_ARGS(x_{member}, out, 1, 2);", main_c)
                         self.assertIn(f"LF_DEFINE_CHILD_INPUT_ARGS(y_{member}, inp, 1, 2);", main_c)
-                        if delayed:
-                            self.assertIn(f"LF_INITIALIZE_DELAYED_CONNECTION(Reactor_Main, conn_x_{member}_out_0, 10000000, 1, 2);", main_c)
                         for channel in range(2):
-                            self.assertIn(f"&self->x_{member}[0].out[{channel}],(Port *) &self->y_{member}[0].inp[{channel}]", main_c)
+                            # One connection object per rflow.connect (one per channel).
+                            conn = f"conn_x_{member}_out_{2 * member + channel}"
+                            self.assertIn(f"LF_{kind}_CONNECTION_INSTANCE(Reactor_Main, {conn}, 1, 1);", main_h)
+                            if delayed:
+                                self.assertIn(f"LF_INITIALIZE_DELAYED_CONNECTION(Reactor_Main, {conn}, 10000000, 1, 1);", main_c)
+                            self.assertIn(f"&self->{conn}[0][0], (Port *) &self->x_{member}[0].out[{channel}],(Port *) &self->y_{member}[0].inp[{channel}]", main_c)
                     self.assertEqual(main_c.count("    lf_connect("), 4)
                     self.assertIn("LF_SCOPE_MULTIPORT(Reactor_Sender, out);", sender_c)
                     self.assertIn("LF_SCOPE_MULTIPORT(Reactor_Receiver, inp);", receiver_c)
@@ -161,19 +163,54 @@ deployment { instance main:Main=Main() }
         output = self.compile_and_run((examples / "Workers.ulf").read_text())
         self.assertEqual(output.count("got 42"), 3)
 
-        # Groups.ulf is only translated: a.out feeds two groups, but the backend
-        # still reserves one outgoing connection per port
-        # (countInstanceOutputConnections returns 1), so running it fails.
-        with tempfile.TemporaryDirectory(prefix="rflow-groups-") as directory:
-            cwd = Path(directory)
-            mlir = self.run_command([os.environ["RFLOW_PARSER"], str(examples / "Groups.ulf")], cwd)
-            (cwd / "input.mlir").write_text(
-                self.run_command([os.environ["RFLOW_OPT"], "--mlir-print-debuginfo"], cwd, input=mlir))
-            self.run_command([os.environ["RFLOW_TRANSLATE"], "input.mlir", "--emit-reactor-uc"], cwd)
-            header = (cwd / "src-gen" / "deployment" / "Main" / "Main.h").read_text()
-            # One reactor-uc connection object per connection group (unique_id).
-            self.assertEqual(re.findall(r"CONNECTION_STRUCT\(Reactor_Main, +(\w+),", header),
-                             ["conn_a_out_0", "conn_a_out_1", "conn_a_many_2"])
+        # Groups.ulf: a.out feeds a logical and a delayed connection.
+        def inspect(generated):
+            header = (generated / "Main/Main.h").read_text()
+            # One reactor-uc connection object per rflow.connect.
+            self.assertEqual(re.findall(r"DEFINE_(\w+)_CONNECTION_STRUCT\(Reactor_Main, +(\w+),", header),
+                             [("LOGICAL", "conn_a_out_0"), ("DELAYED", "conn_a_out_1"),
+                              ("LOGICAL", "conn_a_many_2"), ("LOGICAL", "conn_a_many_3")])
+            self.assertIn("LF_CHILD_OUTPUT_CONNECTIONS(a, out, 1, 1, 2);", header)
+            self.assertIn("LF_CHILD_OUTPUT_CONNECTIONS(a, many, 1, 2, 1);", header)
+
+        self.compile_and_run((examples / "Groups.ulf").read_text(), inspect)
+
+    def test_fan_out(self):
+        # One output to several inputs, with and without delay, scalar and
+        # multiport. Each rflow.connect is one ordinary connection; the source
+        # channel reserves one slot per outgoing connect.
+        source = """
+reactor W {
+    output out: int
+    output [2] many: int
+    reaction(startup) -> out, many {= lf_set(out, 1); lf_set(many[0], 2); lf_set(many[1], 3); =}
+}
+reactor S {
+    input inp: int
+    input [2] many: int
+    state got:int=0;
+    reaction(inp) {= validate(inp->value == 1); self->got++; =}
+    reaction(many) {= validate(many[0]->value == 2 && many[1]->value == 3); self->got++; =}
+    reaction(shutdown) {= validate(self->got == 2); printf("FAN-OUT PASSED\\n"); =}
+}
+reactor Main {
+    instance a: W = W()
+    instance b: S = S()
+    instance c: S = S()
+    a.out -> b.inp
+    a.out -> c.inp after 10 msec
+    a.many -> b.many
+    a.many -> c.many
+}
+deployment { instance main: Main = Main() }
+"""
+
+        def inspect(generated):
+            header = (generated / "Main/Main.h").read_text()
+            self.assertIn("LF_CHILD_OUTPUT_CONNECTIONS(a, out, 1, 1, 2);", header)
+            self.assertIn("LF_CHILD_OUTPUT_CONNECTIONS(a, many, 1, 2, 2);", header)
+
+        self.assertEqual(self.compile_and_run(source, inspect).count("FAN-OUT PASSED"), 2)
 
 if __name__ == "__main__":
     unittest.main()
