@@ -135,26 +135,6 @@ fn reference<'a>(
     role: ReferenceRole,
     errors: &mut Vec<ValidationError>,
 ) {
-    let container = match v {
-        VarRef::Simple(s) => Some(&s.name),
-        VarRef::Dotted(d) => Some(&d.container),
-        VarRef::Interleaved(i) => i.container.as_ref(),
-    };
-    let is_bank =
-        |id: &&Identifier<'_>| instances.get(&*id.value).is_some_and(|i| i.width.is_some());
-    if let Some(id) = container.filter(is_bank) {
-        errors.push(
-            ValidationError::at(
-                format!(
-                    "reaction reference to bank `{}` is not supported by elaboration yet",
-                    id.value
-                ),
-                id.span,
-            )
-            .help("the first version expands bank connections only; use explicit scalar instances for reaction references"),
-        );
-        return;
-    }
     match v {
         VarRef::Simple(s) => {
             if let Some(value) = scope.get(&*s.name.value) {

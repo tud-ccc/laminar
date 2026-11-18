@@ -398,10 +398,6 @@ class Diagnostics(unittest.TestCase):
             "bank expansion requires a fixed width")
         self.assertIn("1 error(s)", message)
         message = self.error(
-            "reactor A { output o:int } reactor Host { instance [2] x:A=A() reaction(x.o) {= =} }",
-            "reaction reference to bank `x`")
-        self.assertIn("1 error(s)", message)
-        message = self.error(
             "reactor A { output o:int } reactor B { input [2] i:int } "
             "deployment { instance [2] x:A=A() instance y:B=B() x.o -> y.i }",
             "bank expansion requires two banks of equal width")
@@ -522,25 +518,34 @@ class Diagnostics(unittest.TestCase):
                       "deployment { instance [2] x:A=A() instance [2] y:B=B() x.o -> y.i }")
             self.error(source, "bank connection expansion exceeds the limit of 10000")
 
-    def test_bank_reaction_role_diagnostics(self):
-        for role, reaction, columns in [
-            ("source", "reaction(x.o)", [12]),
-            ("observer", "reaction(startup) => x.o", [24]),
-            ("effect", "reaction(startup) -> x.i", [24]),
-            ("all", "reaction(x.o) => x.o -> x.i", [12, 20, 27]),
+    def test_bank_reaction_references_are_rewritten(self):
+        for role, reaction, expanded in [
+            ("source", "reaction(x.o)", "reaction(x_0.o, x_1.o)"),
+            ("effect", "reaction(startup) -> x.i", "reaction(startup) -> x_0.i, x_1.i"),
+            ("all", "reaction(x.o) => x.o -> x.i", "reaction(x_0.o, x_1.o) -> x_0.i, x_1.i"),
         ]:
             with self.subTest(role=role):
                 source = ("reactor A { output o:int input i:int }\n"
                           "reactor Host {\n"
                           "  instance [2] x:A=A()\n"
-                          f"  {reaction} {{= =}}\n}}")
-                message = self.error(source, "reaction reference to bank `x`")
-                positions = [message.index(f"example.ulf:4:{column}")
-                             for column in columns]
-                self.assertEqual(positions, sorted(positions))
-                self.assertIn(reaction, message)
-                self.assertIn("use explicit scalar", message)
-                self.assertIn(f"{len(columns)} error(s)", message)
+                          f"  {reaction} {{= =}}\n}}\n"
+                          "deployment { instance h:Host=Host() }")
+                self.assertEqual(self.compile(source).returncode, 0)
+                with tempfile.TemporaryDirectory() as directory:
+                    path = Path(directory) / "example.ulf"
+                    path.write_text(source)
+                    tree = subprocess.run([PARSER, "--stage", "5", str(path)],
+                                          capture_output=True, text=True, timeout=20)
+                self.assertEqual(tree.returncode, 0, tree.stderr)
+                self.assertIn(expanded, tree.stdout)
+                self.assertNotIn("x.", tree.stdout)
+
+    def test_bank_reaction_references_keep_role_checks(self):
+        message = self.error(
+            "reactor A { output o:int input i:int } "
+            "reactor Host { instance [2] x:A=A() reaction(startup) -> x.o {= =} }",
+            "input port `o` not found")
+        self.assertIn("1 error(s)", message)
 
     def test_bank_emission_uses_independent_instances(self):
         result = self.compile(

@@ -60,11 +60,18 @@ fn deployment_body_preserves_connection_positions() {
 }
 
 #[test]
-fn validation_rejects_reaction_references_to_banks() {
+fn reaction_references_to_banks_get_the_scalar_role_checks() {
+    // Valid roles pass; a bank port in the wrong role fails as for a scalar.
     check("reactor A { output o:int input i:int } reactor Host { instance [2] x:A=A() reaction(x.o) => x.o -> x.i {= =} }", |model| {
         let errors = crate::validation::validate(model);
-        assert_eq!(errors.len(), 3, "{errors:?}");
-        assert!(errors.iter().all(|e| e.message.contains("reference to bank `x`")));
+        assert!(errors.is_empty(), "{errors:?}");
+    });
+    check("reactor A { output o:int input i:int } reactor Host { instance [2] x:A=A() reaction(x.i) -> x.o {= =} }", |model| {
+        let errors = crate::validation::validate(model);
+        let messages: Vec<_> = errors.iter().map(|e| e.message.as_str()).collect();
+        assert_eq!(messages.len(), 2, "{messages:?}");
+        assert!(messages[0].contains("output port") && messages[0].contains("`i`"), "{messages:?}");
+        assert!(messages[1].contains("input port") && messages[1].contains("`o`"), "{messages:?}");
     });
 }
 
