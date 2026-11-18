@@ -212,5 +212,55 @@ deployment { instance main: Main = Main() }
 
         self.assertEqual(self.compile_and_run(source, inspect).count("FAN-OUT PASSED"), 2)
 
+    def test_reaction_child_ports(self):
+        # A parent reaction reads and writes ports of its children: members of
+        # a bank (rewritten by elaboration into x_0, x_1) and a multiport of a
+        # scalar child, as effect, source and observer.
+        source = """
+reactor A {
+    input i: int
+    output o: int
+    reaction(i) -> o {= lf_set(o, i->value * 10); =}
+}
+reactor M {
+    input [2] mi: int
+    output [2] mo: int
+    reaction(mi) -> mo {= for (int k = 0; k < 2; k++) lf_set(mo[k], mi[k]->value + 1); =}
+}
+reactor Main {
+    instance [2] x: A = A()
+    instance m: M = M()
+    state got: int = 0;
+    reaction(startup) -> x.i, m.mi {=
+        lf_set(x_0.i, 1); lf_set(x_1.i, 2); lf_set(m.mi[0], 5); lf_set(m.mi[1], 6);
+    =}
+    reaction(x.o) {= validate(x_0.o->value == 10 && x_1.o->value == 20); self->got++; =}
+    reaction(m.mo) => x.o {=
+        validate(m.mo[0]->value == 6 && m.mo[1]->value == 7);
+        validate(lf_is_present(x_0.o) && x_1.o->value == 20);
+        self->got++;
+    =}
+    reaction(shutdown) {= validate(self->got == 2); printf("CHILD PORTS PASSED\\n"); =}
+}
+deployment { instance main: Main = Main() }
+"""
+
+        def inspect(generated):
+            header = (generated / "Main/Main.h").read_text()
+            body = (generated / "Main/Main.c").read_text()
+            for member in range(2):
+                self.assertIn(f"LF_CHILD_INPUT_SOURCES(x_{member}, i, 1, 1, 1);", header)
+                self.assertIn(f"LF_CHILD_OUTPUT_EFFECTS(x_{member}, o, 1, 1, 1);", header)
+                self.assertIn(f"LF_CHILD_OUTPUT_OBSERVERS(x_{member}, o, 1, 1, 1);", header)
+                self.assertIn(f"LF_PORT_REGISTER_SOURCE(self->x_{member}[0].i, self->reaction0, 1);", body)
+            self.assertIn("LF_CHILD_INPUT_SOURCES(m, mi, 1, 2, 1);", header)
+            self.assertIn("LF_CHILD_OUTPUT_EFFECTS(m, mo, 1, 2, 1);", header)
+            self.assertIn("LF_DEFINE_REACTION_STRUCT(Reactor_Main, reaction0, 4);", header)
+            self.assertIn("LF_MULTIPORT_PTR_INSTANCE(Reactor_M, mi, 2);", body)
+            self.assertIn("LF_PORT_REGISTER_OBSERVER(self->x_1[0].o, self->reaction2, 1);", body)
+            self.assertNotIn("LF_SCOPE_PORT(Reactor_Main, x_0.", body)
+
+        self.assertEqual(self.compile_and_run(source, inspect).count("CHILD PORTS PASSED"), 1)
+
 if __name__ == "__main__":
     unittest.main()

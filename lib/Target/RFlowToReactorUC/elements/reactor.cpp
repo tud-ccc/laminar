@@ -57,6 +57,8 @@ auto CodeGenReactor::analyze() -> mlir::LogicalResult {
         .Case<mlir::rflow::ConnectOp>(
             [&](auto op) { connect_generators_.push_back(std::make_unique<CodeGenConnect>(op, rflow_context_)); })
         .Case<mlir::rflow::ParameterOp>([](auto) { (void)0; })
+        // A child port referenced by a reaction; CodeGenReaction resolves it.
+        .Case<mlir::rflow::GetPortOp>([](auto) { (void)0; })
         .Case<mlir::arith::ConstantOp>([](auto) { (void)0; })
         .Default([&](mlir::Operation* op) {
           op->emitWarning("unhandled op in reactor body: '") << op->getName().getStringRef() << "'";

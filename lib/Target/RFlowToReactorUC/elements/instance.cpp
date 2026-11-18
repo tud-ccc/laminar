@@ -3,6 +3,7 @@
 //
 
 #include "rflow-mlir/Target/RFlowToReactorUC/elements/instance.hpp"
+#include "rflow-analysis/elements/reaction.hpp"
 
 #include "rflow-mlir/Target/RFlowToReactorUC/elements/reactor.hpp"
 #include "rflow-mlir/Target/RFlowToReactorUC/elements/preamble.hpp"
@@ -72,15 +73,23 @@ auto CodeGenInstance::generate_instantiation(llvm::raw_ostream& stream) -> mlir:
     unsigned nc = mlir::rflow::analysis::countInstanceOutputConnections(instance_name_, i, parent_block);
     stream << llvm::formatv("    LF_CHILD_OUTPUT_CONNECTIONS({0}, {1}, {2}, {3}, {4});\n", instance_name_, pname,
                             bank_width_, port_width, nc);
-    stream << llvm::formatv("    LF_CHILD_OUTPUT_EFFECTS({0}, {1}, {2}, {3}, 0);\n", instance_name_, pname, bank_width_,
-                            port_width);
-    stream << llvm::formatv("    LF_CHILD_OUTPUT_OBSERVERS({0}, {1}, {2}, {3}, 0);\n", instance_name_, pname,
-                            bank_width_, port_width);
+    // Parent reactions triggered by, or observing, this child output.
+    using mlir::rflow::analysis::ReactionRole;
+    auto effects = mlir::rflow::analysis::countChildPortReactions(instance_op_, i, true, ReactionRole::Source);
+    auto observers = mlir::rflow::analysis::countChildPortReactions(instance_op_, i, true, ReactionRole::Observer);
+    stream << llvm::formatv("    LF_CHILD_OUTPUT_EFFECTS({0}, {1}, {2}, {3}, {4});\n", instance_name_, pname,
+                            bank_width_, port_width, effects);
+    stream << llvm::formatv("    LF_CHILD_OUTPUT_OBSERVERS({0}, {1}, {2}, {3}, {4});\n", instance_name_, pname,
+                            bank_width_, port_width, observers);
   }
-  for (auto& in_port : resolved_reactor_op_.getInputPorts()) {
-    auto port_width = mlir::cast<mlir::rflow::InputType>(in_port.type).getWidth().value_or(1);
-    stream << llvm::formatv("    LF_CHILD_INPUT_SOURCES({0}, {1}, {2}, {3}, 0);\n", instance_name_, in_port.name.str(),
-                            bank_width_, port_width);
+  auto in_ports = resolved_reactor_op_.getInputPorts();
+  for (unsigned i = 0; i < in_ports.size(); ++i) {
+    auto port_width = mlir::cast<mlir::rflow::InputType>(in_ports[i].type).getWidth().value_or(1);
+    // Parent reactions that write this child input.
+    auto sources = mlir::rflow::analysis::countChildPortReactions(instance_op_, i, false,
+                                                                  mlir::rflow::analysis::ReactionRole::Effect);
+    stream << llvm::formatv("    LF_CHILD_INPUT_SOURCES({0}, {1}, {2}, {3}, {4});\n", instance_name_,
+                            in_ports[i].name.str(), bank_width_, port_width, sources);
   }
   stream << "\n";
 
