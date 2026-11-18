@@ -24,13 +24,15 @@ class ReactorUCIntegration(unittest.TestCase):
                          f"{args}\n{result.stdout}\n{result.stderr}")
         return result.stdout
 
-    def compile_and_run(self, source, inspect=None):
+    def compile_and_run(self, source, inspect=None, transform=None):
         with tempfile.TemporaryDirectory(prefix="rflow-reactoruc-") as directory:
             cwd = Path(directory)
             (cwd / "input.ulf").write_text(source)
             mlir = self.run_command([os.environ["RFLOW_PARSER"], "input.ulf"], cwd)
             checked = self.run_command(
                 [os.environ["RFLOW_OPT"], "--mlir-print-debuginfo"], cwd, input=mlir)
+            if transform:
+                checked = transform(checked)
             (cwd / "input.mlir").write_text(checked)
             self.run_command([os.environ["RFLOW_TRANSLATE"], "input.mlir",
                               "--emit-reactor-uc"], cwd)
@@ -261,6 +263,40 @@ deployment { instance main: Main = Main() }
             self.assertNotIn("LF_SCOPE_PORT(Reactor_Main, x_0.", body)
 
         self.assertEqual(self.compile_and_run(source, inspect).count("CHILD PORTS PASSED"), 1)
+
+    def test_whole_bank_in_rflow(self):
+        # The frontend always splits banks; RFlow can also keep one whole
+        # (rflow.instance with a width). The backend then sizes the queues for
+        # every member and gives the body the LF view y[i].
+        source = """
+reactor Y {
+    input in: int
+    state got: int = 0;
+    reaction(in) {= self->got += in->value; =}
+    reaction(shutdown) {= printf("MEMBER GOT %d\\n", self->got); =}
+}
+reactor Main {
+    instance y: Y = Y()
+    reaction(startup) -> y.in {= for (int i = 0; i < y_width; i++) lf_set(y[i].in, 10 * i + 1); =}
+}
+deployment { instance main: Main = Main() }
+"""
+
+        def widen(mlir):
+            whole, count = re.subn(
+                r'rflow\.instance @Y\(\) : \(\) -> !rflow\.instance loc\("y"\)',
+                '"rflow.instance"() {reactor_type = @Y, width = 3 : i64} : () -> !rflow.instance',
+                mlir)
+            self.assertEqual(count, 1, mlir)
+            return whole
+
+        def inspect(generated):
+            start = (generated / "lf_start.c").read_text()
+            self.assertIn("LF_DEFINE_REACTION_QUEUE(Main_ReactionQueue, 7)", start)
+            self.assertIn("struct _Reactor_Y_y y[3];", (generated / "Main/Main.c").read_text())
+
+        output = self.compile_and_run(source, inspect, widen)
+        self.assertEqual(sorted(re.findall(r"MEMBER GOT (\d+)", output)), ["1", "11", "21"])
 
 if __name__ == "__main__":
     unittest.main()
