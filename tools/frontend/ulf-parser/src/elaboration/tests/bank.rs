@@ -181,3 +181,51 @@ fn phase_one_covers_every_body_before_any_is_rebuilt() {
         assert_eq!(names(expanded.deployment.as_ref().unwrap()), ["h_0", "h_1"]);
     });
 }
+
+#[test]
+fn reaction_references_to_banks_are_spliced_in_place() {
+    // Builtin triggers, local ports and scalar instances stay as they are.
+    let source = "reactor A { input i:int output o:int }
+                  reactor Host {
+                    input go:int
+                    instance [3] x:A=A()
+                    instance c:A=A()
+                    reaction(startup, x.o, go) => x.o -> x.i, c.i {= =}
+                  }
+                  deployment { instance h:Host=Host() }";
+    check(source, |model| {
+        let expanded = elaborate(model).unwrap();
+        let reaction = expanded.reactors[1]
+            .body
+            .iter()
+            .find_map(|item| match item {
+                ReactorBodyItem::Reaction(r) => Some(r),
+                _ => None,
+            })
+            .unwrap();
+        let list = |refs: &[VarRef<'_>]| refs.iter().map(|r| r.summary()).collect::<Vec<_>>();
+        let sources: Vec<_> = reaction
+            .sources
+            .iter()
+            .map(|t| match t {
+                TriggerRef::Builtin(b) => b.trigger.span.as_str().to_string(),
+                TriggerRef::Var(v) => v.summary(),
+            })
+            .collect();
+        assert_eq!(sources, ["startup", "x_0.o", "x_1.o", "x_2.o", "go"]);
+        assert_eq!(
+            list(&reaction.observers.as_ref().unwrap().value),
+            ["x_0.o", "x_1.o", "x_2.o"]
+        );
+        assert_eq!(
+            list(&reaction.effects.as_ref().unwrap().value),
+            ["x_0.i", "x_1.i", "x_2.i", "c.i"]
+        );
+        let trace = elaborate_traced(model).unwrap().trace;
+        assert!(
+            trace.iter().any(|l| l.contains("Reaction::elaborate")
+                && l.contains("-> REWRITTEN to reaction(startup, x_0.o, x_1.o, x_2.o, go)")),
+            "{trace:#?}"
+        );
+    });
+}

@@ -24,6 +24,7 @@ Model::elaborate          phase 2: one scope per reactor and for the deployment
  ├─ Reactor::elaborate    walks the body and splices the children's results
  │   ├─ Instantiation::elaborate   bank [n] x -> x_0 ... x_{n-1}
  │   ├─ Connection::elaborate      x.out -> y.in -> x_i.out -> y_i.in
+ │   ├─ Reaction::elaborate        reaction(x.out) -> reaction(x_0.out, ...)
  │   └─ other items                cloned unchanged
  └─ Deployment::elaborate  same walk as Reactor
 ```
@@ -31,8 +32,9 @@ Model::elaborate          phase 2: one scope per reactor and for the deployment
 Each round has two phases. Phase 1 (`Rewrites::collect`) visits every body
 and records each bank, with the member names from `member_name(bank, i)`, the
 one naming rule. Phase 2 rebuilds the bodies: a bank is replaced by the members
-named in phase 1, and every reference to it, today the connection endpoints, is
-renamed only through `Rewrites::rewrite`. Phase 2 therefore does not depend on
+named in phase 1, and every reference to it, in connection endpoints and in
+reaction source, observer and effect lists, is renamed only through
+`Rewrites::rewrite`. Phase 2 therefore does not depend on
 the order of reactors or declarations. Containers only orchestrate; each
 expandable node owns its rule. The `ElabContext` carries the model (for port
 lookup), the phase 1 table, and the instance declarations of the current body.
@@ -54,6 +56,10 @@ Supported:
   member pair, `x_i.out -> y_i.in`. The copies keep the source location for
   diagnostics; afterwards they are ordinary connections, exactly as if the user
   had written them out by hand.
+- A reaction reference to a bank port is replaced in place by one reference
+  per member: `reaction(x.o) -> x.i` on `[2] x` becomes
+  `reaction(x_0.o, x_1.o) -> x_0.i, x_1.i`. The reaction body is target code
+  and is not rewritten; it has to use the member names.
 - Multiport channels stay inside one connection. Emission emits one
   `rflow.connect` per channel with explicit bank and port indices; validation
   already requires equal widths.
@@ -61,8 +67,8 @@ Supported:
 
 Not supported: mixed bank/non-bank connections, forwarding into banks,
 broadcast, interleaving, aliases, physical connections and unequal shapes.
-Source-level checks live in `validation`, including the rejection of reaction
-references to banks; elaboration only rejects shapes it cannot expand. Banks
+Source-level checks live in `validation`; elaboration only rejects shapes it
+cannot expand. Banks
 are capped at 10000 members. Each bank or multiport connection is capped at
 10000 channel connections; these are prototype limits, not language rules.
 

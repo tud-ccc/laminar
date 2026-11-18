@@ -143,8 +143,8 @@ failing AST node. Parsing stops after the first syntax error.
 Scopes currently follow emission's declaration-before-use order. Forward
 references, cyclic reactor graphs, dependent parameter defaults and complete
 type checking of SSA references still need a resolution/type-analysis pass.
-Custom/array/generic types, numeric coercions, reaction references to whole banks, dynamic
-time expressions, imports and arbitrary C initializers remain unsupported.
+Custom/array/generic types, numeric coercions, dynamic time expressions,
+imports and arbitrary C initializers remain unsupported.
 RFlow-specific verification still requires rflow-opt, because the Rust context
 allows unregistered RFlow operations.
 

@@ -314,6 +314,7 @@ impl<'src> Elaborate<'src> for ReactorBodyItem<'src> {
                 .map(Self::Instantiation)
                 .collect(),
             Self::Connection(c) => c.elaborate(cx)?.into_iter().map(Self::Connection).collect(),
+            Self::Reaction(r) => vec![Self::Reaction(r.elaborate(cx)?)],
             other => {
                 cx.note(format!("{}  -> cloned unchanged", other.summary()));
                 vec![other.clone()]
@@ -404,6 +405,59 @@ impl<'src> Elaborate<'src> for Connection<'src> {
                 copy
             })
             .collect())
+    }
+}
+
+/// A reaction keeps its body, which is opaque target code; each reference in
+/// its source, observer and effect lists is replaced by the references that
+/// phase 1 gives for it, in place: `reaction(x.out)` on a bank `[3] x` becomes
+/// `reaction(x_0.out, x_1.out, x_2.out)`.
+impl<'src> Elaborate<'src> for Reaction<'src> {
+    type Output = Reaction<'src>;
+    fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
+        let mut changed = false;
+        let mut rewrite_all = |refs: &[VarRef<'src>]| -> Vec<VarRef<'src>> {
+            refs.iter()
+                .flat_map(|r| {
+                    let new = cx.rewrite(r);
+                    changed |= new.len() != 1 || new[0].summary() != r.summary();
+                    new
+                })
+                .collect()
+        };
+        let sources = self
+            .sources
+            .iter()
+            .flat_map(|t| match t {
+                TriggerRef::Var(v) => rewrite_all(std::slice::from_ref(v))
+                    .into_iter()
+                    .map(TriggerRef::Var)
+                    .collect(),
+                builtin => vec![builtin.clone()],
+            })
+            .collect();
+        let observers = self.observers.as_ref().map(|o| ReactionObserver {
+            value: rewrite_all(&o.value),
+        });
+        let effects = self.effects.as_ref().map(|e| ReactionEffects {
+            value: rewrite_all(&e.value),
+        });
+        let reaction = Reaction {
+            sources,
+            observers,
+            effects,
+            ..self.clone()
+        };
+        let summary = ReactorBodyItem::Reaction(self.clone()).summary();
+        cx.note(if changed {
+            format!(
+                "Reaction::elaborate  {summary}  -> REWRITTEN to {}",
+                ReactorBodyItem::Reaction(reaction.clone()).summary()
+            )
+        } else {
+            format!("Reaction::elaborate  {summary}  -> unchanged")
+        });
+        Ok(reaction)
     }
 }
 
