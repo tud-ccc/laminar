@@ -25,6 +25,14 @@ int64_t resolveTimerOperand(mlir::Value value, const ReactorInstance& instance);
 /// ReactorInstance hierarchy.
 int64_t resolveTimerOperand(mlir::Value value, mlir::rflow::InstanceOp instance_op);
 
+/// Whether a timer with this offset and period fires at logical time `time`.
+/// As in LF, a period of zero fires once, at the offset.
+inline bool timerFiresAt(int64_t time, int64_t offset, int64_t period) {
+  if (time < offset)
+    return false;
+  return period == 0 ? time == offset : (time - offset) % period == 0;
+}
+
 } // namespace mlir::rflow::analysis
 
 #endif // RFLOW_ANALYSIS_TIMER_HPP

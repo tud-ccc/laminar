@@ -7,6 +7,7 @@
 #include "llvm/Support/GraphWriter.h"
 
 #include <algorithm>
+#include <map>
 
 using mlir::rflow::analysis::resolveTimerOperand;
 
@@ -54,23 +55,39 @@ auto ReactorStructureGraph::symbolic_execution_internal(Phase exploration_phase)
 
   std::ranges::sort(events);
 
-  // The earliest event time; used by the periodic phase to record the phase offset.
-  const auto execution_offset = events.front().time_value_;
-
   // For PERIODIC_PHASE hyperperiod detection: track the normalized event queue
   // (relative times) rather than just the current batch. The batch-repeat
   // heuristic is wrong because {T_2} at T=1s and T=2s are different system
   // states — T_1's next firing differs. The queue-repeat check correctly handles
   // delayed connections and any combination of timer periods.
+  //
+  // The queue after the first batch need not recur: with a connection delay of
+  // at least one period, more events are in flight in the steady state than at
+  // the start. So any queue that recurs closes the cycle, and the batches
+  // before its first occurrence are a transient, which the startup phase covers
+  // since it runs past the periodic offset.
   using NormalizedQueue = std::vector<std::pair<int64_t, const ReactorStructureNode*>>;
-  NormalizedQueue initial_event_queue;
-  bool initial_queue_captured = false;
-
   using Batch = std::vector<const ReactorStructureNode*>;
+  std::map<NormalizedQueue, std::size_t> seen_queues;
+  std::vector<std::pair<Batch, std::chrono::nanoseconds>> periodic_batches;
+
   Batch current_batch;
   std::chrono::nanoseconds current_time{};
   std::chrono::nanoseconds prev_time{};
   SSFANode* prev_ssfa_node = nullptr;
+
+  // Adds the buffered periodic batches from `first` on as a chain of nodes.
+  auto add_periodic_batches = [&](std::size_t first) {
+    for (std::size_t i = first; i < periodic_batches.size(); ++i) {
+      auto& [batch, time] = periodic_batches[i];
+      SSFANode* ssfa_node = graph.makeNode(batch, time);
+      graph.addNode(*ssfa_node);
+      if (prev_ssfa_node)
+        graph.connect(*prev_ssfa_node, *ssfa_node, *graph.makeEdge(*ssfa_node, time - prev_time));
+      prev_time = time;
+      prev_ssfa_node = ssfa_node;
+    }
+  };
 
   // Startup-specific: once the last startup reaction fires, we keep simulating
   // until the next hyperperiod boundary so the schedule aligns with periodic.
@@ -114,16 +131,20 @@ auto ReactorStructureGraph::symbolic_execution_internal(Phase exploration_phase)
         normalized_queue.push_back({(e.time_value_ - current_time).count(), e.node_});
       std::ranges::sort(normalized_queue);
 
-      if (!initial_queue_captured) {
-        initial_event_queue = std::move(normalized_queue);
-        initial_queue_captured = true;
-      } else if (normalized_queue == initial_event_queue) {
+      auto [seen, inserted] = seen_queues.try_emplace(std::move(normalized_queue), periodic_batches.size());
+      if (!inserted) {
+        const auto cycle_start = periodic_batches[seen->second].second;
         llvm::errs() << "Hyperperiod found at t=" << current_time.count() << "ns\n";
         graph.set_hyperperiod(current_time);
-        offset_periodic_phase_ = execution_offset;
-        duration_periodic_phase_ = current_time - execution_offset;
+        offset_periodic_phase_ = cycle_start;
+        duration_periodic_phase_ = current_time - cycle_start;
+        add_periodic_batches(seen->second);
+        periodic_batches.clear();
         break;
       }
+      periodic_batches.emplace_back(std::move(current_batch), current_time);
+      current_batch.clear();
+      continue;
     }
     SSFANode* ssfa_node = graph.makeNode(current_batch, current_time);
     graph.addNode(*ssfa_node);
@@ -158,6 +179,9 @@ auto ReactorStructureGraph::symbolic_execution_internal(Phase exploration_phase)
     prev_ssfa_node = ssfa_node;
     current_batch.clear();
   }
+
+  // Without a recurring queue the periodic phase keeps every batch, as before.
+  add_periodic_batches(0);
 
   // Set the trailing sync point for the startup SSFA to startup_run_until so
   // that generate_static_schedule places the final sync node at the right

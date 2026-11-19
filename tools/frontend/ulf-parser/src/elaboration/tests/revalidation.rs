@@ -149,7 +149,8 @@ fn revalidation_rejects_corrupted_connection_endpoints() {
 }
 
 #[test]
-fn revalidation_requires_endpoints_to_precede_connections() {
+fn revalidation_accepts_connections_before_their_endpoints() {
+    // As in LF, a connection may precede the instances it connects.
     validated(CHANNELS, |expanded| {
         let body = &mut expanded.deployment.as_mut().unwrap().body;
         let first = body
@@ -159,12 +160,7 @@ fn revalidation_requires_endpoints_to_precede_connections() {
         let connection = body.remove(first);
         body.insert(0, connection);
         let errors = validate(expanded);
-        assert!(
-            errors
-                .iter()
-                .any(|e| e.message.contains("reactor instance `x_0`")),
-            "{errors:?}"
-        );
+        assert!(errors.is_empty(), "{errors:?}");
     });
 }
 
