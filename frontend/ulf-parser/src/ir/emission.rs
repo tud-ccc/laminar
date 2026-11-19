@@ -209,15 +209,13 @@ impl EmitMLIRStructure for Reactor<'_> {
                 _ => None,
             })
             .collect();
+        // Declarations first, so that connections and reactions can use
+        // values declared after them in the source, as LF allows. Both
+        // passes keep the source order; for reactions it is their priority.
         for item in &reactor.body {
             match item {
                 ReactorBodyItem::Instantiation(instance) => {
                     block.append_operation(instance.emit_structure(ctx, model, &block));
-                }
-                ReactorBodyItem::Connection(connection) => {
-                    for op in connection.emit_connection(ctx, model, &instances, &block) {
-                        block.append_operation(op);
-                    }
                 }
                 ReactorBodyItem::StateVar(s) => {
                     let op = s.emit_component(ctx, &block);
@@ -230,6 +228,16 @@ impl EmitMLIRStructure for Reactor<'_> {
                 ReactorBodyItem::Timer(t) => {
                     let op = t.emit_component(ctx, &block);
                     block.append_operation(op);
+                }
+                _ => {}
+            }
+        }
+        for item in &reactor.body {
+            match item {
+                ReactorBodyItem::Connection(connection) => {
+                    for op in connection.emit_connection(ctx, model, &instances, &block) {
+                        block.append_operation(op);
+                    }
                 }
                 ReactorBodyItem::Reaction(a) => {
                     let sym_name = match &a.name {
@@ -512,15 +520,14 @@ impl EmitMLIRStructure for Deployment<'_> {
                 DeploymentBodyItem::Connection(_) => None,
             })
             .collect();
+        // Instances first, so that a connection may precede them.
+        for instance in &instances {
+            block.append_operation(instance.emit_structure(ctx, model, &block));
+        }
         for item in &self.body {
-            match item {
-                DeploymentBodyItem::Instantiation(instance) => {
-                    block.append_operation(instance.emit_structure(ctx, model, &block));
-                }
-                DeploymentBodyItem::Connection(connection) => {
-                    for op in connection.emit_connection(ctx, model, &instances, &block) {
-                        block.append_operation(op);
-                    }
+            if let DeploymentBodyItem::Connection(connection) = item {
+                for op in connection.emit_connection(ctx, model, &instances, &block) {
+                    block.append_operation(op);
                 }
             }
         }

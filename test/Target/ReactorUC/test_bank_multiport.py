@@ -134,6 +134,46 @@ deployment { instance main:Main=Main() }
 """
         self.assertIn("TIME PASSED", self.compile_and_run(source))
 
+    def test_zero_period_fires_once(self):
+        # A period of zero, written, omitted or passed in, fires once at the offset.
+        # Without the fix the timers reschedule every microstep and the run times out.
+        source = """
+reactor Once(period: time = 1 sec) {
+    timer p(5 msec, period)
+    reaction(p) {= validate(env->get_elapsed_logical_time(env) == MSEC(5)); printf("P\\n"); =}
+}
+reactor Main {
+    timer t(0, 0)
+    timer u(10 msec)
+    instance o:Once=Once(period = 0)
+    reaction(t) {= validate(env->get_elapsed_logical_time(env) == 0); printf("T\\n"); =}
+    reaction(u) {= validate(env->get_elapsed_logical_time(env) == MSEC(10)); printf("U\\n"); =}
+}
+deployment { instance main:Main=Main() }
+"""
+        lines = [l for l in self.compile_and_run(source).splitlines() if l in ("P", "T", "U")]
+        self.assertEqual(lines, ["T", "P", "U"])
+
+    def test_forward_references(self):
+        # Reactions and connections before the declarations they use, as LF allows.
+        source = """
+reactor A {
+    input i: int
+    output o: int
+    reaction(i) -> o {= lf_set(o, i->value + 1); =}
+}
+reactor Main {
+    reaction(go) -> x.i {= lf_set(x.i, 40); =}
+    reaction(y.o) {= printf("FORWARD %d\\n", y.o->value); =}
+    x.o -> y.i
+    timer go(0)
+    instance x: A = A()
+    instance y: A = A()
+}
+deployment { instance main: Main = Main() }
+"""
+        self.assertIn("FORWARD 42", self.compile_and_run(source))
+
     def test_c_type_names(self):
         # instant_t and interval_t are int64_t in reactor-uc.
         source = """

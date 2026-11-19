@@ -1162,8 +1162,19 @@ class Diagnostics(unittest.TestCase):
             "reactor R { input x:int reaction x(x) {= =} } "
             "reactor S { output x:int reaction x(startup) -> x {= =} }")
         self.assertEqual(result.returncode, 0, result.stderr)
-        message = self.error("reactor R { reaction(t) {= =} timer t(0, 1 sec) }", "reaction reference `t` not found")
-        self.assertIn("1 error(s)", message)
+        # As in LF, reactions and connections may precede what they refer to,
+        # in reactors and in the deployment.
+        result = self.compile(
+            "reactor A { input i:int output o:int } "
+            "reactor R { reaction(t, x.o) -> x.i {= =} x.o -> y.i "
+            "timer t(0, 1 sec) instance x:A=A() instance y:A=A() } "
+            "deployment { r.o -> s.i instance r:A=A() instance s:A=A() }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # Only reactions and connections: initializers see earlier values only.
+        self.error("reactor R { state a:int=b; state b:int=1; }", "value `b` not found")
+        # Diagnostics of a deferred reaction stay in source order.
+        message = self.error("reactor R { reaction(nope) {= =} state s:int=missing; }", "not found")
+        self.assertLess(message.index("`nope`"), message.index("`missing`"))
 
     def test_reaction_missing_reference_suggests_eligible_names(self):
         message = self.error(

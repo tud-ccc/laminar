@@ -158,6 +158,11 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
         let mut instances = BTreeMap::new();
         // Reaction symbols are separate from SSA value names (e.g. states).
         let mut reaction_names = BTreeMap::new();
+        // Connections and reactions may refer to declarations that follow
+        // them, as in LF, so they are checked once every declaration is
+        // known. Initializers still only see what is declared before them.
+        // Each entry remembers where its diagnostics belong in `errors`.
+        let mut deferred = Vec::new();
         for b in &r.body {
             let declared = match b {
                 ReactorBodyItem::StateVar(s) => {
@@ -209,16 +214,8 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                     instances.insert(&*i.instance.value, i);
                     body_declaration(b)
                 }
-                ReactorBodyItem::Connection(c) => {
-                    c.validate_for_emission(
-                        &ValidationContext {
-                            model,
-                            instances: &instances,
-                            scope: &scope,
-                            reactor_name: Some(name),
-                        },
-                        &mut errors,
-                    );
+                ReactorBodyItem::Connection(_) => {
+                    deferred.push((errors.len(), b));
                     None
                 }
                 ReactorBodyItem::Reaction(reaction) => {
@@ -239,15 +236,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                             );
                         }
                     }
-                    reaction.validate_for_emission(
-                        &ValidationContext {
-                            model,
-                            instances: &instances,
-                            scope: &scope,
-                            reactor_name: Some(name),
-                        },
-                        &mut errors,
-                    );
+                    deferred.push((errors.len(), b));
                     None
                 }
                 ReactorBodyItem::Preamble(preamble) => {
@@ -275,10 +264,22 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                 }
             }
         }
+        let context = ValidationContext {
+            model,
+            instances: &instances,
+            scope: &scope,
+            reactor_name: Some(name),
+        };
+        splice_deferred(&mut errors, deferred, |b, errors| match b {
+            ReactorBodyItem::Connection(c) => c.validate_for_emission(&context, errors),
+            ReactorBodyItem::Reaction(reaction) => reaction.validate_for_emission(&context, errors),
+            _ => {}
+        });
     }
     if let Some(d) = &model.deployment {
         let mut instances = BTreeMap::new();
         let scope = Scope::new();
+        let mut deferred = Vec::new();
         for b in &d.body {
             match b {
                 DeploymentBodyItem::Instantiation(i) => {
@@ -299,19 +300,39 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                         errors.push(duplicate("instance", &i.instance, bank));
                     }
                 }
-                DeploymentBodyItem::Connection(c) => c.validate_for_emission(
-                    &ValidationContext {
-                        model,
-                        instances: &instances,
-                        scope: &scope,
-                        reactor_name: None,
-                    },
-                    &mut errors,
-                ),
+                DeploymentBodyItem::Connection(c) => deferred.push((errors.len(), c)),
             }
         }
+        let context = ValidationContext {
+            model,
+            instances: &instances,
+            scope: &scope,
+            reactor_name: None,
+        };
+        splice_deferred(&mut errors, deferred, |c, errors| {
+            c.validate_for_emission(&context, errors)
+        });
     }
     errors
+}
+
+/// Checks the deferred items and inserts their diagnostics where the items
+/// were met, so diagnostics stay in source order.
+fn splice_deferred<T>(
+    errors: &mut Vec<ValidationError>,
+    deferred: Vec<(usize, T)>,
+    mut check: impl FnMut(T, &mut Vec<ValidationError>),
+) {
+    let mut found = Vec::new();
+    for (position, item) in deferred {
+        let mut item_errors = Vec::new();
+        check(item, &mut item_errors);
+        found.push((position, item_errors));
+    }
+    // Insert from the back so earlier positions stay valid.
+    for (position, item_errors) in found.into_iter().rev() {
+        errors.splice(position..position, item_errors);
+    }
 }
 
 fn parameter_type(p: &Parameter<'_>) -> Option<String> {
