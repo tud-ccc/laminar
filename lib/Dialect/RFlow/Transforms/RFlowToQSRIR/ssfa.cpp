@@ -22,14 +22,17 @@ auto SSFA::generate_dot_file() -> std::string {
 
 auto SSFA::construct_init_rfg() const -> ReactionFiringGraph {
   ReactionFiringGraph rfg;
-  // here we add init nodes for initializing the reactor state in the future inside these nodes the constructor is also
-  // called
+  std::vector<ReactorInstance> seen;
+
   for (auto& node : owned_nodes_) {
-    for (auto rsg_node : node->getNodes()) {
+    for (auto* rsg_node : node->getNodes()) {
       if (!rsg_node->is_reaction())
         continue;
       auto& instance = rsg_node->get_reactor_instance();
-      rfg.makeInitNode(instance);
+      if (std::find(seen.begin(), seen.end(), instance) == seen.end()) {
+        seen.push_back(instance);
+        rfg.makeInitNode(instance);
+      }
     }
   }
 
@@ -154,6 +157,10 @@ auto SSFA::generate_rfg() -> mlir::FailureOr<ReactionFiringGraph> {
 
         auto rfg_edge = rfg.makeEdge(*src_it->second, *tgt_task, ReactionFiringEdgeType::DATA_DEP);
         rfg_edge->set_mlir_type(edge->get_data_type());
+        if (auto idx = edge->get_downstream_port_index())
+          rfg_edge->set_downstream_port_index(*idx);
+        if (auto idx = edge->get_upstream_port_index())
+          rfg_edge->set_upstream_port_index(*idx);
       }
     }
 

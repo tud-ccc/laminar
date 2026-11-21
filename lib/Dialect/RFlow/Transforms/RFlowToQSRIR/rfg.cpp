@@ -43,6 +43,8 @@ void ReactionFiringGraph::assign_cores(std::size_t max_cores) {
       current_core = (current_core + 1) % max_cores;
       if (node->get_type() == RFGNodeType::FIRING) {
         node->assign_core(current_core);
+      } else if (node->get_type() == RFGNodeType::INIT) {
+        node->assign_core(0);
       }
     }
   }
