@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn limits_multiport_expansion_before_allocation() {
+fn limits_multiport_connections_before_emission() {
     for parent in ["deployment", "reactor Host"] {
         for width in [10_000u64, 10_001, i64::MAX as u64] {
             let source = format!(
@@ -10,20 +10,21 @@ fn limits_multiport_expansion_before_allocation() {
                  {parent} {{ instance x:A=A() instance y:B=B() x.out -> y.inp }}"
             );
             check(&source, |model| {
+                let result = model.elaborate(&mut ElabContext::new(model));
                 if width == 10_000 {
-                    let plan = elaborate(model).unwrap();
-                    let scope = if parent == "deployment" {
-                        plan.deployment.as_ref().unwrap()
-                    } else {
-                        &plan.reactors[2]
+                    // The connection stays one AST node; emission splits it.
+                    let expanded = result.unwrap();
+                    let connections = match &expanded.deployment {
+                        Some(d) => links(d).len(),
+                        None => expanded.reactors[2]
+                            .body
+                            .iter()
+                            .filter(|b| matches!(b, ReactorBodyItem::Connection(_)))
+                            .count(),
                     };
-                    assert_eq!(scope.channels().count(), 10_000);
-                    for (index, channel) in scope.channels().enumerate() {
-                        assert_eq!(channel.from.channel, index as u64);
-                        assert_eq!(channel.to.channel, index as u64);
-                    }
+                    assert_eq!(connections, 1);
                 } else {
-                    let errors = elaborate(model).err().expect("must reject excessive width");
+                    let errors = result.err().expect("must reject excessive width");
                     assert_eq!(errors.len(), 1);
                     assert_eq!(errors[0].message,
                         "multiport connection expansion exceeds the limit of 10000 channel connections");
@@ -34,31 +35,29 @@ fn limits_multiport_expansion_before_allocation() {
 }
 
 #[test]
-fn expands_bank_multiports_by_member_then_channel() {
+fn bank_multiports_pair_members_then_channels() {
     let source = BANKS
         .replace("output out", "output [2] out")
         .replace("input inp", "input [2] inp");
     check(&source, |model| {
-        let plan = elaborate(model).unwrap();
-        let scope = plan.deployment.as_ref().unwrap();
-        assert_eq!(scope.instances().count(), 6);
+        let expanded = deployment(model).unwrap();
         assert_eq!(
-            pairs(scope),
-            (0..6u64)
-                .map(|n| (
-                    format!("x_{}", n / 2),
-                    format!("y_{}", n / 2),
-                    n % 2,
-                    n % 2,
-                    0
-                ))
+            links(&expanded),
+            (0..3)
+                .map(|i| (format!("x_{i}.out"), format!("y_{i}.inp")))
                 .collect::<Vec<_>>()
         );
     });
+    let lines = connects(&source);
+    assert_eq!(lines.len(), 6);
+    for (n, line) in lines.iter().enumerate() {
+        assert_eq!(attribute(line, "source_port_index"), Some(n as u64 % 2));
+        assert_eq!(attribute(line, "dest_port_index"), Some(n as u64 % 2));
+    }
 }
 
 #[test]
-fn expands_multiports_before_emission() {
+fn emits_one_operation_per_channel() {
     for width in [1, 2, 3] {
         for parent in ["deployment", "reactor Host"] {
             let source = format!(
@@ -69,53 +68,31 @@ fn expands_multiports_before_emission() {
                    x.out -> y.inp after 10 msec
                    x.out -> y.inp after 20 msec }}"
             );
-            check(&source, |model| {
-                let plan = elaborate(model).unwrap();
-                let scope = if parent == "deployment" {
-                    plan.deployment.as_ref().unwrap()
-                } else {
-                    &plan.reactors[2]
-                };
-                assert_eq!(names(scope), ["x", "y"]);
-                assert!(scope.instances().all(|i| i.member.is_none()));
-                let body = &scope.body;
-                assert_eq!(body.len(), 3 + 2 * width);
-                assert!(matches!(body[2], BodyItem::Connection { unique_id: 0, .. }));
+            let lines = connects(&source);
+            assert_eq!(lines.len(), 1 + 2 * width as usize);
+            assert_eq!(attribute(&lines[0], "source_port_index"), None);
+            for (n, line) in lines[1..].iter().enumerate() {
+                let statement = 1 + (n as u64) / width;
+                assert_eq!(attribute(line, "source_port_index"), Some(n as u64 % width));
                 assert_eq!(
-                    pairs(scope),
-                    (1..=2)
-                        .flat_map(|group| {
-                            (0..width as u64).map(move |n| ("x".into(), "y".into(), n, n, group))
-                        })
-                        .collect::<Vec<_>>()
+                    (attribute(line, "source_port"), attribute(line, "dest_port")),
+                    (Some(1), Some(1))
                 );
-                for channel in scope.channels() {
-                    assert_eq!((channel.from.port, channel.to.port), (1, 1));
-                    assert_eq!(channel.member, None);
-                    assert_eq!(
-                        channel.source.after.as_ref().unwrap().span.as_str(),
-                        if channel.unique_id == 1 {
-                            "10 msec"
-                        } else {
-                            "20 msec"
-                        },
-                    );
-                }
-            });
+                assert_eq!(attribute(line, "after"), Some(statement * 10_000_000));
+            }
         }
     }
 }
 
 #[test]
-fn width_one_multiports_are_expanded() {
+fn width_one_multiports_keep_channel_coordinates() {
     for (output, input) in [("[1]", ""), ("", "[1]"), ("[1]", "[1]")] {
         let source = format!(
             "reactor A {{ output {output} out:int }} reactor B {{ input {input} inp:int }}
              deployment {{ instance x:A=A() instance y:B=B() x.out -> y.inp }}"
         );
-        check(&source, |model| {
-            let scope = deployment(model).unwrap();
-            assert_eq!(pairs(&scope), [("x".into(), "y".into(), 0, 0, 0)]);
-        });
+        let lines = connects(&source);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(attribute(&lines[0], "source_port_index"), Some(0));
     }
 }

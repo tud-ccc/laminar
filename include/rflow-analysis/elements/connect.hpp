@@ -26,13 +26,14 @@ unsigned countDownstreams(mlir::Value value, ReactorOp reactor);
 /// @return Number of upstream connections.
 unsigned countUpstreams(unsigned portIdx, ReactorOp reactor, DeploymentOp deployment);
 
-/// @brief Count how many connect ops have a given instance's output port as
-/// source.
+/// @brief Count the outgoing connections of one channel of a given instance's
+/// output port, taking the maximum over its bank members and channels. Each
+/// connect op is one connection; an unconnected port counts as 1.
 /// @param instanceName The name of the reactor instance.
 /// @param portIdx The output port index.
 /// @param container The block containing the connect ops (a reactor or
 ///        deployment body).
-/// @return Number of downstream connections from this output port.
+/// @return Number of connection slots each channel of this output port needs.
 unsigned countInstanceOutputConnections(llvm::StringRef instanceName, unsigned portIdx, mlir::Block& container);
 
 /// @brief Count how many connect ops point to a given instance's input port.

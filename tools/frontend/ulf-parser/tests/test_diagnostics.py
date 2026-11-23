@@ -156,6 +156,176 @@ class Diagnostics(unittest.TestCase):
                                              capture_output=True, text=True, timeout=20)
                     self.assertEqual(checked.returncode, 0, checked.stderr)
 
+    def test_timer_arguments_are_optional(self):
+        # As in LF, a missing offset or period is zero.
+        for timer, offset, period in [("t", 0, 0), ("t(10 msec)", 10000000, 0),
+                                      ("t(0, 1 sec)", 0, 1000000000)]:
+            with self.subTest(timer=timer):
+                result = self.compile(f"reactor A {{ timer {timer} reaction(t) {{= =}} }} "
+                                      "deployment { instance a:A=A() }")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                constants = re.findall(r"arith.constant (\d+) : i64", result.stdout)
+                self.assertEqual(constants[:2], [str(offset), str(period)])
+                if os.environ.get("RFLOW_OPT"):
+                    checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                             capture_output=True, text=True, timeout=20)
+                    self.assertEqual(checked.returncode, 0, checked.stderr)
+        self.error("reactor A { timer t(forever) } deployment { instance a:A=A() }",
+                   "unsupported time expression")
+
+    def test_stages_example(self):
+        examples = Path(__file__).parents[1] / "examples" / "stages"
+        result = subprocess.run([PARSER, "--stages", str(examples / "Workers.ulf")],
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        out = result.stdout
+        headers = re.findall(r"^== (\d)\. ", out, re.M)
+        self.assertEqual(headers, list("1234567"))
+
+        def position(text):
+            self.assertIn(text, out)
+            return out.index(text)
+
+        # Parents walk their children; the bank nodes expand themselves.
+        calls = [position(text) for text in [
+            "  Model::elaborate",
+            "    Reactor Main::elaborate  (container, 3 body items)",
+            "      Instantiation::elaborate  instance [3] workers: Worker  "
+            "-> EXPANDED into workers_0, workers_1, workers_2",
+            "      Connection::elaborate  workers.out -> sinks.inp  -> REPLACED by 3 connections",
+            "    Deployment::elaborate",
+            "  validate(): 0 error(s), 0 warning(s)",
+            "  is_elaborated(): true",
+        ]]
+        self.assertEqual(calls, sorted(calls))
+        expanded = out[position("== 5."):position("== 6.")]
+        self.assertEqual(expanded.count("+ generated from bank `workers` (line 10)"), 3)
+        self.assertIn("workers_2.out -> sinks_2.inp      ~ copy of the connection on line 12",
+                      expanded)
+        mlir = out[position("== 7."):]
+        self.assertEqual(mlir.count('"rflow.connect"'), 3)
+        self.assertNotIn("unique_id", mlir)
+        self.assertIn("// sinks_2", mlir)
+
+        for n in "1234567":
+            result = subprocess.run([PARSER, "--stage", n, str(examples / "Workers.ulf")],
+                                    capture_output=True, text=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(re.findall(r"^== (\d)\. ", result.stdout, re.M), [n])
+            self.assertIn(result.stdout.strip(), out)
+
+        result = subprocess.run([PARSER, "--stages", str(examples / "Groups.ulf")],
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count('"rflow.connect"'), 4)
+        self.assertNotIn("unique_id", result.stdout)
+
+    def test_stages_stop_at_the_failing_stage(self):
+        bad = Path(__file__).parents[1] / "examples" / "stages" / "Bad.ulf"
+
+        def stage(*args):
+            return subprocess.run([PARSER, *args, str(bad)], capture_output=True, text=True,
+                                  timeout=20, env={**os.environ, "NO_COLOR": "1"})
+
+        # Stages before the error still run; showing source or tree succeeds.
+        for n, text in [("1", "    a.o -> b.i"), ("2", "│   └── a.o -> b.i")]:
+            result = stage("--stage", n)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(text, result.stdout)
+        result = stage("--stage", "3")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("connection type mismatch", result.stdout)
+        self.assertIn("Bad.ulf:10:14", result.stdout)
+        self.assertIn("stopped here with 1 error(s)", result.stdout)
+        result = stage("--stage", "5")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout,
+                         "== 5. not run: stopped at stage 3 with 1 error(s) ==\n")
+        result = stage("--stages")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(re.findall(r"^== (\d)\. ", result.stdout, re.M), list("123"))
+
+    def test_time_parameters_and_state(self):
+        deployment = " deployment { instance c:C=C() }"
+        result = self.compile("reactor C(offset: time = 0, period: time = 1 sec) "
+                              "{ state last: time = 10 msec; timer t(offset, period) "
+                              "reaction(t) {= =} } deployment { instance c:C=C(period = 500 msec) }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('"rflow.timer"(%arg0, %arg1)', result.stdout)
+        for value in ["10000000", "500000000"]:
+            self.assertIn(f"arith.constant {value} : i64", result.stdout)
+        if os.environ.get("RFLOW_OPT"):
+            checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                     capture_output=True, text=True, timeout=20)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+        for source, expected in [
+            ("reactor C(p: int = 1 sec) {}", "a time value requires the declared type `time`"),
+            ("reactor C { state s: int = 1 sec; }", "a time value requires the declared type `time`"),
+            ("reactor C(p: time = 5) {}", "time value `5` requires a unit"),
+            ("reactor C(n: int = 1) { timer t(0, n) }", "timer `t` uses `n`, which is not a `time` parameter"),
+            ("reactor C(p: time = never) {}", "unsupported time expression"),
+        ]:
+            with self.subTest(source=source):
+                self.error(source + deployment, expected)
+        message = self.error("reactor C(p: time = 1 sec) {} deployment { instance c:C=C(p = 3) }",
+                             "time value `3` requires a unit")
+        self.assertIn("1 error(s)", message)
+
+    def test_reactor_uc_time_type_names(self):
+        # reactor-uc defines instant_t and interval_t as int64_t.
+        result = self.compile("reactor A { output o:instant_t input i:interval_t "
+                              "state e:interval_t=9223372036854775807; } "
+                              "deployment { instance a:A=A() instance b:A=A() a.o -> b.i }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("!rflow.output<i64[1]>", result.stdout)
+        if os.environ.get("RFLOW_OPT"):
+            checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                     capture_output=True, text=True, timeout=20)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
+        # The backend chooses C types by width only, so unsigned would lose its sign.
+        self.error("reactor A { state n:unsigned=1; } deployment { instance a:A=A() }",
+                   "unsupported type for `n`: unsigned")
+
+    def test_unsupported_types_are_shown_as_written(self):
+        message = self.error("reactor A { output o:int[3] output q:int[] } "
+                             "deployment { instance a:A=A() }", "unsupported type for `o`: int[3]")
+        self.assertIn("unsupported type for `q`: int[]", message)
+
+    def test_instantiation_cycles(self):
+        deployment = " deployment { instance a:A=A() }"
+        message = self.error("reactor A { instance a:A=A() }" + deployment,
+                             "instantiation of `A` in `A` is part of a cycle: A -> A")
+        self.assertIn("cannot contain itself", message)
+        message = self.error(
+            "reactor A { instance b:B=B() } reactor B { instance [2] a:A=A() }" + deployment,
+            "instantiation of `B` in `A` is part of a cycle: A -> B -> A")
+        self.assertIn("instantiation of `A` in `B` is part of a cycle: B -> A -> B", message)
+        self.assertIn("2 error(s)", message)
+        # Sharing a child is not a cycle.
+        result = self.compile("reactor D {} reactor B { instance d:D=D() } "
+                              "reactor C { instance d:D=D() } "
+                              "reactor A { instance b:B=B() instance c:C=C() instance d:D=D() }"
+                              + deployment)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_nested_multiport_get_port_types(self):
+        # get_port must carry the child's multiport width in forwarding and reactions.
+        child = "reactor B { input [2] i:int output [2] o:int } "
+        for body, expected in [
+            ("input [2] j:int instance b:B=B() j -> b.i", "!rflow.input<i32[2]>"),
+            ("output [2] k:int instance b:B=B() b.o -> k", "!rflow.output<i32[2]>"),
+            ("instance b:B=B() reaction(b.o) -> b.i {= =}", "!rflow.output<i32[2]>"),
+        ]:
+            with self.subTest(body=body):
+                result = self.compile(
+                    child + f"reactor H {{ {body} }} deployment {{ instance h:H=H() }}")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"-> {expected}", result.stdout)
+                if os.environ.get("RFLOW_OPT"):
+                    checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                             capture_output=True, text=True, timeout=20)
+                    self.assertEqual(checked.returncode, 0, checked.stderr)
+
     def test_multiport_channel_pairing_and_metadata(self):
         for width in [1, 2, 3]:
             for container in ["deployment", "reactor Host"]:
@@ -189,7 +359,7 @@ class Diagnostics(unittest.TestCase):
                     self.assertCountEqual(instances.values(), [("x", "A"), ("y", "B")])
 
                     # Port ordinals and channel indices are separate coordinates.
-                    # Each original connection remains a distinct group.
+                    # Each original connection keeps its own delay.
                     channels = []
                     for line in mlir.splitlines():
                         if '"rflow.connect"' not in line:
@@ -204,11 +374,12 @@ class Diagnostics(unittest.TestCase):
                             int(attrs["source_port"]), int(attrs["dest_port"]),
                             int(attrs.get("source_port_index", "0")),
                             int(attrs.get("dest_port_index", "0")),
-                            int(attrs["unique_id"]), int(attrs.get("after", "0")),
+                            int(attrs.get("after", "0")),
                         ))
+                        self.assertNotIn("unique_id", attrs, line)
                     self.assertEqual(channels, [
-                        ("x", "y", 1, 2, channel, channel, group, delay)
-                        for group, delay in enumerate([0, 10000000, 20000000])
+                        ("x", "y", 1, 2, channel, channel, delay)
+                        for delay in [0, 10000000, 20000000]
                         for channel in range(width)
                     ])
                     if os.environ.get("RFLOW_OPT"):
@@ -225,10 +396,6 @@ class Diagnostics(unittest.TestCase):
         message = self.error(
             "reactor A {} deployment { instance [10001] x:A=A() }",
             "bank expansion requires a fixed width")
-        self.assertIn("1 error(s)", message)
-        message = self.error(
-            "reactor A { output o:int } reactor Host { instance [2] x:A=A() reaction(x.o) {= =} }",
-            "reaction reference to bank `x`")
         self.assertIn("1 error(s)", message)
         message = self.error(
             "reactor A { output o:int } reactor B { input [2] i:int } "
@@ -294,7 +461,7 @@ class Diagnostics(unittest.TestCase):
                     source = (
                         f"reactor A(p:int=32) {{ output unused:int output [{width}] out:int }} "
                         f"reactor B(q:int=7) {{ input u:int input v:int input [{width}] inp:int }} "
-                        f"{parent} {{ instance x_0:A=A() "
+                        f"{parent} {{ instance s:A=A() "
                         f"instance [{members}] x:A=A(p=42) instance [{members}] y:B=B() "
                         "x.out -> y.inp x.out -> y.inp after 10 msec "
                         "x.out -> y.inp after 20 msec }")
@@ -304,8 +471,8 @@ class Diagnostics(unittest.TestCase):
                     self.assertIn(f"!rflow.output<i32[{width}]>", mlir)
                     self.assertIn(f"!rflow.input<i32[{width}]>", mlir)
                     self.assertNotIn("width =", mlir)
-                    x_names = ["x_0_1"] + [f"x_{i}" for i in range(1, members)]
-                    expected_parameters = {"x_0": ("A", [(32, "i32")])}
+                    x_names = [f"x_{i}" for i in range(members)]
+                    expected_parameters = {"s": ("A", [(32, "i32")])}
                     expected_parameters.update({name: ("A", [(42, "i32")]) for name in x_names})
                     expected_parameters.update({f"y_{i}": ("B", [(7, "i32")]) for i in range(members)})
                     self.assert_literal_instance_parameters(mlir, expected_parameters)
@@ -329,10 +496,11 @@ class Diagnostics(unittest.TestCase):
                                          int(attrs["source_port"]), int(attrs["dest_port"]),
                                          int(attrs.get("source_port_index", "0")),
                                          int(attrs.get("dest_port_index", "0")),
-                                         int(attrs["unique_id"]), int(attrs.get("after", "0"))))
+                                         int(attrs.get("after", "0"))))
+                        self.assertNotIn("unique_id", attrs, line)
                     self.assertEqual(channels, [
-                        (x_names[i], f"y_{i}", 1, 2, channel, channel, group, delay)
-                        for group, delay in enumerate([0, 10000000, 20000000])
+                        (x_names[i], f"y_{i}", 1, 2, channel, channel, delay)
+                        for delay in [0, 10000000, 20000000]
                         for i in range(members) for channel in range(width)
                     ])
                     if os.environ.get("RFLOW_OPT"):
@@ -350,25 +518,34 @@ class Diagnostics(unittest.TestCase):
                       "deployment { instance [2] x:A=A() instance [2] y:B=B() x.o -> y.i }")
             self.error(source, "bank connection expansion exceeds the limit of 10000")
 
-    def test_bank_reaction_role_diagnostics(self):
-        for role, reaction, columns in [
-            ("source", "reaction(x.o)", [12]),
-            ("observer", "reaction(startup) => x.o", [24]),
-            ("effect", "reaction(startup) -> x.i", [24]),
-            ("all", "reaction(x.o) => x.o -> x.i", [12, 20, 27]),
+    def test_bank_reaction_references_are_rewritten(self):
+        for role, reaction, expanded in [
+            ("source", "reaction(x.o)", "reaction(x_0.o, x_1.o)"),
+            ("effect", "reaction(startup) -> x.i", "reaction(startup) -> x_0.i, x_1.i"),
+            ("all", "reaction(x.o) => x.o -> x.i", "reaction(x_0.o, x_1.o) -> x_0.i, x_1.i"),
         ]:
             with self.subTest(role=role):
                 source = ("reactor A { output o:int input i:int }\n"
                           "reactor Host {\n"
                           "  instance [2] x:A=A()\n"
-                          f"  {reaction} {{= =}}\n}}")
-                message = self.error(source, "reaction reference to bank `x`")
-                positions = [message.index(f"example.ulf:4:{column}")
-                             for column in columns]
-                self.assertEqual(positions, sorted(positions))
-                self.assertIn(reaction, message)
-                self.assertIn("use explicit scalar", message)
-                self.assertIn(f"{len(columns)} error(s)", message)
+                          f"  {reaction} {{= =}}\n}}\n"
+                          "deployment { instance h:Host=Host() }")
+                self.assertEqual(self.compile(source).returncode, 0)
+                with tempfile.TemporaryDirectory() as directory:
+                    path = Path(directory) / "example.ulf"
+                    path.write_text(source)
+                    tree = subprocess.run([PARSER, "--stage", "5", str(path)],
+                                          capture_output=True, text=True, timeout=20)
+                self.assertEqual(tree.returncode, 0, tree.stderr)
+                self.assertIn(expanded, tree.stdout)
+                self.assertNotIn("x.", tree.stdout)
+
+    def test_bank_reaction_references_keep_role_checks(self):
+        message = self.error(
+            "reactor A { output o:int input i:int } "
+            "reactor Host { instance [2] x:A=A() reaction(startup) -> x.o {= =} }",
+            "input port `o` not found")
+        self.assertIn("1 error(s)", message)
 
     def test_bank_emission_uses_independent_instances(self):
         result = self.compile(
@@ -406,7 +583,7 @@ class Diagnostics(unittest.TestCase):
                                      capture_output=True, text=True, timeout=20)
             self.assertEqual(checked.returncode, 0, checked.stderr)
 
-    def test_bank_emission_preserves_parameters_ports_delay_and_groups(self):
+    def test_bank_emission_preserves_parameters_ports_and_delay(self):
         result = self.compile(
             "reactor A(p:int=32) { output unused:int output o:int } "
             "reactor B(q:int=7) { input unused:int input i:int } "
@@ -415,8 +592,8 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assert_flat_channels(result.stdout, [("x_0", "y_0"), ("x_1", "y_1")] * 2)
         lines = [line for line in result.stdout.splitlines() if '"rflow.connect"' in line]
-        for line, group, delay in zip(lines, [0, 0, 1, 1], [10000000] * 2 + [20000000] * 2):
-            self.assertRegex(line, rf'unique_id = {group}\b')
+        for line, delay in zip(lines, [10000000] * 2 + [20000000] * 2):
+            self.assertNotIn("unique_id", line)
             self.assertRegex(line, rf'after = {delay}\b')
             self.assertRegex(line, r'source_port = 1\b')
             self.assertRegex(line, r'dest_port = 1\b')
@@ -477,21 +654,21 @@ class Diagnostics(unittest.TestCase):
                                      capture_output=True, text=True, timeout=20)
             self.assertEqual(checked.returncode, 0, checked.stderr)
 
-    def test_bank_emission_in_reactor_preserves_order_and_collisions(self):
+    def test_bank_emission_in_reactor_preserves_order(self):
         source = ("reactor A(p:int=0) { output o:int } reactor B { input i:int } "
-                  "reactor Host { state x_0:int=42; instance [2] x:A=A(p=x_0) "
+                  "reactor Host { state n:int=42; instance [2] x:A=A(p=n) "
                   "timer t(0,1 sec) instance [2] y:B=B() x.o -> y.i "
                   "reaction(t) {= unchanged_body(); =} }")
         result = self.compile(source)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_flat_channels(result.stdout, [("x_0_1", "y_0"), ("x_1", "y_1")])
+        self.assert_flat_channels(result.stdout, [("x_0", "y_0"), ("x_1", "y_1")])
         self.assertLess(result.stdout.index('"rflow.state"'), result.stdout.index('"rflow.instance"'))
         self.assertLess(result.stdout.index('"rflow.instance"'), result.stdout.index("rflow.timer"))
         instances = [line for line in result.stdout.splitlines() if '"rflow.instance"' in line]
         state = re.search(r'(%\w+) = "rflow.state"\([^)]*\).*loc\((#loc\w*)\)',
                           result.stdout)
         self.assertIsNotNone(state, result.stdout)
-        self.assertIn(f'{state[2]} = loc("x_0")', result.stdout)
+        self.assertIn(f'{state[2]} = loc("n")', result.stdout)
         for instance in instances[:2]:
             self.assertIn(f'"rflow.instance"({state[1]})', instance)
         payloads = re.findall(r'"0x([0-9A-Fa-f]+)"', result.stdout)
@@ -499,6 +676,18 @@ class Diagnostics(unittest.TestCase):
         repeated = self.compile(source)
         self.assertEqual(repeated.returncode, 0, repeated.stderr)
         self.assertEqual(repeated.stdout, result.stdout)
+
+    def test_bank_member_name_clash_is_reported(self):
+        for body in ["state x_0:int=42; instance [2] x:A=A()",
+                     "instance [2] x:A=A() timer x_1(0, 1 sec)",
+                     "instance x_0:A=A() instance [2] x:A=A()"]:
+            with self.subTest(body=body):
+                result = self.compile(f"reactor A {{}} reactor Host {{ {body} }}")
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("bank `x` generates member", result.stderr)
+                self.assertIn("rename the bank `x`", result.stderr)
+                self.assertNotIn("panicked", result.stderr)
 
     def test_width_one_and_unconnected_banks(self):
         result = self.compile("reactor A {} deployment { instance [1] x:A=A() instance [3] y:A=A() }")
@@ -610,7 +799,7 @@ class Diagnostics(unittest.TestCase):
                     self.assertEqual(checked.returncode, 0, checked.stderr)
 
     def test_unsupported(self):
-        self.error("reactor R { timer t(0,period) }", "unsupported time expression")
+        self.error("reactor R { timer t(0,period) }", "`period`, which is not a `time` parameter")
         self.error("reactor R { state n:int={=foo()=} }", "unsupported C expression")
         self.error("reactor R { state n:Unknown=0 }", "unsupported type")
         self.error("reactor R { reaction(reset) {= =} }", "reaction reference `reset`")
@@ -861,7 +1050,7 @@ class Diagnostics(unittest.TestCase):
 
     def test_syntax(self):
         self.error("target uC { platform: Native } main reactor {}", "syntax error")
-        self.error("reactor R { timer t(10 msec) }", "syntax error")
+        self.error("reactor R { timer t(10 msec, ) }", "syntax error")
         self.error("reactor R { a.x -> }", "syntax error")
 
     def test_integer_ranges(self):
@@ -902,6 +1091,103 @@ class Diagnostics(unittest.TestCase):
                                      capture_output=True, text=True, timeout=20)
             self.assertEqual(checked.returncode, 0, checked.stderr)
         self.error("reactor R(n:u32=0) {} deployment { instance r:R=R(n={=-1=}) }", "declared type")
+
+    def test_reaction_local_reference_roles(self):
+        kinds = {
+            "p": "parameter", "s": "state variable", "inp": "input port",
+            "out": "output port", "t": "timer", "a": "action", "child": "reactor instance",
+        }
+        allowed = {"source": {"inp", "t", "a"}, "observer": {"inp", "t", "a"}, "effect": {"out", "a"}}
+        forms = {"source": "reaction({name})", "observer": "reaction(startup) => {name}", "effect": "reaction(startup) -> {name}"}
+        prefix = ("reactor Child { input inp:int output out:int }\n"
+                  "reactor Host(p:int=1) { state s:int=0; input inp:int output out:int "
+                  "timer t(0, 1 sec) logical action a:int instance child:Child=Child()\n")
+        for role, form in forms.items():
+            for name, kind in kinds.items():
+                with self.subTest(role=role, name=name):
+                    source = prefix + form.format(name=name) + " {= =}\n} deployment { instance h:Host=Host() }"
+                    if name in allowed[role]:
+                        result = self.compile(source)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertNotIn("panicked", result.stderr)
+                        if os.environ.get("RFLOW_OPT"):
+                            checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                                     capture_output=True, text=True, timeout=20)
+                            self.assertEqual(checked.returncode, 0, checked.stderr)
+                    else:
+                        message = self.error(source, f"{kind} `{name}` cannot be used as a reaction {role}")
+                        self.assertIn("example.ulf:3:", message)
+                        self.assertIn("1 error(s)", message)
+                        self.assertIn("help:", message)
+                        self.assertNotIn("elaboration produced", message)
+
+    def test_reaction_child_reference_roles(self):
+        forms = {"source": "reaction(c.{port})", "observer": "reaction(startup) => c.{port}", "effect": "reaction(startup) -> c.{port}"}
+        for role, form in forms.items():
+            for port in ["inp", "out"]:
+                with self.subTest(role=role, port=port):
+                    source = ("reactor Child { input inp:int output out:int } "
+                              "reactor Host { instance c:Child=Child() " + form.format(port=port) + " {= =} }")
+                    expected_port = "inp" if role == "effect" else "out"
+                    if port == expected_port:
+                        result = self.compile(source)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertIn('"rflow.get_port"', result.stdout)
+                    else:
+                        self.error(source, f"{'input' if role == 'effect' else 'output'} port `{port}` not found")
+
+    def test_reaction_role_errors_are_independent_of_type_errors(self):
+        message = self.error(
+            "reactor R { output x:Unknown reaction(x) {= =} }",
+            "output port `x` cannot be used as a reaction source")
+        self.assertIn("unsupported type", message)
+        self.assertIn("2 error(s)", message)
+        # A valid category with an invalid payload only reports the payload error.
+        message = self.error("reactor R { input x:Unknown reaction(x) {= =} }", "unsupported type")
+        self.assertNotIn("cannot be used", message)
+        self.assertIn("1 error(s)", message)
+
+    def test_reaction_roles_collect_errors_and_keep_scope(self):
+        message = self.error(
+            "reactor R(p:int=1) { state s:int=0; input inp:int output out:int "
+            "reaction(s) => p -> inp {= =} reaction(out) {= =} }",
+            "state variable `s` cannot be used as a reaction source")
+        for detail in ["parameter `p` cannot be used as a reaction observer",
+                       "input port `inp` cannot be used as a reaction effect",
+                       "output port `out` cannot be used as a reaction source", "4 error(s)"]:
+            self.assertIn(detail, message)
+        # Same spelling in different scopes has different roles; reaction symbols
+        # must not replace lexical declarations with the same spelling.
+        result = self.compile(
+            "reactor R { input x:int reaction x(x) {= =} } "
+            "reactor S { output x:int reaction x(startup) -> x {= =} }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # As in LF, reactions and connections may precede what they refer to,
+        # in reactors and in the deployment.
+        result = self.compile(
+            "reactor A { input i:int output o:int } "
+            "reactor R { reaction(t, x.o) -> x.i {= =} x.o -> y.i "
+            "timer t(0, 1 sec) instance x:A=A() instance y:A=A() } "
+            "deployment { r.o -> s.i instance r:A=A() instance s:A=A() }")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # Only reactions and connections: initializers see earlier values only.
+        self.error("reactor R { state a:int=b; state b:int=1; }", "value `b` not found")
+        # Diagnostics of a deferred reaction stay in source order.
+        message = self.error("reactor R { reaction(nope) {= =} state s:int=missing; }", "not found")
+        self.assertLess(message.index("`nope`"), message.index("`missing`"))
+
+    def test_reaction_missing_reference_suggests_eligible_names(self):
+        message = self.error(
+            "reactor R { input count:int state counz:int=0; reaction(startup) => counx {= =} }", "reaction reference `counx` not found")
+        self.assertIn("did you mean `count`", message)
+        self.assertNotIn("did you mean `counz`", message)
+        self.assertNotIn("counz", message.split("help:", 1)[1])
+        message = self.error(
+            "reactor R { input incoming:int output outgoing:int reaction(startup) -> missing {= =} }",
+            "reaction reference `missing` not found")
+        help_text = message.split("help:", 1)[1]
+        self.assertIn("outgoing", help_text)
+        self.assertNotIn("incoming", help_text)
 
     def test_reaction_and_duplicates(self):
         self.error("reactor R { reaction(missing) {= =} }", "reaction reference")
@@ -1065,10 +1351,18 @@ class Diagnostics(unittest.TestCase):
     def test_unsupported_lf_fixtures(self):
         for filename, message in [
             ("ArrayState.ulf", "syntax error"),
-            ("Shutdown.ulf", "syntax error"),
         ]:
             with self.subTest(filename=filename):
                 self.error((Path(__file__).parent / "fixtures" / filename).read_text(), message)
+
+    def test_one_shot_timer_fixture(self):
+        result = self.compile((Path(__file__).parent / "fixtures" / "Shutdown.ulf").read_text())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('arith.constant 10000000 : i64', result.stdout)
+        if os.environ.get("RFLOW_OPT"):
+            checked = subprocess.run([os.environ["RFLOW_OPT"]], input=result.stdout,
+                                     capture_output=True, text=True, timeout=20)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
 
     def test_local_to_local_connection_rejected(self):
         prefix = "reactor R { input x:int output y:int\n"
@@ -1083,6 +1377,73 @@ class Diagnostics(unittest.TestCase):
         self.assertIn("output port `missing` not found", message)
         self.assertIn("non-negative", message)
         self.assertIn("3 error(s)", message)
+
+    def test_forwarding_shape_diagnostics_before_elaboration(self):
+        for connection in ["p -> c.inp", "c.out -> p"]:
+            parent_kind = "input" if connection.startswith("p") else "output"
+            for width, ty, expected in [
+                ("", "bool", ["payload types differ"]),
+                ("[2]", "int", ["widths differ"]),
+                ("[2]", "bool", ["widths differ", "payload types differ"]),
+            ]:
+                with self.subTest(connection=connection, width=width, ty=ty):
+                    source = (f"reactor Child {{ input {width} inp:{ty} output {width} out:{ty} }}\n"
+                              f"reactor Host {{ {parent_kind} p:int instance c:Child=Child()\n"
+                              f"{connection}\n}}")
+                    message = self.error(source, "forwarding endpoint")
+                    for detail in expected:
+                        self.assertIn(detail, message)
+                    self.assertIn("`p`", message)
+                    self.assertIn("`c.inp`" if parent_kind == "input" else "`c.out`", message)
+                    self.assertIn("example.ulf:3:", message)
+                    self.assertIn(f"{len(expected)} error(s)", message)
+                    self.assertNotIn("elaboration produced", message)
+                    self.assertNotIn("IR emission produced invalid MLIR", message)
+                    self.assertIn("help:", message)
+
+    def test_forwarding_shape_errors_are_independent(self):
+        # One invalid payload should not suppress the independently known width.
+        source = ("reactor Child { input [2] inp:int } "
+                  "reactor Host { input p:Unknown instance c:Child=Child() p -> c.inp }")
+        message = self.error(source, "unsupported type")
+        self.assertIn("forwarding endpoint widths differ", message)
+        self.assertNotIn("payload types differ", message)
+        self.assertIn("2 error(s)", message)
+        # Likewise, an invalid width should not suppress a known type mismatch.
+        source = ("reactor Child { input inp:bool } "
+                  "reactor Host { input [0] p:int instance c:Child=Child() p -> c.inp }")
+        message = self.error(source, "unsupported width")
+        self.assertIn("forwarding endpoint payload types differ", message)
+        self.assertNotIn("widths differ", message)
+        self.assertIn("2 error(s)", message)
+
+    def test_forwarding_missing_endpoint_does_not_cascade(self):
+        for connection, expected in [
+            ("missing -> c.inp", "input port `missing` not found"),
+            ("p -> missing.inp", "reactor instance `missing` not found"),
+            ("p -> c.missing", "input port `missing` not found"),
+            ("c.missing -> q", "output port `missing` not found"),
+            ("c.out -> missing", "output port `missing` not found"),
+        ]:
+            with self.subTest(connection=connection):
+                message = self.error(
+                    "reactor Child { input [2] inp:bool output [2] out:bool } "
+                    "reactor Host { input p:int output q:int instance c:Child=Child() "
+                    + connection + " }", expected)
+                self.assertNotIn("forwarding endpoint", message)
+                self.assertIn("1 error(s)", message)
+
+    def test_forwarding_supported_shape_matrix(self):
+        for width in ["", "[1]", "[2]"]:
+            for ty in ["int", "bool", "double", "none", "int*"]:
+                with self.subTest(width=width, ty=ty):
+                    result = self.compile(
+                        f"reactor Child {{ input {width} inp:{ty} output {width} out:{ty} }} "
+                        f"reactor Host {{ input {width} p:{ty} output {width} q:{ty} "
+                        "instance c:Child=Child() p -> c.inp c.out -> q } "
+                        "deployment { instance h:Host=Host() }")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.count('"rflow.port_forward"'), 2)
 
     def test_parent_child_port_forwarding(self):
         result = self.compile(
@@ -1148,7 +1509,7 @@ class Diagnostics(unittest.TestCase):
     def test_annotation_width_and_suggestion(self):
         self.error("reactor R { @max_pending_events(0) logical action a:int }", "positive integer")
         self.error("reactor R { input [0] x:int }", "unsupported width")
-        text = self.error("reactor R { state count:int=0; reaction(startup) => counx {= =} }", "counx")
+        text = self.error("reactor R { input count:int reaction(startup) => counx {= =} }", "counx")
         self.assertIn("did you mean `count`", text)
         self.error("reactor R { input x:int output x:int }", "duplicate declaration")
 

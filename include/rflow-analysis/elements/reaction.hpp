@@ -52,6 +52,18 @@ unsigned countTimerObservers(mlir::Value timerVal, ReactorOp reactor);
 /// @return Zero-based index of the reaction among its siblings.
 unsigned countPrecedingReactions(ReactionOp reaction, ReactorOp reactor);
 
+/// How a reaction refers to a value.
+enum class ReactionRole { Source, Observer, Effect };
+
+/// @brief The `rflow.get_port` that `value` comes from, if it is a port of a
+///        child instance; null for local ports, timers and actions.
+GetPortOp getChildPort(mlir::Value value);
+
+/// @brief Count how many reactions of the instance's parent refer to port
+///        `port` of `instance` in `role`. reactor-uc sizes the child port's
+///        parent effect, observer or source array by this number.
+unsigned countChildPortReactions(InstanceOp instance, unsigned port, bool isOutput, ReactionRole role);
+
 } // namespace analysis
 } // namespace rflow
 } // namespace mlir

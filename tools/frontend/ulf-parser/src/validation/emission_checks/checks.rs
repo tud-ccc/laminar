@@ -54,10 +54,30 @@ pub(super) fn ty(t: Option<&TypeRef<'_>>) -> String {
             .name
             .parts
             .iter()
-            .map(|p| p.value)
+            .map(|p| &*p.value)
             .collect::<Vec<_>>()
             .join("."),
     }
+}
+
+/// The type as written, including type arguments, pointers and array size.
+fn written(t: Option<&TypeRef<'_>>) -> String {
+    let Some(TypeRef::Generic(g)) = t else {
+        return ty(t);
+    };
+    let mut text = ty(t);
+    if !g.type_args.is_empty() {
+        let args: Vec<_> = g.type_args.iter().map(|a| written(Some(a))).collect();
+        text += &format!("<{}>", args.join(", "));
+    }
+    text += &"*".repeat(g.pointers.len());
+    if let Some(array) = &g.array_spec {
+        match &array.size {
+            Some(n) => text += &format!("[{}]", n.value),
+            None => text += "[]",
+        }
+    }
+    text
 }
 
 pub(super) fn supported_type(t: Option<&TypeRef<'_>>) -> Option<String> {
@@ -90,7 +110,7 @@ pub(super) fn check_type(
         }
         errors.push(
             ValidationError::at(
-                format!("unsupported type for `{}`: {}", id.value, ty(t)),
+                format!("unsupported type for `{}`: {}", id.value, written(t)),
                 id.span,
             )
             .help("array, generic and custom types are not yet supported by frontend emission"),
@@ -102,11 +122,25 @@ pub(super) fn check_type(
 
 pub(super) fn initializer(
     i: &Initializer<'_>,
+    t: Option<&TypeRef<'_>>,
     scope: &Scope<'_>,
     errors: &mut Vec<ValidationError>,
 ) {
+    let is_time = matches!(t, Some(TypeRef::Time(_)));
     match &i.expr {
-        Expression::ParamRef(p) if !scope.contains_key(p.name.value) => {
+        // Time values are i64 nanoseconds, as for timers and delays.
+        Expression::Time(_) if is_time => time(&i.expr, i.span, errors),
+        Expression::Time(_) => errors.push(
+            ValidationError::at("a time value requires the declared type `time`", i.span)
+                .help("declare the parameter or state variable as `time`"),
+        ),
+        Expression::Literal(LiteralExpr {
+            literal: Literal::Int(n),
+        }) if is_time && n.value != 0 => errors.push(
+            ValidationError::at(format!("time value `{}` requires a unit", n.value), i.span)
+                .help("write a duration such as 10 msec; only 0 may omit the unit"),
+        ),
+        Expression::ParamRef(p) if !scope.contains_key(&*p.name.value) => {
             errors.push(missing(
                 &p.name,
                 "value",
@@ -119,8 +153,7 @@ pub(super) fn initializer(
                     .help("only integer constants such as {=42=} are currently supported"),
             );
         }
-        Expression::Time(_)
-        | Expression::Literal(LiteralExpr {
+        Expression::Literal(LiteralExpr {
             literal: Literal::Str(_) | Literal::Char(_),
             ..
         }) => {
@@ -143,7 +176,10 @@ pub(super) fn typed_initializer(
         return;
     };
     if let Expression::ParamRef(p) = &i.expr {
-        if let Some(Some(actual)) = scope.get(p.name.value) {
+        if let Some(actual) = scope
+            .get(&*p.name.value)
+            .and_then(|value| value.ty.as_ref())
+        {
             if actual != &expected {
                 errors.push(ValidationError::at(
                     format!("initializer reference `{}` has type `{actual}`, but expected `{expected}`", p.name.value),
@@ -176,7 +212,9 @@ pub(super) fn typed_initializer(
         "bool" | "i1" => Some(1),
         "char" | "i8" => Some(8),
         "int" | "i32" | "int32_t" | "uint32_t" | "u32" => Some(32),
-        "i64" | "long" | "size_t" | "int64_t" | "uint64_t" | "u64" => Some(64),
+        "i64" | "long" | "size_t" | "int64_t" | "uint64_t" | "u64" | "instant_t" | "interval_t" => {
+            Some(64)
+        }
         _ => None,
     };
     let number = match &i.expr {
@@ -221,7 +259,7 @@ pub(super) fn time(e: &Expression<'_>, span: pest::Span<'_>, errors: &mut Vec<Va
             literal: Literal::Int(i),
         }) => Some(i.value as i128),
         Expression::Time(TimeVal::Duration(d)) => {
-            let factor: i128 = match d.unit.name.value {
+            let factor: i128 = match &*d.unit.name.value {
                 "ns" | "nsec" => 1,
                 "us" | "usec" => 1000,
                 "ms" | "msec" => 1_000_000,

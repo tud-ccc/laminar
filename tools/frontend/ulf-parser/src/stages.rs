@@ -1,0 +1,277 @@
+//! `ulf-parser --stages`: shows every pipeline stage of one program, for
+//! explaining the frontend. The normal pipeline does not use this module.
+use crate::ast::*;
+use std::collections::HashMap;
+use std::fmt::Write;
+
+/// The AST as a tree of reactors, deployment and their body items. Nodes made
+/// by elaboration are marked with the declaration they come from.
+pub fn ast_tree(model: &Model<'_>) -> String {
+    let mut out = String::from("Model\n");
+    let mut roots: Vec<(String, Vec<String>)> = model
+        .reactors
+        .iter()
+        .map(|r| {
+            let name = r.name.as_ref().map_or("", |n| &*n.value);
+            let items = r.body.iter().map(item_line).collect();
+            (format!("reactor {name}"), items)
+        })
+        .collect();
+    if let Some(d) = &model.deployment {
+        let items = d
+            .body
+            .iter()
+            .map(|item| match item {
+                DeploymentBodyItem::Instantiation(i) => instance_line(i),
+                DeploymentBodyItem::Connection(c) => connection_line(c),
+            })
+            .collect();
+        roots.push(("deployment".into(), items));
+    }
+    for (r, (root, items)) in roots.iter().enumerate() {
+        let last_root = r + 1 == roots.len();
+        let _ = writeln!(
+            out,
+            "{}{root}",
+            if last_root {
+                "└── "
+            } else {
+                "├── "
+            }
+        );
+        for (i, item) in items.iter().enumerate() {
+            let _ = writeln!(
+                out,
+                "{}{}{item}",
+                if last_root { "    " } else { "│   " },
+                if i + 1 == items.len() {
+                    "└── "
+                } else {
+                    "├── "
+                }
+            );
+        }
+    }
+    out
+}
+
+fn line(span: pest::Span<'_>) -> usize {
+    span.start_pos().line_col().0
+}
+
+fn instance_line(i: &Instantiation<'_>) -> String {
+    if i.instance.is_generated() {
+        format!(
+            "{:<34}+ generated from bank `{}` (line {})",
+            i.summary(),
+            i.instance.span.as_str(),
+            line(i.instance.span)
+        )
+    } else {
+        i.summary()
+    }
+}
+
+fn connection_line(c: &Connection<'_>) -> String {
+    let copied = c.lhs.ports.iter().chain(&c.rhs).find_map(|v| match v {
+        VarRef::Dotted(d) if d.container.is_generated() => Some(d.container.span),
+        _ => None,
+    });
+    match copied {
+        Some(span) => format!(
+            "{:<34}~ copy of the connection on line {}",
+            c.summary(),
+            line(span)
+        ),
+        None => c.summary(),
+    }
+}
+
+fn item_line(item: &ReactorBodyItem<'_>) -> String {
+    match item {
+        ReactorBodyItem::Instantiation(i) => instance_line(i),
+        ReactorBodyItem::Connection(c) => connection_line(c),
+        other => other.summary(),
+    }
+}
+
+/// The instance, connection and forwarding operations of emitted MLIR, per
+/// reactor, without types and locations. Instance names come from locations.
+pub fn mlir_structure(mlir: &str) -> String {
+    let names: HashMap<&str, &str> = mlir
+        .lines()
+        .filter_map(|l| {
+            let (alias, rest) = l.split_once(" = loc(\"")?;
+            Some((alias.trim(), rest.strip_suffix("\")")?))
+        })
+        .collect();
+    let mut out = String::new();
+    let mut pending = Vec::new();
+    for l in mlir.lines() {
+        let t = l.trim();
+        if t.contains("\"rflow.instance\"")
+            || t.contains("\"rflow.connect\"")
+            || t.contains("\"rflow.port_forward\"")
+        {
+            let alias = t.rsplit_once("loc(").and_then(|(_, a)| a.strip_suffix(')'));
+            let op = t.split(" : (").next().unwrap_or(t);
+            let name = alias
+                .and_then(|a| names.get(a))
+                .map(|n| format!("    // {n}"));
+            let is_instance = t.contains("\"rflow.instance\"");
+            pending.push(format!(
+                "  {op}{}",
+                if is_instance {
+                    name.unwrap_or_default()
+                } else {
+                    String::new()
+                }
+            ));
+        } else if t.starts_with("}) {") {
+            if let Some(sym) = t
+                .split("sym_name = \"")
+                .nth(1)
+                .and_then(|s| s.split('"').next())
+            {
+                if !pending.is_empty() {
+                    let _ = writeln!(out, "@{sym}:");
+                    for p in pending.drain(..) {
+                        let _ = writeln!(out, "{p}");
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+fn header(out: &mut String, title: &str) {
+    let _ = writeln!(out, "\n== {title} ==");
+}
+
+/// Section `n` of the output of [`run`], from its `== n.` header to the next.
+fn section(out: &str, n: u8) -> String {
+    let start = format!("\n== {n}. ");
+    let Some(begin) = out.find(&start) else {
+        return String::new();
+    };
+    let rest = &out[begin + 1..];
+    let end = rest.find("\n\n== ").map_or(rest.len(), |i| i + 1);
+    rest[..end].to_string()
+}
+
+/// The output of [`run`]: the stages that ran, and where an error stopped
+/// the pipeline (stage number and error count).
+pub struct Stages {
+    pub text: String,
+    pub stopped: Option<(u8, usize)>,
+}
+
+impl Stages {
+    /// Stage `n` alone, or why it did not run.
+    pub fn stage(&self, n: u8) -> String {
+        match self.stopped {
+            Some((at, errors)) if n > at => {
+                format!("== {n}. not run: stopped at stage {at} with {errors} error(s) ==\n")
+            }
+            _ => section(&self.text, n),
+        }
+    }
+}
+
+fn stop(mut out: String, stage: u8, errors: usize, report: &str) -> Stages {
+    out.push_str(report);
+    let _ = writeln!(
+        out,
+        "stopped here with {errors} error(s); the later stages do not run"
+    );
+    Stages {
+        text: out,
+        stopped: Some((stage, errors)),
+    }
+}
+
+fn rendered(
+    diagnostics: Vec<crate::validation::ast_validation::ValidationError>,
+    name: &str,
+    src: &str,
+) -> (usize, String) {
+    let mut buffer = Vec::new();
+    let errors = crate::report_diagnostics(diagnostics, name, src, &mut buffer);
+    (errors, String::from_utf8_lossy(&buffer).into_owned())
+}
+
+/// Runs the pipeline on `src` stage by stage and describes each stage. An
+/// error ends the run at its stage, which then shows the diagnostics.
+pub fn run(src: &str, name: &str) -> miette::Result<Stages> {
+    let mut out = String::new();
+    header(&mut out, "1. LF source");
+    out.push_str(src.trim_end());
+    out.push('\n');
+
+    header(&mut out, "2. parse -> initial AST");
+    let ast = match crate::ULFParser::parse_syntax(src, name) {
+        Ok(ast) => ast,
+        Err(report) => return Ok(stop(out, 2, 1, &format!("{report:?}\n"))),
+    };
+    out.push_str(&ast_tree(&ast));
+
+    header(&mut out, "3. validate(initial AST)");
+    let diagnostics = crate::validation::validate(&ast);
+    let warnings = diagnostics.iter().filter(|d| !d.is_error()).count();
+    let (errors, report) = rendered(diagnostics, name, src);
+    if errors > 0 {
+        return Ok(stop(out, 3, errors, &report));
+    }
+    out.push_str(&report);
+    let elaborated = crate::elaboration::is_elaborated(&ast);
+    let _ = writeln!(
+        out,
+        "0 error(s), {warnings} warning(s); {}, so is_elaborated() = {}",
+        if elaborated {
+            "no banks to expand"
+        } else {
+            "banks present"
+        },
+        elaborated
+    );
+
+    header(
+        &mut out,
+        "4. elaborate(): recursive calls, then validate() in each round",
+    );
+    let elaboration = match crate::elaboration::elaborate_traced(&ast) {
+        Ok(elaboration) => elaboration,
+        Err(diagnostics) => {
+            let (errors, report) = rendered(diagnostics, name, src);
+            return Ok(stop(out, 4, errors, &report));
+        }
+    };
+    for line in &elaboration.trace {
+        let _ = writeln!(out, "{line}");
+    }
+
+    header(
+        &mut out,
+        "5. expanded AST (+ generated, ~ copied; locations kept)",
+    );
+    out.push_str(&ast_tree(&elaboration.model));
+    header(&mut out, "6. validate(expanded AST): the same validate()");
+    let diagnostics = crate::validation::validate(&elaboration.model);
+    let _ = writeln!(
+        out,
+        "{} error(s), {} warning(s) after {} round(s); is_elaborated() = {}",
+        diagnostics.iter().filter(|d| d.is_error()).count(),
+        diagnostics.iter().filter(|d| !d.is_error()).count(),
+        elaboration.rounds,
+        crate::elaboration::is_elaborated(&elaboration.model)
+    );
+
+    let mlir = crate::ULFParser::ast_to_mlir(&elaboration.model)?;
+    header(&mut out, "7. MLIR emission: instances and connections");
+    out.push_str(&mlir_structure(&mlir));
+    Ok(Stages {
+        text: out,
+        stopped: None,
+    })
+}

@@ -230,7 +230,7 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
         const auto offset = mlir::rflow::analysis::resolveTimerOperand(timer_op.getOffset(), reactor_inst);
         auto current_logical_time = static_cast<long long>(current_node.get_logical_time().count());
 
-        if ((current_logical_time - offset) % period == 0) {
+        if (mlir::rflow::analysis::timerFiresAt(current_logical_time, offset, period)) {
           auto true_constant = mlir::arith::ConstantIntOp::create(builder_, loc, 1, 1);
           is_some_results.push_back(true_constant->getResult(0));
         }
@@ -356,7 +356,7 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
         const auto period = mlir::rflow::analysis::resolveTimerOperand(timer_op.getPeriod(), r_inst);
         const auto offset = mlir::rflow::analysis::resolveTimerOperand(timer_op.getOffset(), r_inst);
         auto current_logical_time = static_cast<long long>(current_node.get_logical_time().count());
-        bool fires = ((current_logical_time - offset) % period == 0);
+        bool fires = mlir::rflow::analysis::timerFiresAt(current_logical_time, offset, period);
         call_args.push_back(emit_trigger(fires));
       } else if (mlir::isa<mlir::rflow::StartupType>(src_type)) {
         call_args.push_back(emit_trigger(phase == EmitterPhase::STARTUP));

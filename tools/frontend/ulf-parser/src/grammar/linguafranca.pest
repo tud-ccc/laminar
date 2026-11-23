@@ -185,7 +185,7 @@ timer = {
     annotation*
     ~ "timer"
     ~ identifier
-    ~ "(" ~ expression ~ "," ~ expression ~ ")"
+    ~ ("(" ~ expression ~ ("," ~ expression)? ~ ")")?
     ~ ";"?
 }
 

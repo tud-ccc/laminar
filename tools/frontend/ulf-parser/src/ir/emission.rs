@@ -1,10 +1,9 @@
 mod connection;
 
-use crate::elaboration::{self, BodyItem};
 use crate::{
     ast::{
-        Action, Deployment, Initializer, Integer, Model, Preamble, Reaction, Reactor,
-        ReactorBodyItem, StateVar, Timer, VarRef, WidthTerm,
+        Action, Deployment, DeploymentBodyItem, Initializer, Instantiation, Integer, Model,
+        Preamble, Reaction, Reactor, ReactorBodyItem, StateVar, Timer, VarRef, WidthTerm,
     },
     ir::{custom_attribute::DenseResourceElementsAttribute, utility},
 };
@@ -47,17 +46,16 @@ pub trait EmitMLIRStructure {
     ) -> Operation<'i>;
 }
 
-/// Connections resolve effective instances through the enclosing expansion
-/// scope. unique_id identifies the source connection group in codegen.
+/// Connections resolve instances of the enclosing body. A multiport
+/// connection emits one operation per channel.
 pub trait EmitMLIRConnection {
     fn emit_connection<'i>(
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
-        scope: &elaboration::Scope<'_, '_>,
+        instances: &[&Instantiation<'_>],
         block: &Block<'i>,
-        unique_id: u32,
-    ) -> Operation<'i>;
+    ) -> Vec<Operation<'i>>;
 }
 
 /// A reaction or preamble with the symbol name chosen by its parent.
@@ -66,21 +64,16 @@ pub struct Named<'a, T> {
     pub sym_name: &'a str,
 }
 
-pub struct ExpandedStructure<'plan, 'a, 'src, T> {
-    pub node: &'a T,
-    pub scope: &'plan elaboration::Scope<'a, 'src>,
-}
-
-impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
+impl EmitMLIRStructure for Reactor<'_> {
     fn emit_structure<'i>(
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
         _: &Block<'i>,
     ) -> Operation<'i> {
-        let reactor = self.node;
+        let reactor = self;
         let loc = Location::unknown(ctx);
-        let name = reactor.name.as_ref().map(|id| id.value).unwrap_or("");
+        let name = reactor.name.as_ref().map(|id| &*id.value).unwrap_or("");
 
         let mut input_types: Vec<Type<'i>> = vec![];
         let mut output_types: Vec<Type<'i>> = vec![];
@@ -112,8 +105,8 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
                         )
                         .expect("valid rflow.input type syntax"),
                     );
-                    input_locs.push(Location::name(ctx, p.name.value, loc));
-                    input_name_attrs.push(StringAttribute::new(ctx, p.name.value).into());
+                    input_locs.push(Location::name(ctx, &*p.name.value, loc));
+                    input_name_attrs.push(StringAttribute::new(ctx, &*p.name.value).into());
                 }
                 ReactorBodyItem::OutputPort(p) => {
                     let width = p
@@ -136,8 +129,8 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
                         )
                         .expect("valid rflow.output type syntax"),
                     );
-                    output_locs.push(Location::name(ctx, p.name.value, loc));
-                    output_name_attrs.push(StringAttribute::new(ctx, p.name.value).into());
+                    output_locs.push(Location::name(ctx, &*p.name.value, loc));
+                    output_name_attrs.push(StringAttribute::new(ctx, &*p.name.value).into());
                 }
                 _ => {}
             }
@@ -166,8 +159,8 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
                     ));
                     parameter_typesattr.push(TypeAttribute::new(type_ref_mlir.into()).into());
                     parameter_types.push(type_ref_mlir);
-                    parameter_name_attrs.push(StringAttribute::new(ctx, p.name.value).into());
-                    parameter_locs.push(Location::name(ctx, p.name.value, loc));
+                    parameter_name_attrs.push(StringAttribute::new(ctx, &*p.name.value).into());
+                    parameter_locs.push(Location::name(ctx, &*p.name.value, loc));
                 } else {
                     panic!("Parameter Type missing for Reactor!");
                 }
@@ -202,35 +195,28 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
             .iter()
             .filter_map(|item| match item {
                 ReactorBodyItem::Reaction(reaction) => {
-                    reaction.name.as_ref().map(|name| name.value)
+                    reaction.name.as_ref().map(|name| &*name.value)
                 }
                 _ => None,
             })
             .collect();
         let mut counter_reaction: u32 = 0;
-        for item in &self.scope.body {
-            let item = match item {
-                BodyItem::Original(item) => *item,
-                BodyItem::Instance(instance) => {
-                    block.append_operation(instance.emit_structure(ctx, model, &block));
-                    continue;
-                }
-                BodyItem::Connection { source, unique_id } => {
-                    block.append_operation(source.emit_connection(
-                        ctx,
-                        model,
-                        self.scope,
-                        &block,
-                        u32::try_from(*unique_id).expect("connection ID fits u32"),
-                    ));
-                    continue;
-                }
-                BodyItem::Channel(channel) => {
-                    block.append_operation(channel.emit_channel(ctx, &block));
-                    continue;
-                }
-            };
+        let instances: Vec<_> = reactor
+            .body
+            .iter()
+            .filter_map(|item| match item {
+                ReactorBodyItem::Instantiation(i) => Some(i),
+                _ => None,
+            })
+            .collect();
+        // Declarations first, so that connections and reactions can use
+        // values declared after them in the source, as LF allows. Both
+        // passes keep the source order; for reactions it is their priority.
+        for item in &reactor.body {
             match item {
+                ReactorBodyItem::Instantiation(instance) => {
+                    block.append_operation(instance.emit_structure(ctx, model, &block));
+                }
                 ReactorBodyItem::StateVar(s) => {
                     let op = s.emit_component(ctx, &block);
                     block.append_operation(op);
@@ -242,6 +228,16 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
                 ReactorBodyItem::Timer(t) => {
                     let op = t.emit_component(ctx, &block);
                     block.append_operation(op);
+                }
+                _ => {}
+            }
+        }
+        for item in &reactor.body {
+            match item {
+                ReactorBodyItem::Connection(connection) => {
+                    for op in connection.emit_connection(ctx, model, &instances, &block) {
+                        block.append_operation(op);
+                    }
                 }
                 ReactorBodyItem::Reaction(a) => {
                     let sym_name = match &a.name {
@@ -259,7 +255,7 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Reactor<'_>> {
                         node: a,
                         sym_name: &sym_name,
                     }
-                    .emit_with_context(ctx, model, self.scope, &block);
+                    .emit_with_context(ctx, model, &instances, &block);
                     block.append_operation(op);
                     counter_reaction += 1;
                 }
@@ -307,7 +303,7 @@ impl<'a> EmitMLIRComponent for StateVar<'a> {
                     &ctx,
                     typekind,
                     expression_value,
-                    Location::name(ctx, self.name.value, Location::unknown(ctx)),
+                    Location::name(ctx, &*self.name.value, Location::unknown(ctx)),
                 )
                 .into()
             }
@@ -322,7 +318,7 @@ impl<'a> EmitMLIRComponent for StateVar<'a> {
                     )
                     .expect("Expected Valid Type for State Variable"),
                     inserted_op,
-                    Location::name(ctx, self.name.value, Location::unknown(ctx)),
+                    Location::name(ctx, &*self.name.value, Location::unknown(ctx)),
                 )
                 .into()
             }
@@ -334,7 +330,7 @@ impl<'a> EmitMLIRComponent for Action<'a> {
     fn emit_component<'i>(&self, ctx: &'i Context, _block: &Block<'i>) -> Operation<'i> {
         use crate::ir::utility::{expr_to_ns, type_ref_to_mlir};
 
-        let loc = Location::name(ctx, self.name.value, Location::unknown(ctx));
+        let loc = Location::name(ctx, &*self.name.value, Location::unknown(ctx));
         let i64_type = IntegerType::new(ctx, 64).into();
 
         let mut action = rflow::action(
@@ -384,42 +380,44 @@ impl<'a> EmitMLIRComponent for Action<'a> {
 
 impl EmitMLIRComponent for Timer<'_> {
     fn emit_component<'i>(&self, ctx: &'i Context, block: &Block<'i>) -> Operation<'i> {
-        let loc = Location::name(ctx, self.name.value, Location::unknown(ctx));
+        let loc = Location::name(ctx, &*self.name.value, Location::unknown(ctx));
         let timer_type = Type::parse(ctx, "!rflow.timer").expect("valid !rflow.timer type");
         let i64_type = IntegerType::new(ctx, 64).into();
 
-        let offset_val_ = crate::ir::utility::expr_to_ns(self.offset.as_ref().unwrap());
-        let period_val_ = crate::ir::utility::expr_to_ns(self.period.as_ref().unwrap());
-        let offset_val = block
-            .append_operation(arith::constant(
-                ctx,
-                IntegerAttribute::new(i64_type, offset_val_).into(),
-                Location::unknown(ctx),
-            ))
-            .result(0)
-            .unwrap();
-        let period_val = block
-            .append_operation(arith::constant(
-                ctx,
-                IntegerAttribute::new(i64_type, period_val_).into(),
-                Location::unknown(ctx),
-            ))
-            .result(0)
-            .unwrap();
+        // As in LF, a missing offset or period is zero. A `time` parameter is
+        // the reactor's block argument of that name.
+        let operand = |e: Option<&crate::ast::Expression<'_>>| -> Value<'i, '_> {
+            if let Some(crate::ast::Expression::ParamRef(p)) = e {
+                return search_value_in_block(&p.name.value, block)
+                    .expect("validated time parameter");
+            }
+            let ns = e.map_or(0, crate::ir::utility::expr_to_ns);
+            block
+                .append_operation(arith::constant(
+                    ctx,
+                    IntegerAttribute::new(i64_type, ns).into(),
+                    Location::unknown(ctx),
+                ))
+                .result(0)
+                .unwrap()
+                .into()
+        };
+        let offset_val = operand(self.offset.as_ref());
+        let period_val = operand(self.period.as_ref());
 
-        rflow::timer(ctx, timer_type, offset_val.into(), period_val.into(), loc).into()
+        rflow::timer(ctx, timer_type, offset_val, period_val, loc).into()
     }
 }
 
-impl EmitMLIRStructure for elaboration::Instance<'_, '_> {
+impl EmitMLIRStructure for Instantiation<'_> {
     fn emit_structure<'i>(
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
         block: &Block<'i>,
     ) -> Operation<'i> {
-        let source = self.source;
-        let loc = Location::name(ctx, &self.name, Location::unknown(ctx));
+        let source = self;
+        let loc = Location::name(ctx, &self.instance.value, Location::unknown(ctx));
         let reactor = model
             .reactors
             .iter()
@@ -464,7 +462,7 @@ impl EmitMLIRStructure for elaboration::Instance<'_, '_> {
                         )
                     });
                 let parameter_loc =
-                    Location::name(ctx, parameter.name.value, Location::unknown(ctx));
+                    Location::name(ctx, &*parameter.name.value, Location::unknown(ctx));
                 let parameter_type = Type::parse(
                     ctx,
                     utility::type_ref_to_mlir(parameter.type_ref.as_ref()).as_str(),
@@ -489,7 +487,7 @@ impl EmitMLIRStructure for elaboration::Instance<'_, '_> {
             ctx,
             Type::parse(ctx, "!rflow.instance").expect("Expected Valid Type for Instance"),
             &entries,
-            FlatSymbolRefAttribute::new(ctx, source.reactor.value),
+            FlatSymbolRefAttribute::new(ctx, &*source.reactor.value),
             loc,
         );
 
@@ -497,7 +495,7 @@ impl EmitMLIRStructure for elaboration::Instance<'_, '_> {
     }
 }
 
-impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Deployment<'_>> {
+impl EmitMLIRStructure for Deployment<'_> {
     fn emit_structure<'i>(
         &self,
         ctx: &'i Context,
@@ -506,39 +504,30 @@ impl EmitMLIRStructure for ExpandedStructure<'_, '_, '_, Deployment<'_>> {
     ) -> Operation<'i> {
         let loc = Location::unknown(ctx);
         let name = self
-            .node
             .name
             .as_ref()
-            .map(|id| id.value)
+            .map(|id| &*id.value)
             .unwrap_or("deployment");
 
         let region = Region::new();
         let block = Block::new(&[]);
 
-        for item in &self.scope.body {
-            match item {
-                BodyItem::Instance(instantiation) => {
-                    let op = instantiation.emit_structure(ctx, model, &block);
+        let instances: Vec<_> = self
+            .body
+            .iter()
+            .filter_map(|item| match item {
+                DeploymentBodyItem::Instantiation(i) => Some(i),
+                DeploymentBodyItem::Connection(_) => None,
+            })
+            .collect();
+        // Instances first, so that a connection may precede them.
+        for instance in &instances {
+            block.append_operation(instance.emit_structure(ctx, model, &block));
+        }
+        for item in &self.body {
+            if let DeploymentBodyItem::Connection(connection) = item {
+                for op in connection.emit_connection(ctx, model, &instances, &block) {
                     block.append_operation(op);
-                }
-                BodyItem::Connection {
-                    source: conn,
-                    unique_id,
-                } => {
-                    let op = conn.emit_connection(
-                        ctx,
-                        model,
-                        self.scope,
-                        &block,
-                        u32::try_from(*unique_id).expect("connection ID fits u32"),
-                    );
-                    block.append_operation(op);
-                }
-                BodyItem::Channel(channel) => {
-                    block.append_operation(channel.emit_channel(ctx, &block));
-                }
-                BodyItem::Original(_) => {
-                    unreachable!("deployment contains only instances and connections")
                 }
             }
         }
@@ -553,7 +542,7 @@ impl<'a> Named<'_, Reaction<'a>> {
         &self,
         ctx: &'i Context,
         model: &Model<'i>,
-        scope: &elaboration::Scope<'_, '_>,
+        instances: &[&Instantiation<'_>],
         block: &Block<'i>,
     ) -> Operation<'i> {
         let Named {
@@ -605,7 +594,7 @@ impl<'a> Named<'_, Reaction<'a>> {
                 }
                 crate::ast::TriggerRef::Var(varref) => {
                     let (name, val) =
-                        resolve_varref_to_value(varref, ctx, block, model, scope, false);
+                        resolve_varref_to_value(varref, ctx, block, model, instances, false);
                     sources.push(StringAttribute::new(ctx, &name).into());
                     sourcetypes.push(val);
                 }
@@ -614,20 +603,22 @@ impl<'a> Named<'_, Reaction<'a>> {
 
         if let Some(obs) = reaction.observers.as_ref() {
             for varref in &obs.value {
-                let (name, val) = resolve_varref_to_value(varref, ctx, block, model, scope, false);
+                let (name, val) =
+                    resolve_varref_to_value(varref, ctx, block, model, instances, false);
                 observers.push(StringAttribute::new(ctx, &name).into());
                 observertypes.push(val);
             }
         }
         if let Some(eff) = reaction.effects.as_ref() {
             for varref in &eff.value {
-                let (name, val) = resolve_varref_to_value(varref, ctx, block, model, scope, true);
+                let (name, val) =
+                    resolve_varref_to_value(varref, ctx, block, model, instances, true);
                 effects.push(StringAttribute::new(ctx, &name).into());
                 effecttypes.push(val);
             }
         }
         let location_r: Location<'_> = if let Some(name) = &reaction.name {
-            Location::name(&ctx, name.value, loc)
+            Location::name(&ctx, &*name.value, loc)
         } else {
             loc
         };
@@ -652,7 +643,7 @@ impl<'a> Named<'_, Reaction<'a>> {
         .unwrap();*/
         let denseresourcename = format!("sourceelement_{}", &codeblock.len()); //TODO: Check if a dynamic uniquename be
         let denseresourcename = if let Some(nm) = &reaction.name {
-            nm.value
+            &*nm.value
         } else {
             denseresourcename.as_str()
         };
@@ -713,21 +704,29 @@ fn find_port_on_nested_instance(
     instance_name: &str,
     port_name: &str,
     is_output: bool,
-    scope: &elaboration::Scope<'_, '_>,
+    instances: &[&Instantiation<'_>],
     model: &crate::ast::Model<'_>,
 ) -> (usize, String) {
-    let instance = scope
-        .instance(instance_name)
-        .unwrap_or_else(|| panic!("effective instance '{}' not found", instance_name));
-    instance
-        .ports(model, is_output)
+    let instance = instances
+        .iter()
+        .find(|i| i.instance.value == instance_name)
+        .unwrap_or_else(|| panic!("instance '{}' not found", instance_name));
+    model
+        .instance_ports(instance, is_output)
         .iter()
         .enumerate()
         .find(|(_, p)| p.name.value == port_name)
-        .map(|(index, p)| (index, crate::ir::utility::type_ref_to_mlir(p.type_ref)))
+        .map(|(index, p)| {
+            // Match the reactor's port type, which carries the multiport width.
+            let payload = crate::ir::utility::type_ref_to_mlir(p.type_ref);
+            match p.width.map(|w| w.terms.as_slice()) {
+                Some([WidthTerm::Integer(n)]) => (index, format!("{payload}[{}]", n.value)),
+                _ => (index, payload),
+            }
+        })
         .unwrap_or_else(|| {
             panic!(
-                "port '{}' not found on effective instance '{}'",
+                "port '{}' not found on instance '{}'",
                 port_name, instance_name
             )
         })
@@ -783,22 +782,22 @@ fn resolve_varref_to_value<'i, 'b>(
     ctx: &'i Context,
     block: &'b Block<'i>,
     model: &crate::ast::Model<'_>,
-    scope: &elaboration::Scope<'_, '_>,
+    instances: &[&Instantiation<'_>],
     is_effect: bool,
 ) -> (String, Value<'i, 'b>) {
     match varref {
         VarRef::Simple(s) => {
-            let val = search_value_in_block(s.name.value, block)
+            let val = search_value_in_block(&*s.name.value, block)
                 .unwrap_or_else(|| panic!("reference not found for '{}'", s.name.value));
             (s.name.value.to_string(), val)
         }
         VarRef::Dotted(dt) => {
             let is_output = !is_effect;
             let (port_index, payload_type) = find_port_on_nested_instance(
-                dt.container.value,
-                dt.variable.value,
+                &*dt.container.value,
+                &*dt.variable.value,
                 is_output,
-                scope,
+                instances,
                 model,
             );
             let type_str = if is_output {
@@ -810,8 +809,8 @@ fn resolve_varref_to_value<'i, 'b>(
             let val = emit_get_port_op(
                 ctx,
                 block,
-                dt.container.value,
-                dt.variable.value,
+                &*dt.container.value,
+                &*dt.variable.value,
                 port_index,
                 is_output,
                 result_type,
@@ -901,7 +900,7 @@ where
                 .into()
         }
         ParamRef(p) => {
-            let referenced_operation = search_value_in_block(p.name.value, block);
+            let referenced_operation = search_value_in_block(&*p.name.value, block);
             match referenced_operation {
                 Some(op) => op,
                 None => panic!("Reference not found for {}", p.name.value),
@@ -926,7 +925,20 @@ where
                 .unwrap()
                 .into()
         }
-        Time(_) => panic!("Time values are currently unhandled for variables"),
+        // Validation allows time values only for `time`, emitted as i64 nanoseconds.
+        Time(_) => block
+            .append_operation(arith::constant(
+                ctx,
+                IntegerAttribute::new(
+                    IntegerType::new(ctx, 64).into(),
+                    crate::ir::utility::expr_to_ns(&initializer.expr),
+                )
+                .into(),
+                location,
+            ))
+            .result(0)
+            .unwrap()
+            .into(),
     };
     expression_value
 }
@@ -990,21 +1002,24 @@ fn reaction_custom_builder<'c>(
 }
 
 #[cfg(test)]
-mod effective_instance_tests {
+mod instance_tests {
     use super::*;
 
     #[test]
     fn nested_port_lookup_uses_expanded_names() {
         let source = "reactor R { output out:int } reactor Host { instance [2] x:R=R() }";
-        let model = crate::ULFParser::parse_source(source, "effective-emission.ulf").unwrap();
-        let mut expanded = elaboration::elaborate(&model).unwrap();
-        let scope = &mut expanded.reactors[1];
-        let BodyItem::Instance(instance) = &mut scope.body[0] else {
-            panic!()
-        };
-        instance.name = "generated_member".into();
+        let model = crate::ULFParser::parse_source(source, "instance-emission.ulf").unwrap();
+        let expanded = crate::elaboration::elaborate(&model).unwrap();
+        let instances: Vec<_> = expanded.reactors[1]
+            .body
+            .iter()
+            .filter_map(|item| match item {
+                ReactorBodyItem::Instantiation(i) => Some(i),
+                _ => None,
+            })
+            .collect();
         assert_eq!(
-            find_port_on_nested_instance("generated_member", "out", true, scope, &model),
+            find_port_on_nested_instance("x_1", "out", true, &instances, &expanded),
             (0, "i32".into())
         );
     }
