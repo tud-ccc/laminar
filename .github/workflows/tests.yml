@@ -1,9 +1,10 @@
 name: tests
 
+# Manual only until Actions can run for tud-ccc (billing); meanwhile
+# test/ulf/reactor-uc/ci.sh posts the local result as a commit status.
+# Restore `push: branches: [main]` and `pull_request:` then.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   ulf:
