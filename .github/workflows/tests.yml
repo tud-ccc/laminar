@@ -1,0 +1,33 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ulf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: cachix/install-nix-action@v31
+
+      # mlir.nix has no binary cache, so the first run builds LLVM from source.
+      # Keep the Nix store between runs.
+      - uses: nix-community/cache-nix-action@v6
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.lock', 'nix/**') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+
+      - name: Build rflow-opt and drrc
+        run: |
+          nix build .#default --out-link rflow -L
+          nix build .#drrc --out-link drrc -L
+
+      - name: Run the reactor-uc tests (frontend stages)
+        run: |
+          export RFLOW_PARSER=$PWD/drrc/bin/ulf-parser
+          export RFLOW_OPT=$PWD/rflow/bin/rflow-opt
+          python3 test/ulf/reactor-uc/run.py
