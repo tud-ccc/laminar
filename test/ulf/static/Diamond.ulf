@@ -1,0 +1,55 @@
+// One output feeds two reactors, whose outputs meet again in the same tag.
+preamble {=
+#include <stdio.h>
+#include <stdlib.h>
+=}
+reactor Source {
+    timer t(0, 1 msec)
+    output out: int
+    state n: int
+    reaction(t) -> out {=
+        self->n++;
+        lf_set(out, self->n);
+    =}
+}
+reactor Double {
+    input in: int
+    output out: int
+    reaction(in) -> out {=
+        lf_set(out, 2 * lf_get(in));
+    =}
+}
+reactor Triple {
+    input in: int
+    output out: int
+    reaction(in) -> out {=
+        lf_set(out, 3 * lf_get(in));
+    =}
+}
+reactor Check {
+    input a: int
+    input b: int
+    state n: int
+    reaction(a, b) {=
+        self->n++;
+        if (lf_get(a) != 2 * self->n || lf_get(b) != 3 * self->n) {
+            printf("FAIL: got %d and %d at step %d\n", lf_get(a), lf_get(b), self->n);
+            exit(1);
+        }
+        if (self->n == 10) {
+            printf("OK\n");
+            exit(0);
+        }
+    =}
+}
+reactor Main {
+    instance s: Source = Source()
+    instance d: Double = Double()
+    instance t: Triple = Triple()
+    instance c: Check = Check()
+    s.out -> d.in
+    s.out -> t.in
+    d.out -> c.a
+    t.out -> c.b
+}
+deployment { instance main: Main = Main() }

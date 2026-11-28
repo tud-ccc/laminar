@@ -1,0 +1,17 @@
+// A state variable starts with its initializer.
+preamble {=
+#include <stdio.h>
+#include <stdlib.h>
+=}
+reactor Main {
+    state n: int = 42
+    reaction(startup) {=
+        if (self->n != 42) {
+            printf("FAIL: n is %d, expected 42\n", self->n);
+            exit(1);
+        }
+        printf("OK\n");
+        exit(0);
+    =}
+}
+deployment { instance main: Main = Main() }
