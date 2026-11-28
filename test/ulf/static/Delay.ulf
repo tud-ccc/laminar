@@ -1,0 +1,35 @@
+// Values on a delayed connection arrive, in order.
+preamble {=
+#include <stdio.h>
+#include <stdlib.h>
+=}
+reactor Source {
+    timer t(0, 1 msec)
+    output out: int
+    state n: int
+    reaction(t) -> out {=
+        self->n++;
+        lf_set(out, self->n);
+    =}
+}
+reactor Sink {
+    input in: int
+    state expected: int
+    reaction(in) {=
+        self->expected++;
+        if (lf_get(in) != self->expected) {
+            printf("FAIL: got %d, expected %d\n", lf_get(in), self->expected);
+            exit(1);
+        }
+        if (self->expected == 10) {
+            printf("OK\n");
+            exit(0);
+        }
+    =}
+}
+reactor Main {
+    instance s: Source = Source()
+    instance k: Sink = Sink()
+    s.out -> k.in after 5 msec
+}
+deployment { instance main: Main = Main() }
