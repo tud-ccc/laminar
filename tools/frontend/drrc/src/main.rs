@@ -1,7 +1,7 @@
 mod ffi;
 mod pipeline;
 
-use clap::Parser as ArgParser;
+use clap::{Parser as ArgParser, ValueEnum};
 use melior::ir::operation::OperationLike;
 use miette::{IntoDiagnostic, miette};
 use std::path::{Path, PathBuf};
@@ -20,9 +20,14 @@ struct Args {
     #[clap(required = true, value_parser)]
     filename: PathBuf,
 
-    /// Output file (default: <stem>.o, or executable when --runtime is given)
+    /// Output file (default: <stem>.o, or executable when --runtime is given).
+    /// With --emit reactor-uc: the directory to write src-gen/ to (default: .)
     #[clap(short = 'o', long)]
     output: Option<PathBuf>,
+
+    /// What to produce
+    #[clap(long, value_enum, default_value_t = Emit::Binary)]
+    emit: Emit,
 
     /// Number of scheduler cores
     #[clap(long, default_value_t = 2)]
@@ -35,6 +40,14 @@ struct Args {
     /// Enable sync-point debug tracing (prints every signal/await to stderr)
     #[clap(long, default_value_t = false)]
     debug_sync: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Emit {
+    /// Static schedule (RFlow -> QSRIR -> LLVM), linked into an executable
+    Binary,
+    /// reactor-uc C code in src-gen/<deployment>/, to build with reactor-uc
+    ReactorUc,
 }
 
 fn main() {
@@ -76,6 +89,15 @@ fn run() -> miette::Result<()> {
     let module = ir::model_to_mlir(&expanded, &context);
     if !module.as_operation().verify() {
         return Err(miette!("IR emission produced invalid MLIR"));
+    }
+
+    if args.emit == Emit::ReactorUc {
+        if let Some(dir) = &args.output {
+            fs::create_dir_all(dir).into_diagnostic()?;
+            std::env::set_current_dir(dir).into_diagnostic()?;
+        }
+        pipeline::emit_reactor_uc(&module).into_diagnostic()?;
+        return Ok(());
     }
 
     // ── Step 2: emit reaction bodies as C (must happen before RFlow→QSRIR
