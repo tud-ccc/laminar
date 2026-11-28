@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Runs the tests of the static flow (drrc's default) and compares them with expected.tsv.
+
+Each test is compiled with drrc and run, once per core count; on more than
+one core it is run REPEAT times, since races show up only sometimes. A test
+checks itself: it exits with 0 when its result is right, and with 1
+otherwise. The result is the first stage that fails, or `pass`.
+
+    DRRC=... python3 test/ulf/static/run.py
+    ... run.py --update                  # rewrite expected.tsv
+    ... run.py Count.ulf --keep DIR      # one test, keep its files
+
+Any change from expected.tsv fails, improvements too, so that the file always
+says what works.
+"""
+import argparse
+import concurrent.futures
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+EXPECTED = HERE / "expected.tsv"
+CORES = [1, 2]
+TIMEOUT = 10
+# On more than one core a race may show up only sometimes; a test passes there
+# only when it passes this many runs in a row.
+REPEAT = 20
+LOG_LIMIT = 100_000  # a program that never stops can print gigabytes
+
+
+def run(args, cwd, env, timeout):
+    """Whether the command exits with 0, and the end of its output."""
+    with tempfile.TemporaryFile() as out:
+        try:
+            code = subprocess.run(args, cwd=cwd, env=env, stdout=out, stderr=subprocess.STDOUT,
+                                  timeout=timeout).returncode
+            note = "" if code == 0 else f"exit {code}"
+        except subprocess.TimeoutExpired:
+            code, note = None, f"timed out after {timeout} s"
+        size = out.seek(0, os.SEEK_END)
+        out.seek(max(0, size - LOG_LIMIT))
+        log = out.read().decode(errors="replace")
+    return code == 0, log + ("\n" + note if note else "")
+
+
+def check(test, cores, drrc, work):
+    """The first failing stage of one test on some cores, or `pass`, and its log."""
+    work.mkdir(parents=True, exist_ok=True)
+    # drrc puts its temporary files in TMPDIR; keep parallel runs apart.
+    env = dict(os.environ, TMPDIR=str(work))
+    ok, log = run([drrc, str(HERE / test), "--cores", str(cores), "-o", "Main"], work, env, 120)
+    if not ok:
+        return "compile", log
+    for i in range(1 if cores == 1 else REPEAT):
+        ok, log = run([str(work / "Main")], work, env, TIMEOUT)
+        if not ok:
+            return "run", log + ("" if i == 0 else f"\n(failed on run {i + 1} of {REPEAT})")
+    return "pass", ""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("tests", nargs="*", help="paths relative to this directory")
+    parser.add_argument("--update", action="store_true", help="rewrite expected.tsv")
+    parser.add_argument("--keep", type=Path, help="keep the work files in this directory")
+    parser.add_argument("-j", type=int, default=max(1, (os.cpu_count() or 2) // 2))
+    args = parser.parse_args()
+    drrc = os.environ.get("DRRC")
+    if not drrc:
+        sys.exit("DRRC is not set")
+
+    expected = {}
+    if EXPECTED.exists():
+        for line in EXPECTED.read_text().splitlines():
+            if line and not line.startswith("#"):
+                test, *statuses = line.split("\t")
+                expected[test] = statuses
+    tests = args.tests or sorted(str(p.relative_to(HERE)) for p in HERE.rglob("*.ulf"))
+    jobs = [(test, cores) for test in tests for cores in CORES]
+
+    with tempfile.TemporaryDirectory(prefix="static-tests-") as tmp:
+        root = args.keep.resolve() if args.keep else Path(tmp)
+
+        def one(job):
+            test, cores = job
+            work = root / f"{test.replace('/', '_')}.{cores}"
+            return job, *check(test, cores, drrc, work)
+
+        with concurrent.futures.ThreadPoolExecutor(args.j) as pool:
+            results = {job: (status, log) for job, status, log in pool.map(one, jobs)}
+
+    if args.update:
+        lines = ["# test\t" + "\t".join(f"{c} core{'s' if c > 1 else ''}" for c in CORES)
+                 + "\t(first failing stage, or pass; written by run.py --update)"]
+        lines += [test + "\t" + "\t".join(results[(test, c)][0] for c in CORES) for test in tests]
+        EXPECTED.write_text("\n".join(lines) + "\n")
+
+    counts, changed = {}, []
+    for test in tests:
+        for i, cores in enumerate(CORES):
+            status, log = results[(test, cores)]
+            counts[status] = counts.get(status, 0) + 1
+            want = expected.get(test, [None] * len(CORES))[i]
+            if not args.update and status != want:
+                changed.append((test, cores, status, want, log))
+    order = ["compile", "run", "pass"]
+    print(" ".join(f"{s}: {counts[s]}" for s in order if s in counts),
+          f"({len(tests)} tests x {len(CORES)} core counts)")
+    for test, cores, status, want, log in changed:
+        print(f"\n{test} on {cores} core(s): now `{status}`, expected `{want}`")
+        print("  " + "\n  ".join(log.strip().splitlines()[-8:]))
+    if changed:
+        print(f"\n{len(changed)} result(s) changed; if intended, run with --update")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,24 @@
+// A reactor parameter has its default value, or the value given at instantiation.
+preamble {=
+#include <stdio.h>
+#include <stdlib.h>
+=}
+reactor Check(value: int = 1, expected: int = 1) {
+    output done: int
+    reaction(startup) -> done {=
+        if (self->value != self->expected) {
+            printf("FAIL: value is %d, expected %d\n", self->value, self->expected);
+            exit(1);
+        }
+        lf_set(done, 1);
+    =}
+}
+reactor Main {
+    instance a: Check = Check()
+    instance b: Check = Check(value = 42, expected = 42)
+    reaction(a.done, b.done) {=
+        printf("OK\n");
+        exit(0);
+    =}
+}
+deployment { instance main: Main = Main() }
