@@ -1,7 +1,7 @@
 name: tests
 
-# Manual only until Actions can run for tud-ccc (billing); meanwhile
-# test/ulf/ci.sh posts the local result as a commit status.
+# Manual only until Actions can run for tud-ccc, once the repository is
+# public; meanwhile test/ulf/ci.sh posts the local result as a commit status.
 # Restore `push: branches: [main]` and `pull_request:` then.
 on:
   workflow_dispatch:
@@ -40,7 +40,7 @@ jobs:
         run: |
           export RFLOW_PARSER=$PWD/drrc/bin/ulf-parser
           export RFLOW_OPT=$PWD/rflow/bin/rflow-opt
-          export RFLOW_TRANSLATE=$PWD/rflow/bin/rflow-translate
+          export DRRC=$PWD/drrc/bin/drrc
           export REACTOR_UC=$PWD/reactor-uc
           nix shell --inputs-from . nixpkgs#cmake nixpkgs#ninja nixpkgs#gcc \
             -c python3 test/ulf/reactor-uc/run.py

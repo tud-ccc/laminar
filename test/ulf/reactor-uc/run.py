@@ -3,11 +3,13 @@
 
 Each test goes through the stages below and is recorded with the first stage
 that fails, or `pass`. The frontend stages always run; the C stages run when
-RFLOW_TRANSLATE and REACTOR_UC are set. Without them, a test that is expected
-to get past the frontend only has to get past the frontend.
+REACTOR_UC is set, and DRRC or RFLOW_TRANSLATE, which generates the C (drrc
+--emit reactor-uc, or rflow-translate on the checked MLIR; DRRC wins). Without
+them, a test that is expected to get past the frontend only has to get past
+the frontend.
 
     RFLOW_PARSER=... RFLOW_OPT=... python3 test/ulf/reactor-uc/run.py
-    RFLOW_TRANSLATE=... REACTOR_UC=... (also)   # build and run the C too
+    DRRC=... REACTOR_UC=... (also)              # build and run the C too
     ... run.py --update                         # rewrite expected.tsv (needs C)
     ... run.py test/Action.ulf --keep DIR       # one test, keep its files
 
@@ -39,6 +41,11 @@ def run(args, cwd, timeout=120, **kwargs):
         return False, f"timed out after {timeout} s"
 
 
+def with_c(env):
+    """Whether the C stages run: a C generator and reactor-uc are given."""
+    return bool((env.get("DRRC") or env.get("RFLOW_TRANSLATE")) and env.get("REACTOR_UC"))
+
+
 def check(test, env, work):
     """The first failing stage of one test, or `pass`, and the log of that stage."""
     work.mkdir(parents=True, exist_ok=True)
@@ -54,9 +61,12 @@ def check(test, env, work):
                    "-o", "checked.mlir"], work)
     if not ok:
         return "opt", log
-    if not env.get("RFLOW_TRANSLATE") or not env.get("REACTOR_UC"):
+    if not with_c(env):
         return "frontend", ""
-    ok, log = run([env["RFLOW_TRANSLATE"], "checked.mlir", "--emit-reactor-uc"], work)
+    if env.get("DRRC"):
+        ok, log = run([env["DRRC"], str(HERE / test), "--emit", "reactor-uc"], work)
+    else:
+        ok, log = run([env["RFLOW_TRANSLATE"], "checked.mlir", "--emit-reactor-uc"], work)
     if not ok:
         return "translate", log
     generated = work / "src-gen" / "deployment"
@@ -101,9 +111,8 @@ def main():
     for name in ("RFLOW_PARSER", "RFLOW_OPT"):
         if not env.get(name):
             sys.exit(f"{name} is not set")
-    with_c = bool(env.get("RFLOW_TRANSLATE") and env.get("REACTOR_UC"))
-    if args.update and not with_c:
-        sys.exit("--update needs RFLOW_TRANSLATE and REACTOR_UC")
+    if args.update and not with_c(env):
+        sys.exit("--update needs REACTOR_UC, and DRRC or RFLOW_TRANSLATE")
 
     expected = {}
     if EXPECTED.exists():
@@ -134,7 +143,7 @@ def main():
         if not args.update and (want is None or not matches(status, want)):
             changed.append((test, status, want, log))
     print(" ".join(f"{s}: {n}" for s, n in sorted(counts.items(), key=lambda i: reached(i[0]))),
-          f"({len(results)} tests{'' if with_c else ', frontend only'})")
+          f"({len(results)} tests{'' if with_c(env) else ', frontend only'})")
     for test, status, want, log in changed:
         print(f"\n{test}: now `{status}`, expected `{want}`")
         print("  " + "\n  ".join(log.strip().splitlines()[-8:]))
