@@ -12,7 +12,13 @@ since their bodies call the reactor-uc API (`reactor-uc/reactor-c.h`,
 Each test is compiled and run on 1 and on 2 cores. On 2 cores it has to pass
 20 runs in a row, since races show up only sometimes. `expected.tsv` records
 the first failing stage (`compile`, `run`) or `pass`; any change fails,
-improvements too.
+improvements too. Where the result depends on the machine, the entry lists
+each possible one, as in `run|pass`: races on 2 cores show up on some machines
+only, and a division by zero crashes drrc on x86 but not on ARM. `--update`
+keeps such an entry while the result is one of them.
+
+drrc may use at most 4 GB; above that it fails at `compile` instead of taking
+the machine down.
 
 ## Writing a test
 

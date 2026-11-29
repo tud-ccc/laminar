@@ -1,7 +1,7 @@
 name: tests
 
 # Manual only until Actions can run for tud-ccc (billing); meanwhile
-# test/ulf/reactor-uc/ci.sh posts the local result as a commit status.
+# test/ulf/ci.sh posts the local result as a commit status.
 # Restore `push: branches: [main]` and `pull_request:` then.
 on:
   workflow_dispatch:
@@ -32,3 +32,6 @@ jobs:
           export RFLOW_PARSER=$PWD/drrc/bin/ulf-parser
           export RFLOW_OPT=$PWD/rflow/bin/rflow-opt
           python3 test/ulf/reactor-uc/run.py
+
+      - name: Run the tests of the static flow
+        run: DRRC=$PWD/drrc/bin/drrc python3 test/ulf/static/run.py
