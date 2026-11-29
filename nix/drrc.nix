@@ -1,4 +1,4 @@
-{rustPlatform, stdenv, mlir, llvmPackages_22, mold, rflow, zlib, libxml2}:
+{lib, rustPlatform, stdenv, mlir, llvmPackages_22, mold, rflow, zlib, libxml2, makeWrapper}:
 let
   this_llvm = llvmPackages_22;
   mlirPkg = mlir.packages.x86_64-linux.mlir;
@@ -40,6 +40,7 @@ in rustPlatform.buildRustPackage {
     this_llvm.libclang
     mlirPkg
     mold
+    makeWrapper
   ];
 
   buildInputs = [
@@ -57,4 +58,10 @@ in rustPlatform.buildRustPackage {
   NIX_CFLAGS_COMPILE = "-U_FORTIFY_SOURCE";
   # Force shared LLVM so mlir-sys and libRFlowCAPI.so use the same libLLVM-22.so.
   MLIR_SYS_LINK_SHARED = "1";
+
+  # drrc runs clang to compile the reaction bodies and to link; use the clang
+  # of the same LLVM, whose IR it reads.
+  postFixup = ''
+    wrapProgram $out/bin/drrc --prefix PATH : ${lib.makeBinPath [ this_llvm.clang ]}
+  '';
 }
