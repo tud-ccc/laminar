@@ -66,6 +66,12 @@ auto ReactorStructureGraph::symbolic_execution_internal(Phase exploration_phase)
   // the start. So any queue that recurs closes the cycle, and the batches
   // before its first occurrence are a transient, which the startup phase covers
   // since it runs past the periodic offset.
+  //
+  // The queue includes the batch being processed, at relative time 0, so it is
+  // the state before that batch and a cycle runs from one occurrence up to the
+  // next. Taken after the batch, the cycle would start one batch early, which
+  // after a transient is not part of the cycle: a value delayed by more than a
+  // period would never reach its reaction.
   using NormalizedQueue = std::vector<std::pair<int64_t, const ReactorStructureNode*>>;
   using Batch = std::vector<const ReactorStructureNode*>;
   std::map<NormalizedQueue, std::size_t> seen_queues;
@@ -127,6 +133,8 @@ auto ReactorStructureGraph::symbolic_execution_internal(Phase exploration_phase)
 
     if (exploration_phase == Phase::PERIODIC_PHASE) {
       NormalizedQueue normalized_queue;
+      for (const auto* node : current_batch)
+        normalized_queue.push_back({0, node});
       for (auto& e : events)
         normalized_queue.push_back({(e.time_value_ - current_time).count(), e.node_});
       std::ranges::sort(normalized_queue);
