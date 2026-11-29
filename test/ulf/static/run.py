@@ -11,11 +11,14 @@ otherwise. The result is the first stage that fails, or `pass`.
     ... run.py Count.ulf --keep DIR      # one test, keep its files
 
 Any change from expected.tsv fails, improvements too, so that the file always
-says what works.
+says what works. An entry may list several statuses, as in `run|pass`, when
+the result depends on the machine: races on more than one core, or a crash that
+happens on x86 only.
 """
 import argparse
 import concurrent.futures
 import os
+import resource
 import subprocess
 import sys
 import tempfile
@@ -29,6 +32,9 @@ TIMEOUT = 10
 # only when it passes this many runs in a row.
 REPEAT = 20
 LOG_LIMIT = 100_000  # a program that never stops can print gigabytes
+# drrc can allocate until the machine runs out of memory (Delay); stop it
+# first. Set on this process, so that every command it runs inherits it.
+MEMORY_LIMIT = 4 << 30
 
 
 def run(args, cwd, env, timeout):
@@ -71,13 +77,14 @@ def main():
     drrc = os.environ.get("DRRC")
     if not drrc:
         sys.exit("DRRC is not set")
+    resource.setrlimit(resource.RLIMIT_AS, (MEMORY_LIMIT, MEMORY_LIMIT))
 
     expected = {}
     if EXPECTED.exists():
         for line in EXPECTED.read_text().splitlines():
             if line and not line.startswith("#"):
                 test, *statuses = line.split("\t")
-                expected[test] = statuses
+                expected[test] = [s.split("|") for s in statuses]
     tests = args.tests or sorted(str(p.relative_to(HERE)) for p in HERE.rglob("*.ulf"))
     jobs = [(test, cores) for test in tests for cores in CORES]
 
@@ -95,7 +102,14 @@ def main():
     if args.update:
         lines = ["# test\t" + "\t".join(f"{c} core{'s' if c > 1 else ''}" for c in CORES)
                  + "\t(first failing stage, or pass; written by run.py --update)"]
-        lines += [test + "\t" + "\t".join(results[(test, c)][0] for c in CORES) for test in tests]
+
+        def entry(test, i, cores):
+            # Keep an entry with several statuses while the result is one of them.
+            status = results[(test, cores)][0]
+            want = expected.get(test, [[]] * len(CORES))[i]
+            return "|".join(want) if status in want else status
+
+        lines += [test + "\t" + "\t".join(entry(test, i, c) for i, c in enumerate(CORES)) for test in tests]
         EXPECTED.write_text("\n".join(lines) + "\n")
 
     counts, changed = {}, []
@@ -103,14 +117,14 @@ def main():
         for i, cores in enumerate(CORES):
             status, log = results[(test, cores)]
             counts[status] = counts.get(status, 0) + 1
-            want = expected.get(test, [None] * len(CORES))[i]
-            if not args.update and status != want:
+            want = expected.get(test, [[]] * len(CORES))[i]
+            if not args.update and status not in want:
                 changed.append((test, cores, status, want, log))
     order = ["compile", "run", "pass"]
     print(" ".join(f"{s}: {counts[s]}" for s in order if s in counts),
           f"({len(tests)} tests x {len(CORES)} core counts)")
     for test, cores, status, want, log in changed:
-        print(f"\n{test} on {cores} core(s): now `{status}`, expected `{want}`")
+        print(f"\n{test} on {cores} core(s): now `{status}`, expected `{'|'.join(want) or None}`")
         print("  " + "\n  ".join(log.strip().splitlines()[-8:]))
     if changed:
         print(f"\n{len(changed)} result(s) changed; if intended, run with --update")
