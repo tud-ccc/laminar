@@ -34,16 +34,17 @@ python3 test/ulf/reactor-uc/lf2ulf.py --import /path/to/reactor-uc
 ```bash
 RFLOW_PARSER=.../ulf-parser RFLOW_OPT=.../rflow-opt \
   python3 test/ulf/reactor-uc/run.py              # frontend only, seconds
-RFLOW_TRANSLATE=.../rflow-translate REACTOR_UC=/path/to/reactor-uc \
+DRRC=.../drrc REACTOR_UC=/path/to/reactor-uc \
   ... run.py                                      # also build and run the C, minutes
 ... run.py --update                               # rewrite expected.tsv after a change
 ```
 
 `expected.tsv` records for each test the first stage that fails, or `pass`:
-`parse` (ulf-parser), `opt` (rflow-opt), `translate` (rflow-translate),
-`build` (the generated C) and `run` (exit code 0 within 10 s). The runner fails
-on any difference, improvements included, so the file always says what works
-and a change that makes tests pass shows up in its diff.
+`parse` (ulf-parser), `opt` (rflow-opt), `translate` (`drrc --emit
+reactor-uc`, or rflow-translate when DRRC is not set), `build` (the generated C)
+and `run` (exit code 0 within 10 s). The runner fails on any difference,
+improvements included, so the file always says what works and a change that
+makes tests pass shows up in its diff.
 
 ## Status
 

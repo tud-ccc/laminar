@@ -3,7 +3,7 @@
 # GitHub as a commit status, until CI can run on GitHub:
 #
 #   reactor-uc/run.py -> `ulf-tests (local)`     needs RFLOW_PARSER, RFLOW_OPT
-#                                                (and RFLOW_TRANSLATE, REACTOR_UC for C)
+#                                                (and DRRC, REACTOR_UC for C)
 #   static/run.py     -> `static-tests (local)`  needs DRRC
 #
 #   ci.sh                    # every suite whose tools are set
