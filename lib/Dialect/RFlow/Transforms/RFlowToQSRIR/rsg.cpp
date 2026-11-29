@@ -158,9 +158,15 @@ auto ReactorStructureGraph::symbolic_execution_internal(Phase exploration_phase)
       bool has_pending_startup = llvm::any_of(events, [](const Event& e) { return e.node_->is_startup(); });
       if (!has_pending_startup) {
         duration_startup_ = current_time + std::chrono::nanoseconds(1);
-        startup_run_until = (static_cast<long>(duration_startup_.count() / duration_periodic_phase_.count()) + 1) *
-                                duration_periodic_phase_ +
-                            offset_periodic_phase_;
+        // Without a periodic phase (no periodic timer) there is no boundary to
+        // align to: run until the events run out, which they do since nothing
+        // repeats.
+        if (duration_periodic_phase_.count() == 0)
+          startup_run_until = std::chrono::nanoseconds::max();
+        else
+          startup_run_until = (static_cast<long>(duration_startup_.count() / duration_periodic_phase_.count()) + 1) *
+                                  duration_periodic_phase_ +
+                              offset_periodic_phase_;
         llvm::errs() << "Startup reactions end at t=" << duration_startup_.count()
                      << "ns, hyperperiod =" << duration_periodic_phase_.count() << "ns, "
                      << "continuing until t=" << startup_run_until.count() << "ns\n";
@@ -186,8 +192,9 @@ auto ReactorStructureGraph::symbolic_execution_internal(Phase exploration_phase)
   // Set the trailing sync point for the startup SSFA to startup_run_until so
   // that generate_static_schedule places the final sync node at the right
   // boundary (the start of the first full periodic hyperperiod).
+  // Without a periodic phase, that is the last event.
   if (exploration_phase == Phase::STARTUP_PHASE && startup_done)
-    graph.set_hyperperiod(startup_run_until);
+    graph.set_hyperperiod(startup_run_until == std::chrono::nanoseconds::max() ? current_time : startup_run_until);
 
   return graph;
 }
