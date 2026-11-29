@@ -49,6 +49,11 @@ MlirLogicalResult injectReactionBodies(MlirModule module,
 /// The caller must free the result with rflowFreeString.
 char* emitReactionBodies(MlirModule module);
 
+/// Emit reactor-uc C code for every deployment in the module (which must still
+/// be in the RFlow dialect). Writes src-gen/<deployment>/ in the current
+/// directory, as `rflow-translate --emit-reactor-uc` does.
+MlirLogicalResult emitReactorUC(MlirModule module);
+
 /// Free a string returned by rflowEmitReactionBodies.
 void freeString(char* s);
 

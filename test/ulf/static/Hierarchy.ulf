@@ -1,0 +1,51 @@
+// Ports of a composite reactor are connected to the ports of its children.
+preamble {=
+#include <stdio.h>
+#include <stdlib.h>
+=}
+reactor Source {
+    timer t(0, 1 msec)
+    output out: int
+    state n: int
+    reaction(t) -> out {=
+        self->n++;
+        lf_set(out, self->n);
+    =}
+}
+reactor Double {
+    input in: int
+    output out: int
+    reaction(in) -> out {=
+        lf_set(out, 2 * lf_get(in));
+    =}
+}
+reactor Wrapper {
+    input in: int
+    output out: int
+    instance inner: Double = Double()
+    in -> inner.in
+    inner.out -> out
+}
+reactor Sink {
+    input in: int
+    state n: int
+    reaction(in) {=
+        self->n++;
+        if (lf_get(in) != 2 * self->n) {
+            printf("FAIL: got %d, expected %d\n", lf_get(in), 2 * self->n);
+            exit(1);
+        }
+        if (self->n == 10) {
+            printf("OK\n");
+            exit(0);
+        }
+    =}
+}
+reactor Main {
+    instance s: Source = Source()
+    instance w: Wrapper = Wrapper()
+    instance k: Sink = Sink()
+    s.out -> w.in
+    w.out -> k.in
+}
+deployment { instance main: Main = Main() }

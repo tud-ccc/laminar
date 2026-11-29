@@ -56,6 +56,12 @@ pub fn emit_reaction_bodies(module: &melior::ir::Module) -> Result<String, Error
     Ok(s)
 }
 
+/// Writes reactor-uc C code to src-gen/<deployment>/ in the current directory.
+pub fn emit_reactor_uc(module: &melior::ir::Module) -> Result<(), Error> {
+    let raw = unsafe { module.to_raw() };
+    check(unsafe { ffi::emitReactorUC(raw) }, "emit-reactor-uc")
+}
+
 pub fn inject_reaction_bodies(module: &melior::ir::Module, ll_path: &Path) -> Result<(), Error> {
     let raw = unsafe { module.to_raw() };
     let path_c = CString::new(ll_path.as_os_str().as_encoded_bytes()).map_err(|_| Error::BadPath)?;

@@ -1,0 +1,49 @@
+name: tests
+
+# Manual only until Actions can run for tud-ccc, once the repository is
+# public; meanwhile test/ulf/ci.sh posts the local result as a commit status.
+# Restore `push: branches: [main]` and `pull_request:` then.
+on:
+  workflow_dispatch:
+
+jobs:
+  ulf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      # The C of the reactor-uc tests builds against reactor-uc, at the commit
+      # the tests were imported from (test/ulf/reactor-uc/README.md).
+      - uses: actions/checkout@v4
+        with:
+          repository: lf-lang/reactor-uc
+          ref: ef57a23cc4cd4cce3b506894f445a849b5f5a928
+          path: reactor-uc
+          submodules: recursive
+
+      - uses: cachix/install-nix-action@v31
+
+      # mlir.nix has no binary cache, so the first run builds LLVM from source.
+      # Keep the Nix store between runs.
+      - uses: nix-community/cache-nix-action@v6
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.lock', 'nix/**') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+
+      - name: Build rflow-opt and drrc
+        run: |
+          nix build .#default --out-link rflow -L
+          nix build .#drrc --out-link drrc -L
+
+      - name: Run the reactor-uc tests
+        run: |
+          export RFLOW_PARSER=$PWD/drrc/bin/ulf-parser
+          export RFLOW_OPT=$PWD/rflow/bin/rflow-opt
+          export DRRC=$PWD/drrc/bin/drrc
+          export REACTOR_UC=$PWD/reactor-uc
+          nix shell --inputs-from . nixpkgs#cmake nixpkgs#ninja nixpkgs#gcc \
+            -c python3 test/ulf/reactor-uc/run.py
+
+      - name: Run the tests of the static flow
+        run: DRRC=$PWD/drrc/bin/drrc python3 test/ulf/static/run.py
