@@ -4,8 +4,8 @@
 
 #include "llvm/Support/GraphWriter.h"
 #include "mlir/IR/Diagnostics.h"
-#include "laminar/Dialect/RFlow/Transforms/RFlowToQSRIR/rsg.hpp"
-#include "laminar/Dialect/RFlow/Transforms/RFlowToQSRIR/ssfa.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/rsg.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/ssfa.hpp"
 
 #include <algorithm>
 #include <queue>
@@ -20,16 +20,19 @@ auto SSFA::generate_dot_file() -> std::string {
   return out;
 }
 
-auto SSFA::construct_init_rfg() const -> ReactionFiringGraph {
+auto SSFA::construct_init_rfg(std::initializer_list<const SSFA*> phases) -> ReactionFiringGraph {
   ReactionFiringGraph rfg;
+  // One init node per reactor instance, which allocates its state. An instance
+  // can react in startup or shutdown only, so all phases are searched.
   std::vector<ReactorInstance> seen;
-
-  for (auto& node : owned_nodes_) {
-    for (auto* rsg_node : node->getNodes()) {
-      if (!rsg_node->is_reaction())
-        continue;
-      auto& instance = rsg_node->get_reactor_instance();
-      if (std::find(seen.begin(), seen.end(), instance) == seen.end()) {
+  for (const SSFA* phase : phases) {
+    for (auto& node : phase->owned_nodes_) {
+      for (auto* rsg_node : node->getNodes()) {
+        if (!rsg_node->is_reaction())
+          continue;
+        auto& instance = rsg_node->get_reactor_instance();
+        if (std::ranges::find(seen, instance) != seen.end())
+          continue;
         seen.push_back(instance);
         rfg.makeInitNode(instance);
       }
