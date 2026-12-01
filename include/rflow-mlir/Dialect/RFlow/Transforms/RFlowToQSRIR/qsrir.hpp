@@ -30,6 +30,8 @@ private:
   std::map<std::string, mlir::func::FuncOp> reactions_{};
   // sync_point symbol names: (phase, edge*) -> sym_name  (one counter per cross-core dep edge)
   std::map<std::pair<EmitterPhase, ReactionFiringEdge*>, std::string> edge_sync_names_{};
+  // sync_point that core 0 signals once per other core when the states are allocated
+  static constexpr const char* init_done_sym = "sp_init_done";
   // container info: (upstream_node, downstream_node) -> (sym_name, element_type)
   std::map<std::pair<ReactionFiringNode*, ReactionFiringNode*>, std::pair<std::string, mlir::Type>> container_info_{};
   std::size_t container_counter_ = 0;

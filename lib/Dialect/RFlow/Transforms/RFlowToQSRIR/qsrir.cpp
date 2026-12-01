@@ -163,6 +163,11 @@ void QSRIREmitter::emit_sync_points() {
       edge_sync_names_[{phase, edge.get()}] = sym;
     }
   }
+
+  // Core 0 allocates all states in the init phase; the other cores wait on
+  // this sync point before they start, so none of them runs on a missing state.
+  if (number_of_cores_ > 1)
+    mlir::qsrir::SyncPointOp::create(builder_, loc, mlir::StringAttr::get(ctx, init_done_sym));
 }
 
 auto QSRIREmitter::edge_sync_sym(EmitterPhase phase, ReactionFiringEdge* edge) -> mlir::FlatSymbolRefAttr {
@@ -626,13 +631,26 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
       } else if (node.get_type() == RFGNodeType::SYNC) {
         current_logical_time = emit_sync_node(node, current_logical_time);
       } else if (node.get_type() == RFGNodeType::INIT) {
-        emit_init_node(node);
+        // Init nodes have no core and reach every core's schedule; allocating
+        // on each core would give every core its own copy of the state, and
+        // the last store would win. Only core 0 allocates.
+        if (current_core == 0)
+          emit_init_node(node);
       }
     }
   }
 
   // Chain to the next phase: startup -> periodic -> shutdown.
   if (phase == EmitterPhase::INIT) {
+    // Core 0 releases each other core once the states exist.
+    if (number_of_cores_ > 1) {
+      auto init_done = mlir::FlatSymbolRefAttr::get(ctx, init_done_sym);
+      if (current_core == 0)
+        for (std::size_t core = 1; core < number_of_cores_; ++core)
+          mlir::qsrir::SignalOp::create(builder_, loc, init_done);
+      else
+        mlir::qsrir::AwaitOp::create(builder_, loc, init_done);
+    }
     auto next_name = "startup_" + std::to_string(current_core);
     mlir::func::CallOp::create(builder_, loc, llvm::StringRef(next_name), mlir::TypeRange{}, mlir::ValueRange{});
   } else if (phase == EmitterPhase::STARTUP) {
