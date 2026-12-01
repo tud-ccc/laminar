@@ -691,7 +691,11 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
       } else if (node.get_type() == RFGNodeType::SYNC) {
         current_logical_time = emit_sync_node(node, current_logical_time);
       } else if (node.get_type() == RFGNodeType::INIT) {
-        emit_init_node(node);
+        // Init nodes have no core and reach every core's schedule; allocating
+        // on each core would give every core its own copy of the state, and
+        // the last store would win. Only core 0 allocates.
+        if (current_core == 0)
+          emit_init_node(node);
       }
     }
 
