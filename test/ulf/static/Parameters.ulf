@@ -3,11 +3,13 @@ preamble {=
 #include <stdio.h>
 #include <stdlib.h>
 =}
-reactor Check(value: int = 1, expected: int = 1) {
+// `expected` encodes the two others, so swapped or lost values show:
+// first * 10 + second.
+reactor Check(first: int = 1, second: int = 2, expected: int = 12) {
     output done: int
     reaction(startup) -> done {=
-        if (self->value != self->expected) {
-            printf("FAIL: value is %d, expected %d\n", self->value, self->expected);
+        if (self->first * 10 + self->second != self->expected) {
+            printf("FAIL: first is %d, second is %d, expected %d\n", self->first, self->second, self->expected);
             exit(1);
         }
         lf_set(done, 1);
@@ -15,8 +17,9 @@ reactor Check(value: int = 1, expected: int = 1) {
 }
 reactor Main {
     instance a: Check = Check()
-    instance b: Check = Check(value = 42, expected = 42)
-    reaction(a.done, b.done) {=
+    instance b: Check = Check(first = 4, second = 7, expected = 47)
+    instance c: Check = Check(second = 9, expected = 19)
+    reaction(a.done, b.done, c.done) {=
         printf("OK\n");
         exit(0);
     =}

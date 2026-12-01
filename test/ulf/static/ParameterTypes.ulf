@@ -1,0 +1,21 @@
+// Parameters and states of types other than int: long, double and bool.
+preamble {=
+#include <stdio.h>
+#include <stdlib.h>
+=}
+reactor Check(l: long = 5000000000, d: double = 2.5, b: bool = true) {
+    state sd: double = 1.5
+    reaction(startup) {=
+        if (self->l != 5000000000 || self->d != 2.5 || !self->b || self->sd != 1.5) {
+            printf("FAIL: l is %lld, d is %g, b is %d, sd is %g\n",
+                   (long long) self->l, self->d, (int) self->b, self->sd);
+            exit(1);
+        }
+        printf("OK\n");
+        exit(0);
+    =}
+}
+reactor Main {
+    instance c: Check = Check()
+}
+deployment { instance main: Main = Main() }
