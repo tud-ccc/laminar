@@ -93,6 +93,7 @@ void RFlowToRSG::analyze_add_connections() {
         auto edge = new (allocator_) ReactorStructureEdge(*node);
         edge->set_delay(upstream_reaction.total_delay);
         edge->set_data_type(find_data_type(upstream_reaction_op, reaction_op));
+        edge->set_upstream_effect_index(upstream_reaction.effect_index);
         rsg_.connect(**source_it, *node, *edge);
       }
 

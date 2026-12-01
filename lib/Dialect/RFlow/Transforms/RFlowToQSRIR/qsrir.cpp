@@ -253,6 +253,8 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
   // Each effect gets a value buffer alloca AND a present-flag (i1) alloca.
   llvm::SmallVector<mlir::Value> output_bufs;
   llvm::SmallVector<mlir::Value> output_flags;
+  // For each effect, the index of its buffer in output_bufs; none for effects without one.
+  llvm::SmallVector<std::optional<std::size_t>> effect_buffer;
   {
     auto* ctx = &context_;
     auto ptr_ty = mlir::LLVM::LLVMPointerType::get(ctx);
@@ -278,6 +280,7 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
         elem_ty = out_ty.getElementType();
       else if (auto in_ty = mlir::dyn_cast<mlir::rflow::InputType>(eff_val.getType()))
         elem_ty = in_ty.getElementType();
+      effect_buffer.push_back(elem_ty ? std::optional(output_bufs.size()) : std::nullopt);
       if (elem_ty) {
         auto one = mlir::LLVM::ConstantOp::create(builder_, loc, i64_ty, (int64_t)1);
         auto buf = mlir::LLVM::AllocaOp::create(builder_, loc, ptr_ty, elem_ty, one.getResult());
@@ -402,26 +405,26 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
     // called (flag == 1).  StoreOpLowering already handles the null-pointer
     // case by writing flag=false to the container, so passing null here is
     // sufficient to mark a port as absent for this timestep.
-    auto out_buf_it = output_bufs.begin();
-    auto out_flag_it = output_flags.begin();
+    // Each edge takes the buffer of the effect its value leaves by, so an output
+    // that feeds several downstream reactions fills all of their containers.
     for (auto* edge : llvm::make_range(current_node.begin(), current_node.end())) {
-      if (out_buf_it == output_bufs.end())
-        break;
       if (edge->get_type() != ReactionFiringEdgeType::DATA_DEP)
         continue;
+      auto effect_index = edge->get_effect_index();
+      if (!effect_index || *effect_index >= effect_buffer.size() || !effect_buffer[*effect_index])
+        continue;
+      auto buffer_index = *effect_buffer[*effect_index];
       auto* downstream_node = &edge->getTargetNode();
       auto it = container_info_.find({&current_node, downstream_node});
       if (it == container_info_.end())
         continue;
       auto sym_ref = mlir::FlatSymbolRefAttr::get(ctx, it->second.first);
       // Load the present flag; pass buffer pointer only when the flag is set.
-      auto flag_val = mlir::LLVM::LoadOp::create(b, scoped_loc, i1_ty, *out_flag_it);
+      auto flag_val = mlir::LLVM::LoadOp::create(b, scoped_loc, i1_ty, output_flags[buffer_index]);
       auto null_ptr = mlir::LLVM::ZeroOp::create(b, scoped_loc, ptr_ty);
-      auto ptr_to_store =
-          mlir::arith::SelectOp::create(b, scoped_loc, flag_val.getResult(), *out_buf_it, null_ptr.getResult());
+      auto ptr_to_store = mlir::arith::SelectOp::create(b, scoped_loc, flag_val.getResult(), output_bufs[buffer_index],
+                                                        null_ptr.getResult());
       mlir::qsrir::StoreOp::create(b, scoped_loc, sym_ref, ptr_to_store.getResult());
-      ++out_buf_it;
-      ++out_flag_it;
     }
 
     mlir::scf::YieldOp::create(b, scoped_loc);

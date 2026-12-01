@@ -85,10 +85,10 @@ void findUpstreamReactionsInternal(const ReactorInstance& reactor_instance, mlir
     auto port_index = reactor_op.getOutputIndex(port_name);
     for (auto& op : reactor_op.getBody().front()) {
       if (auto reaction_op = llvm::dyn_cast<mlir::rflow::ReactionOp>(&op)) {
-        for (auto effects : reaction_op.getEffects()) {
+        for (auto [effect_index, effects] : llvm::enumerate(reaction_op.getEffects())) {
           auto reactor_port_name = llvm::dyn_cast<StringAttr>(reactor_op.getOutputNames()[port_index]);
           if (llvm::dyn_cast<StringAttr>(effects).str() == reactor_port_name) {
-            output.push_back({reaction_op, current_delay, reactor_instance});
+            output.push_back({reaction_op, current_delay, reactor_instance, effect_index});
           }
         }
       }
@@ -134,11 +134,11 @@ void findUpstreamReactionsInternal(const ReactorInstance& reactor_instance, mlir
             expected_effect = name_loc.getName().str() + "." + port_name_str;
           else
             expected_effect = port_name_str;
-          for (auto effects : reaction_op.getEffects()) {
+          for (auto [effect_index, effects] : llvm::enumerate(reaction_op.getEffects())) {
             if (llvm::dyn_cast<StringAttr>(effects).str() == expected_effect) {
               // The matching reaction lives in the parent reactor context, one level up.
               if (auto parent_ctx = reactor_instance.parent_context())
-                output.push_back({reaction_op, current_delay, *parent_ctx});
+                output.push_back({reaction_op, current_delay, *parent_ctx, effect_index});
             }
           }
         }

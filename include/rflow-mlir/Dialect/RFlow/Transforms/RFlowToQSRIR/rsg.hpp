@@ -61,6 +61,8 @@ private:
   // if two reactions write to the same output/input port, the last written value wins, hence these two reaction need to
   // write to the same container, then the downstream reaction only reads the single container.
   std::optional<std::size_t> downstream_port_index_ = std::nullopt;
+  // Position, in the effects of the upstream reaction, of the port the value leaves by.
+  std::optional<std::size_t> upstream_effect_index_ = std::nullopt;
   // Data-type on this connection
   mlir::Type data_type_;
 
@@ -72,6 +74,9 @@ public:
 
   void set_data_type(mlir::Type data_type) { data_type_ = data_type; }
   [[nodiscard]] auto get_data_type() const -> mlir::Type { return data_type_; }
+
+  void set_upstream_effect_index(std::size_t index) { upstream_effect_index_ = index; }
+  [[nodiscard]] auto get_upstream_effect_index() const -> std::optional<std::size_t> { return upstream_effect_index_; }
 
   void set_downstream_port_index(std::size_t index) { downstream_port_index_ = index; }
   [[nodiscard]] auto get_downstream_port_index() const -> std::optional<std::size_t> { return downstream_port_index_; }

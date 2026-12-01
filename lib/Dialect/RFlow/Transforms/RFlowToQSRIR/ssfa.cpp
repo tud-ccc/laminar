@@ -160,6 +160,8 @@ auto SSFA::generate_rfg() -> mlir::FailureOr<ReactionFiringGraph> {
 
         auto rfg_edge = rfg.makeEdge(*src_it->second, *tgt_task, ReactionFiringEdgeType::DATA_DEP);
         rfg_edge->set_mlir_type(edge->get_data_type());
+        if (auto effect_index = edge->get_upstream_effect_index())
+          rfg_edge->set_effect_index(*effect_index);
       }
     }
 

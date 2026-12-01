@@ -90,6 +90,8 @@ class ReactionFiringEdge : public llvm::DGEdge<ReactionFiringNode, ReactionFirin
   ReactionFiringNode* source_node_ = nullptr;
   ReactionFiringEdgeType type_;
   mlir::Type data_type_;
+  // DATA_DEP: position, in the effects of the source reaction, of the port the value leaves by.
+  std::optional<std::size_t> effect_index_;
 
 public:
   explicit ReactionFiringEdge(ReactionFiringNode& target, ReactionFiringNode& source, ReactionFiringEdgeType type)
@@ -101,6 +103,8 @@ public:
   [[nodiscard]] auto get_source() const -> ReactionFiringNode* { return source_node_; }
   [[nodiscard]] auto get_mlir_type() const -> mlir::Type { return data_type_; }
   void set_mlir_type(mlir::Type type) { data_type_ = type; }
+  [[nodiscard]] auto get_effect_index() const -> std::optional<std::size_t> { return effect_index_; }
+  void set_effect_index(std::size_t index) { effect_index_ = index; }
 };
 
 // All make* methods register nodes/edges immediately — callers do not need

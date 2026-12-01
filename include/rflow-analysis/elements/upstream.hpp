@@ -110,6 +110,8 @@ struct UpstreamReaction {
   mlir::Operation* reaction_op;
   std::chrono::nanoseconds total_delay;
   ReactorInstance reactor_instance;
+  // Position, in the effects of reaction_op, of the port the value leaves by.
+  std::size_t effect_index;
 };
 
 auto findUpstreamReactionsFromPort(ReactorInstance reactor_instance, mlir::Value port, mlir::ModuleOp module)
