@@ -6,6 +6,7 @@
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIRTypes.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
 #include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/qsrir.hpp"
+#include "rflow-analysis/elements/state.hpp"
 #include "rflow-analysis/elements/timer.hpp"
 
 #include <mlir/InitAllDialects.h>
@@ -13,6 +14,17 @@
 #include <mlir/Dialect/LLVMIR/LLVMDialect.h>
 #include <mlir/Dialect/MemRef/IR/MemRefOps.h.inc>
 #include <mlir/Dialect/SCF/IR/SCF.h>
+
+// The alloc function of a reactor type takes the initial value of each passed
+// field (see stateFields) and returns the struct.
+static auto alloc_function_type(mlir::OpBuilder& builder, mlir::rflow::ReactorOp reactor_op, mlir::Type ptr_ty)
+    -> mlir::FunctionType {
+  llvm::SmallVector<mlir::Type> inputs;
+  for (auto& field : mlir::rflow::analysis::stateFields(reactor_op))
+    if (field.passed)
+      inputs.push_back(field.type);
+  return builder.getFunctionType(inputs, {ptr_ty});
+}
 
 auto QSRIREmitter::phase_name(EmitterPhase phase) -> std::string {
   switch (phase) {
@@ -69,7 +81,8 @@ void QSRIREmitter::emit_declarations() {
         // External C function that allocates and returns the reactor state struct pointer.
         auto alloc_sym = "Reactor_" + type_name + "_alloc";
         if (!module_.lookupSymbol(alloc_sym)) {
-          auto fn = mlir::func::FuncOp::create(builder_, loc, alloc_sym, builder_.getFunctionType({}, {ptr_ty}));
+          auto fn = mlir::func::FuncOp::create(
+              builder_, loc, alloc_sym, alloc_function_type(builder_, reactor_instance.current_reactor(), ptr_ty));
           fn.setPrivate();
         }
       }
@@ -478,14 +491,30 @@ auto QSRIREmitter::emit_init_node(ReactionFiringNode& current_node) -> mlir::Val
     builder_.setInsertionPointToStart(module_.getBody());
     mlir::qsrir::ContainerOp::create(builder_, loc, mlir::StringAttr::get(ctx, state_sym), mlir::TypeAttr::get(ptr_ty));
     if (!module_.lookupSymbol(alloc_sym)) {
-      auto fn = mlir::func::FuncOp::create(builder_, loc, alloc_sym, builder_.getFunctionType({}, {ptr_ty}));
+      auto fn = mlir::func::FuncOp::create(builder_, loc, alloc_sym,
+                                           alloc_function_type(builder_, reactor_instance.current_reactor(), ptr_ty));
       fn.setPrivate();
     }
   }
 
+  // The initial value of each passed field, as this instance gives it.
+  llvm::SmallVector<mlir::Value> init_values;
+  for (auto& field : mlir::rflow::analysis::stateFields(reactor_instance.current_reactor())) {
+    if (!field.passed)
+      continue;
+    auto value = mlir::rflow::analysis::resolveConstant(field.init, reactor_instance);
+    if (!value || value->getType() != field.type) {
+      mlir::emitWarning(field.init.getLoc())
+          << "initial value of '" << field.name << "' in " << reactor_instance.to_string()
+          << " is not a compile-time constant; it starts at zero";
+      value = mlir::cast<mlir::TypedAttr>(builder_.getZeroAttr(field.type));
+    }
+    init_values.push_back(mlir::arith::ConstantOp::create(builder_, loc, *value).getResult());
+  }
+
   auto opt_ptr_ty = mlir::qsrir::OptionType::get(ctx, ptr_ty);
   auto state_ptr =
-      mlir::func::CallOp::create(builder_, loc, alloc_sym, mlir::TypeRange{ptr_ty}, mlir::ValueRange{}).getResult(0);
+      mlir::func::CallOp::create(builder_, loc, alloc_sym, mlir::TypeRange{ptr_ty}, init_values).getResult(0);
   auto some_val = mlir::qsrir::SomeOp::create(builder_, loc, opt_ptr_ty, state_ptr);
   mlir::qsrir::StoreOp::create(builder_, loc, mlir::FlatSymbolRefAttr::get(ctx, state_sym), some_val.getResult());
   return some_val.getResult();

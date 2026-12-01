@@ -5,6 +5,7 @@
 #include "mlir/IR/BuiltinAttributes.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/BuiltinTypes.h"
+#include "rflow-analysis/elements/state.hpp"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
 
 #include "llvm/Support/raw_ostream.h"
@@ -78,8 +79,9 @@ mlir::LogicalResult emitReactionBodies(mlir::Operation* op, llvm::raw_ostream& o
   output << "\n#define lf_set(port, value) do { *_##port##_present = 1; *(port) = (value); } while(0)\n";
   output << "#define lf_get(port) *port\n\n";
 
-  // Emit a minimal struct typedef for each reactor that owns at least one reaction.
-  // The struct contains only the reactor's state variables.
+  // Emit a struct typedef for each reactor that owns at least one reaction,
+  // holding its parameters and states, and the alloc function that the init
+  // phase calls once per instance with that instance's initial values.
   std::set<std::string> emitted;
   moduleOp->walk([&](mlir::rflow::ReactorOp reactor) {
     bool has_reactions = false;
@@ -90,18 +92,26 @@ mlir::LogicalResult emitReactionBodies(mlir::Operation* op, llvm::raw_ostream& o
     if (!emitted.insert(name).second)
       return;
 
+    auto fields = mlir::rflow::analysis::stateFields(reactor);
     output << "typedef struct {\n";
-    reactor->walk([&](mlir::rflow::StateOp state) {
-      auto state_type = mlirTypeToCType(state.getResult().getType());
-      std::string state_name = "state";
-      if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(state.getLoc()))
-        state_name = name_loc.getName().str();
-      output << "    " << state_type << " " << state_name << ";\n";
-    });
+    for (auto& field : fields)
+      output << "    " << mlirTypeToCType(field.type) << " " << sanitizeCIdent(field.name) << ";\n";
     output << "} Reactor_" << name << ";\n\n";
-    output << "Reactor_" << name << " *Reactor_" << name << "_alloc(void) {\n";
+
+    // One argument per passed field, in the order of stateFields.
+    std::string params;
+    std::string assigns;
+    for (auto [index, field] : llvm::enumerate(fields)) {
+      if (!field.passed)
+        continue;
+      auto arg = "_init" + std::to_string(index);
+      params += (params.empty() ? "" : ", ") + mlirTypeToCType(field.type) + " " + arg;
+      assigns += "    p->" + sanitizeCIdent(field.name) + " = " + arg + ";\n";
+    }
+    output << "Reactor_" << name << " *Reactor_" << name << "_alloc(" << (params.empty() ? "void" : params) << ") {\n";
     output << "    Reactor_" << name << " *p = (Reactor_" << name << "*)malloc(sizeof(Reactor_" << name << "));\n";
     output << "    memset(p, 0, sizeof(Reactor_" << name << "));\n";
+    output << assigns;
     output << "    return p;\n";
     output << "}\n\n";
   });
