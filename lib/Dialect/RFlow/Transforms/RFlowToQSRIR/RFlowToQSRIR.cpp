@@ -40,7 +40,7 @@ public:
     llvm::errs() << ssfa_shutdown.generate_dot_file();
 
     // 3.) From the symbolic execution we generate the reaction firing graph
-    auto rfg_init = ssfa_periodic.construct_init_rfg();
+    auto rfg_init = SSFA::construct_init_rfg({&ssfa_startup, &ssfa_periodic, &ssfa_shutdown});
     auto rfg_periodic_result = ssfa_periodic.generate_rfg();
     if (mlir::failed(rfg_periodic_result)) {
       signalPassFailure();

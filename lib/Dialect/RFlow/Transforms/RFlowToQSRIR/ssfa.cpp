@@ -20,16 +20,22 @@ auto SSFA::generate_dot_file() -> std::string {
   return out;
 }
 
-auto SSFA::construct_init_rfg() const -> ReactionFiringGraph {
+auto SSFA::construct_init_rfg(std::initializer_list<const SSFA*> phases) -> ReactionFiringGraph {
   ReactionFiringGraph rfg;
-  // here we add init nodes for initializing the reactor state in the future inside these nodes the constructor is also
-  // called
-  for (auto& node : owned_nodes_) {
-    for (auto rsg_node : node->getNodes()) {
-      if (!rsg_node->is_reaction())
-        continue;
-      auto& instance = rsg_node->get_reactor_instance();
-      rfg.makeInitNode(instance);
+  // One init node per reactor instance, which allocates its state. An instance
+  // can react in startup or shutdown only, so all phases are searched.
+  std::vector<ReactorInstance> seen;
+  for (const SSFA* phase : phases) {
+    for (auto& node : phase->owned_nodes_) {
+      for (auto rsg_node : node->getNodes()) {
+        if (!rsg_node->is_reaction())
+          continue;
+        auto& instance = rsg_node->get_reactor_instance();
+        if (std::ranges::find(seen, instance) != seen.end())
+          continue;
+        seen.push_back(instance);
+        rfg.makeInitNode(instance);
+      }
     }
   }
 

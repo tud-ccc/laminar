@@ -73,7 +73,8 @@ public:
 
   auto generate_dot_file() -> std::string;
   auto generate_rfg() -> mlir::FailureOr<ReactionFiringGraph>;
-  auto construct_init_rfg() const -> ReactionFiringGraph;
+  // One init node per reactor instance with a reaction in any of the given phases.
+  static auto construct_init_rfg(std::initializer_list<const SSFA*> phases) -> ReactionFiringGraph;
 };
 
 // ---------------------------------------------------------------------------
