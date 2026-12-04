@@ -30,6 +30,11 @@ std::unique_ptr<Pass> createQSRIRToMLIRPass();
 std::unique_ptr<Pass> createInjectReactionBodiesPass();
 std::unique_ptr<Pass> createVerifySyncPoints();
 
+// Suffix appended to every backward (loop-carried) periodic sync point symbol.
+// The VerifySyncPoints pass uses this to allow the expected +1 signal surplus
+// from the init-phase seed. Keep in sync with the emitter in qsrir.cpp.
+inline constexpr std::string_view kBackwardSyncSuffix = "_back";
+
 struct InjectReactionBodiesOptions {
   std::string file;
 };

@@ -37,7 +37,11 @@ public:
     for (const auto& sp : all_sp) {
       int64_t sigs = signal_count.lookup(sp);
       int64_t awts = await_count.lookup(sp);
-      if (sigs != awts) {
+      // Backward sync points are pre-seeded with 1 during init so the first periodic
+      // iteration is not stalled; they legitimately carry one extra signal permanently.
+      bool is_back = llvm::StringRef(sp).ends_with(kBackwardSyncSuffix);
+      int64_t expected_surplus = is_back ? 1 : 0;
+      if (sigs != awts + expected_surplus) {
         any_imbalance = true;
         llvm::errs() << "[VERIFY] IMBALANCE sync_point=" << sp << " signals=" << sigs << " awaits=" << awts << "\n";
       } else {

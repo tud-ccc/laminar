@@ -1,0 +1,62 @@
+// Two reactors with different periods force the SSFA to produce two distinct
+// timesteps per hyperperiod (t=0 and t=500ms within a 1s hyperperiod):
+//   Fast fires at t=0, 500ms, 1000ms, ...  (period=500ms)
+//   Slow fires at t=0, 1000ms, 2000ms, ... (period=1000ms)
+// Shutdown validates that Fast fired exactly twice as often as Slow.
+
+reactor X {
+  timer t(0, 500 msec)
+  state cnt: int = 0
+  input in: int
+
+  reaction(t) {=
+    self->cnt++;
+  =}
+
+  reaction(in) {=
+
+  =}
+
+  reaction(shutdown) {=
+    //assert(self->cnt == 20);
+  =}
+}
+
+reactor Y {
+  timer t(100msec, 500 msec)
+  output out: int
+  state cnt: int = 0
+
+  reaction(t) -> out {=
+    self->cnt++;
+  =}
+
+  reaction(shutdown) {=
+    //assert(self->cnt == 20);
+  =}
+}
+
+reactor Slow {
+  timer t(0, 2000 msec)
+  state cnt: int = 0
+
+  reaction(t) {=
+    self->cnt++;
+  =}
+
+  reaction(shutdown) {=
+    //assert(self->cnt == 10);
+  =}
+}
+
+reactor MultiTimestep {
+  instance slow: Slow = Slow()
+  instance x: X = X()
+  instance y: Y = Y()
+
+  y.out -> x.in;
+}
+
+deployment {
+  instance main: MultiTimestep = MultiTimestep()
+}

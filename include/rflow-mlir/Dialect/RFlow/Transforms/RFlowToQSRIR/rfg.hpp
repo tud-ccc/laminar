@@ -115,6 +115,9 @@ class ReactionFiringGraph : public llvm::DirectedGraph<ReactionFiringNode, React
 public:
   std::vector<std::unique_ptr<ReactionFiringNode>> owned_nodes_;
   std::vector<std::unique_ptr<ReactionFiringEdge>> owned_edges_;
+  // Loop-carried ordering constraints: (last_reaction, first_reaction) per reactor instance.
+  // Not part of the DAG; used by the QSRIR emitter to emit backward sync points.
+  std::vector<std::pair<ReactionFiringNode*, ReactionFiringNode*>> loop_back_edges_;
 
   class TopologicalIterator {
   public:

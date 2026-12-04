@@ -107,6 +107,10 @@ auto SSFA::generate_rfg() -> mlir::FailureOr<ReactionFiringGraph> {
   };
 
   // Pass 2: intra-reactor ordering and data dependencies.
+  // Also tracks (first_task, last_task) per reactor instance across all timesteps for Pass 3.
+  struct LoopBackEntry { ReactionFiringNode* first = nullptr; ReactionFiringNode* last = nullptr; };
+  std::vector<std::pair<ReactorInstance, LoopBackEntry>> loop_back_map;
+
   for (std::size_t idx = 0; idx < owned_nodes_.size(); idx++) {
     auto& task_map = task_maps[idx];
 
@@ -164,12 +168,9 @@ auto SSFA::generate_rfg() -> mlir::FailureOr<ReactionFiringGraph> {
       }
     }
 
-    // Intra-reactor ordering: sort by body-declaration order, then chain.
-    // If adding an edge would form a cycle with existing DATA_DEP edges, the program
-    // contains a causality loop which is invalid in the reactor model — report and fail.
-    for (auto& rsg_nodes : reactor_groups | std::views::values) {
-      if (rsg_nodes.size() < 2)
-        continue;
+    // Intra-reactor ordering: sort by declaration order, chain within timestep, stitch cross-timestep.
+    // If chaining would form a cycle with existing DATA_DEP edges the program has a causality loop.
+    for (auto& [ri, rsg_nodes] : reactor_groups) {
       std::ranges::stable_sort(rsg_nodes, [](const ReactorStructureNode* a, const ReactorStructureNode* b) {
         auto op_a = a->get_value<mlir::rflow::ReactionOp>();
         auto op_b = b->get_value<mlir::rflow::ReactionOp>();
@@ -193,8 +194,26 @@ auto SSFA::generate_rfg() -> mlir::FailureOr<ReactionFiringGraph> {
           rfg.makeEdge(*first, *second, ReactionFiringEdgeType::ORDERING_DEP);
         }
       }
+      auto* first_task = task_map.contains(rsg_nodes.front()) ? task_map.at(rsg_nodes.front()) : nullptr;
+      auto* last_task  = task_map.contains(rsg_nodes.back())  ? task_map.at(rsg_nodes.back())  : nullptr;
+      if (!first_task || !last_task)
+        continue;
+      auto it = std::find_if(loop_back_map.begin(), loop_back_map.end(),
+                             [&ri](const auto& p) { return p.first == ri; });
+      if (it == loop_back_map.end())
+        loop_back_map.push_back({ri, {first_task, last_task}});
+      else {
+        // Cross-timestep ordering: previous last_reaction must complete before current first_reaction starts.
+        rfg.makeEdge(*it->second.last, *first_task, ReactionFiringEdgeType::ORDERING_DEP);
+        it->second.last = last_task;
+      }
     }
   }
+
+  // Pass 3: populate loop-back pairs — last_reaction(iter N) must complete before first_reaction(iter N+1).
+  for (auto& [ri, ep] : loop_back_map)
+    if (ep.first && ep.last && ep.first != ep.last)
+      rfg.loop_back_edges_.push_back({ep.last, ep.first});
 
   return rfg;
 }
