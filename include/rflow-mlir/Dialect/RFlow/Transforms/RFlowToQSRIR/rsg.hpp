@@ -61,6 +61,9 @@ private:
   // if two reactions write to the same output/input port, the last written value wins, hence these two reaction need to
   // write to the same container, then the downstream reaction only reads the single container.
   std::optional<std::size_t> downstream_port_index_ = std::nullopt;
+  // The index of the effect in the upstream reaction's effects list that this edge carries.
+  // Required to map each outgoing edge to the correct output buffer/flag in code generation.
+  std::optional<std::size_t> upstream_port_index_ = std::nullopt;
   // Data-type on this connection
   mlir::Type data_type_;
 
@@ -75,6 +78,9 @@ public:
 
   void set_downstream_port_index(std::size_t index) { downstream_port_index_ = index; }
   [[nodiscard]] auto get_downstream_port_index() const -> std::optional<std::size_t> { return downstream_port_index_; }
+
+  void set_upstream_port_index(std::size_t index) { upstream_port_index_ = index; }
+  [[nodiscard]] auto get_upstream_port_index() const -> std::optional<std::size_t> { return upstream_port_index_; }
 };
 
 class ReactorStructureGraph : public llvm::DirectedGraph<ReactorStructureNode, ReactorStructureEdge> {

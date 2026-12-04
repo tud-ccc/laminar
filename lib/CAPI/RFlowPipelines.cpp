@@ -52,12 +52,13 @@ void registerDialects(MlirContext ctx) {
   context->loadAllAvailableDialects();
 }
 
-MlirLogicalResult runRFlowToQSRIR(MlirModule module, size_t cores) {
+MlirLogicalResult runRFlowToQSRIR(MlirModule module, size_t cores, const char* scheduler) {
   auto module_op = unwrap(module);
   mlir::PassManager pm(module_op.getContext());
 
   mlir::rflow::RFlowToQSRIRPassOptions pass_opts;
   pass_opts.cores = cores;
+  pass_opts.scheduler = scheduler ? scheduler : "greedy";
   pm.addPass(mlir::rflow::createRFlowToQSRIRPass(pass_opts));
   pm.addPass(mlir::createCSEPass());
   pm.addPass(mlir::createSymbolDCEPass());
@@ -165,7 +166,8 @@ MlirLogicalResult emitToObjectFile(MlirModule module, const char* output_path) {
   }
 
   llvm::TargetOptions opts;
-  auto tm = std::unique_ptr<llvm::TargetMachine>(target->createTargetMachine(triple, cpu, "", opts, llvm::Reloc::PIC_));
+  auto tm = std::unique_ptr<llvm::TargetMachine>(target->createTargetMachine(
+      triple, cpu, "", opts, llvm::Reloc::PIC_, std::nullopt, llvm::CodeGenOptLevel::Aggressive));
   llvmMod->setDataLayout(tm->createDataLayout());
 
   std::error_code ec;

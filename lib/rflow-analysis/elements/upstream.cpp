@@ -85,11 +85,13 @@ void findUpstreamReactionsInternal(const ReactorInstance& reactor_instance, mlir
     auto port_index = reactor_op.getOutputIndex(port_name);
     for (auto& op : reactor_op.getBody().front()) {
       if (auto reaction_op = llvm::dyn_cast<mlir::rflow::ReactionOp>(&op)) {
+        std::size_t eff_idx = 0;
         for (auto effects : reaction_op.getEffects()) {
           auto reactor_port_name = llvm::dyn_cast<StringAttr>(reactor_op.getOutputNames()[port_index]);
           if (llvm::dyn_cast<StringAttr>(effects).str() == reactor_port_name) {
-            output.push_back({reaction_op, current_delay, reactor_instance});
+            output.push_back({reaction_op, current_delay, reactor_instance, eff_idx});
           }
+          eff_idx++;
         }
       }
       if (auto conn = llvm::dyn_cast<ConnectOp>(&op)) {
@@ -134,12 +136,14 @@ void findUpstreamReactionsInternal(const ReactorInstance& reactor_instance, mlir
             expected_effect = name_loc.getName().str() + "." + port_name_str;
           else
             expected_effect = port_name_str;
+          std::size_t eff_idx = 0;
           for (auto effects : reaction_op.getEffects()) {
             if (llvm::dyn_cast<StringAttr>(effects).str() == expected_effect) {
               // The matching reaction lives in the parent reactor context, one level up.
               if (auto parent_ctx = reactor_instance.parent_context())
-                output.push_back({reaction_op, current_delay, *parent_ctx});
+                output.push_back({reaction_op, current_delay, *parent_ctx, eff_idx});
             }
+            eff_idx++;
           }
         }
 
@@ -161,38 +165,18 @@ void findUpstreamReactionsInternal(const ReactorInstance& reactor_instance, mlir
   }
 }
 
-auto findUpstreamReactionsFromPort(ReactorInstance reactor_instance, mlir::Value port, mlir::ModuleOp module)
+auto findUpstreamReactionsFromPortValue(ReactorInstance reactor_instance, mlir::Value src_val, mlir::ModuleOp module)
     -> std::vector<UpstreamReaction> {
   std::vector<UpstreamReaction> output;
-  findUpstreamReactionsInternal(reactor_instance, port, std::chrono::nanoseconds::zero(), module, output);
-  return output;
-}
-
-auto findUpstreamReactionsFromReaction(ReactorInstance reactor_instance, mlir::rflow::ReactionOp reaction_op,
-                                       mlir::ModuleOp module) -> std::vector<UpstreamReaction> {
-  auto sources = reaction_op.getSources();
-  auto source_types = reaction_op.getSourcetypes();
-  std::vector<UpstreamReaction> output;
-
-  for (auto [src_attr, src_val] : llvm::zip(sources, source_types)) {
-    auto src_type = src_val.getType();
-
-    if (isa<mlir::rflow::InputType>(src_type) || isa<mlir::rflow::OutputType>(src_type)) {
-      if (auto blockArg = dyn_cast<mlir::BlockArgument>(src_val)) {
-        findUpstreamReactionsInternal(reactor_instance, blockArg, std::chrono::nanoseconds::zero(), module, output);
-      } else if (auto childGP = src_val.getDefiningOp<GetPortOp>()) {
-        // reaction(inner.out): source is a GetPortOp for a child's output port.
-        if (childGP.getIsoutput()) {
-          if (auto maybe = childOutputPortArg(reactor_instance, childGP, module)) {
-            findUpstreamReactionsInternal(maybe->first, maybe->second, std::chrono::nanoseconds::zero(), module,
-                                          output);
-          }
-        }
+  if (auto blockArg = dyn_cast<mlir::BlockArgument>(src_val)) {
+    findUpstreamReactionsInternal(reactor_instance, blockArg, std::chrono::nanoseconds::zero(), module, output);
+  } else if (auto childGP = src_val.getDefiningOp<GetPortOp>()) {
+    if (childGP.getIsoutput()) {
+      if (auto maybe = childOutputPortArg(reactor_instance, childGP, module)) {
+        findUpstreamReactionsInternal(maybe->first, maybe->second, std::chrono::nanoseconds::zero(), module, output);
       }
     }
-    // TimerType, ActionType, TriggerType (startup/shutdown) → handled separately or skipped.
   }
-
   return output;
 }
 

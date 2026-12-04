@@ -81,23 +81,34 @@ void RFlowToRSG::analyze_add_connections() {
     if (node->is_reaction()) {
       auto reaction_op = node->get_value<rflow::ReactionOp>();
 
-      for (auto& upstream_reaction :
-           rflow::analysis::findUpstreamReactionsFromReaction(reactor_instance, reaction_op, *module_)) {
-        auto upstream_reaction_op = mlir::dyn_cast<rflow::ReactionOp>(upstream_reaction.reaction_op);
-        assert(upstream_reaction_op != nullptr);
-
-        ReactorStructureNode key(upstream_reaction.reactor_instance, upstream_reaction_op);
-        auto source_it = rsg_.findNode(key);
-        assert(source_it != rsg_.end());
-
-        auto edge = new (allocator_) ReactorStructureEdge(*node);
-        edge->set_delay(upstream_reaction.total_delay);
-        edge->set_data_type(find_data_type(upstream_reaction_op, reaction_op));
-        rsg_.connect(**source_it, *node, *edge);
-      }
-
       auto sources = reaction_op.getSources();
       auto source_types = reaction_op.getSourcetypes();
+
+      {
+        std::size_t source_idx = 0;
+        for (auto [src_attr, src_val] : llvm::zip(sources, source_types)) {
+          auto src_type = src_val.getType();
+          if (isa<rflow::InputType>(src_type) || isa<rflow::OutputType>(src_type)) {
+            for (auto& upstream_reaction :
+                 rflow::analysis::findUpstreamReactionsFromPortValue(reactor_instance, src_val, *module_)) {
+              auto upstream_reaction_op = mlir::dyn_cast<rflow::ReactionOp>(upstream_reaction.reaction_op);
+              assert(upstream_reaction_op != nullptr);
+
+              ReactorStructureNode key(upstream_reaction.reactor_instance, upstream_reaction_op);
+              auto source_it = rsg_.findNode(key);
+              assert(source_it != rsg_.end());
+
+              auto edge = new (allocator_) ReactorStructureEdge(*node);
+              edge->set_delay(upstream_reaction.total_delay);
+              edge->set_data_type(find_data_type(upstream_reaction_op, reaction_op));
+              edge->set_downstream_port_index(source_idx);
+              edge->set_upstream_port_index(upstream_reaction.upstream_effect_index);
+              rsg_.connect(**source_it, *node, *edge);
+            }
+          }
+          source_idx++;
+        }
+      }
 
       auto dependency_generator = [&](auto operation) {
         ReactorStructureNode key(node->get_reactor_instance(), operation);

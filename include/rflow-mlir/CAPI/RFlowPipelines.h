@@ -8,7 +8,7 @@
 ///   1. registerDialects(ctx)        -- load rflow + standard dialects
 ///   2. emitReactionBodies(mod)       -- extract C stubs while still in RFlow dialect
 ///   3. <compile reaction bodies .c to .ll with clang>
-///   4. runRFlowToQSRIR(mod, cores)   -- RFlow→QSRIR (discards rflow ops)
+///   4. runRFlowToQSRIR(mod, cores, scheduler) -- RFlow→QSRIR (discards rflow ops)
 ///   5. runQSRIRToMLIR(mod)
 ///   6. runMLIRToLLVM(mod)
 ///   7. injectReactionBodies(mod, bodies_ll_path)
@@ -30,7 +30,8 @@ void registerDialects(MlirContext ctx);
 
 /// Run the rflow-to-qsrir-optimized pipeline (RFlowToQSRIR + QSRIR
 /// optimisation passes + standard cleanup passes).
-MlirLogicalResult runRFlowToQSRIR(MlirModule module, size_t cores);
+/// scheduler: "greedy" | "load-filling"
+MlirLogicalResult runRFlowToQSRIR(MlirModule module, size_t cores, const char* scheduler);
 
 /// Run the qsrir-to-mlir pipeline (QSRIRToMLIR + canonicalize + CSE + DCE).
 MlirLogicalResult runQSRIRToMLIR(MlirModule module);

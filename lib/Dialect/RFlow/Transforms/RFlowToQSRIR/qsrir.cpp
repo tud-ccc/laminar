@@ -4,6 +4,7 @@
 
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
 #include "rflow-mlir/Dialect/QSRIR/IR/QSRIRTypes.h"
+#include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h"
 #include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
 #include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/qsrir.hpp"
 #include "rflow-analysis/elements/timer.hpp"
@@ -132,6 +133,11 @@ void QSRIREmitter::emit_sync_points() {
   builder_.setInsertionPointToEnd(module_.getBody());
   auto* ctx = builder_.getContext();
 
+  for (std::size_t core = 1; core < number_of_cores_; ++core) {
+    std::string sym = "sp_init_done_" + std::to_string(core);
+    mlir::qsrir::SyncPointOp::create(builder_, loc, mlir::StringAttr::get(ctx, sym));
+  }
+
   std::size_t edge_counter = 0;
   for (EmitterPhase phase : {EmitterPhase::STARTUP, EmitterPhase::PERIODIC, EmitterPhase::SHUTDOWN}) {
     auto& rfg = get_rfg(phase);
@@ -150,6 +156,17 @@ void QSRIREmitter::emit_sync_points() {
       edge_sync_names_[{phase, edge.get()}] = sym;
     }
   }
+
+  // Backward sync points: one per cross-core loop-back pair (last_reaction signals, first_reaction awaits).
+  // last_reaction(iter N) must complete before first_reaction(iter N+1) reads shared reactor state.
+  // Seeded to 1 during INIT so the first periodic iteration is not blocked.
+  for (auto& [last_node, first_node] : periodic_rfg_.loop_back_edges_) {
+    if (last_node->get_core() == first_node->get_core())
+      continue;
+    std::string sym = "sp_periodic_e" + std::to_string(edge_counter++) + std::string(mlir::qsrir::kBackwardSyncSuffix);
+    mlir::qsrir::SyncPointOp::create(builder_, loc, mlir::StringAttr::get(ctx, sym));
+    backward_sync_names_[last_node] = sym;
+  }
 }
 
 auto QSRIREmitter::edge_sync_sym(EmitterPhase phase, ReactionFiringEdge* edge) -> mlir::FlatSymbolRefAttr {
@@ -163,15 +180,33 @@ void QSRIREmitter::emit_container() {
   builder_.setInsertionPointToEnd(module_.getBody());
   auto* ctx = builder_.getContext();
 
+  // (downstream_node, port_index) → (sym, type): deduplicate containers for
+  // multiple upstream reactions writing to the same port.
+  std::map<std::pair<ReactionFiringNode*, std::size_t>, std::pair<std::string, mlir::Type>> port_to_container;
+
   for (EmitterPhase phase : {EmitterPhase::STARTUP, EmitterPhase::PERIODIC, EmitterPhase::SHUTDOWN}) {
     for (auto& edge : get_rfg(phase).owned_edges_) {
-      if (edge->get_type() == ReactionFiringEdgeType::DATA_DEP) {
-        mlir::Type element_type = edge->get_mlir_type();
+      if (edge->get_type() != ReactionFiringEdgeType::DATA_DEP)
+        continue;
+      mlir::Type element_type = edge->get_mlir_type();
+      ReactionFiringNode* upstream_node = edge->get_source();
+      ReactionFiringNode* downstream_node = &edge->getTargetNode();
+      auto port_idx_opt = edge->get_downstream_port_index();
+
+      if (port_idx_opt) {
+        auto port_key = std::make_pair(downstream_node, *port_idx_opt);
+        auto [it, inserted] = port_to_container.try_emplace(port_key);
+        if (inserted) {
+          std::string sym = "c" + std::to_string(container_counter_++);
+          mlir::qsrir::ContainerOp::create(builder_, loc, mlir::StringAttr::get(ctx, sym),
+                                           mlir::TypeAttr::get(element_type));
+          it->second = {sym, element_type};
+        }
+        container_info_[{upstream_node, downstream_node}] = it->second;
+      } else {
         std::string sym = "c" + std::to_string(container_counter_++);
         mlir::qsrir::ContainerOp::create(builder_, loc, mlir::StringAttr::get(ctx, sym),
                                          mlir::TypeAttr::get(element_type));
-        ReactionFiringNode* upstream_node = edge->get_source();
-        ReactionFiringNode* downstream_node = &edge->getTargetNode();
         container_info_[{upstream_node, downstream_node}] = {sym, element_type};
       }
     }
@@ -205,14 +240,20 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
   }
 
   // Check each upstream container for a value and collect the i1 results.
+  // Deduplicate: multiple upstreams sharing a container (same source port) emit
+  // only one IsSome check.
   llvm::SmallVector<mlir::Value> is_some_results;
+  std::set<std::string> seen_is_some_syms;
   for (auto* upstream_node : current_node.get_upstreams()) {
     if (upstream_node->get_type() != RFGNodeType::FIRING)
       continue;
     auto it = container_info_.find({upstream_node, &current_node});
     if (it == container_info_.end())
       continue;
-    auto sym_ref = mlir::FlatSymbolRefAttr::get(&context_, it->second.first);
+    const auto& sym = it->second.first;
+    if (!seen_is_some_syms.insert(sym).second)
+      continue;
+    auto sym_ref = mlir::FlatSymbolRefAttr::get(&context_, sym);
     auto is_some = mlir::qsrir::IsSomeOp::create(builder_, loc, builder_.getI1Type(), sym_ref);
     is_some_results.push_back(is_some->getResult(0));
   }
@@ -319,7 +360,9 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
     // Load upstream input containers in order (matched to InputType sources below).
     // After reading, immediately clear to absent so stale values don't persist
     // into the next hyperperiod iteration if the upstream reaction is skipped.
+    // Deduplicate: multiple upstreams sharing a container emit only one load.
     llvm::SmallVector<mlir::Value> input_loads;
+    std::set<std::string> seen_load_syms;
     for (auto* upstream_node : current_node.get_upstreams()) {
       if (upstream_node->get_type() != RFGNodeType::FIRING)
         continue;
@@ -327,6 +370,8 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
       if (it == container_info_.end())
         continue;
       auto& [sym, elem_ty] = it->second;
+      if (!seen_load_syms.insert(sym).second)
+        continue;
       auto sym_ref = mlir::FlatSymbolRefAttr::get(ctx, sym);
       auto option_type = mlir::qsrir::OptionType::get(ctx, elem_ty);
       input_loads.push_back(mlir::qsrir::LoadOp::create(b, scoped_loc, option_type, sym_ref).getResult());
@@ -399,29 +444,26 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
     mlir::qsrir::ExecuteOp::create(b, scoped_loc, mlir::TypeRange{}, symbolRef, call_args);
 
     // Store each output to its downstream container — but only if lf_set was
-    // called (flag == 1).  StoreOpLowering already handles the null-pointer
-    // case by writing flag=false to the container, so passing null here is
-    // sufficient to mark a port as absent for this timestep.
-    auto out_buf_it = output_bufs.begin();
-    auto out_flag_it = output_flags.begin();
+    // called (flag == 1).  Uses upstream_port_index on each edge to select the
+    // correct flag/buf for the effect, independent of edge iteration order.
     for (auto* edge : llvm::make_range(current_node.begin(), current_node.end())) {
-      if (out_buf_it == output_bufs.end())
-        break;
       if (edge->get_type() != ReactionFiringEdgeType::DATA_DEP)
         continue;
+      auto upstream_idx_opt = edge->get_upstream_port_index();
+      if (!upstream_idx_opt || *upstream_idx_opt >= output_bufs.size())
+        continue;
+      std::size_t effect_idx = *upstream_idx_opt;
       auto* downstream_node = &edge->getTargetNode();
       auto it = container_info_.find({&current_node, downstream_node});
       if (it == container_info_.end())
         continue;
       auto sym_ref = mlir::FlatSymbolRefAttr::get(ctx, it->second.first);
-      // Load the present flag; pass buffer pointer only when the flag is set.
-      auto flag_val = mlir::LLVM::LoadOp::create(b, scoped_loc, i1_ty, *out_flag_it);
+      // Load the present flag for this effect; pass buffer pointer only when set.
+      auto flag_val = mlir::LLVM::LoadOp::create(b, scoped_loc, i1_ty, output_flags[effect_idx]);
       auto null_ptr = mlir::LLVM::ZeroOp::create(b, scoped_loc, ptr_ty);
-      auto ptr_to_store =
-          mlir::arith::SelectOp::create(b, scoped_loc, flag_val.getResult(), *out_buf_it, null_ptr.getResult());
+      auto ptr_to_store = mlir::arith::SelectOp::create(b, scoped_loc, flag_val.getResult(), output_bufs[effect_idx],
+                                                        null_ptr.getResult());
       mlir::qsrir::StoreOp::create(b, scoped_loc, sym_ref, ptr_to_store.getResult());
-      ++out_buf_it;
-      ++out_flag_it;
     }
 
     mlir::scf::YieldOp::create(b, scoped_loc);
@@ -444,6 +486,11 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
       continue;
     mlir::qsrir::SignalOp::create(builder_, loc, mlir::FlatSymbolRefAttr::get(builder_.getContext(), it->second));
   }
+
+  // If this node is the last_reaction of a cross-core loop-back pair, signal the backward sync.
+  auto back_it = backward_sync_names_.find(&current_node);
+  if (back_it != backward_sync_names_.end())
+    mlir::qsrir::SignalOp::create(builder_, loc, mlir::FlatSymbolRefAttr::get(builder_.getContext(), back_it->second));
 }
 
 auto QSRIREmitter::emit_sync_node(ReactionFiringNode& current_node, mlir::Value base_time, int64_t logical_time_offset)
@@ -561,6 +608,18 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
                          llvm::SmallVector<mlir::Location>{loc});
     mlir::Value base_time = while_op.getBefore().front().getArgument(0);
 
+    // At the start of each iteration, await the backward sync for any loop-back pair whose
+    // first_reaction is on this core. Prevents first_reaction(iter N+1) from reading shared
+    // reactor state before last_reaction(iter N) has finished writing it.
+    for (auto& [last_node, first_node] : rfg.loop_back_edges_) {
+      if (first_node->get_core() != static_cast<int>(current_core))
+        continue;
+      auto it = backward_sync_names_.find(last_node);
+      if (it == backward_sync_names_.end())
+        continue;
+      mlir::qsrir::AwaitOp::create(builder_, loc, mlir::FlatSymbolRefAttr::get(ctx, it->second));
+    }
+
     for (auto it = rfg.topo_begin(current_core); it != rfg.topo_end(); ++it) {
       auto& node = *it;
       if (node.get_type() == RFGNodeType::FIRING) {
@@ -587,6 +646,13 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
     // Init, startup and shutdown: linear, single-pass schedule.
     mlir::Value current_logical_time = mlir::arith::ConstantIntOp::create(builder_, loc, i64_ty, 0).getResult();
 
+    // Non-0 cores must wait for core 0 to finish all init allocations before
+    // any startup reaction touches the shared state containers.
+    if (phase == EmitterPhase::STARTUP && current_core != 0) {
+      auto sym = mlir::FlatSymbolRefAttr::get(ctx, "sp_init_done_" + std::to_string(current_core));
+      mlir::qsrir::AwaitOp::create(builder_, loc, sym);
+    }
+
     for (auto it = rfg.topo_begin(current_core); it != rfg.topo_end(); ++it) {
       auto& node = *it;
       if (node.get_type() == RFGNodeType::FIRING) {
@@ -595,6 +661,19 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
         current_logical_time = emit_sync_node(node, current_logical_time);
       } else if (node.get_type() == RFGNodeType::INIT) {
         emit_init_node(node);
+      }
+    }
+
+    // Core 0 signals all non-0 cores once its init allocations are complete.
+    if (phase == EmitterPhase::INIT && current_core == 0) {
+      for (std::size_t c = 1; c < number_of_cores_; ++c) {
+        auto sym = mlir::FlatSymbolRefAttr::get(ctx, "sp_init_done_" + std::to_string(c));
+        mlir::qsrir::SignalOp::create(builder_, loc, sym);
+      }
+      // Seed backward periodic sync points with 1 so the first loop iteration of
+      // reaction1 doesn't stall waiting for a previous reaction2 that never ran.
+      for (auto& [key, sym] : backward_sync_names_) {
+        mlir::qsrir::SignalOp::create(builder_, loc, mlir::FlatSymbolRefAttr::get(ctx, sym));
       }
     }
   }

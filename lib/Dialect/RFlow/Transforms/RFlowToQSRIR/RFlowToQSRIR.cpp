@@ -6,6 +6,7 @@
 #include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h"
 #include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/rflow_analysis.hpp"
 #include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/qsrir.hpp"
+#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/scheduler.hpp"
 
 namespace mlir {
 namespace rflow {
@@ -61,10 +62,20 @@ public:
     auto& rfg_shutdown = *rfg_shutdown_result;
 
     // 4.) Now the perform dag scheduling on this graph, assigning cores to the the reactions
-    rfg_init.assign_cores(cores);
-    rfg_startup.assign_cores(cores);
-    rfg_periodic.assign_cores(cores);
-    rfg_shutdown.assign_cores(cores);
+    std::unique_ptr<RFGScheduler> sched;
+    if (scheduler == "load-filling")
+      sched = std::make_unique<LoadFillingScheduler>(cores);
+    else if (scheduler == "greedy")
+      sched = std::make_unique<GreedyScheduler>(cores);
+    else {
+      llvm::errs() << "unknown scheduler: " << scheduler << " (expected: greedy | load-filling)\n";
+      signalPassFailure();
+      return;
+    }
+    sched->schedule_rfg(rfg_init);
+    sched->schedule_rfg(rfg_startup);
+    sched->schedule_rfg(rfg_periodic);
+    sched->schedule_rfg(rfg_shutdown);
 
     llvm::errs() << rfg_init.generate_dot_file();
     llvm::errs() << rfg_startup.generate_dot_file();

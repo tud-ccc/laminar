@@ -22,14 +22,17 @@ auto SSFA::generate_dot_file() -> std::string {
 
 auto SSFA::construct_init_rfg() const -> ReactionFiringGraph {
   ReactionFiringGraph rfg;
-  // here we add init nodes for initializing the reactor state in the future inside these nodes the constructor is also
-  // called
+  std::vector<ReactorInstance> seen;
+
   for (auto& node : owned_nodes_) {
-    for (auto rsg_node : node->getNodes()) {
+    for (auto* rsg_node : node->getNodes()) {
       if (!rsg_node->is_reaction())
         continue;
       auto& instance = rsg_node->get_reactor_instance();
-      rfg.makeInitNode(instance);
+      if (std::find(seen.begin(), seen.end(), instance) == seen.end()) {
+        seen.push_back(instance);
+        rfg.makeInitNode(instance);
+      }
     }
   }
 
@@ -104,6 +107,10 @@ auto SSFA::generate_rfg() -> mlir::FailureOr<ReactionFiringGraph> {
   };
 
   // Pass 2: intra-reactor ordering and data dependencies.
+  // Also tracks (first_task, last_task) per reactor instance across all timesteps for Pass 3.
+  struct LoopBackEntry { ReactionFiringNode* first = nullptr; ReactionFiringNode* last = nullptr; };
+  std::vector<std::pair<ReactorInstance, LoopBackEntry>> loop_back_map;
+
   for (std::size_t idx = 0; idx < owned_nodes_.size(); idx++) {
     auto& task_map = task_maps[idx];
 
@@ -154,15 +161,16 @@ auto SSFA::generate_rfg() -> mlir::FailureOr<ReactionFiringGraph> {
 
         auto rfg_edge = rfg.makeEdge(*src_it->second, *tgt_task, ReactionFiringEdgeType::DATA_DEP);
         rfg_edge->set_mlir_type(edge->get_data_type());
+        if (auto idx = edge->get_downstream_port_index())
+          rfg_edge->set_downstream_port_index(*idx);
+        if (auto idx = edge->get_upstream_port_index())
+          rfg_edge->set_upstream_port_index(*idx);
       }
     }
 
-    // Intra-reactor ordering: sort by body-declaration order, then chain.
-    // If adding an edge would form a cycle with existing DATA_DEP edges, the program
-    // contains a causality loop which is invalid in the reactor model — report and fail.
-    for (auto& rsg_nodes : reactor_groups | std::views::values) {
-      if (rsg_nodes.size() < 2)
-        continue;
+    // Intra-reactor ordering: sort by declaration order, chain within timestep, stitch cross-timestep.
+    // If chaining would form a cycle with existing DATA_DEP edges the program has a causality loop.
+    for (auto& [ri, rsg_nodes] : reactor_groups) {
       std::ranges::stable_sort(rsg_nodes, [](const ReactorStructureNode* a, const ReactorStructureNode* b) {
         auto op_a = a->get_value<mlir::rflow::ReactionOp>();
         auto op_b = b->get_value<mlir::rflow::ReactionOp>();
@@ -186,8 +194,26 @@ auto SSFA::generate_rfg() -> mlir::FailureOr<ReactionFiringGraph> {
           rfg.makeEdge(*first, *second, ReactionFiringEdgeType::ORDERING_DEP);
         }
       }
+      auto* first_task = task_map.contains(rsg_nodes.front()) ? task_map.at(rsg_nodes.front()) : nullptr;
+      auto* last_task  = task_map.contains(rsg_nodes.back())  ? task_map.at(rsg_nodes.back())  : nullptr;
+      if (!first_task || !last_task)
+        continue;
+      auto it = std::find_if(loop_back_map.begin(), loop_back_map.end(),
+                             [&ri](const auto& p) { return p.first == ri; });
+      if (it == loop_back_map.end())
+        loop_back_map.push_back({ri, {first_task, last_task}});
+      else {
+        // Cross-timestep ordering: previous last_reaction must complete before current first_reaction starts.
+        rfg.makeEdge(*it->second.last, *first_task, ReactionFiringEdgeType::ORDERING_DEP);
+        it->second.last = last_task;
+      }
     }
   }
+
+  // Pass 3: populate loop-back pairs — last_reaction(iter N) must complete before first_reaction(iter N+1).
+  for (auto& [ri, ep] : loop_back_map)
+    if (ep.first && ep.last && ep.first != ep.last)
+      rfg.loop_back_edges_.push_back({ep.last, ep.first});
 
   return rfg;
 }

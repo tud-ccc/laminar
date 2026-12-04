@@ -4,6 +4,7 @@ add_mlir_conversion_library(RFlowTransforms
     RFlowToQSRIR/rfg.cpp
     RFlowToQSRIR/rflow_analysis.cpp
     RFlowToQSRIR/rsg.cpp
+    RFlowToQSRIR/scheduler.cpp
     RFlowToQSRIR/ssfa.cpp
 
     DEPENDS

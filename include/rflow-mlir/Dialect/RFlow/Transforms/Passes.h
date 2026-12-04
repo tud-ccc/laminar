@@ -14,6 +14,7 @@ namespace rflow {
 
 struct RFlowToQSRIRPassOptions {
   std::size_t cores = 1;
+  std::string scheduler = "greedy";
 };
 
 //===----------------------------------------------------------------------===//
