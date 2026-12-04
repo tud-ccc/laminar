@@ -30,6 +30,9 @@ private:
   std::map<std::string, mlir::func::FuncOp> reactions_{};
   // sync_point symbol names: (phase, edge*) -> sym_name  (one counter per cross-core dep edge)
   std::map<std::pair<EmitterPhase, ReactionFiringEdge*>, std::string> edge_sync_names_{};
+  // backward sync points for cross-core ORDERING_DEP edges in the periodic phase:
+  // reaction2 (downstream) signals at end of iteration N; reaction1 (upstream) awaits at start of iteration N+1.
+  std::map<std::pair<EmitterPhase, ReactionFiringEdge*>, std::string> backward_sync_names_{};
   // container info: (upstream_node, downstream_node) -> (sym_name, element_type)
   std::map<std::pair<ReactionFiringNode*, ReactionFiringNode*>, std::pair<std::string, mlir::Type>> container_info_{};
   std::size_t container_counter_ = 0;

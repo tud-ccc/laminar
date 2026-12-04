@@ -28,6 +28,10 @@ struct Args {
     #[clap(long, default_value_t = 2)]
     cores: usize,
 
+    /// Scheduler algorithm: greedy | load-filling
+    #[clap(long, default_value = "load-filling")]
+    scheduler: String,
+
     /// Extra object files to link with (triggers linking step)
     #[clap(long = "runtime")]
     runtime: Option<PathBuf>,
@@ -87,7 +91,7 @@ fn run() -> miette::Result<()> {
     compile_c_to_ll(&bodies_c, &bodies_ll)?;
 
     // ── Step 4: RFlow → QSRIR ────────────────────────────────────────────────
-    pipeline::run_rflow_to_qsrir(&module, args.cores).into_diagnostic()?;
+    pipeline::run_rflow_to_qsrir(&module, args.cores, &args.scheduler).into_diagnostic()?;
 
     let qsrir_operation = module.as_operation();
     println!("{}", qsrir_operation);
@@ -143,7 +147,7 @@ fn run() -> miette::Result<()> {
 
 fn compile_c_to_ll(c_path: &Path, ll_path: &Path) -> miette::Result<()> {
     let status = Command::new("clang")
-        .args(["-x", "c", "-S", "-emit-llvm", "-O1", "-fPIC"])
+        .args(["-x", "c", "-S", "-emit-llvm", "-O3", "-fomit-frame-pointer", "-fPIC"])
         .arg(c_path)
         .arg("-o")
         .arg(ll_path)
@@ -167,6 +171,8 @@ fn link(obj: &Path, runtime: &PathBuf, output: &Path, cores: usize, debug_sync: 
     let status = cmd
         .arg("-o")
         .arg(output)
+        .arg("-lm")
+        .arg("-lpthread")
         .stderr(Stdio::inherit())
         .status()
         .into_diagnostic()?;

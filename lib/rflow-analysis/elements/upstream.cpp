@@ -165,8 +165,8 @@ void findUpstreamReactionsInternal(const ReactorInstance& reactor_instance, mlir
   }
 }
 
-auto findUpstreamReactionsFromPortValue(ReactorInstance reactor_instance, mlir::Value src_val,
-                                        mlir::ModuleOp module) -> std::vector<UpstreamReaction> {
+auto findUpstreamReactionsFromPortValue(ReactorInstance reactor_instance, mlir::Value src_val, mlir::ModuleOp module)
+    -> std::vector<UpstreamReaction> {
   std::vector<UpstreamReaction> output;
   if (auto blockArg = dyn_cast<mlir::BlockArgument>(src_val)) {
     findUpstreamReactionsInternal(reactor_instance, blockArg, std::chrono::nanoseconds::zero(), module, output);

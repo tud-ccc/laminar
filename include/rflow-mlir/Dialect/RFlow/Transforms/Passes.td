@@ -32,7 +32,9 @@ def RFlowToQSRIRPass : Pass<"rflow-to-qsrir"> {
 
     let options = [
         Option<"cores", "cores", "std::size_t", /*default=*/"1",
-               "Number of cores to target when assigning reactions to the static schedule">
+               "Number of cores to target when assigning reactions to the static schedule">,
+        Option<"scheduler", "scheduler", "std::string", /*default=*/"\"greedy\"",
+               "Scheduler algorithm: greedy | load-filling">
     ];
 }
 

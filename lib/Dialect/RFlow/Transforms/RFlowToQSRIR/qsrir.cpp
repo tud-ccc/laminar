@@ -155,6 +155,24 @@ void QSRIREmitter::emit_sync_points() {
       edge_sync_names_[{phase, edge.get()}] = sym;
     }
   }
+
+  // Backward sync points for cross-core ORDERING_DEP edges in the periodic phase.
+  // reaction1 (upstream, core A) may race into the next iteration before reaction2 (downstream, core B)
+  // has finished writing the shared reactor state. These enforce reaction2(iter N) completes before
+  // reaction1(iter N+1) reads that state. Seeded to 1 during INIT so the first iteration is not blocked.
+  for (auto& edge : periodic_rfg_.owned_edges_) {
+    if (edge->get_type() != ReactionFiringEdgeType::ORDERING_DEP)
+      continue;
+    auto* src_node = edge->get_source();
+    auto* dst_node = &edge->getTargetNode();
+    if (src_node->get_type() != RFGNodeType::FIRING || dst_node->get_type() != RFGNodeType::FIRING)
+      continue;
+    if (src_node->get_core() == dst_node->get_core())
+      continue;
+    std::string sym = "sp_periodic_e" + std::to_string(edge_counter++) + "_back";
+    mlir::qsrir::SyncPointOp::create(builder_, loc, mlir::StringAttr::get(ctx, sym));
+    backward_sync_names_[{EmitterPhase::PERIODIC, edge.get()}] = sym;
+  }
 }
 
 auto QSRIREmitter::edge_sync_sym(EmitterPhase phase, ReactionFiringEdge* edge) -> mlir::FlatSymbolRefAttr {
@@ -449,8 +467,8 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
       // Load the present flag for this effect; pass buffer pointer only when set.
       auto flag_val = mlir::LLVM::LoadOp::create(b, scoped_loc, i1_ty, output_flags[effect_idx]);
       auto null_ptr = mlir::LLVM::ZeroOp::create(b, scoped_loc, ptr_ty);
-      auto ptr_to_store =
-          mlir::arith::SelectOp::create(b, scoped_loc, flag_val.getResult(), output_bufs[effect_idx], null_ptr.getResult());
+      auto ptr_to_store = mlir::arith::SelectOp::create(b, scoped_loc, flag_val.getResult(), output_bufs[effect_idx],
+                                                        null_ptr.getResult());
       mlir::qsrir::StoreOp::create(b, scoped_loc, sym_ref, ptr_to_store.getResult());
     }
 
@@ -473,6 +491,25 @@ void QSRIREmitter::emit_reaction_firing(ReactionFiringNode& current_node, Emitte
     if (it == edge_sync_names_.end())
       continue;
     mlir::qsrir::SignalOp::create(builder_, loc, mlir::FlatSymbolRefAttr::get(builder_.getContext(), it->second));
+  }
+
+  // For cross-core ORDERING_DEP edges where this node is the downstream (reaction2):
+  // signal the backward sync so the upstream (reaction1) can proceed in its next iteration.
+  for (auto* upstream_node : current_node.get_upstreams()) {
+    if (upstream_node->get_type() != RFGNodeType::FIRING)
+      continue;
+    if (upstream_node->get_core() == reaction_core)
+      continue;
+    for (auto* edge : llvm::make_range(upstream_node->begin(), upstream_node->end())) {
+      if (&edge->getTargetNode() != &current_node)
+        continue;
+      if (edge->get_type() != ReactionFiringEdgeType::ORDERING_DEP)
+        continue;
+      auto it = backward_sync_names_.find({phase, edge});
+      if (it == backward_sync_names_.end())
+        continue;
+      mlir::qsrir::SignalOp::create(builder_, loc, mlir::FlatSymbolRefAttr::get(builder_.getContext(), it->second));
+    }
   }
 }
 
@@ -591,6 +628,21 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
                          llvm::SmallVector<mlir::Location>{loc});
     mlir::Value base_time = while_op.getBefore().front().getArgument(0);
 
+    // At the start of each iteration, await the backward sync for any cross-core ORDERING_DEP
+    // edge where this core has reaction1 (the upstream). This prevents reaction1(iter N+1) from
+    // reading shared reactor state before reaction2(iter N) has finished writing it.
+    for (auto& edge : rfg.owned_edges_) {
+      if (edge->get_type() != ReactionFiringEdgeType::ORDERING_DEP)
+        continue;
+      auto* src_node = edge->get_source();
+      if (src_node->get_core() != static_cast<int>(current_core))
+        continue;
+      auto it = backward_sync_names_.find({EmitterPhase::PERIODIC, edge.get()});
+      if (it == backward_sync_names_.end())
+        continue;
+      mlir::qsrir::AwaitOp::create(builder_, loc, mlir::FlatSymbolRefAttr::get(ctx, it->second));
+    }
+
     for (auto it = rfg.topo_begin(current_core); it != rfg.topo_end(); ++it) {
       auto& node = *it;
       if (node.get_type() == RFGNodeType::FIRING) {
@@ -640,6 +692,11 @@ void QSRIREmitter::emit_schedule_for_core(std::size_t current_core, EmitterPhase
       for (std::size_t c = 1; c < number_of_cores_; ++c) {
         auto sym = mlir::FlatSymbolRefAttr::get(ctx, "sp_init_done_" + std::to_string(c));
         mlir::qsrir::SignalOp::create(builder_, loc, sym);
+      }
+      // Seed backward periodic sync points with 1 so the first loop iteration of
+      // reaction1 doesn't stall waiting for a previous reaction2 that never ran.
+      for (auto& [key, sym] : backward_sync_names_) {
+        mlir::qsrir::SignalOp::create(builder_, loc, mlir::FlatSymbolRefAttr::get(ctx, sym));
       }
     }
   }

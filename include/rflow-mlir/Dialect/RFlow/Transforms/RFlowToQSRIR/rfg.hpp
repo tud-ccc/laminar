@@ -238,7 +238,6 @@ public:
   }
   static auto topo_end() -> TopologicalIterator { return {}; }
 
-  void assign_cores(std::size_t max_cores);
   auto generate_dot_file() -> std::string;
 };
 

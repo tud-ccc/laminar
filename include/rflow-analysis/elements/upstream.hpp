@@ -116,8 +116,8 @@ struct UpstreamReaction {
 
 /// Trace upstreams for a single source value from a reaction's getSources() list.
 /// Handles both block-argument ports and child-output GetPortOp cases.
-auto findUpstreamReactionsFromPortValue(ReactorInstance reactor_instance, mlir::Value src_val,
-                                        mlir::ModuleOp module) -> std::vector<UpstreamReaction>;
+auto findUpstreamReactionsFromPortValue(ReactorInstance reactor_instance, mlir::Value src_val, mlir::ModuleOp module)
+    -> std::vector<UpstreamReaction>;
 
 } // namespace mlir::rflow::analysis
 
