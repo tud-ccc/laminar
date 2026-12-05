@@ -2,7 +2,7 @@
 // Created by tanneberger on 5/4/26.
 //
 
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/reactor.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/reactor.hpp"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
 

@@ -2,7 +2,7 @@
 // Created by tanneberger on 5/29/26.
 //
 
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/cmake.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/cmake.hpp"
 
 #include "llvm/Support/Debug.h"
 #include "llvm/Support/FileSystem.h"

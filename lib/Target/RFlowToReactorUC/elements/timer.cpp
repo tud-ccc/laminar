@@ -2,7 +2,7 @@
 // Created by tanneberger on 5/4/26.
 //
 
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/timer.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/timer.hpp"
 
 #include "mlir/IR/Matchers.h"
 #include "llvm/Support/ErrorHandling.h"

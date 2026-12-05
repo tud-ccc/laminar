@@ -2,13 +2,13 @@
 // Created by tanneberger on 5/27/26.
 //
 
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/federate.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/federate.hpp"
 
-#include "rflow-analysis/elements/instance.hpp"
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/cmake.hpp"
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/entry_point.hpp"
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/instance.hpp"
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/make.hpp"
+#include "laminar/Analysis/elements/instance.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/cmake.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/entry_point.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/instance.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/make.hpp"
 
 #include "llvm/Support/Debug.h"
 #include "llvm/Support/FileSystem.h"

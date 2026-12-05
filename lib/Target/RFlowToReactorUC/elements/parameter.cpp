@@ -2,7 +2,7 @@
 // Created by tanneberger on 5/4/26.
 //
 
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/parameter.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/parameter.hpp"
 #include "llvm/Support/FormatVariadic.h"
 
 #include "llvm/ADT/TypeSwitch.h"

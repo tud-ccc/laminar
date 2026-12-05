@@ -2,7 +2,7 @@
 // Created by tanneberger on 7/22/26.
 //
 
-#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/rflow_analysis.hpp"
+#include "laminar/Dialect/RFlow/Transforms/RFlowToQSRIR/rflow_analysis.hpp"
 
 #include "mlir/IR/SymbolTable.h"
 #include "llvm/ADT/TypeSwitch.h"

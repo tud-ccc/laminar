@@ -1,4 +1,4 @@
-#include "rflow-mlir/CAPI/RFlowPipelines.h"
+#include "laminar/CAPI/RFlowPipelines.h"
 
 #include "mlir/CAPI/IR.h"   // unwrap(MlirModule) → mlir::ModuleOp, etc.
 #include "mlir-c/Support.h" // mlirLogicalResultSuccess/Failure
@@ -10,10 +10,10 @@
 #include "mlir/InitAllPasses.h"
 #include "mlir/Pass/PassManager.h"
 #include "mlir/Transforms/Passes.h"
-#include "rflow-mlir/Dialect/QSRIR/IR/QSRIRBase.h"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
-#include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h"
+#include "laminar/Dialect/QSRIR/IR/QSRIRBase.h"
+#include "laminar/Dialect/QSRIR/Transforms/Passes.h"
+#include "laminar/Dialect/RFlow/IR/RFlowBase.h"
+#include "laminar/Dialect/RFlow/Transforms/Passes.h"
 
 #include "mlir/Target/LLVMIR/Dialect/All.h"
 #include "mlir/Target/LLVMIR/Export.h"

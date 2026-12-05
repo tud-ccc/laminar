@@ -1,0 +1,6 @@
+[workspace]
+members = [
+    "ulf-parser",
+    "laminar",
+]
+resolver = "2"

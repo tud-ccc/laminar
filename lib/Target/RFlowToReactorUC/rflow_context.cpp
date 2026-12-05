@@ -2,7 +2,7 @@
 // Created by tanneberger on 5/3/26.
 //
 
-#include "rflow-mlir/Target/RFlowToReactorUC/rflow_context.hpp"
+#include "laminar/Target/RFlowToReactorUC/rflow_context.hpp"
 
 #include <fstream>
 #include <iostream>

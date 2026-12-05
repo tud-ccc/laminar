@@ -5,8 +5,8 @@
 
 #include "mlir/InitAllTranslations.h"
 #include "mlir/Tools/mlir-translate/MlirTranslateMain.h"
-#include "rflow-mlir/InitAllTranslations.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
+#include "laminar/InitAllTranslations.h"
+#include "laminar/Dialect/RFlow/IR/RFlowBase.h"
 #include "mlir/IR/DialectRegistry.h"
 
 using namespace mlir;

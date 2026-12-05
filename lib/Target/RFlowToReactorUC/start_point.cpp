@@ -3,8 +3,8 @@
 //
 
 #include "mlir/IR/BuiltinOps.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/deployment.hpp"
+#include "laminar/Dialect/RFlow/IR/RFlowOps.h"
+#include "laminar/Target/RFlowToReactorUC/elements/deployment.hpp"
 
 #include "llvm/Support/raw_ostream.h"
 

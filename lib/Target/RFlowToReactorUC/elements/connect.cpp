@@ -2,7 +2,7 @@
 // Created by tanneberger on 5/7/26.
 //
 
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/connect.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/connect.hpp"
 
 #include "mlir/IR/SymbolTable.h"
 

@@ -2,10 +2,10 @@
 // Created by tanneberger on 5/7/26.
 //
 
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/instance.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/instance.hpp"
 
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/reactor.hpp"
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/preamble.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/reactor.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/preamble.hpp"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/IR/SymbolTable.h"

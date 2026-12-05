@@ -3,7 +3,7 @@
 /// @file
 /// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
 
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
+#include "laminar/Dialect/RFlow/IR/RFlowOps.h"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/IR/Builders.h"
@@ -15,9 +15,9 @@
 #include "mlir/IR/PatternMatch.h"
 #include "mlir/IR/SymbolTable.h"
 #include "mlir/IR/TypeUtilities.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
-#include "rflow-mlir/Dialect/RFlow/RFlowEnums.h"
+#include "laminar/Dialect/RFlow/IR/RFlowBase.h"
+#include "laminar/Dialect/RFlow/IR/RFlowTypes.h"
+#include "laminar/Dialect/RFlow/RFlowEnums.h"
 
 #include "llvm/ADT/StringExtras.h"
 #include "llvm/ADT/StringMap.h"
@@ -1295,11 +1295,11 @@ void ReactorOp::getCanonicalizationPatterns(RewritePatternSet& results, MLIRCont
 //===----------------------------------------------------------------------===//
 
 #define GET_OP_CLASSES
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.cpp.inc"
+#include "laminar/Dialect/RFlow/IR/RFlowOps.cpp.inc"
 
 void RFlowDialect::registerOps() {
   addOperations<
 #define GET_OP_LIST
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.cpp.inc"
+#include "laminar/Dialect/RFlow/IR/RFlowOps.cpp.inc"
       >();
 }

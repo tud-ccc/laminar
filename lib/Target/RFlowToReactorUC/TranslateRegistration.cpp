@@ -6,8 +6,8 @@
 #include "mlir/Dialect/LLVMIR/LLVMDialect.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/Tools/mlir-translate/Translation.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
-#include "rflow-mlir/Target/RFlowToReactorUC/ReactorUC.h"
+#include "laminar/Dialect/RFlow/IR/RFlowBase.h"
+#include "laminar/Target/RFlowToReactorUC/ReactorUC.h"
 
 #include <mlir/Dialect/EmitC/IR/EmitC.h>
 

@@ -2,8 +2,8 @@
 // Created by tanneberger on 5/4/26.
 //
 
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/action.hpp"
-#include "rflow-mlir/Target/RFlowToReactorUC/util/c_conversion.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/action.hpp"
+#include "laminar/Target/RFlowToReactorUC/util/c_conversion.hpp"
 
 #include "llvm/Support/FormatVariadic.h"
 

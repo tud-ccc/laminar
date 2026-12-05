@@ -2,7 +2,7 @@
 // Created by tanneberger on 11/20/26.
 //
 
-#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/scheduler.hpp"
+#include "laminar/Dialect/RFlow/Transforms/RFlowToQSRIR/scheduler.hpp"
 
 void GreedyScheduler::schedule_rfg(ReactionFiringGraph& graph) const {
   assert(num_cores_ > 0);

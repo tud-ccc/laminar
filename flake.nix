@@ -18,7 +18,7 @@
         in
         {
           packages.default = rflow;
-          packages.drrc = pkgs.callPackage ./nix/drrc.nix { mlir = mlir; rflow = rflow; };
+          packages.laminar = pkgs.callPackage ./nix/laminar.nix { mlir = mlir; rflow = rflow; };
           devShells.default = import ./shell.nix { inherit pkgs; mlir = mlir; };
         }
       );

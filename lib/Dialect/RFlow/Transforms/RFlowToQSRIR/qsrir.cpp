@@ -2,12 +2,12 @@
 // Created by tanneberger on 8/13/26.
 //
 
-#include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
-#include "rflow-mlir/Dialect/QSRIR/IR/QSRIRTypes.h"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowTypes.h"
-#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/qsrir.hpp"
-#include "rflow-analysis/elements/timer.hpp"
+#include "laminar/Dialect/QSRIR/IR/QSRIROps.h"
+#include "laminar/Dialect/QSRIR/IR/QSRIRTypes.h"
+#include "laminar/Dialect/QSRIR/Transforms/Passes.h"
+#include "laminar/Dialect/RFlow/IR/RFlowTypes.h"
+#include "laminar/Dialect/RFlow/Transforms/RFlowToQSRIR/qsrir.hpp"
+#include "laminar/Analysis/elements/timer.hpp"
 
 #include <mlir/InitAllDialects.h>
 #include <mlir/Dialect/Func/IR/FuncOps.h>

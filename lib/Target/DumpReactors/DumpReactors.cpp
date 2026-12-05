@@ -2,11 +2,11 @@
 ///
 /// @file
 /// @author     Qunchao Huang (qunchao.huang@tu-dresden.de)
-#include "rflow-mlir/Target/DumpReactors/DumpReactors.h"
+#include "laminar/Target/DumpReactors/DumpReactors.h"
 
 #include "mlir/IR/BuiltinOps.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
-#include "rflow-mlir/Dialect/RFlow/RFlowEnums.h"
+#include "laminar/Dialect/RFlow/IR/RFlowOps.h"
+#include "laminar/Dialect/RFlow/RFlowEnums.h"
 
 #include "llvm/Support/raw_ostream.h"
 

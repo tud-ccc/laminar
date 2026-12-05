@@ -10,10 +10,10 @@
 #include "mlir/Pass/PassManager.h"
 #include "mlir/Transforms/Passes.h"
 #include "mlir/Tools/mlir-opt/MlirOptMain.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
-#include "rflow-mlir/Dialect/QSRIR/IR/QSRIRBase.h"
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h"
-#include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h"
+#include "laminar/Dialect/RFlow/IR/RFlowBase.h"
+#include "laminar/Dialect/QSRIR/IR/QSRIRBase.h"
+#include "laminar/Dialect/QSRIR/Transforms/Passes.h"
+#include "laminar/Dialect/RFlow/Transforms/Passes.h"
 #include "mlir/Conversion/Passes.h"
 #include "mlir/Pass/PassManager.h"
 #include "mlir/Pass/PassRegistry.h"
@@ -24,12 +24,12 @@
 namespace mlir {
 namespace rflow {
 #define GEN_PASS_REGISTRATION
-#include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h.inc"
+#include "laminar/Dialect/RFlow/Transforms/Passes.h.inc"
 } // namespace rflow
 
 namespace qsrir {
 #define GEN_PASS_REGISTRATION
-#include "rflow-mlir/Dialect/QSRIR/Transforms/Passes.h.inc"
+#include "laminar/Dialect/QSRIR/Transforms/Passes.h.inc"
 } // namespace qsrir
 } // namespace mlir
 

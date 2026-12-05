@@ -6,7 +6,7 @@
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/InitAllDialects.h"
 #include "mlir/Tools/mlir-lsp-server/MlirLspServerMain.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
+#include "laminar/Dialect/RFlow/IR/RFlowBase.h"
 
 using namespace mlir;
 

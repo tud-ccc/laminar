@@ -2,10 +2,10 @@
 // Created by tanneberger on 5/4/26.
 //
 
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/entry_point.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/entry_point.hpp"
 #include "llvm/Support/FormatVariadic.h"
 
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/cmake.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/cmake.hpp"
 
 #include "llvm/Support/Debug.h"
 #include "llvm/Support/FileSystem.h"

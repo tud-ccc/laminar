@@ -2,8 +2,8 @@
 // Created by tanneberger on 7/28/26.
 //
 
-#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/rsg.hpp"
-#include "rflow-analysis/elements/timer.hpp"
+#include "laminar/Dialect/RFlow/Transforms/RFlowToQSRIR/rsg.hpp"
+#include "laminar/Analysis/elements/timer.hpp"
 #include "llvm/Support/GraphWriter.h"
 
 #include <algorithm>

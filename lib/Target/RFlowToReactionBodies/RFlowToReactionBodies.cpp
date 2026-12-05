@@ -5,7 +5,7 @@
 #include "mlir/IR/BuiltinAttributes.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/BuiltinTypes.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
+#include "laminar/Dialect/RFlow/IR/RFlowOps.h"
 
 #include "llvm/Support/raw_ostream.h"
 

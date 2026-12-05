@@ -3,7 +3,7 @@ let
   this_llvm = llvmPackages_22;
   stdenv = stdenvAdapters.useMoldLinker this_llvm.stdenv;
 in stdenv.mkDerivation {
-  name = "drrc";
+  name = "laminar";
   version = "v0.1";
 
   src = ../.;

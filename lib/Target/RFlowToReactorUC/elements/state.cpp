@@ -2,7 +2,7 @@
 // Created by tanneberger on 5/4/26.
 //
 
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/state.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/state.hpp"
 
 #include "llvm/Support/FormatVariadic.h"
 

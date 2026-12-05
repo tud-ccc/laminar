@@ -5,9 +5,9 @@
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Tools/mlir-translate/Translation.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowBase.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
-#include "rflow-mlir/Target/DumpReactors/DumpReactors.h"
+#include "laminar/Dialect/RFlow/IR/RFlowBase.h"
+#include "laminar/Dialect/RFlow/IR/RFlowOps.h"
+#include "laminar/Target/DumpReactors/DumpReactors.h"
 
 using namespace mlir;
 

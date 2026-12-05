@@ -4,7 +4,7 @@
 # The rflow-mlir regression test project.
 ################################################################################
 
-project(check-rflow-mlir)
+project(check-laminar)
 
 # Configure the testing site configuration.
 configure_lit_site_cfg(
@@ -20,7 +20,7 @@ set(TEST_DEPENDS
 
 # Create the test suite.
 add_lit_testsuite(${PROJECT_NAME}
-    "Running the rflow-mlir regression tests"
+    "Running the laminar regression tests"
     ${CMAKE_CURRENT_BINARY_DIR}
     DEPENDS
         ${TEST_DEPENDS}

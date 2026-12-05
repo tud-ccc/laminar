@@ -1,4 +1,4 @@
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/preamble.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/preamble.hpp"
 
 #include "llvm/Support/Debug.h"
 #include "llvm/Support/FileSystem.h"

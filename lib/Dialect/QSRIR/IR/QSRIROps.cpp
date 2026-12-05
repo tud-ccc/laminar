@@ -1,5 +1,5 @@
-#include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.h"
-#include "rflow-mlir/Dialect/QSRIR/IR/QSRIRBase.h"
+#include "laminar/Dialect/QSRIR/IR/QSRIROps.h"
+#include "laminar/Dialect/QSRIR/IR/QSRIRBase.h"
 
 #include "mlir/IR/OpImplementation.h"
 #include "mlir/IR/SymbolTable.h"
@@ -8,12 +8,12 @@ using namespace mlir;
 using namespace mlir::qsrir;
 
 #define GET_OP_CLASSES
-#include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.cpp.inc"
+#include "laminar/Dialect/QSRIR/IR/QSRIROps.cpp.inc"
 
 void QSRIRDialect::registerOps() {
   addOperations<
 #define GET_OP_LIST
-#include "rflow-mlir/Dialect/QSRIR/IR/QSRIROps.cpp.inc"
+#include "laminar/Dialect/QSRIR/IR/QSRIROps.cpp.inc"
       >();
 }
 

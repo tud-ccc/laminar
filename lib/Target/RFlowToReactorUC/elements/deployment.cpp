@@ -1,7 +1,7 @@
 
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/deployment.hpp"
-#include "rflow-mlir/Target/RFlowToReactorUC/element_interface.hpp"
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/federate.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/deployment.hpp"
+#include "laminar/Target/RFlowToReactorUC/element_interface.hpp"
+#include "laminar/Target/RFlowToReactorUC/elements/federate.hpp"
 
 #include "llvm/Support/Debug.h"
 #include "llvm/Support/raw_ostream.h"

@@ -2,17 +2,17 @@
 #include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/Pass/Pass.h"
-#include "rflow-mlir/Dialect/QSRIR/IR/QSRIRBase.h"
-#include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h"
-#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/rflow_analysis.hpp"
-#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/qsrir.hpp"
-#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/scheduler.hpp"
+#include "laminar/Dialect/QSRIR/IR/QSRIRBase.h"
+#include "laminar/Dialect/RFlow/Transforms/Passes.h"
+#include "laminar/Dialect/RFlow/Transforms/RFlowToQSRIR/rflow_analysis.hpp"
+#include "laminar/Dialect/RFlow/Transforms/RFlowToQSRIR/qsrir.hpp"
+#include "laminar/Dialect/RFlow/Transforms/RFlowToQSRIR/scheduler.hpp"
 
 namespace mlir {
 namespace rflow {
 
 #define GEN_PASS_DEF_RFLOWTOQSRIRPASS
-#include "rflow-mlir/Dialect/RFlow/Transforms/Passes.h.inc"
+#include "laminar/Dialect/RFlow/Transforms/Passes.h.inc"
 
 namespace {
 

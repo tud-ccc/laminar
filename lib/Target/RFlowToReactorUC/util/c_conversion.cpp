@@ -10,8 +10,8 @@
 #include "mlir/IR/Region.h"
 #include "mlir/IR/Verifier.h"
 #include "mlir/Target/Cpp/CppEmitter.h"
-#include "rflow-mlir/Dialect/RFlow/IR/RFlowOps.h"
-#include "rflow-mlir/Target/RFlowToReactorUC/elements/reaction.hpp"
+#include "laminar/Dialect/RFlow/IR/RFlowOps.h"
+#include "laminar/Target/RFlowToReactorUC/elements/reaction.hpp"
 
 #include "llvm/ADT/TypeSwitch.h"
 
