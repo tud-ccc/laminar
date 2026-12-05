@@ -108,7 +108,10 @@ auto SSFA::generate_rfg() -> mlir::FailureOr<ReactionFiringGraph> {
 
   // Pass 2: intra-reactor ordering and data dependencies.
   // Also tracks (first_task, last_task) per reactor instance across all timesteps for Pass 3.
-  struct LoopBackEntry { ReactionFiringNode* first = nullptr; ReactionFiringNode* last = nullptr; };
+  struct LoopBackEntry {
+    ReactionFiringNode* first = nullptr;
+    ReactionFiringNode* last = nullptr;
+  };
   std::vector<std::pair<ReactorInstance, LoopBackEntry>> loop_back_map;
 
   for (std::size_t idx = 0; idx < owned_nodes_.size(); idx++) {
@@ -195,11 +198,11 @@ auto SSFA::generate_rfg() -> mlir::FailureOr<ReactionFiringGraph> {
         }
       }
       auto* first_task = task_map.contains(rsg_nodes.front()) ? task_map.at(rsg_nodes.front()) : nullptr;
-      auto* last_task  = task_map.contains(rsg_nodes.back())  ? task_map.at(rsg_nodes.back())  : nullptr;
+      auto* last_task = task_map.contains(rsg_nodes.back()) ? task_map.at(rsg_nodes.back()) : nullptr;
       if (!first_task || !last_task)
         continue;
-      auto it = std::find_if(loop_back_map.begin(), loop_back_map.end(),
-                             [&ri](const auto& p) { return p.first == ri; });
+      auto it =
+          std::find_if(loop_back_map.begin(), loop_back_map.end(), [&ri](const auto& p) { return p.first == ri; });
       if (it == loop_back_map.end())
         loop_back_map.push_back({ri, {first_task, last_task}});
       else {

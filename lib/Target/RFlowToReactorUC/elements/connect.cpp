@@ -12,8 +12,8 @@
 #include <iostream>
 #include <mlir/Support/LogicalResult.h>
 
-auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size_t index,
-                                   bool is_output) -> std::string {
+auto CodeGenConnect::get_port_name(const std::string& source_instance, std::size_t index, bool is_output)
+    -> std::string {
 
   auto parent_reactor = connect_op_->getParentOfType<mlir::rflow::ReactorOp>();
   std::string reactor_type;
