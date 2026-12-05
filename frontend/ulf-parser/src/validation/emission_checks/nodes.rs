@@ -1,0 +1,283 @@
+//! Validation implementations for non-connection AST nodes.
+use super::{checks::*, Scope, ValidateForEmission, ValidationContext, ValidationError};
+use crate::{ast::*, elaboration::EffectiveInstance, ir::type_ref_to_mlir};
+use std::collections::BTreeMap;
+
+impl ValidateForEmission for EffectiveInstance<'_, '_, '_> {
+    fn validate_for_emission(
+        &self,
+        context: &ValidationContext<'_, '_, '_>,
+        errors: &mut Vec<ValidationError>,
+    ) {
+        let i = self.source;
+        let model = context.model;
+        let scope = context.scope;
+        width(self.width, &i.instance, errors);
+        let target = model
+            .reactors
+            .iter()
+            .find(|r| r.name.as_ref().is_some_and(|n| n.value == i.reactor.value));
+        let Some(target) = target else {
+            errors.push(missing(
+                &i.reactor,
+                "reactor",
+                model
+                    .reactors
+                    .iter()
+                    .filter_map(|r| r.name.as_ref().map(|n| n.value.to_string())),
+            ));
+            return;
+        };
+        if i.constructor.value != i.reactor.value {
+            errors.push(ValidationError::at(
+                format!(
+                    "constructor `{}` does not match reactor `{}`",
+                    i.constructor.value, i.reactor.value
+                ),
+                i.constructor.span,
+            ));
+        }
+        let params = target
+            .params
+            .as_ref()
+            .map(|p| p.params.as_slice())
+            .unwrap_or_default();
+        let mut seen = BTreeMap::new();
+        for a in &i.assignments {
+            if seen.insert(a.param.value, "parameter").is_some() {
+                errors.push(ValidationError::at(
+                    format!("duplicate parameter assignment `{}`", a.param.value),
+                    a.param.span,
+                ));
+            }
+            if !params.iter().any(|p| p.name.value == a.param.value) {
+                errors.push(missing(
+                    &a.param,
+                    "parameter",
+                    params.iter().map(|p| p.name.value.to_string()),
+                ));
+            }
+            initializer(&a.initializer, scope, errors);
+            if let Some(p) = params.iter().find(|p| p.name.value == a.param.value) {
+                if p.type_ref.is_some() {
+                    typed_initializer(&a.initializer, p.type_ref.as_ref(), scope, errors);
+                }
+            }
+        }
+        for p in params {
+            // Default expressions are checked once in the target reactor's scope.
+            if !i.assignments.iter().any(|a| a.param.value == p.name.value)
+                && p.initializer.is_none()
+            {
+                errors.push(ValidationError::at(
+                    format!(
+                        "instance `{}` is missing required parameter `{}`",
+                        self.name, p.name.value
+                    ),
+                    i.instance.span,
+                ));
+            }
+        }
+    }
+}
+
+fn reference<'a>(
+    v: &'a VarRef<'a>,
+    scope: &Scope<'_>,
+    instances: &BTreeMap<&str, EffectiveInstance<'_, 'a, 'a>>,
+    model: &'a Model<'a>,
+    is_effect: bool,
+    errors: &mut Vec<ValidationError>,
+) {
+    match v {
+        VarRef::Simple(s) => {
+            if !scope.contains_key(s.name.value) {
+                errors.push(missing(
+                    &s.name,
+                    "reaction reference",
+                    scope.keys().map(|s| s.to_string()),
+                ));
+            }
+            if s.alias.is_some() {
+                errors.push(ValidationError::at(
+                    "reaction aliases are not supported by emission",
+                    s.name.span,
+                ));
+            }
+        }
+        VarRef::Dotted(d) => {
+            let Some(inst) = instances.get(d.container.value) else {
+                errors.push(missing(
+                    &d.container,
+                    "reactor instance",
+                    instances.keys().map(|s| s.to_string()),
+                ));
+                return;
+            };
+            let Some(r) = model.reactors.iter().find(|r| {
+                r.name
+                    .as_ref()
+                    .is_some_and(|n| n.value == inst.source.reactor.value)
+            }) else {
+                return;
+            };
+            // sources/observers reference child outputs; effects reference child inputs
+            let ports: Vec<&str> = r
+                .body
+                .iter()
+                .filter_map(|b| match b {
+                    ReactorBodyItem::OutputPort(p) if !is_effect => Some(p.name.value),
+                    ReactorBodyItem::InputPort(p) if is_effect => Some(p.name.value),
+                    _ => None,
+                })
+                .collect();
+            if !ports.contains(&d.variable.value) {
+                let kind = if is_effect {
+                    "input port"
+                } else {
+                    "output port"
+                };
+                errors.push(missing(
+                    &d.variable,
+                    kind,
+                    ports.iter().map(|s| s.to_string()),
+                ));
+            }
+            if d.alias.is_some() {
+                errors.push(ValidationError::at(
+                    "nested port aliases are not supported by emission",
+                    d.container.span,
+                ));
+            }
+        }
+        VarRef::Interleaved(i) => errors.push(ValidationError::at(
+            "interleaved reaction references are not supported",
+            i.variable.span,
+        )),
+    }
+}
+
+impl ValidateForEmission for Timer<'_> {
+    fn validate_for_emission(
+        &self,
+        _context: &ValidationContext<'_, '_, '_>,
+        errors: &mut Vec<ValidationError>,
+    ) {
+        for e in [&self.offset, &self.period] {
+            if let Some(e) = e {
+                time(e, self.name.span, errors);
+            }
+        }
+    }
+}
+
+impl ValidateForEmission for Action<'_> {
+    fn validate_for_emission(
+        &self,
+        _context: &ValidationContext<'_, '_, '_>,
+        errors: &mut Vec<ValidationError>,
+    ) {
+        check_type(self.type_ref.as_ref(), &self.name, errors);
+        for e in [&self.min_delay, &self.min_spacing].into_iter().flatten() {
+            time(e, self.name.span, errors);
+        }
+        for annotation in &self.annotations {
+            if annotation.name.value == "max_pending_events"
+                && !matches!(annotation.params.as_slice(), [AttrParm { value: AttrParmValue::Literal(Literal::Int(n)), .. }] if n.value > 0)
+            {
+                errors.push(ValidationError::at(
+                    "max_pending_events requires one positive integer",
+                    annotation.name.span,
+                ));
+            }
+        }
+    }
+}
+
+impl ValidateForEmission for StateVar<'_> {
+    fn validate_for_emission(
+        &self,
+        context: &ValidationContext<'_, '_, '_>,
+        errors: &mut Vec<ValidationError>,
+    ) {
+        let valid_type = check_type(self.type_ref.as_ref(), &self.name, errors);
+        let is_none = valid_type && type_ref_to_mlir(self.type_ref.as_ref()) == "none";
+        if is_none {
+            errors.push(
+                ValidationError::at(
+                    format!("state `{}` cannot use type `none`", self.name.value),
+                    self.name.span,
+                )
+                .help("frontend state variables require a supported value type such as int or bool; none is supported for payload-free ports and actions"),
+            );
+        }
+        if let Some(i) = &self.initializer {
+            initializer(i, context.scope, errors);
+            if !is_none {
+                typed_initializer(i, self.type_ref.as_ref(), context.scope, errors);
+            }
+        }
+    }
+}
+
+impl ValidateForEmission for Reaction<'_> {
+    fn validate_for_emission(
+        &self,
+        context: &ValidationContext<'_, '_, '_>,
+        errors: &mut Vec<ValidationError>,
+    ) {
+        for source in &self.sources {
+            match source {
+                TriggerRef::Var(v) => reference(
+                    v,
+                    context.scope,
+                    context.instances,
+                    context.model,
+                    false,
+                    errors,
+                ),
+                TriggerRef::Builtin(b) if b.trigger.span.as_str() == "reset" => {
+                    errors.push(ValidationError::at(
+                        "reset trigger is not supported by emission",
+                        b.trigger.span,
+                    ));
+                }
+                _ => {}
+            }
+        }
+        for v in self.observers.iter().flat_map(|o| &o.value) {
+            reference(
+                v,
+                context.scope,
+                context.instances,
+                context.model,
+                false,
+                errors,
+            );
+        }
+        for v in self.effects.iter().flat_map(|e| &e.value) {
+            reference(
+                v,
+                context.scope,
+                context.instances,
+                context.model,
+                true,
+                errors,
+            );
+        }
+        if self.deadline.is_some() || self.tardy.is_some() {
+            let message = "deadline/tardy emission is not implemented";
+            let error = match context.reactor_name {
+                Some(name) => ValidationError::at(message, name.span),
+                None => ValidationError {
+                    message: message.into(),
+                    span: None,
+                    label: None,
+                    help: None,
+                    severity: miette::Severity::Error,
+                },
+            };
+            errors.push(error);
+        }
+    }
+}
