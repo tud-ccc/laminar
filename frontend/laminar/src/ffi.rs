@@ -3,7 +3,7 @@ use std::ffi::c_char;
 
 unsafe extern "C" {
     pub fn registerDialects(ctx: MlirContext);
-    pub fn runRFlowToQSRIR(module: MlirModule, cores: usize, scheduler: *const c_char) -> MlirLogicalResult;
+    pub fn runRFlowToQSRIR(module: MlirModule, cores: usize, scheduler: *const c_char, external_scheduler: *const c_char) -> MlirLogicalResult;
     pub fn runQSRIRToMLIR(module: MlirModule) -> MlirLogicalResult;
     pub fn runMLIRToLLVM(module: MlirModule) -> MlirLogicalResult;
     pub fn emitReactionBodies(module: MlirModule) -> *mut c_char;

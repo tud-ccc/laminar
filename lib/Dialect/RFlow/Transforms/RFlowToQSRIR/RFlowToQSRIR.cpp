@@ -67,15 +67,22 @@ public:
       sched = std::make_unique<LoadFillingScheduler>(cores);
     else if (scheduler == "greedy")
       sched = std::make_unique<GreedyScheduler>(cores);
-    else {
-      llvm::errs() << "unknown scheduler: " << scheduler << " (expected: greedy | load-filling)\n";
+    else if (scheduler == "external") {
+      if (external_scheduler.empty()) {
+        llvm::errs() << "scheduler=external requires --external-scheduler=<path>\n";
+        signalPassFailure();
+        return;
+      }
+      sched = std::make_unique<ExternalScheduler>(cores, external_scheduler);
+    } else {
+      llvm::errs() << "unknown scheduler: " << scheduler << " (expected: greedy | load-filling | external)\n";
       signalPassFailure();
       return;
     }
-    sched->schedule_rfg(rfg_init);
-    sched->schedule_rfg(rfg_startup);
-    sched->schedule_rfg(rfg_periodic);
-    sched->schedule_rfg(rfg_shutdown);
+    if (!sched->schedule_all(rfg_init, rfg_startup, rfg_periodic, rfg_shutdown, ssfa_periodic.get_hyperperiod())) {
+      signalPassFailure();
+      return;
+    }
 
     llvm::errs() << rfg_init.generate_dot_file();
     llvm::errs() << rfg_startup.generate_dot_file();
