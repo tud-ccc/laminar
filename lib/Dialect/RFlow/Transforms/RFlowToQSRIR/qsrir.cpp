@@ -133,6 +133,8 @@ void QSRIREmitter::emit_sync_points() {
   builder_.setInsertionPointToEnd(module_.getBody());
   auto* ctx = builder_.getContext();
 
+  // in the future we can move it to a model, where it per reactor instance, that every instance has a sync-point
+  // signaling that the initialization is finished and reaction of that reactor instance can be executed
   for (std::size_t core = 1; core < number_of_cores_; ++core) {
     std::string sym = "sp_init_done_" + std::to_string(core);
     mlir::qsrir::SyncPointOp::create(builder_, loc, mlir::StringAttr::get(ctx, sym));
@@ -169,7 +171,7 @@ void QSRIREmitter::emit_sync_points() {
   }
 }
 
-auto QSRIREmitter::edge_sync_sym(EmitterPhase phase, ReactionFiringEdge* edge) -> mlir::FlatSymbolRefAttr {
+auto QSRIREmitter::edge_sync_sym(EmitterPhase phase, ReactionFiringEdge* edge) const -> mlir::FlatSymbolRefAttr {
   auto* ctx = builder_.getContext();
   const auto& sym = edge_sync_names_.at({phase, edge});
   return mlir::FlatSymbolRefAttr::get(ctx, sym);

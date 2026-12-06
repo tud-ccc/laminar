@@ -30,10 +30,11 @@ fn check(result: mlir_sys::MlirLogicalResult, step: &'static str) -> Result<(), 
     }
 }
 
-pub fn run_rflow_to_qsrir(module: &melior::ir::Module, cores: usize, scheduler: &str) -> Result<(), Error> {
+pub fn run_rflow_to_qsrir(module: &melior::ir::Module, cores: usize, scheduler: &str, external_scheduler: &str) -> Result<(), Error> {
     let raw = unsafe { module.to_raw() };
     let sched_c = std::ffi::CString::new(scheduler).map_err(|_| Error::BadPath)?;
-    check(unsafe { ffi::runRFlowToQSRIR(raw, cores, sched_c.as_ptr()) }, "rflow-to-qsrir")
+    let ext_c = std::ffi::CString::new(external_scheduler).map_err(|_| Error::BadPath)?;
+    check(unsafe { ffi::runRFlowToQSRIR(raw, cores, sched_c.as_ptr(), ext_c.as_ptr()) }, "rflow-to-qsrir")
 }
 
 pub fn run_qsrir_to_mlir(module: &melior::ir::Module) -> Result<(), Error> {

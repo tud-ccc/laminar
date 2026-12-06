@@ -30,8 +30,10 @@ void registerDialects(MlirContext ctx);
 
 /// Run the rflow-to-qsrir-optimized pipeline (RFlowToQSRIR + QSRIR
 /// optimisation passes + standard cleanup passes).
-/// scheduler: "greedy" | "load-filling"
-MlirLogicalResult runRFlowToQSRIR(MlirModule module, size_t cores, const char* scheduler);
+/// scheduler: "greedy" | "load-filling" | "external"
+/// external_scheduler: path to external scheduler binary (only used when scheduler="external")
+MlirLogicalResult runRFlowToQSRIR(MlirModule module, size_t cores, const char* scheduler,
+                                   const char* external_scheduler);
 
 /// Run the qsrir-to-mlir pipeline (QSRIRToMLIR + canonicalize + CSE + DCE).
 MlirLogicalResult runQSRIRToMLIR(MlirModule module);

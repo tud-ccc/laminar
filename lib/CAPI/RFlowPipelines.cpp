@@ -52,13 +52,15 @@ void registerDialects(MlirContext ctx) {
   context->loadAllAvailableDialects();
 }
 
-MlirLogicalResult runRFlowToQSRIR(MlirModule module, size_t cores, const char* scheduler) {
+MlirLogicalResult runRFlowToQSRIR(MlirModule module, size_t cores, const char* scheduler,
+                                  const char* external_scheduler) {
   auto module_op = unwrap(module);
   mlir::PassManager pm(module_op.getContext());
 
   mlir::rflow::RFlowToQSRIRPassOptions pass_opts;
   pass_opts.cores = cores;
   pass_opts.scheduler = scheduler ? scheduler : "greedy";
+  pass_opts.external_scheduler = external_scheduler ? external_scheduler : "";
   pm.addPass(mlir::rflow::createRFlowToQSRIRPass(pass_opts));
   pm.addPass(mlir::createCSEPass());
   pm.addPass(mlir::createSymbolDCEPass());

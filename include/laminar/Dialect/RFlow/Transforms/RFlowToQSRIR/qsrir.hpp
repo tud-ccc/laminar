@@ -29,6 +29,7 @@ private:
 
   std::map<std::string, mlir::func::FuncOp> reactions_{};
   // sync_point symbol names: (phase, edge*) -> sym_name  (one counter per cross-core dep edge)
+  // this is important for later looking up the sync-name when emitting the instruction for reactions
   std::map<std::pair<EmitterPhase, ReactionFiringEdge*>, std::string> edge_sync_names_{};
   // backward sync points for cross-core loop-back pairs in the periodic phase:
   // last_reaction signals at end of iteration N; first_reaction's core awaits at start of iteration N+1.
@@ -49,7 +50,7 @@ private:
   auto get_rfg(EmitterPhase phase) const -> ReactionFiringGraph&;
 
   // Return the FlatSymbolRefAttr for the sync point of a specific cross-core edge.
-  auto edge_sync_sym(EmitterPhase phase, ReactionFiringEdge* edge) -> mlir::FlatSymbolRefAttr;
+  auto edge_sync_sym(EmitterPhase phase, ReactionFiringEdge* edge) const -> mlir::FlatSymbolRefAttr;
 
   void emit_declarations();
   void emit_sync_points();

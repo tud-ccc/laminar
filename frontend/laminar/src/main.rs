@@ -28,9 +28,13 @@ struct Args {
     #[clap(long, default_value_t = 2)]
     cores: usize,
 
-    /// Scheduler algorithm: greedy | load-filling
+    /// Scheduler algorithm: greedy | load-filling | external
     #[clap(long, default_value = "load-filling")]
     scheduler: String,
+
+    /// Path to external scheduler binary (required when --scheduler=external)
+    #[clap(long, default_value = "")]
+    external_scheduler: String,
 
     /// Extra object files to link with (triggers linking step)
     #[clap(long = "runtime")]
@@ -91,7 +95,7 @@ fn run() -> miette::Result<()> {
     compile_c_to_ll(&bodies_c, &bodies_ll)?;
 
     // ── Step 4: RFlow → QSRIR ────────────────────────────────────────────────
-    pipeline::run_rflow_to_qsrir(&module, args.cores, &args.scheduler).into_diagnostic()?;
+    pipeline::run_rflow_to_qsrir(&module, args.cores, &args.scheduler, &args.external_scheduler).into_diagnostic()?;
 
     let qsrir_operation = module.as_operation();
     println!("{}", qsrir_operation);
