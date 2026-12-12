@@ -2,7 +2,7 @@
 Chain.ulf	pass	run|pass
 Count.ulf	pass	run|pass
 Delay.ulf	compile	compile
-Diamond.ulf	run	run
+Diamond.ulf	pass	run
 Hello.ulf	compile|pass	compile|pass
 Hierarchy.ulf	pass	run|pass
 NestedParameters.ulf	compile	compile
