@@ -59,9 +59,9 @@ in rustPlatform.buildRustPackage {
   # Force shared LLVM so mlir-sys and libRFlowCAPI.so use the same libLLVM-22.so.
   MLIR_SYS_LINK_SHARED = "1";
 
-  # drrc runs clang to compile the reaction bodies and to link; use the clang
+  # laminar runs clang to compile the reaction bodies and to link; use the clang
   # of the same LLVM, whose IR it reads.
   postFixup = ''
-    wrapProgram $out/bin/drrc --prefix PATH : ${lib.makeBinPath [ this_llvm.clang ]}
+    wrapProgram $out/bin/laminar --prefix PATH : ${lib.makeBinPath [ this_llvm.clang ]}
   '';
 }
