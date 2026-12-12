@@ -31,19 +31,19 @@ jobs:
           primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.lock', 'nix/**') }}
           restore-prefixes-first-match: nix-${{ runner.os }}-
 
-      - name: Build rflow-opt and drrc
+      - name: Build rflow-opt and laminar
         run: |
           nix build .#default --out-link rflow -L
-          nix build .#drrc --out-link drrc -L
+          nix build .#laminar --out-link laminar -L
 
       - name: Run the reactor-uc tests
         run: |
-          export RFLOW_PARSER=$PWD/drrc/bin/ulf-parser
+          export RFLOW_PARSER=$PWD/laminar/bin/ulf-parser
           export RFLOW_OPT=$PWD/rflow/bin/rflow-opt
-          export DRRC=$PWD/drrc/bin/drrc
+          export LAMINAR=$PWD/laminar/bin/laminar
           export REACTOR_UC=$PWD/reactor-uc
           nix shell --inputs-from . nixpkgs#cmake nixpkgs#ninja nixpkgs#gcc \
             -c python3 test/ulf/reactor-uc/run.py
 
       - name: Run the tests of the static flow
-        run: DRRC=$PWD/drrc/bin/drrc python3 test/ulf/static/run.py
+        run: LAMINAR=$PWD/laminar/bin/laminar python3 test/ulf/static/run.py

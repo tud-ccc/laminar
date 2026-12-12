@@ -3,13 +3,13 @@
 
 Each test goes through the stages below and is recorded with the first stage
 that fails, or `pass`. The frontend stages always run; the C stages run when
-REACTOR_UC is set, and DRRC or RFLOW_TRANSLATE, which generates the C (drrc
---emit reactor-uc, or rflow-translate on the checked MLIR; DRRC wins). Without
+REACTOR_UC is set, and LAMINAR or RFLOW_TRANSLATE, which generates the C (laminar
+--emit reactor-uc, or rflow-translate on the checked MLIR; LAMINAR wins). Without
 them, a test that is expected to get past the frontend only has to get past
 the frontend.
 
     RFLOW_PARSER=... RFLOW_OPT=... python3 test/ulf/reactor-uc/run.py
-    DRRC=... REACTOR_UC=... (also)              # build and run the C too
+    LAMINAR=... REACTOR_UC=... (also)              # build and run the C too
     ... run.py --update                         # rewrite expected.tsv (needs C)
     ... run.py test/Action.ulf --keep DIR       # one test, keep its files
 
@@ -43,7 +43,7 @@ def run(args, cwd, timeout=120, **kwargs):
 
 def with_c(env):
     """Whether the C stages run: a C generator and reactor-uc are given."""
-    return bool((env.get("DRRC") or env.get("RFLOW_TRANSLATE")) and env.get("REACTOR_UC"))
+    return bool((env.get("LAMINAR") or env.get("RFLOW_TRANSLATE")) and env.get("REACTOR_UC"))
 
 
 def check(test, env, work):
@@ -63,8 +63,8 @@ def check(test, env, work):
         return "opt", log
     if not with_c(env):
         return "frontend", ""
-    if env.get("DRRC"):
-        ok, log = run([env["DRRC"], str(HERE / test), "--emit", "reactor-uc"], work)
+    if env.get("LAMINAR"):
+        ok, log = run([env["LAMINAR"], str(HERE / test), "--emit", "reactor-uc"], work)
     else:
         ok, log = run([env["RFLOW_TRANSLATE"], "checked.mlir", "--emit-reactor-uc"], work)
     if not ok:
@@ -112,7 +112,7 @@ def main():
         if not env.get(name):
             sys.exit(f"{name} is not set")
     if args.update and not with_c(env):
-        sys.exit("--update needs REACTOR_UC, and DRRC or RFLOW_TRANSLATE")
+        sys.exit("--update needs REACTOR_UC, and LAMINAR or RFLOW_TRANSLATE")
 
     expected = {}
     if EXPECTED.exists():
