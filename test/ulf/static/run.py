@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Runs the tests of the static flow (drrc's default) and compares them with expected.tsv.
+"""Runs the tests of the static flow (laminar's default) and compares them with expected.tsv.
 
-Each test is compiled with drrc and run, once per core count; on more than
+Each test is compiled with laminar and run, once per core count; on more than
 one core it is run REPEAT times, since races show up only sometimes. A test
 checks itself: it exits with 0 when its result is right, and with 1
 otherwise. The result is the first stage that fails, or `pass`.
 
-    DRRC=... python3 test/ulf/static/run.py
+    LAMINAR=... python3 test/ulf/static/run.py
     ... run.py --update                  # rewrite expected.tsv
     ... run.py Count.ulf --keep DIR      # one test, keep its files
 
@@ -32,7 +32,7 @@ TIMEOUT = 10
 # only when it passes this many runs in a row.
 REPEAT = 20
 LOG_LIMIT = 100_000  # a program that never stops can print gigabytes
-# drrc can allocate until the machine runs out of memory (Delay); stop it
+# laminar can allocate until the machine runs out of memory (Delay); stop it
 # first. Set on this process, so that every command it runs inherits it.
 MEMORY_LIMIT = 4 << 30
 
@@ -52,12 +52,12 @@ def run(args, cwd, env, timeout):
     return code == 0, log + ("\n" + note if note else "")
 
 
-def check(test, cores, drrc, work):
+def check(test, cores, laminar, work):
     """The first failing stage of one test on some cores, or `pass`, and its log."""
     work.mkdir(parents=True, exist_ok=True)
-    # drrc puts its temporary files in TMPDIR; keep parallel runs apart.
+    # laminar puts its temporary files in TMPDIR; keep parallel runs apart.
     env = dict(os.environ, TMPDIR=str(work))
-    ok, log = run([drrc, str(HERE / test), "--cores", str(cores), "-o", "Main"], work, env, 120)
+    ok, log = run([laminar, str(HERE / test), "--cores", str(cores), "-o", "Main"], work, env, 120)
     if not ok:
         return "compile", log
     for i in range(1 if cores == 1 else REPEAT):
@@ -74,9 +74,9 @@ def main():
     parser.add_argument("--keep", type=Path, help="keep the work files in this directory")
     parser.add_argument("-j", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     args = parser.parse_args()
-    drrc = os.environ.get("DRRC")
-    if not drrc:
-        sys.exit("DRRC is not set")
+    laminar = os.environ.get("LAMINAR")
+    if not laminar:
+        sys.exit("LAMINAR is not set")
     resource.setrlimit(resource.RLIMIT_AS, (MEMORY_LIMIT, MEMORY_LIMIT))
 
     expected = {}
@@ -94,7 +94,7 @@ def main():
         def one(job):
             test, cores = job
             work = root / f"{test.replace('/', '_')}.{cores}"
-            return job, *check(test, cores, drrc, work)
+            return job, *check(test, cores, laminar, work)
 
         with concurrent.futures.ThreadPoolExecutor(args.j) as pool:
             results = {job: (status, log) for job, status, log in pool.map(one, jobs)}

@@ -3,8 +3,8 @@
 # GitHub as a commit status, until CI can run on GitHub:
 #
 #   reactor-uc/run.py -> `ulf-tests (local)`     needs RFLOW_PARSER, RFLOW_OPT
-#                                                (and DRRC, REACTOR_UC for C)
-#   static/run.py     -> `static-tests (local)`  needs DRRC
+#                                                (and LAMINAR, REACTOR_UC for C)
+#   static/run.py     -> `static-tests (local)`  needs LAMINAR
 #
 #   ci.sh                    # every suite whose tools are set
 #   ci.sh --dry-run          # run, but do not post
@@ -57,11 +57,11 @@ ran=0
 if [[ -n ${RFLOW_PARSER:-} && -n ${RFLOW_OPT:-} ]]; then
     suite reactor-uc/run.py "ulf-tests (local)"; ran=1
 fi
-if [[ -n ${DRRC:-} ]]; then
+if [[ -n ${LAMINAR:-} ]]; then
     suite static/run.py "static-tests (local)"; ran=1
 fi
 if [[ $ran == 0 ]]; then
-    echo "set RFLOW_PARSER and RFLOW_OPT, or DRRC" >&2
+    echo "set RFLOW_PARSER and RFLOW_OPT, or LAMINAR" >&2
     exit 2
 fi
 exit $failed
