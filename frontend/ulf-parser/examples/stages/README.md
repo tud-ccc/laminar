@@ -28,9 +28,9 @@ from the frontend.
 From the repository root, after `source .cache/frontend-env.sh`:
 
 ```bash
-tools/frontend/ulf-parser/examples/stages/run.sh stages   # the seven stages
-tools/frontend/ulf-parser/examples/stages/run.sh c        # down to C, and run it
-tools/frontend/ulf-parser/examples/stages/run.sh groups   # fan-out -> C objects, and run it
+frontend/ulf-parser/examples/stages/run.sh stages   # the seven stages
+frontend/ulf-parser/examples/stages/run.sh c        # down to C, and run it
+frontend/ulf-parser/examples/stages/run.sh groups   # fan-out -> C objects, and run it
 ```
 
 `test_stages_example` in `tests/test_diagnostics.py` and `test_stages_examples`

@@ -4,8 +4,8 @@
 
 #include "llvm/Support/GraphWriter.h"
 #include "mlir/IR/Diagnostics.h"
-#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/rsg.hpp"
-#include "rflow-mlir/Dialect/RFlow/Transforms/RFlowToQSRIR/ssfa.hpp"
+#include "laminar/Dialect/RFlow/Transforms/RFlowToQSRIR/rsg.hpp"
+#include "laminar/Dialect/RFlow/Transforms/RFlowToQSRIR/ssfa.hpp"
 
 #include <algorithm>
 #include <queue>

@@ -1,18 +1,20 @@
 //! Validation implementations for non-connection AST nodes.
-use super::{checks::*, Scope, ValidateForEmission, ValidationContext, ValidationError};
-use crate::{ast::*, elaboration::EffectiveInstance, ir::type_ref_to_mlir};
+use super::{
+    checks::*, DeclarationKind, Scope, ValidateForEmission, ValidationContext, ValidationError,
+};
+use crate::{ast::*, ir::type_ref_to_mlir};
 use std::collections::BTreeMap;
 
-impl ValidateForEmission for EffectiveInstance<'_, '_, '_> {
+impl ValidateForEmission for Instantiation<'_> {
     fn validate_for_emission(
         &self,
         context: &ValidationContext<'_, '_, '_>,
         errors: &mut Vec<ValidationError>,
     ) {
-        let i = self.source;
+        let i = self;
         let model = context.model;
         let scope = context.scope;
-        width(self.width, &i.instance, errors);
+        width(i.width.as_ref(), &i.instance, errors);
         let target = model
             .reactors
             .iter()
@@ -44,7 +46,7 @@ impl ValidateForEmission for EffectiveInstance<'_, '_, '_> {
             .unwrap_or_default();
         let mut seen = BTreeMap::new();
         for a in &i.assignments {
-            if seen.insert(a.param.value, "parameter").is_some() {
+            if seen.insert(&*a.param.value, "parameter").is_some() {
                 errors.push(ValidationError::at(
                     format!("duplicate parameter assignment `{}`", a.param.value),
                     a.param.span,
@@ -57,8 +59,10 @@ impl ValidateForEmission for EffectiveInstance<'_, '_, '_> {
                     params.iter().map(|p| p.name.value.to_string()),
                 ));
             }
-            initializer(&a.initializer, scope, errors);
-            if let Some(p) = params.iter().find(|p| p.name.value == a.param.value) {
+            let declared = params.iter().find(|p| p.name.value == a.param.value);
+            let declared_type = declared.and_then(|p| p.type_ref.as_ref());
+            initializer(&a.initializer, declared_type, scope, errors);
+            if let Some(p) = declared {
                 if p.type_ref.is_some() {
                     typed_initializer(&a.initializer, p.type_ref.as_ref(), scope, errors);
                 }
@@ -72,7 +76,7 @@ impl ValidateForEmission for EffectiveInstance<'_, '_, '_> {
                 errors.push(ValidationError::at(
                     format!(
                         "instance `{}` is missing required parameter `{}`",
-                        self.name, p.name.value
+                        i.instance.value, p.name.value
                     ),
                     i.instance.span,
                 ));
@@ -81,21 +85,81 @@ impl ValidateForEmission for EffectiveInstance<'_, '_, '_> {
     }
 }
 
+/// Reaction reference positions, named after `Reaction::sources`, `observers`
+/// and `effects`. Sources and observers currently accept the same declarations.
+#[derive(Clone, Copy)]
+enum ReferenceRole {
+    Source,
+    Observer,
+    Effect,
+}
+
+impl ReferenceRole {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Source => "source",
+            Self::Observer => "observer",
+            Self::Effect => "effect",
+        }
+    }
+    fn allows(self, kind: DeclarationKind) -> bool {
+        match self {
+            Self::Source | Self::Observer => matches!(
+                kind,
+                DeclarationKind::Input | DeclarationKind::Action | DeclarationKind::Timer
+            ),
+            Self::Effect => matches!(kind, DeclarationKind::Output | DeclarationKind::Action),
+        }
+    }
+    fn help(self, kind: DeclarationKind) -> &'static str {
+        match kind {
+            DeclarationKind::State | DeclarationKind::Parameter => "read parameters and state in the reaction body; they are not reaction sources, observers or effects",
+            DeclarationKind::Instance => match self {
+                Self::Effect => "name an input port of the child, such as child.inp, instead of the whole instance",
+                _ => "name an output port of the child, such as child.out, instead of the whole instance",
+            },
+            _ => match self {
+                Self::Source => "use a local input, action or timer, a child output, or startup/shutdown",
+                Self::Observer => "use a local input, action or timer, or an output port of a child instance",
+                Self::Effect => "use a local output or action, or an input port of a child instance",
+            },
+        }
+    }
+}
+
 fn reference<'a>(
     v: &'a VarRef<'a>,
     scope: &Scope<'_>,
-    instances: &BTreeMap<&str, EffectiveInstance<'_, 'a, 'a>>,
+    instances: &BTreeMap<&str, &'a Instantiation<'a>>,
     model: &'a Model<'a>,
-    is_effect: bool,
+    role: ReferenceRole,
     errors: &mut Vec<ValidationError>,
 ) {
     match v {
         VarRef::Simple(s) => {
-            if !scope.contains_key(s.name.value) {
+            if let Some(value) = scope.get(&*s.name.value) {
+                if !role.allows(value.kind) {
+                    errors.push(
+                        ValidationError::at(
+                            format!(
+                                "{} `{}` cannot be used as a reaction {}",
+                                value.kind.description(),
+                                s.name.value,
+                                role.name()
+                            ),
+                            s.name.span,
+                        )
+                        .help(role.help(value.kind)),
+                    );
+                }
+            } else {
                 errors.push(missing(
                     &s.name,
                     "reaction reference",
-                    scope.keys().map(|s| s.to_string()),
+                    scope
+                        .iter()
+                        .filter(|(_, value)| role.allows(value.kind))
+                        .map(|(name, _)| name.to_string()),
                 ));
             }
             if s.alias.is_some() {
@@ -106,7 +170,7 @@ fn reference<'a>(
             }
         }
         VarRef::Dotted(d) => {
-            let Some(inst) = instances.get(d.container.value) else {
+            let Some(inst) = instances.get(&*d.container.value) else {
                 errors.push(missing(
                     &d.container,
                     "reactor instance",
@@ -117,21 +181,22 @@ fn reference<'a>(
             let Some(r) = model.reactors.iter().find(|r| {
                 r.name
                     .as_ref()
-                    .is_some_and(|n| n.value == inst.source.reactor.value)
+                    .is_some_and(|n| n.value == inst.reactor.value)
             }) else {
                 return;
             };
-            // sources/observers reference child outputs; effects reference child inputs
+            let is_effect = matches!(role, ReferenceRole::Effect);
+            // Sources/observers reference child outputs; effects reference child inputs.
             let ports: Vec<&str> = r
                 .body
                 .iter()
                 .filter_map(|b| match b {
-                    ReactorBodyItem::OutputPort(p) if !is_effect => Some(p.name.value),
-                    ReactorBodyItem::InputPort(p) if is_effect => Some(p.name.value),
+                    ReactorBodyItem::OutputPort(p) if !is_effect => Some(&*p.name.value),
+                    ReactorBodyItem::InputPort(p) if is_effect => Some(&*p.name.value),
                     _ => None,
                 })
                 .collect();
-            if !ports.contains(&d.variable.value) {
+            if !ports.contains(&&*d.variable.value) {
                 let kind = if is_effect {
                     "input port"
                 } else {
@@ -160,12 +225,40 @@ fn reference<'a>(
 impl ValidateForEmission for Timer<'_> {
     fn validate_for_emission(
         &self,
-        _context: &ValidationContext<'_, '_, '_>,
+        context: &ValidationContext<'_, '_, '_>,
         errors: &mut Vec<ValidationError>,
     ) {
-        for e in [&self.offset, &self.period] {
-            if let Some(e) = e {
-                time(e, self.name.span, errors);
+        // The reactor's `time` parameters, which a timer may use directly.
+        let time_parameters: Vec<&str> = context
+            .reactor_name
+            .and_then(|name| context.model.reactor(&name.value))
+            .and_then(|r| r.params.as_ref())
+            .map(|ps| {
+                ps.params
+                    .iter()
+                    .filter(|p| matches!(p.type_ref, Some(TypeRef::Time(_))))
+                    .map(|p| &*p.name.value)
+                    .collect()
+            })
+            .unwrap_or_default();
+        for e in [&self.offset, &self.period].into_iter().flatten() {
+            match e {
+                Expression::ParamRef(p) if time_parameters.contains(&&*p.name.value) => {}
+                Expression::ParamRef(p) => errors.push(
+                    ValidationError::at(
+                        format!(
+                            "timer `{}` uses `{}`, which is not a `time` parameter",
+                            self.name.value, p.name.value
+                        ),
+                        p.name.span,
+                    )
+                    .help(if time_parameters.is_empty() {
+                        "declare a reactor parameter of type `time`".to_string()
+                    } else {
+                        format!("available time parameters: {}", time_parameters.join(", "))
+                    }),
+                ),
+                _ => time(e, self.name.span, errors),
             }
         }
     }
@@ -212,7 +305,7 @@ impl ValidateForEmission for StateVar<'_> {
             );
         }
         if let Some(i) = &self.initializer {
-            initializer(i, context.scope, errors);
+            initializer(i, self.type_ref.as_ref(), context.scope, errors);
             if !is_none {
                 typed_initializer(i, self.type_ref.as_ref(), context.scope, errors);
             }
@@ -233,7 +326,7 @@ impl ValidateForEmission for Reaction<'_> {
                     context.scope,
                     context.instances,
                     context.model,
-                    false,
+                    ReferenceRole::Source,
                     errors,
                 ),
                 TriggerRef::Builtin(b) if b.trigger.span.as_str() == "reset" => {
@@ -251,7 +344,7 @@ impl ValidateForEmission for Reaction<'_> {
                 context.scope,
                 context.instances,
                 context.model,
-                false,
+                ReferenceRole::Observer,
                 errors,
             );
         }
@@ -261,7 +354,7 @@ impl ValidateForEmission for Reaction<'_> {
                 context.scope,
                 context.instances,
                 context.model,
-                true,
+                ReferenceRole::Effect,
                 errors,
             );
         }

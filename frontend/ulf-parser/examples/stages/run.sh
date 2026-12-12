@@ -2,7 +2,7 @@
 # Walks one LF program through every stage of the frontend and down to C.
 #
 #   source .cache/frontend-env.sh          # from the repository root
-#   tools/frontend/ulf-parser/examples/stages/run.sh [stages|c|groups|all]
+#   frontend/ulf-parser/examples/stages/run.sh [stages|c|groups|all]
 #
 # stages  ulf-parser --stages Workers.ulf: AST, elaborate() calls, MLIR
 # c       Workers.ulf through rflow-opt, rflow-translate, CMake, and run it
