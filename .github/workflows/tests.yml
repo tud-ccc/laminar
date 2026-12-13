@@ -1,9 +1,10 @@
 name: tests
 
-# Manual only until Actions can run for tud-ccc, once the repository is
-# public; meanwhile test/ulf/ci.sh posts the local result as a commit status.
-# Restore `push: branches: [main]` and `pull_request:` then.
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -22,14 +23,19 @@ jobs:
           path: reactor-uc
           submodules: recursive
 
-      - uses: cachix/install-nix-action@v31
-
-      # mlir.nix has no binary cache, so the first run builds LLVM from source.
-      # Keep the Nix store between runs.
-      - uses: nix-community/cache-nix-action@v6
+      # The same Nix setup as the compile job in ci.yml, so both share the
+      # cached LLVM build.
+      - uses: jlumbroso/free-disk-space@main
         with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.lock', 'nix/**') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+      - uses: DeterminateSystems/nix-installer-action@v14
+      - uses: DeterminateSystems/magic-nix-cache-action@v8
 
       - name: Build rflow-opt and laminar
         run: |
