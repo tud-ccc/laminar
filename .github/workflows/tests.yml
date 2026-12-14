@@ -10,18 +10,9 @@ on:
 jobs:
   ulf:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-
-      # The C of the reactor-uc tests builds against reactor-uc, at the commit
-      # the tests were imported from (test/ulf/reactor-uc/README.md).
-      - uses: actions/checkout@v4
-        with:
-          repository: lf-lang/reactor-uc
-          ref: ef57a23cc4cd4cce3b506894f445a849b5f5a928
-          path: reactor-uc
-          submodules: recursive
 
       # The same Nix setup as the compile job in ci.yml, so both share the
       # cached LLVM build.
@@ -42,14 +33,11 @@ jobs:
           nix build .#default --out-link rflow -L
           nix build .#laminar --out-link laminar -L
 
-      - name: Run the reactor-uc tests
+      # Only the frontend (ulf-parser and rflow-opt) for now: the backend is
+      # still changing. Locally, test/ulf/ci.sh also builds and runs the C of
+      # the reactor-uc tests and runs the static tests.
+      - name: Run the frontend on the reactor-uc tests
         run: |
           export RFLOW_PARSER=$PWD/laminar/bin/ulf-parser
           export RFLOW_OPT=$PWD/rflow/bin/rflow-opt
-          export LAMINAR=$PWD/laminar/bin/laminar
-          export REACTOR_UC=$PWD/reactor-uc
-          nix shell --inputs-from . nixpkgs#cmake nixpkgs#ninja nixpkgs#gcc \
-            -c python3 test/ulf/reactor-uc/run.py
-
-      - name: Run the tests of the static flow
-        run: LAMINAR=$PWD/laminar/bin/laminar python3 test/ulf/static/run.py
+          python3 test/ulf/reactor-uc/run.py
