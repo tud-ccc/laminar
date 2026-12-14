@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the uLF test suites on the checked-out commit and posts each result to
-# GitHub as a commit status (CI runs the same suites in tests.yml):
+# GitHub as a commit status (CI in tests.yml runs only the frontend):
 #
 #   reactor-uc/run.py -> `ulf-tests (local)`     needs RFLOW_PARSER, RFLOW_OPT
 #                                                (and LAMINAR, REACTOR_UC for C)
