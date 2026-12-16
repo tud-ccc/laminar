@@ -1,0 +1,43 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  ulf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      # The same Nix setup as the compile job in ci.yml, so both share the
+      # cached LLVM build.
+      - uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+      - uses: DeterminateSystems/nix-installer-action@v14
+      - uses: DeterminateSystems/magic-nix-cache-action@v8
+
+      - name: Build rflow-opt and laminar
+        run: |
+          nix build .#default --out-link rflow -L
+          nix build .#laminar --out-link laminar -L
+
+      # Only the frontend (ulf-parser and rflow-opt) for now: the backend is
+      # still changing. Locally, test/ulf/ci.sh also builds and runs the C of
+      # the reactor-uc tests and runs the static tests.
+      - name: Run the frontend on the reactor-uc tests
+        run: |
+          export RFLOW_PARSER=$PWD/laminar/bin/ulf-parser
+          export RFLOW_OPT=$PWD/rflow/bin/rflow-opt
+          python3 test/ulf/reactor-uc/run.py

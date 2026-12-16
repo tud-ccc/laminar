@@ -1,0 +1,46 @@
+// Values pass through a chain of reactors in one tag.
+preamble {=
+#include <stdio.h>
+#include <stdlib.h>
+=}
+reactor Source {
+    timer t(0, 1 msec)
+    output out: int
+    state n: int
+    reaction(t) -> out {=
+        self->n++;
+        lf_set(out, self->n);
+    =}
+}
+reactor Double {
+    input in: int
+    output out: int
+    reaction(in) -> out {=
+        lf_set(out, 2 * lf_get(in));
+    =}
+}
+reactor Sink {
+    input in: int
+    state n: int
+    reaction(in) {=
+        self->n++;
+        if (lf_get(in) != 4 * self->n) {
+            printf("FAIL: got %d, expected %d\n", lf_get(in), 4 * self->n);
+            exit(1);
+        }
+        if (self->n == 10) {
+            printf("OK\n");
+            exit(0);
+        }
+    =}
+}
+reactor Main {
+    instance s: Source = Source()
+    instance a: Double = Double()
+    instance b: Double = Double()
+    instance k: Sink = Sink()
+    s.out -> a.in
+    a.out -> b.in
+    b.out -> k.in
+}
+deployment { instance main: Main = Main() }

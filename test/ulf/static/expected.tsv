@@ -1,0 +1,14 @@
+# test	1 core	2 cores	(first failing stage, or pass; written by run.py --update)
+Chain.ulf	pass	run|pass
+Count.ulf	pass	run|pass
+Delay.ulf	compile	compile
+Diamond.ulf	pass	run
+Hello.ulf	compile|pass	compile|pass
+Hierarchy.ulf	pass	run|pass
+NestedParameters.ulf	compile	compile
+ParameterTypes.ulf	compile	compile
+Parameters.ulf	compile	compile
+Precedence.ulf	pass	run|pass
+StateFromParameter.ulf	compile	compile
+StateInit.ulf	compile|run	compile|run
+Timers.ulf	pass	run|pass

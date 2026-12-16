@@ -1,0 +1,24 @@
+// Reactions of one reactor run in declaration order within a tag.
+preamble {=
+#include <stdio.h>
+#include <stdlib.h>
+=}
+reactor Main {
+    timer t(0, 1 msec)
+    state step: int
+    state n: int
+    reaction(t) {=
+        if (self->step != 0) { printf("FAIL: first reaction saw step %d\n", self->step); exit(1); }
+        self->step = 1;
+    =}
+    reaction(t) {=
+        if (self->step != 1) { printf("FAIL: second reaction saw step %d\n", self->step); exit(1); }
+        self->step = 0;
+        self->n++;
+        if (self->n == 10) {
+            printf("OK\n");
+            exit(0);
+        }
+    =}
+}
+deployment { instance main: Main = Main() }

@@ -1,0 +1,28 @@
+// Two timers with different periods fire at the right tags.
+preamble {=
+#include <stdio.h>
+#include <stdlib.h>
+=}
+reactor Main {
+    timer fast(0, 1 msec)
+    timer slow(0, 2 msec)
+    state f: int
+    state s: int
+    reaction(slow) {=
+        self->s++;
+    =}
+    reaction(fast) {=
+        self->f++;
+        // slow fires at 0, 2, 4, ... ms and comes first at a shared tag.
+        int expected = (self->f + 1) / 2;
+        if (self->s != expected) {
+            printf("FAIL: after %d fast, %d slow, expected %d\n", self->f, self->s, expected);
+            exit(1);
+        }
+        if (self->f == 10) {
+            printf("OK\n");
+            exit(0);
+        }
+    =}
+}
+deployment { instance main: Main = Main() }
