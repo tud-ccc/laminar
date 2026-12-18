@@ -1,11 +1,12 @@
 // RUN: rflow-opt %s -o /dev/null
 // RUN: rflow-opt --rflow-to-qsrir %s -o %t
-// RUN: FileCheck %s --implicit-check-not=rflow. < %t
+// RUN: FileCheck %s --implicit-check-not=rflow. --implicit-check-not=qsrir.sync_point --implicit-check-not=qsrir.signal --implicit-check-not=qsrir.await < %t
 // RUN: rflow-opt %t -o /dev/null
 //
 // Check the converted IR structure, not runtime behavior or instance-state isolation.
+// The 1000 ns delays exceed the 1 ns timer period, so the event queue after
+// the first batch never recurs; this used to hang the hyperperiod search.
 // CHECK: qsrir.container
-// CHECK: qsrir.sync_point
 // CHECK-LABEL: func.func @init_0()
 // CHECK: call @startup_0()
 // CHECK-LABEL: func.func @startup_0()

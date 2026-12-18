@@ -23,6 +23,11 @@ class CodeGenReaction : public CodeGenElementInterface {
     std::string name;
     std::size_t width = 1;
     bool multiport = false;
+    // Set for a port of a child instance (`child.port`): the instance, its
+    // reactor type and bank width. `name` is then the port name.
+    std::string container{};
+    std::string container_type{};
+    std::size_t bank_width = 1;
   };
 
 private:
@@ -37,9 +42,20 @@ private:
   std::vector<ReactionInput> effects_{};
   std::vector<ReactionInput> observers_{};
 
-  ReactionInput makeReactionInput(llvm::StringRef name, mlir::Type type) {
+  ReactionInput makeReactionInput(llvm::StringRef name, mlir::Value value) {
     ReactionInput input;
     input.name = name.str();
+    auto type = value.getType();
+    if (auto get_port = mlir::rflow::analysis::getChildPort(value)) {
+      auto instance = get_port.getInstance().getDefiningOp<mlir::rflow::InstanceOp>();
+      auto [container, port] = name.split('.');
+      input.container = container.str();
+      if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(instance.getLoc()))
+        input.container = name_loc.getName().str();
+      input.container_type = instance.getReactorType().str();
+      input.bank_width = instance.getWidth().value_or(1);
+      input.name = get_port.getPortName().str();
+    }
 
     if (llvm::isa<mlir::rflow::ActionType>(type)) {
       input.type = ACTION;
@@ -148,24 +164,24 @@ public:
     auto sources = getNameList(reaction_op_.getSources());
     auto sourcetypes = reaction_op_.getSourcetypes();
     for (auto [source, type] : llvm::zip(sources, sourcetypes)) {
-      sources_.push_back(makeReactionInput(source, type.getType()));
+      sources_.push_back(makeReactionInput(source, type));
     }
 
     auto effects = getNameList(reaction_op_.getEffects());
     auto effecttypes = reaction_op_.getEffecttypes();
     for (auto [effect, type] : llvm::zip(effects, effecttypes)) {
-      effects_.push_back(makeReactionInput(effect, type.getType()));
+      effects_.push_back(makeReactionInput(effect, type));
     }
 
     auto observers = getNameList(reaction_op_.getObservers());
     auto observertypes = reaction_op_.getObservertypes();
     for (auto [observer, type] : llvm::zip(observers, observertypes)) {
-      observers_.push_back(makeReactionInput(observer, type.getType()));
+      observers_.push_back(makeReactionInput(observer, type));
     }
 
     effect_size_ = 0;
     for (const auto& effect : effects_)
-      effect_size_ += effect.width;
+      effect_size_ += effect.width * effect.bank_width;
     priority_ = mlir::rflow::analysis::countPrecedingReactions(reaction_op_, parent_reactor);
   };
 
@@ -174,6 +190,11 @@ public:
   auto generate_instantiation(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
   auto generate_initialization(llvm::raw_ostream& stream) -> mlir::LogicalResult final;
   auto generate_dependencies(llvm::raw_ostream& stream) -> mlir::LogicalResult override;
+
+private:
+  void generate_child_scopes(llvm::raw_ostream& stream);
+  /// `self->name`, or `self->child[k].name` for every member k of a child.
+  static std::vector<std::string> port_paths(const ReactionInput& input);
 };
 
 #endif // RFLOW_MLIR_REACTION_HPP

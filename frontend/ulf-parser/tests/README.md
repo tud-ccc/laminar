@@ -33,8 +33,8 @@ include it. The CLI binary is now named `ulf-parser`; when using a custom
 The fixtures directory includes positive and negative programs. ContainedPorts
 is reduced from Reactor-UC's LF test and checks nested instance ports, their
 SSA bindings and reaction sources/effects. With RFLOW_OPT set it also checks
-RFlow verification and a debug-location-preserving round trip. ArrayState and
-Shutdown preserve the constructs that are not supported.
+RFlow verification and a debug-location-preserving round trip. ArrayState
+preserves constructs that are not supported; Shutdown checks a one-shot timer.
 ActionBuffer and MinSpacingAction in test/ulf preserve their original reaction
 bodies while adapting target/main/instance syntax to the current frontend.
 
@@ -143,8 +143,8 @@ failing AST node. Parsing stops after the first syntax error.
 Scopes currently follow emission's declaration-before-use order. Forward
 references, cyclic reactor graphs, dependent parameter defaults and complete
 type checking of SSA references still need a resolution/type-analysis pass.
-Custom/array/generic types, numeric coercions, reaction references to whole banks, dynamic
-time expressions, imports and arbitrary C initializers remain unsupported.
+Custom/array/generic types, numeric coercions, dynamic time expressions,
+imports and arbitrary C initializers remain unsupported.
 RFlow-specific verification still requires rflow-opt, because the Rust context
 allows unregistered RFlow operations.
 
@@ -196,3 +196,25 @@ message, source label and help. Only errors stop compilation, and the summary
 emission continues and MLIR is printed. No warning rules exist yet. Severity,
 ordering and the stop decision are covered by Rust unit tests in `lib.rs`
 (`cargo test`), because the CLI cannot produce a warning without a rule.
+
+## Parent/child forwarding validation
+
+Forwarding (`parent_input -> child.input` and `child.output -> parent_output`)
+uses the same `Connection::validate_for_emission` shape rules before and after
+elaboration, because both runs call the same `validation::validate`. Source
+type/width mismatches are user diagnostics and carry no elaboration prefix.
+
+The forwarding regression matrix classifies failures as follows:
+
+| Programs | Classification | Expected behavior |
+| --- | --- | --- |
+| Different payload types or port widths, in either direction | Invalid program; previously a validation-stage/diagnostic bug | Source diagnostic with both endpoints, shape details, destination span and help |
+| Unsupported payload type plus a width mismatch | Unsupported feature plus independent invalid-program error | Collect both diagnostics |
+| Invalid width plus a payload mismatch | Invalid program | Collect both diagnostics |
+| Missing parent port, child instance or child port | Invalid program | Name diagnostic without cascading shape errors |
+| Matching scalar, width-one and width-two ports with int/bool/double/none/pointer payloads | Supported frontend input | Emit two forwarding operations |
+| Valid source whose elaborated instance is deliberately retargeted to a different reactor | Internal elaboration invariant violation | The same validation rejects the transformed AST |
+
+The positive matrix checks frontend MLIR emission, not C runtime semantics for
+all these payload/width combinations. The separate ReactorUC integration suite
+remains the C end-to-end check for its documented bank/multiport/scalar cases.

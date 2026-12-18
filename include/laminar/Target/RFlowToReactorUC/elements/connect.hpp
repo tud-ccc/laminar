@@ -28,13 +28,13 @@ class CodeGenConnect : public CodeGenElementInterface {
   std::string dest_port_name_;
   std::size_t number_of_downstreams_;
   std::size_t port_width_;
-  std::size_t source_bank_width;
   std::string payload_type_;
   int64_t delay_;
   std::size_t buffer_size_;
   bool is_delayed_;
   bool is_physical_;
-  int unique_id;
+  /// Position among the connect ops of the parent reactor; names the object.
+  std::size_t connection_index_ = 0;
   friend class CodeGenReactor;
 
 public:
@@ -43,7 +43,12 @@ public:
       , rflow_context_(rflow_context) {
     if (mlir::rflow::ReactorOp parent_reactor = connect_op_->getParentOfType<mlir::rflow::ReactorOp>())
       reactor_name_ = parent_reactor.getSymName();
-    unique_id = connect_op_.getUniqueId().value_or(0);
+    for (auto& op : connect_op_->getBlock()->getOperations()) {
+      if (&op == connect_op_.getOperation())
+        break;
+      if (llvm::isa<mlir::rflow::ConnectOp>(op))
+        connection_index_++;
+    }
     is_delayed_ = connect_op_.getAfter().has_value();
     delay_ = connect_op_.getAfter().value_or(0);
     buffer_size_ = connect_op_.getBuffer().value_or(1);
@@ -51,7 +56,6 @@ public:
     if (auto connect_src_instance = dyn_cast<mlir::rflow::InstanceOp>(connect_op_.getSource().getDefiningOp())) {
       if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(connect_src_instance->getLoc()))
         source_instance_name_ = name_loc.getName().str(); // "@ping"
-      source_bank_width = connect_src_instance.getWidth().value_or(1);
     }
     if (auto connect_dest_instance = dyn_cast<mlir::rflow::InstanceOp>(connect_op_.getDest().getDefiningOp())) {
       if (auto name_loc = mlir::dyn_cast<mlir::NameLoc>(connect_dest_instance->getLoc()))
@@ -66,9 +70,8 @@ public:
         destInst = name_loc.getName().str(); // "@ping"
     // TODO: uint64_t destPort = connect_op_.getDestPort();              // 0
 
-    if (auto parent_reactor = connect_op_->getParentOfType<mlir::rflow::ReactorOp>())
-      number_of_downstreams_ = mlir::rflow::analysis::countInstanceOutputConnections(
-          source_instance_name_, sourcePortIndex, parent_reactor.getBody().front());
+    // Every connect op is its own reactor-uc connection with one downstream.
+    number_of_downstreams_ = 1;
 
     port_width_ = 1;
 

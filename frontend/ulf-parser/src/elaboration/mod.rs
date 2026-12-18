@@ -1,132 +1,99 @@
-//! Bank and multiport connection expansion consumed by MLIR emission.
+//! Bank expansion as an AST-to-AST transformation consumed by MLIR emission.
 //!
-//! Call after AST validation. Source nodes remain borrowed so parameter
-//! assignments, annotations, delays and source locations are not lost.
+//! Call after validation. The result is an ordinary `Model` that passes the
+//! same `validation::validate` again; generated nodes keep the source
+//! locations of the declarations they come from.
 mod expansion;
-mod model;
 
-pub use expansion::{expand_scope, ElaborateInstances, SourceItem};
-pub use model::{
-    BodyItem, Channel, EffectiveConnection, EffectiveInstance, EffectivePort, ElaboratedModel,
-    Endpoint, Instance, Scope,
-};
+pub use expansion::{member_name, ElabContext, Elaborate, Elaborated};
 
 use crate::ast::*;
 use crate::validation::ast_validation::ValidationError;
 
-/// AST validation must succeed first. Errors of independent scopes are
-/// collected before emission.
-pub fn elaborate<'a, 'src>(
-    model: &'a Model<'src>,
-) -> Result<ElaboratedModel<'a, 'src>, Vec<ValidationError>> {
-    let mut errors = Vec::new();
-    let mut reactors = Vec::new();
-    for reactor in &model.reactors {
-        errors.extend(bank_reaction_references(reactor));
-        let items: Vec<_> = reactor
-            .body
-            .iter()
-            .map(|item| match item {
-                ReactorBodyItem::Instantiation(i) => SourceItem::Instance(i),
-                ReactorBodyItem::Connection(c) => SourceItem::Connection(c),
-                other => SourceItem::Other(other),
-            })
-            .collect();
-        let params = reactor.params.iter().flat_map(|p| &p.params);
-        let reserved = params
-            .map(|p| p.name.value)
-            .chain(reactor.body.iter().filter_map(declared_name));
-        match expand_scope(model, &items, reserved) {
-            Ok(scope) => reactors.push(scope),
-            Err(scope_errors) => errors.extend(scope_errors),
-        }
-    }
-    let deployment = model.deployment.as_ref().and_then(|d| {
-        let items: Vec<_> = d
-            .body
-            .iter()
-            .map(|item| match item {
-                DeploymentBodyItem::Instantiation(i) => SourceItem::Instance(i),
-                DeploymentBodyItem::Connection(c) => SourceItem::Connection(c),
-            })
-            .collect();
-        expand_scope(model, &items, [])
-            .map_err(|scope_errors| errors.extend(scope_errors))
-            .ok()
-    });
-    if errors.is_empty() {
-        let expanded = ElaboratedModel {
-            source: model,
-            reactors,
-            deployment,
-        };
-        let errors = crate::validation::emission_checks::validate_elaborated(&expanded);
-        if errors.is_empty() {
-            Ok(expanded)
-        } else {
-            Err(errors)
-        }
-    } else {
-        Err(errors)
-    }
+/// Upper bound on elaboration rounds; a guard, not a language limit.
+pub const MAX_ROUNDS: usize = 16;
+
+/// Validation must succeed first. Each round elaborates the model recursively
+/// and validates the result with the same rules, until no expandable construct
+/// is left. Banks need one round; later constructs may expand into constructs
+/// that need another. Errors of independent scopes are collected.
+pub fn elaborate<'src>(model: &Model<'src>) -> Elaborated<Model<'src>> {
+    elaborate_rounds(model).map(|(model, _)| model)
 }
 
-/// Non-instance names a generated member name must not collide with.
-fn declared_name<'src>(item: &ReactorBodyItem<'src>) -> Option<&'src str> {
-    match item {
-        ReactorBodyItem::InputPort(p) => Some(p.name.value),
-        ReactorBodyItem::OutputPort(p) => Some(p.name.value),
-        ReactorBodyItem::StateVar(s) => Some(s.name.value),
-        ReactorBodyItem::Timer(t) => Some(t.name.value),
-        ReactorBodyItem::Action(a) => Some(a.name.value),
-        ReactorBodyItem::Reaction(r) => r.name.as_ref().map(|n| n.value),
-        _ => None,
-    }
+/// `elaborate`, also returning the number of rounds it took.
+pub fn elaborate_rounds<'src>(model: &Model<'src>) -> Elaborated<(Model<'src>, usize)> {
+    elaborate_traced(model).map(|e| (e.model, e.rounds))
 }
 
-/// Reaction sources, observers and effects cannot name a whole bank yet.
-fn bank_reaction_references(reactor: &Reactor<'_>) -> Vec<ValidationError> {
-    let is_bank = |name: &str| {
-        reactor.body.iter().any(|item| {
-            matches!(item, ReactorBodyItem::Instantiation(i)
-                if i.width.is_some() && i.instance.value == name)
+/// The result of `elaborate_traced`.
+pub struct Elaboration<'src> {
+    pub model: Model<'src>,
+    pub rounds: usize,
+    /// The recursive calls of every round, then that round's validation.
+    pub trace: Vec<String>,
+}
+
+/// `elaborate`, also recording which node elaborated what in each round.
+pub fn elaborate_traced<'src>(model: &Model<'src>) -> Elaborated<Elaboration<'src>> {
+    let mut current = model.clone();
+    let mut trace = Vec::new();
+    for round in 1..=MAX_ROUNDS {
+        trace.push(format!("round {round}"));
+        let mut cx = ElabContext::new(&current);
+        let next = current.elaborate(&mut cx);
+        trace.extend(cx.trace.into_iter().map(|line| format!("  {line}")));
+        current = next?;
+        let errors = crate::validation::validate(&current);
+        let failed = errors.iter().filter(|e| e.is_error()).count();
+        trace.push(format!(
+            "  validate(): {failed} error(s), {} warning(s)",
+            errors.len() - failed
+        ));
+        if failed > 0 {
+            return Err(errors);
+        }
+        let done = is_elaborated(&current);
+        trace.push(format!("  is_elaborated(): {done}"));
+        if done {
+            return Ok(Elaboration {
+                model: current,
+                rounds: round,
+                trace,
+            });
+        }
+    }
+    Err(vec![ValidationError {
+        message: format!("elaboration did not finish within {MAX_ROUNDS} rounds"),
+        span: None,
+        label: None,
+        help: Some("an expandable construct keeps producing new expandable constructs".into()),
+        severity: miette::Severity::Error,
+    }])
+}
+
+/// Whether nothing expandable is left; emission requires this. Today only
+/// banks are expandable.
+pub fn is_elaborated(model: &Model<'_>) -> bool {
+    let instances = model
+        .reactors
+        .iter()
+        .flat_map(|r| &r.body)
+        .filter_map(|b| match b {
+            ReactorBodyItem::Instantiation(i) => Some(i),
+            _ => None,
         })
-    };
-    let mut errors = Vec::new();
-    for item in &reactor.body {
-        let ReactorBodyItem::Reaction(r) = item else {
-            continue;
-        };
-        let references = r
-            .sources
-            .iter()
-            .filter_map(|s| match s {
-                TriggerRef::Var(v) => Some(v),
-                _ => None,
-            })
-            .chain(r.observers.iter().flat_map(|o| &o.value))
-            .chain(r.effects.iter().flat_map(|e| &e.value));
-        for reference in references {
-            let id = match reference {
-                VarRef::Simple(s) => Some(&s.name),
-                VarRef::Dotted(d) => Some(&d.container),
-                VarRef::Interleaved(i) => i.container.as_ref(),
-            };
-            if let Some(id) = id.filter(|id| is_bank(id.value)) {
-                errors.push(
-                    ValidationError::at(
-                        format!(
-                            "reaction reference to bank `{}` is not supported by elaboration yet",
-                            id.value
-                        ),
-                        id.span,
-                    )
-                    .help("the first version expands bank connections only; use explicit scalar instances for reaction references"),
-                );
-            }
-        }
-    }
-    errors
+        .chain(
+            model
+                .deployment
+                .iter()
+                .flat_map(|d| &d.body)
+                .filter_map(|b| match b {
+                    DeploymentBodyItem::Instantiation(i) => Some(i),
+                    _ => None,
+                }),
+        );
+    instances.into_iter().all(|i| i.width.is_none())
 }
 
 #[cfg(test)]

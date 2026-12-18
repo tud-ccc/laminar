@@ -72,8 +72,8 @@ a compile error.
   gives unnamed reactions the next free `reactionN`; the module names
   preambles `preambleN`. `Named` passes the node and its name to emission.
 - The expanded `Scope` provides effective instances for connections and nested
-  reaction references. `unique_id` numbers connections within that parent;
-  ReactorUC codegen groups connections by it.
+  reaction references. Each `rflow.connect` is one connection; the backend
+  derives everything else from the IR.
 
 Remaining `panic!`/`todo!`/`expect` calls in emission are internal
 invariants or unsupported features that validation reports first.

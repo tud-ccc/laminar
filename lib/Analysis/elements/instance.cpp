@@ -20,7 +20,9 @@ unsigned countContainedReactions(InstanceOp instance_op, const ModuleOp& module_
   if (auto reactor_op = llvm::dyn_cast_or_null<mlir::rflow::ReactorOp>(resolvedOp)) {
     for (auto& operation : reactor_op.getOps()) {
       if (auto child_instance_op = llvm::dyn_cast_or_null<mlir::rflow::InstanceOp>(operation)) {
-        count += countContainedReactions(child_instance_op, module_op);
+        // Every member of a bank has its own reactions, as for events below.
+        count +=
+            unsigned(child_instance_op.getWidth().value_or(1)) * countContainedReactions(child_instance_op, module_op);
       }
       if (auto reaction_op = llvm::dyn_cast_or_null<mlir::rflow::ReactionOp>(operation)) {
         count++;

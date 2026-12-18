@@ -1,0 +1,14 @@
+reactor Worker {
+  output out: int
+  reaction(startup) -> out {= lf_set(out, 42); =}
+}
+reactor Sink {
+  input inp: int
+  reaction(inp) {= printf("got %d\n", inp->value); =}
+}
+reactor Main {
+  instance [3] workers: Worker = Worker()
+  instance [3] sinks: Sink = Sink()
+  workers.out -> sinks.inp
+}
+deployment { instance main: Main = Main() }
