@@ -8,6 +8,8 @@ import unittest
 
 PARSER = os.environ["RFLOW_PARSER"]
 ROOT = Path(__file__).resolve().parents[4]
+EXAMPLES = Path(__file__).resolve().parents[3] / "examples" / "stages"
+STAGES = ["read", "parse", "validate", "elaborate", "expanded", "revalidate", "emit"]
 
 
 class Diagnostics(unittest.TestCase):
@@ -174,13 +176,13 @@ class Diagnostics(unittest.TestCase):
                    "unsupported time expression")
 
     def test_stages_example(self):
-        examples = Path(__file__).parents[1] / "examples" / "stages"
+        examples = EXAMPLES
         result = subprocess.run([PARSER, "--stages", str(examples / "Workers.ulf")],
                                 capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
         out = result.stdout
-        headers = re.findall(r"^== (\d)\. ", out, re.M)
-        self.assertEqual(headers, list("1234567"))
+        headers = re.findall(r"^== (\w+): ", out, re.M)
+        self.assertEqual(headers, STAGES)
 
         def position(text):
             self.assertIn(text, out)
@@ -198,20 +200,20 @@ class Diagnostics(unittest.TestCase):
             "  is_elaborated(): true",
         ]]
         self.assertEqual(calls, sorted(calls))
-        expanded = out[position("== 5."):position("== 6.")]
+        expanded = out[position("== expanded:"):position("== revalidate:")]
         self.assertEqual(expanded.count("+ generated from bank `workers` (line 10)"), 3)
         self.assertIn("workers_2.out -> sinks_2.inp      ~ copy of the connection on line 12",
                       expanded)
-        mlir = out[position("== 7."):]
+        mlir = out[position("== emit:"):]
         self.assertEqual(mlir.count('"rflow.connect"'), 3)
         self.assertNotIn("unique_id", mlir)
         self.assertIn("// sinks_2", mlir)
 
-        for n in "1234567":
-            result = subprocess.run([PARSER, "--stage", n, str(examples / "Workers.ulf")],
+        for name in STAGES:
+            result = subprocess.run([PARSER, "--stage", name, str(examples / "Workers.ulf")],
                                     capture_output=True, text=True, timeout=20)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(re.findall(r"^== (\d)\. ", result.stdout, re.M), [n])
+            self.assertEqual(re.findall(r"^== (\w+): ", result.stdout, re.M), [name])
             self.assertIn(result.stdout.strip(), out)
 
         result = subprocess.run([PARSER, "--stages", str(examples / "Groups.ulf")],
@@ -221,29 +223,29 @@ class Diagnostics(unittest.TestCase):
         self.assertNotIn("unique_id", result.stdout)
 
     def test_stages_stop_at_the_failing_stage(self):
-        bad = Path(__file__).parents[1] / "examples" / "stages" / "Bad.ulf"
+        bad = EXAMPLES / "Bad.ulf"
 
         def stage(*args):
             return subprocess.run([PARSER, *args, str(bad)], capture_output=True, text=True,
                                   timeout=20, env={**os.environ, "NO_COLOR": "1"})
 
         # Stages before the error still run; showing source or tree succeeds.
-        for n, text in [("1", "    a.o -> b.i"), ("2", "│   └── a.o -> b.i")]:
-            result = stage("--stage", n)
+        for name, text in [("read", "    a.o -> b.i"), ("parse", "│   └── a.o -> b.i")]:
+            result = stage("--stage", name)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn(text, result.stdout)
-        result = stage("--stage", "3")
+        result = stage("--stage", "validate")
         self.assertEqual(result.returncode, 1)
         self.assertIn("connection type mismatch", result.stdout)
         self.assertIn("Bad.ulf:10:14", result.stdout)
         self.assertIn("stopped here with 1 error(s)", result.stdout)
-        result = stage("--stage", "5")
+        result = stage("--stage", "expanded")
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout,
-                         "== 5. not run: stopped at stage 3 with 1 error(s) ==\n")
+                         "== expanded: not run: stopped at validate with 1 error(s) ==\n")
         result = stage("--stages")
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(re.findall(r"^== (\d)\. ", result.stdout, re.M), list("123"))
+        self.assertEqual(re.findall(r"^== (\w+): ", result.stdout, re.M), STAGES[:3])
 
     def test_time_parameters_and_state(self):
         deployment = " deployment { instance c:C=C() }"
@@ -534,7 +536,7 @@ class Diagnostics(unittest.TestCase):
                 with tempfile.TemporaryDirectory() as directory:
                     path = Path(directory) / "example.ulf"
                     path.write_text(source)
-                    tree = subprocess.run([PARSER, "--stage", "5", str(path)],
+                    tree = subprocess.run([PARSER, "--stage", "expanded", str(path)],
                                           capture_output=True, text=True, timeout=20)
                 self.assertEqual(tree.returncode, 0, tree.stderr)
                 self.assertIn(expanded, tree.stdout)

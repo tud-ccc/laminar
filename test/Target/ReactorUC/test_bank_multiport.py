@@ -200,8 +200,8 @@ deployment { instance main:Main=Main() }
         self.assertIn("C TYPES PASSED", self.compile_and_run(source))
 
     def test_stages_examples(self):
-        # The examples of `ulf-parser --stages` (frontend/ulf-parser/examples/stages).
-        examples = ROOT / "frontend/ulf-parser/examples/stages"
+        # The examples of `ulf-parser --stages` (examples/stages).
+        examples = ROOT / "examples/stages"
         output = self.compile_and_run((examples / "Workers.ulf").read_text())
         self.assertEqual(output.count("got 42"), 3)
 

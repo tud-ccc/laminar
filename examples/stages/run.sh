@@ -2,7 +2,7 @@
 # Walks one LF program through every stage of the frontend and down to C.
 #
 #   source .cache/frontend-env.sh          # from the repository root
-#   frontend/ulf-parser/examples/stages/run.sh [stages|c|groups|all]
+#   examples/stages/run.sh [stages|c|groups|all]
 #
 # stages  ulf-parser --stages Workers.ulf: AST, elaborate() calls, MLIR
 # c       Workers.ulf through rflow-opt, rflow-translate, CMake, and run it
@@ -52,7 +52,7 @@ build_and_run() {
 
 groups() {
   step "ulf-parser --stages Groups.ulf   (MLIR: four rflow.connect)"
-  "$RFLOW_PARSER" --stages "$here/Groups.ulf" 2>/dev/null | sed -n '/== 7/,$p'
+  "$RFLOW_PARSER" --stages "$here/Groups.ulf" 2>/dev/null | sed -n '/== emit:/,$p'
   lower Groups
   step "grep CONNECTION src-gen/deployment/Main/Main.h   (C: one object per connect, two slots on a.out)"
   grep -E 'CONNECTION_STRUCT|CHILD_OUTPUT_CONNECTIONS' src-gen/deployment/Main/Main.h | sed 's/^ *//'

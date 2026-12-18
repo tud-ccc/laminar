@@ -145,13 +145,58 @@ pub fn mlir_structure(mlir: &str) -> String {
     out
 }
 
-fn header(out: &mut String, title: &str) {
-    let _ = writeln!(out, "\n== {title} ==");
+/// A stage of `--stages`, in pipeline order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, clap::ValueEnum)]
+pub enum Stage {
+    /// The LF source.
+    Read,
+    /// The AST as parsed.
+    Parse,
+    /// validate() on the parsed AST.
+    Validate,
+    /// The elaborate() calls of each round.
+    Elaborate,
+    /// The AST after elaboration.
+    Expanded,
+    /// validate() on the expanded AST.
+    Revalidate,
+    /// The instances and connections of the emitted MLIR.
+    Emit,
 }
 
-/// Section `n` of the output of [`run`], from its `== n.` header to the next.
-fn section(out: &str, n: u8) -> String {
-    let start = format!("\n== {n}. ");
+impl Stage {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::Parse => "parse",
+            Self::Validate => "validate",
+            Self::Elaborate => "elaborate",
+            Self::Expanded => "expanded",
+            Self::Revalidate => "revalidate",
+            Self::Emit => "emit",
+        }
+    }
+
+    fn title(self) -> &'static str {
+        match self {
+            Self::Read => "LF source",
+            Self::Parse => "initial AST",
+            Self::Validate => "validate(initial AST)",
+            Self::Elaborate => "elaborate(): recursive calls, then validate() in each round",
+            Self::Expanded => "expanded AST (+ generated, ~ copied; locations kept)",
+            Self::Revalidate => "validate(expanded AST): the same validate()",
+            Self::Emit => "MLIR emission: instances and connections",
+        }
+    }
+}
+
+fn header(out: &mut String, stage: Stage) {
+    let _ = writeln!(out, "\n== {}: {} ==", stage.name(), stage.title());
+}
+
+/// Section `stage` of the output of [`run`], from its header to the next.
+fn section(out: &str, stage: Stage) -> String {
+    let start = format!("\n== {}: ", stage.name());
     let Some(begin) = out.find(&start) else {
         return String::new();
     };
@@ -161,25 +206,27 @@ fn section(out: &str, n: u8) -> String {
 }
 
 /// The output of [`run`]: the stages that ran, and where an error stopped
-/// the pipeline (stage number and error count).
+/// the pipeline (stage and error count).
 pub struct Stages {
     pub text: String,
-    pub stopped: Option<(u8, usize)>,
+    pub stopped: Option<(Stage, usize)>,
 }
 
 impl Stages {
-    /// Stage `n` alone, or why it did not run.
-    pub fn stage(&self, n: u8) -> String {
+    /// `stage` alone, or why it did not run.
+    pub fn stage(&self, stage: Stage) -> String {
         match self.stopped {
-            Some((at, errors)) if n > at => {
-                format!("== {n}. not run: stopped at stage {at} with {errors} error(s) ==\n")
-            }
-            _ => section(&self.text, n),
+            Some((at, errors)) if stage > at => format!(
+                "== {}: not run: stopped at {} with {errors} error(s) ==\n",
+                stage.name(),
+                at.name()
+            ),
+            _ => section(&self.text, stage),
         }
     }
 }
 
-fn stop(mut out: String, stage: u8, errors: usize, report: &str) -> Stages {
+fn stop(mut out: String, stage: Stage, errors: usize, report: &str) -> Stages {
     out.push_str(report);
     let _ = writeln!(
         out,
@@ -205,23 +252,23 @@ fn rendered(
 /// error ends the run at its stage, which then shows the diagnostics.
 pub fn run(src: &str, name: &str) -> miette::Result<Stages> {
     let mut out = String::new();
-    header(&mut out, "1. LF source");
+    header(&mut out, Stage::Read);
     out.push_str(src.trim_end());
     out.push('\n');
 
-    header(&mut out, "2. parse -> initial AST");
+    header(&mut out, Stage::Parse);
     let ast = match crate::ULFParser::parse_syntax(src, name) {
         Ok(ast) => ast,
-        Err(report) => return Ok(stop(out, 2, 1, &format!("{report:?}\n"))),
+        Err(report) => return Ok(stop(out, Stage::Parse, 1, &format!("{report:?}\n"))),
     };
     out.push_str(&ast_tree(&ast));
 
-    header(&mut out, "3. validate(initial AST)");
+    header(&mut out, Stage::Validate);
     let diagnostics = crate::validation::validate(&ast);
     let warnings = diagnostics.iter().filter(|d| !d.is_error()).count();
     let (errors, report) = rendered(diagnostics, name, src);
     if errors > 0 {
-        return Ok(stop(out, 3, errors, &report));
+        return Ok(stop(out, Stage::Validate, errors, &report));
     }
     out.push_str(&report);
     let elaborated = crate::elaboration::is_elaborated(&ast);
@@ -236,27 +283,21 @@ pub fn run(src: &str, name: &str) -> miette::Result<Stages> {
         elaborated
     );
 
-    header(
-        &mut out,
-        "4. elaborate(): recursive calls, then validate() in each round",
-    );
+    header(&mut out, Stage::Elaborate);
     let elaboration = match crate::elaboration::elaborate_traced(&ast) {
         Ok(elaboration) => elaboration,
         Err(diagnostics) => {
             let (errors, report) = rendered(diagnostics, name, src);
-            return Ok(stop(out, 4, errors, &report));
+            return Ok(stop(out, Stage::Elaborate, errors, &report));
         }
     };
     for line in &elaboration.trace {
         let _ = writeln!(out, "{line}");
     }
 
-    header(
-        &mut out,
-        "5. expanded AST (+ generated, ~ copied; locations kept)",
-    );
+    header(&mut out, Stage::Expanded);
     out.push_str(&ast_tree(&elaboration.model));
-    header(&mut out, "6. validate(expanded AST): the same validate()");
+    header(&mut out, Stage::Revalidate);
     let diagnostics = crate::validation::validate(&elaboration.model);
     let _ = writeln!(
         out,
@@ -268,7 +309,7 @@ pub fn run(src: &str, name: &str) -> miette::Result<Stages> {
     );
 
     let mlir = crate::ULFParser::ast_to_mlir(&elaboration.model)?;
-    header(&mut out, "7. MLIR emission: instances and connections");
+    header(&mut out, Stage::Emit);
     out.push_str(&mlir_structure(&mlir));
     Ok(Stages {
         text: out,

@@ -9,6 +9,9 @@ const MAX_BANK_MEMBERS: u64 = 10_000;
 // Per original expanded connection, not a language-level limit.
 const MAX_CHANNEL_CONNECTIONS: u64 = 10_000;
 
+/// Result of one node; errors of all children are collected.
+pub type Elaborated<T> = Result<T, Vec<ValidationError>>;
+
 /// Elaboration of one AST node into ordinary AST nodes. Containers walk their
 /// children and splice the results in source order; nodes that need expansion
 /// own their own rule. Unchanged nodes are cloned as they are.
@@ -16,9 +19,6 @@ pub trait Elaborate<'src> {
     type Output;
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output>;
 }
-
-/// Result of one node; errors of all children are collected.
-pub type Elaborated<T> = Result<T, Vec<ValidationError>>;
 
 /// A reactor body or the deployment body: the scope of instance names.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]

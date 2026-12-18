@@ -1,7 +1,7 @@
 use clap::Parser as ArgParser;
 use std::{path::PathBuf, process};
 
-use ulf_parser::ULFParser;
+use ulf_parser::{stages::Stage, ULFParser};
 
 #[derive(ArgParser)]
 #[clap(version, long_about = None)]
@@ -11,9 +11,9 @@ struct Args {
     /// Print every pipeline stage (AST, elaboration calls, MLIR) instead of the MLIR.
     #[clap(long)]
     stages: bool,
-    /// Print only stage N (1-7) of --stages.
-    #[clap(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..=7))]
-    stage: Option<u8>,
+    /// Print only this stage of --stages.
+    #[clap(long, value_enum)]
+    stage: Option<Stage>,
 }
 
 fn main() {
@@ -34,14 +34,17 @@ fn run() -> miette::Result<()> {
     if args.stages || args.stage.is_some() {
         let stages = ulf_parser::stages::run(&src, &input_path.display().to_string())?;
         match args.stage {
-            Some(n) => print!("{}", stages.stage(n)),
+            Some(stage) => print!("{}", stages.stage(stage)),
             None => print!("{}", stages.text),
         }
         // Fail when the stages shown include the one that stopped.
         return match stages.stopped {
-            Some((at, errors)) if args.stage.map_or(true, |n| n >= at) => Err(miette::miette!(
-                "compilation stopped at stage {at} after {errors} error(s)"
-            )),
+            Some((at, errors)) if args.stage.map_or(true, |stage| stage >= at) => {
+                Err(miette::miette!(
+                    "compilation stopped at stage {} after {errors} error(s)",
+                    at.name()
+                ))
+            }
             _ => Ok(()),
         };
     }
