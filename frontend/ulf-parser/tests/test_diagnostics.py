@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 PARSER = os.environ["RFLOW_PARSER"]
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[3]
 EXAMPLES = Path(__file__).resolve().parents[3] / "examples" / "stages"
 STAGES = ["read", "parse", "validate", "elaborate", "expanded", "revalidate", "emit"]
 
@@ -1515,10 +1515,25 @@ class Diagnostics(unittest.TestCase):
         self.assertIn("did you mean `count`", text)
         self.error("reactor R { input x:int output x:int }", "duplicate declaration")
 
+    # Examples in test/ulf that are not valid uLF, with the reason.
+    INVALID_EXAMPLES = {
+        "Connections.ulf": "port index in a connection, `r1.out[10] -> r2.in`",
+        "FilterChain.ulf": "`main reactor` instead of `deployment`",
+        "Foobar.ulf": "`main reactor` instead of `deployment`",
+        "FullyConnected.ulf": "`main reactor` instead of `deployment`",
+        "UCDrone.ulf": "unsupported type `F64Vec`",
+    }
+
     def test_existing_examples(self):
-        for path in sorted((ROOT / "test/ulf").glob("*.ulf")):
+        paths = sorted((ROOT / "test/ulf").glob("*.ulf"))
+        self.assertGreater(len(paths), len(self.INVALID_EXAMPLES))
+        for path in paths:
             with self.subTest(path=path.name):
                 result = subprocess.run([PARSER, str(path)], capture_output=True, text=True, timeout=20)
+                if path.name in self.INVALID_EXAMPLES:
+                    self.assertNotEqual(result.returncode, 0,
+                                        "now parses; remove it from INVALID_EXAMPLES")
+                    continue
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("rflow.reactor", result.stdout)
                 opt = os.environ.get("RFLOW_OPT")
