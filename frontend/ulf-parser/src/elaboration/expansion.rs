@@ -315,13 +315,34 @@ impl<'src> Elaborate<'src> for ReactorBodyItem<'src> {
                 .collect(),
             Self::Connection(c) => c.elaborate(cx)?.into_iter().map(Self::Connection).collect(),
             Self::Reaction(r) => vec![Self::Reaction(r.elaborate(cx)?)],
-            other => {
-                cx.note(format!("{}  -> cloned unchanged", other.summary()));
-                vec![other.clone()]
-            }
+            Self::Preamble(p) => vec![Self::Preamble(p.elaborate(cx)?)],
+            Self::Init(i) => vec![Self::Init(i.elaborate(cx)?)],
+            Self::StateVar(s) => vec![Self::StateVar(s.elaborate(cx)?)],
+            Self::Method(m) => vec![Self::Method(m.elaborate(cx)?)],
+            Self::InputPort(p) => vec![Self::InputPort(p.elaborate(cx)?)],
+            Self::OutputPort(p) => vec![Self::OutputPort(p.elaborate(cx)?)],
+            Self::Timer(t) => vec![Self::Timer(t.elaborate(cx)?)],
+            Self::Action(a) => vec![Self::Action(a.elaborate(cx)?)],
         })
     }
 }
+
+/// Reactor body items that nothing expands yet: each is cloned as it is. A
+/// rule for one of them replaces its line here.
+macro_rules! unchanged {
+    ($($node:ident),*) => {$(
+        impl<'src> Elaborate<'src> for $node<'src> {
+            type Output = $node<'src>;
+            fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
+                let summary = ReactorBodyItem::$node(self.clone()).summary();
+                cx.note(format!("{summary}  -> cloned unchanged"));
+                Ok(self.clone())
+            }
+        }
+    )*};
+}
+
+unchanged!(Preamble, Init, StateVar, Method, InputPort, OutputPort, Timer, Action);
 
 impl<'src> Elaborate<'src> for DeploymentBodyItem<'src> {
     type Output = Vec<DeploymentBodyItem<'src>>;
