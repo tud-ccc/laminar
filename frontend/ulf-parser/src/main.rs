@@ -11,12 +11,15 @@ use ulf_parser::{
 struct Args {
     #[clap(required = true, value_parser)]
     filename: PathBuf,
-    /// Print the parsed AST in this format instead of the MLIR.
+    /// Print the AST in this format instead of the MLIR.
     #[clap(long, value_enum)]
     dump: Option<DumpFormat>,
     /// How --dump walks the AST.
     #[clap(long, value_enum, default_value = "recursive", requires = "dump")]
     walk: Walk,
+    /// Let --dump print the AST after elaboration, with banks expanded.
+    #[clap(long, requires = "dump")]
+    elaborated: bool,
 }
 
 fn main() {
@@ -36,7 +39,12 @@ fn run() -> miette::Result<()> {
     let src = parser.load_source(&input_path)?.to_string();
     let ast = ULFParser::parse_source(&src, &input_path.display().to_string())?;
     if let Some(format) = args.dump {
-        print!("{}", dump(&ast, format, args.walk));
+        let model = if args.elaborated {
+            ULFParser::elaborate(&ast, &input_path.display().to_string(), &src)?
+        } else {
+            ast
+        };
+        print!("{}", dump(&model, format, args.walk));
         return Ok(());
     }
     let expanded = ULFParser::elaborate(&ast, &input_path.display().to_string(), &src)?;

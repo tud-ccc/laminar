@@ -11,6 +11,8 @@ pub type Fields = Vec<(&'static str, String)>;
 pub trait AstNode {
     fn kind(&self) -> &'static str;
     fn name(&self) -> Option<&Identifier<'_>>;
+    /// Each node takes itself apart without `..`, here or in `children`: a new struct field does
+    /// not compile until the dump prints it or skips it with `_`.
     fn fields(&self) -> Fields;
     fn children(&self) -> Vec<&dyn AstNode>;
 }
@@ -275,9 +277,17 @@ impl AstNode for Model<'_> {
         vec![]
     }
     fn children(&self) -> Vec<&dyn AstNode> {
-        let mut children = nodes(&self.preambles);
-        children.extend(nodes(&self.reactors));
-        if let Some(d) = &self.deployment {
+        let Model {
+            modules: _,
+            use_decls: _,
+            preambles,
+            reactors,
+            deployment,
+            _eoi,
+        } = self;
+        let mut children = nodes(preambles);
+        children.extend(nodes(reactors));
+        if let Some(d) = deployment {
             children.push(d);
         }
         children
@@ -295,8 +305,15 @@ impl AstNode for Reactor<'_> {
         vec![]
     }
     fn children(&self) -> Vec<&dyn AstNode> {
-        let mut children = self.params.as_ref().map_or(vec![], |p| nodes(&p.params));
-        children.extend(nodes(&self.body));
+        let Reactor {
+            annotations: _,
+            name: _,
+            type_parms: _,
+            params,
+            body,
+        } = self;
+        let mut children = params.as_ref().map_or(vec![], |p| nodes(&p.params));
+        children.extend(nodes(body));
         children
     }
 }
@@ -309,9 +326,15 @@ impl AstNode for Parameter<'_> {
         Some(&self.name)
     }
     fn fields(&self) -> Fields {
+        let Parameter {
+            annotations: _,
+            name: _,
+            type_ref,
+            initializer,
+        } = self;
         fields([
-            ("type", ty(self.type_ref.as_ref())),
-            ("init", self.initializer.as_ref().map(|i| expr(&i.expr))),
+            ("type", ty(type_ref.as_ref())),
+            ("init", initializer.as_ref().map(|i| expr(&i.expr))),
         ])
     }
     fn children(&self) -> Vec<&dyn AstNode> {
@@ -330,7 +353,12 @@ impl AstNode for Deployment<'_> {
         vec![]
     }
     fn children(&self) -> Vec<&dyn AstNode> {
-        nodes(&self.body)
+        let Deployment {
+            annotations: _,
+            name: _,
+            body,
+        } = self;
+        nodes(body)
     }
 }
 
@@ -387,6 +415,7 @@ impl AstNode for Preamble<'_> {
         None
     }
     fn fields(&self) -> Fields {
+        let Preamble { code: _ } = self;
         vec![]
     }
     fn children(&self) -> Vec<&dyn AstNode> {
@@ -402,7 +431,8 @@ impl AstNode for Init<'_> {
         None
     }
     fn fields(&self) -> Fields {
-        fields([("args", args(&self.arguments))])
+        let Init { arguments, body: _ } = self;
+        fields([("args", args(arguments))])
     }
     fn children(&self) -> Vec<&dyn AstNode> {
         vec![]
@@ -417,10 +447,17 @@ impl AstNode for Method<'_> {
         self.name.as_ref()
     }
     fn fields(&self) -> Fields {
+        let Method {
+            is_const,
+            name: _,
+            arguments,
+            return_type,
+            body: _,
+        } = self;
         fields([
-            ("args", args(&self.arguments)),
-            ("returns", ty(self.return_type.as_ref())),
-            ("const", flag(&self.is_const)),
+            ("args", args(arguments)),
+            ("returns", ty(return_type.as_ref())),
+            ("const", flag(is_const)),
         ])
     }
     fn children(&self) -> Vec<&dyn AstNode> {
@@ -436,10 +473,17 @@ impl AstNode for StateVar<'_> {
         Some(&self.name)
     }
     fn fields(&self) -> Fields {
+        let StateVar {
+            annotations: _,
+            reset,
+            name: _,
+            type_ref,
+            initializer,
+        } = self;
         fields([
-            ("type", ty(self.type_ref.as_ref())),
-            ("init", self.initializer.as_ref().map(|i| expr(&i.expr))),
-            ("reset", flag(&self.reset)),
+            ("type", ty(type_ref.as_ref())),
+            ("init", initializer.as_ref().map(|i| expr(&i.expr))),
+            ("reset", flag(reset)),
         ])
     }
     fn children(&self) -> Vec<&dyn AstNode> {
@@ -455,10 +499,17 @@ impl AstNode for InputPort<'_> {
         Some(&self.name)
     }
     fn fields(&self) -> Fields {
+        let InputPort {
+            annotations: _,
+            is_mutable,
+            width: size,
+            name: _,
+            type_ref,
+        } = self;
         fields([
-            ("type", ty(self.type_ref.as_ref())),
-            ("width", width(self.width.as_ref())),
-            ("mutable", flag(&self.is_mutable)),
+            ("type", ty(type_ref.as_ref())),
+            ("width", width(size.as_ref())),
+            ("mutable", flag(is_mutable)),
         ])
     }
     fn children(&self) -> Vec<&dyn AstNode> {
@@ -474,9 +525,15 @@ impl AstNode for OutputPort<'_> {
         Some(&self.name)
     }
     fn fields(&self) -> Fields {
+        let OutputPort {
+            annotations: _,
+            width: size,
+            name: _,
+            type_ref,
+        } = self;
         fields([
-            ("type", ty(self.type_ref.as_ref())),
-            ("width", width(self.width.as_ref())),
+            ("type", ty(type_ref.as_ref())),
+            ("width", width(size.as_ref())),
         ])
     }
     fn children(&self) -> Vec<&dyn AstNode> {
@@ -492,9 +549,15 @@ impl AstNode for Timer<'_> {
         Some(&self.name)
     }
     fn fields(&self) -> Fields {
+        let Timer {
+            annotations: _,
+            name: _,
+            offset,
+            period,
+        } = self;
         fields([
-            ("offset", self.offset.as_ref().map(expr)),
-            ("period", self.period.as_ref().map(expr)),
+            ("offset", offset.as_ref().map(expr)),
+            ("period", period.as_ref().map(expr)),
         ])
     }
     fn children(&self) -> Vec<&dyn AstNode> {
@@ -510,17 +573,23 @@ impl AstNode for Action<'_> {
         Some(&self.name)
     }
     fn fields(&self) -> Fields {
+        let Action {
+            annotations: _,
+            origin,
+            name: _,
+            min_delay,
+            min_spacing,
+            policy,
+            type_ref,
+        } = self;
         fields([
-            (
-                "origin",
-                self.origin.as_ref().map(|o| o.identifier.to_string()),
-            ),
-            ("type", ty(self.type_ref.as_ref())),
-            ("min_delay", self.min_delay.as_ref().map(expr)),
-            ("min_spacing", self.min_spacing.as_ref().map(expr)),
+            ("origin", origin.as_ref().map(|o| o.identifier.to_string())),
+            ("type", ty(type_ref.as_ref())),
+            ("min_delay", min_delay.as_ref().map(expr)),
+            ("min_spacing", min_spacing.as_ref().map(expr)),
             (
                 "policy",
-                self.policy.as_ref().map(|p| p.span.as_str().to_string()),
+                policy.as_ref().map(|p| p.span.as_str().to_string()),
             ),
         ])
     }
@@ -537,9 +606,18 @@ impl AstNode for Instantiation<'_> {
         Some(&self.instance)
     }
     fn fields(&self) -> Fields {
+        let Instantiation {
+            annotations: _,
+            width: size,
+            instance: _,
+            reactor,
+            constructor: _,
+            type_args: _,
+            assignments: _,
+        } = self;
         fields([
-            ("reactor", Some(self.reactor.value.to_string())),
-            ("width", width(self.width.as_ref())),
+            ("reactor", Some(reactor.value.to_string())),
+            ("width", width(size.as_ref())),
         ])
     }
     fn children(&self) -> Vec<&dyn AstNode> {
@@ -555,7 +633,11 @@ impl AstNode for Assignment<'_> {
         Some(&self.param)
     }
     fn fields(&self) -> Fields {
-        fields([("value", Some(expr(&self.initializer.expr)))])
+        let Assignment {
+            param: _,
+            initializer,
+        } = self;
+        fields([("value", Some(expr(&initializer.expr)))])
     }
     fn children(&self) -> Vec<&dyn AstNode> {
         vec![]
@@ -570,12 +652,19 @@ impl AstNode for Connection<'_> {
         None
     }
     fn fields(&self) -> Fields {
+        let Connection {
+            annotations: _,
+            lhs: ConnectionLhs { ports, iterated },
+            physical_port,
+            rhs,
+            after,
+        } = self;
         fields([
-            ("from", Some(list(&self.lhs.ports))),
-            ("to", Some(list(&self.rhs))),
-            ("after", self.after.as_ref().map(|a| expr(&a.expression))),
-            ("physical", flag(&self.physical_port)),
-            ("iterated", flag(&self.lhs.iterated)),
+            ("from", Some(list(ports))),
+            ("to", Some(list(rhs))),
+            ("after", after.as_ref().map(|a| expr(&a.expression))),
+            ("physical", flag(physical_port)),
+            ("iterated", flag(iterated)),
         ])
     }
     fn children(&self) -> Vec<&dyn AstNode> {
@@ -591,8 +680,17 @@ impl AstNode for Reaction<'_> {
         self.name.as_ref()
     }
     fn fields(&self) -> Fields {
-        let triggers: Vec<_> = self
-            .sources
+        let Reaction {
+            annotations: _,
+            name: _,
+            sources,
+            observers,
+            effects,
+            body: _,
+            tardy: _,
+            deadline,
+        } = self;
+        let triggers: Vec<_> = sources
             .iter()
             .map(|t| match t {
                 TriggerRef::Builtin(b) => b.trigger.span.as_str().to_string(),
@@ -601,9 +699,9 @@ impl AstNode for Reaction<'_> {
             .collect();
         fields([
             ("triggers", Some(triggers.join(", "))),
-            ("uses", self.observers.as_ref().map(|o| list(&o.value))),
-            ("effects", self.effects.as_ref().map(|e| list(&e.value))),
-            ("deadline", self.deadline.as_ref().map(|d| expr(&d.delay))),
+            ("uses", observers.as_ref().map(|o| list(&o.value))),
+            ("effects", effects.as_ref().map(|e| list(&e.value))),
+            ("deadline", deadline.as_ref().map(|d| expr(&d.delay))),
         ])
     }
     fn children(&self) -> Vec<&dyn AstNode> {
@@ -622,6 +720,22 @@ mod tests {
         let recursive = dump(&ast, format, Walk::Recursive);
         assert_eq!(recursive, dump(&ast, format, Walk::Iterative));
         recursive
+    }
+
+    #[test]
+    fn elaborated_banks() {
+        let src = "reactor A { }\ndeployment { instance [2] x: A = A() }\n";
+        let ast = crate::ULFParser::parse_source(src, "A.ulf").unwrap();
+        let expanded = crate::elaboration::elaborate(&ast).unwrap();
+        assert_eq!(
+            dump(&expanded, DumpFormat::Text, Walk::Recursive),
+            "Model
+  Reactor A <1:9>
+  Deployment
+    Instantiation x_0 <2:27> reactor=\"A\"
+    Instantiation x_1 <2:27> reactor=\"A\"
+"
+        );
     }
 
     #[test]
