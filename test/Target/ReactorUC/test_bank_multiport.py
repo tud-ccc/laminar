@@ -199,13 +199,49 @@ deployment { instance main:Main=Main() }
 """
         self.assertIn("C TYPES PASSED", self.compile_and_run(source))
 
-    def test_stages_examples(self):
-        # The examples of `ulf-parser --stages` (examples/stages).
-        examples = ROOT / "examples/stages"
-        output = self.compile_and_run((examples / "Workers.ulf").read_text())
-        self.assertEqual(output.count("got 42"), 3)
+    def test_bank_to_bank(self):
+        source = """
+reactor Worker {
+  output out: int
+  reaction(startup) -> out {= lf_set(out, 42); =}
+}
+reactor Sink {
+  input inp: int
+  reaction(inp) {= printf("got %d\\n", inp->value); =}
+}
+reactor Main {
+  instance [3] workers: Worker = Worker()
+  instance [3] sinks: Sink = Sink()
+  workers.out -> sinks.inp
+}
+deployment { instance main: Main = Main() }
+"""
+        self.assertEqual(self.compile_and_run(source).count("got 42"), 3)
 
-        # Groups.ulf: a.out feeds a logical and a delayed connection.
+    def test_connection_objects(self):
+        # a.out feeds a logical and a delayed connection.
+        source = """
+reactor W {
+  output out: int
+  output [2] many: int
+  reaction(startup) -> out, many {= lf_set(out, 1); lf_set(many[0], 2); lf_set(many[1], 3); =}
+}
+reactor S {
+  input in: int
+  input [2] many: int
+  reaction(in, many) {= =}
+}
+reactor Main {
+  instance a: W = W()
+  instance b: S = S()
+  instance c: S = S()
+  a.out -> b.in
+  a.out -> c.in after 10 msec
+  a.many -> b.many
+}
+deployment { instance main: Main = Main() }
+"""
+
         def inspect(generated):
             header = (generated / "Main/Main.h").read_text()
             # One reactor-uc connection object per rflow.connect.
@@ -215,7 +251,7 @@ deployment { instance main:Main=Main() }
             self.assertIn("LF_CHILD_OUTPUT_CONNECTIONS(a, out, 1, 1, 2);", header)
             self.assertIn("LF_CHILD_OUTPUT_CONNECTIONS(a, many, 1, 2, 1);", header)
 
-        self.compile_and_run((examples / "Groups.ulf").read_text(), inspect)
+        self.compile_and_run(source, inspect)
 
     def test_fan_out(self):
         # One output to several inputs, with and without delay, scalar and

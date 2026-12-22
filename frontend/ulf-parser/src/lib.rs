@@ -22,7 +22,6 @@ pub struct LfParser;
 pub mod ast;
 pub mod elaboration;
 pub mod ir;
-pub mod stages;
 pub mod validation;
 
 use melior::ir::operation::OperationLike;
@@ -74,7 +73,7 @@ impl ULFParser {
     }
 
     /// Parse `src` into an AST without validating it.
-    pub fn parse_syntax<'a>(src: &'a str, name: &str) -> miette::Result<ast::Model<'a>> {
+    fn parse_syntax<'a>(src: &'a str, name: &str) -> miette::Result<ast::Model<'a>> {
         use crate::ast::Model;
 
         let mut parsed = LfParser::parse(Rule::model, src).map_err(|e| {

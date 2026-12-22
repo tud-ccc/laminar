@@ -128,10 +128,6 @@ pub struct ElabContext<'m, 'src> {
     /// order.
     body: Body,
     declared: BTreeMap<String, Instantiation<'src>>,
-    /// One line per elaborated node, indented by call depth; shown by
-    /// `ulf-parser --stages`.
-    pub trace: Vec<String>,
-    depth: usize,
 }
 
 impl<'m, 'src> ElabContext<'m, 'src> {
@@ -142,25 +138,16 @@ impl<'m, 'src> ElabContext<'m, 'src> {
             rewrites: Rc::new(Rewrites::collect(model)),
             body: Body::Deployment,
             declared: BTreeMap::new(),
-            trace: Vec::new(),
-            depth: 0,
         }
     }
 
-    fn note(&mut self, line: String) {
-        self.trace
-            .push(format!("{}{line}", "  ".repeat(self.depth)));
-    }
-
-    /// A fresh scope for one body, nested one level deeper in the trace.
+    /// A fresh scope for one body.
     fn child(&self) -> Self {
         Self {
             model: self.model,
             rewrites: Rc::clone(&self.rewrites),
             body: Body::Deployment,
             declared: BTreeMap::new(),
-            trace: Vec::new(),
-            depth: self.depth + 1,
         }
     }
 
@@ -197,37 +184,19 @@ impl<'m, 'src> ElabContext<'m, 'src> {
 impl<'src> Elaborate<'src> for Model<'src> {
     type Output = Model<'src>;
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
-        cx.note("Model::elaborate".into());
-        cx.depth += 1;
-        cx.note("phase 1: collect replacements".into());
-        let rewrites = Rc::clone(&cx.rewrites);
-        for (declared, names) in &rewrites.0 {
-            let Declared::Instance { body, name } = declared;
-            let body = match body {
-                Body::Reactor(r) => r.as_str(),
-                Body::Deployment => "deployment",
-            };
-            let line = format!("  {body}: {name} -> {}", names.join(", "));
-            cx.note(line);
-        }
-        cx.note("phase 2: rebuild bodies, rewriting references".into());
-        cx.depth -= 1;
         // Each body is its own naming and connection scope.
         let mut errors = Vec::new();
         let mut reactors = Vec::new();
         for reactor in &self.reactors {
-            let mut body = cx.child();
-            match reactor.elaborate(&mut body) {
+            match reactor.elaborate(&mut cx.child()) {
                 Ok(r) => reactors.push(r),
                 Err(e) => errors.extend(e),
             }
-            cx.trace.append(&mut body.trace);
         }
         let deployment = self.deployment.as_ref().and_then(|d| {
-            let mut body = cx.child();
-            let result = d.elaborate(&mut body);
-            cx.trace.append(&mut body.trace);
-            result.map_err(|e| errors.extend(e)).ok()
+            d.elaborate(&mut cx.child())
+                .map_err(|e| errors.extend(e))
+                .ok()
         });
         if !errors.is_empty() {
             return Err(errors);
@@ -243,10 +212,6 @@ impl<'src> Elaborate<'src> for Reactor<'src> {
     type Output = Reactor<'src>;
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         let name = self.name.as_ref().map_or("", |n| &*n.value);
-        cx.note(format!(
-            "Reactor {name}::elaborate  (container, {} body items)",
-            self.body.len()
-        ));
         cx.enter(
             Body::Reactor(name.to_owned()),
             self.body.iter().filter_map(|item| match item {
@@ -264,10 +229,6 @@ impl<'src> Elaborate<'src> for Reactor<'src> {
 impl<'src> Elaborate<'src> for Deployment<'src> {
     type Output = Deployment<'src>;
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
-        cx.note(format!(
-            "Deployment::elaborate  (container, {} body items)",
-            self.body.len()
-        ));
         cx.enter(
             Body::Deployment,
             self.body.iter().filter_map(|item| match item {
@@ -289,14 +250,12 @@ where
 {
     let mut errors = Vec::new();
     let mut body = Vec::new();
-    cx.depth += 1;
     for item in items {
         match item.elaborate(cx) {
             Ok(items) => body.extend(items),
             Err(e) => errors.extend(e),
         }
     }
-    cx.depth -= 1;
     if errors.is_empty() {
         Ok(body)
     } else {
@@ -333,9 +292,7 @@ macro_rules! unchanged {
     ($($node:ident),*) => {$(
         impl<'src> Elaborate<'src> for $node<'src> {
             type Output = $node<'src>;
-            fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
-                let summary = ReactorBodyItem::$node(self.clone()).summary();
-                cx.note(format!("{summary}  -> cloned unchanged"));
+            fn elaborate(&self, _: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
                 Ok(self.clone())
             }
         }
@@ -366,8 +323,7 @@ impl<'src> Elaborate<'src> for Instantiation<'src> {
     type Output = Vec<Instantiation<'src>>;
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         member_count(self).map_err(|e| vec![e])?;
-        let replacement = cx.rewrites.instance(&cx.body, &self.instance.value);
-        let members: Vec<_> = match replacement {
+        Ok(match cx.rewrites.instance(&cx.body, &self.instance.value) {
             None => vec![self.clone()],
             Some(names) => names
                 .iter()
@@ -377,20 +333,7 @@ impl<'src> Elaborate<'src> for Instantiation<'src> {
                     ..self.clone()
                 })
                 .collect(),
-        };
-        cx.note(match replacement {
-            None => format!("Instantiation::elaborate  {}  -> unchanged", self.summary()),
-            Some(_) => format!(
-                "Instantiation::elaborate  {}  -> EXPANDED into {}",
-                self.summary(),
-                members
-                    .iter()
-                    .map(|m| &*m.instance.value)
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-        });
-        Ok(members)
+        })
     }
 }
 
@@ -402,20 +345,11 @@ impl<'src> Elaborate<'src> for Connection<'src> {
     type Output = Vec<Connection<'src>>;
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         if !check_bank_connection(cx, self).map_err(|e| vec![e])? {
-            cx.note(format!(
-                "Connection::elaborate  {}  -> unchanged",
-                self.summary()
-            ));
             return Ok(vec![self.clone()]);
         }
         let from = cx.rewrite(&self.lhs.ports[0]);
         let to = cx.rewrite(&self.rhs[0]);
         assert_eq!(from.len(), to.len(), "checked: banks of equal width");
-        cx.note(format!(
-            "Connection::elaborate  {}  -> REPLACED by {} connections",
-            self.summary(),
-            from.len()
-        ));
         Ok(from
             .into_iter()
             .zip(to)
@@ -436,15 +370,8 @@ impl<'src> Elaborate<'src> for Connection<'src> {
 impl<'src> Elaborate<'src> for Reaction<'src> {
     type Output = Reaction<'src>;
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
-        let mut changed = false;
-        let mut rewrite_all = |refs: &[VarRef<'src>]| -> Vec<VarRef<'src>> {
-            refs.iter()
-                .flat_map(|r| {
-                    let new = cx.rewrite(r);
-                    changed |= new.len() != 1 || new[0].summary() != r.summary();
-                    new
-                })
-                .collect()
+        let rewrite_all = |refs: &[VarRef<'src>]| -> Vec<VarRef<'src>> {
+            refs.iter().flat_map(|r| cx.rewrite(r)).collect()
         };
         let sources = self
             .sources
@@ -463,22 +390,12 @@ impl<'src> Elaborate<'src> for Reaction<'src> {
         let effects = self.effects.as_ref().map(|e| ReactionEffects {
             value: rewrite_all(&e.value),
         });
-        let reaction = Reaction {
+        Ok(Reaction {
             sources,
             observers,
             effects,
             ..self.clone()
-        };
-        let summary = ReactorBodyItem::Reaction(self.clone()).summary();
-        cx.note(if changed {
-            format!(
-                "Reaction::elaborate  {summary}  -> REWRITTEN to {}",
-                ReactorBodyItem::Reaction(reaction.clone()).summary()
-            )
-        } else {
-            format!("Reaction::elaborate  {summary}  -> unchanged")
-        });
-        Ok(reaction)
+        })
     }
 }
 

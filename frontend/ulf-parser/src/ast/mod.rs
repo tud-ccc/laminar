@@ -873,5 +873,3 @@ impl Identifier<'_> {
         self.value != self.span.as_str()
     }
 }
-
-mod summary;

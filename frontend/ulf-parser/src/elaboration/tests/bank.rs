@@ -122,57 +122,11 @@ fn members_are_named_by_one_rule() {
 }
 
 #[test]
-fn trace_shows_containers_walking_and_banks_expanding() {
-    check(BANKS, |model| {
-        let trace = elaborate_traced(model).unwrap().trace;
-        let at = |text: &str| {
-            trace
-                .iter()
-                .position(|l| l.contains(text))
-                .unwrap_or_else(|| panic!("{text} missing in {trace:#?}"))
-        };
-        let order = [
-            at("round 1"),
-            at("Model::elaborate"),
-            at("phase 1: collect replacements"),
-            at("deployment: x -> x_0, x_1, x_2"),
-            at("deployment: y -> y_0, y_1, y_2"),
-            at("phase 2: rebuild bodies, rewriting references"),
-            at("Deployment::elaborate  (container, 3 body items)"),
-            at("instance [3] x: A  -> EXPANDED into x_0, x_1, x_2"),
-            at("x.out -> y.inp after 10 msec  -> REPLACED by 3 connections"),
-            at("validate(): 0 error(s)"),
-            at("is_elaborated(): true"),
-        ];
-        assert!(order.windows(2).all(|w| w[0] < w[1]), "{trace:#?}");
-        // Children are indented one level below their container.
-        let depth = |i: usize| trace[i].len() - trace[i].trim_start().len();
-        assert_eq!(depth(order[7]), depth(order[6]) + 2);
-    });
-}
-
-#[test]
-fn phase_one_covers_every_body_before_any_is_rebuilt() {
-    // The replacements of all bodies are known before the first body is
-    // rebuilt, whatever the order of the reactors in the file.
+fn banks_expand_whatever_the_order_of_the_reactors() {
     let source = "reactor Host { instance [2] a:A=A() instance [2] b:B=B() a.out -> b.inp }
                   reactor A { output out:int } reactor B { input inp:int }
                   deployment { instance [2] h:Host=Host() }";
     check(source, |model| {
-        let trace = elaborate_traced(model).unwrap().trace;
-        let at = |text: &str| {
-            trace
-                .iter()
-                .position(|l| l.contains(text))
-                .unwrap_or_else(|| panic!("{text} missing in {trace:#?}"))
-        };
-        let table = [
-            at("Host: a -> a_0, a_1"),
-            at("Host: b -> b_0, b_1"),
-            at("deployment: h -> h_0, h_1"),
-        ];
-        let rebuilt = at("Reactor Host::elaborate");
-        assert!(table.iter().all(|&line| line < rebuilt), "{trace:#?}");
         let expanded = elaborate(model).unwrap();
         assert_eq!(
             reactor_names(&expanded.reactors[0]),
@@ -203,13 +157,13 @@ fn reaction_references_to_banks_are_spliced_in_place() {
                 _ => None,
             })
             .unwrap();
-        let list = |refs: &[VarRef<'_>]| refs.iter().map(|r| r.summary()).collect::<Vec<_>>();
+        let list = |refs: &[VarRef<'_>]| refs.iter().map(endpoint).collect::<Vec<_>>();
         let sources: Vec<_> = reaction
             .sources
             .iter()
             .map(|t| match t {
                 TriggerRef::Builtin(b) => b.trigger.span.as_str().to_string(),
-                TriggerRef::Var(v) => v.summary(),
+                TriggerRef::Var(v) => endpoint(v),
             })
             .collect();
         assert_eq!(sources, ["startup", "x_0.o", "x_1.o", "x_2.o", "go"]);
@@ -220,12 +174,6 @@ fn reaction_references_to_banks_are_spliced_in_place() {
         assert_eq!(
             list(&reaction.effects.as_ref().unwrap().value),
             ["x_0.i", "x_1.i", "x_2.i", "c.i"]
-        );
-        let trace = elaborate_traced(model).unwrap().trace;
-        assert!(
-            trace.iter().any(|l| l.contains("Reaction::elaborate")
-                && l.contains("-> REWRITTEN to reaction(startup, x_0.o, x_1.o, x_2.o, go)")),
-            "{trace:#?}"
         );
     });
 }
