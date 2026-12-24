@@ -1,17 +1,49 @@
 //! Checks that require both lexical scope and the frontend's current capabilities.
 use super::ast_validation::ValidationError;
 use crate::ast::*;
-use crate::elaboration::{BodyItem, EffectiveInstance, ElaboratedModel};
 use crate::ir::type_ref_to_mlir;
 use std::collections::BTreeMap;
 
-// Types match emitted SSA values, including wrappers for ports and actions.
-// None preserves a declaration whose type is invalid, avoiding cascading errors.
-type Scope<'a> = BTreeMap<&'a str, Option<String>>;
+/// Declaration identity is independent of its payload type. Even an invalid
+/// type retains its kind so role errors can be checked without guessing types.
+#[derive(Clone, Copy)]
+enum DeclarationKind {
+    Parameter,
+    State,
+    Input,
+    Output,
+    Timer,
+    Action,
+    Instance,
+}
+
+impl DeclarationKind {
+    fn description(self) -> &'static str {
+        match self {
+            Self::Parameter => "parameter",
+            Self::State => "state variable",
+            Self::Input => "input port",
+            Self::Output => "output port",
+            Self::Timer => "timer",
+            Self::Action => "action",
+            Self::Instance => "reactor instance",
+        }
+    }
+}
+
+struct ScopeValue {
+    kind: DeclarationKind,
+    // Matches emitted SSA types, including port/action wrappers. None keeps an
+    // invalid declaration visible without cascading initializer type errors.
+    ty: Option<String>,
+    /// The bank whose member elaboration generated this name.
+    bank: Option<String>,
+}
+
+type Scope<'a> = BTreeMap<&'a str, ScopeValue>;
 
 mod checks;
 mod connection;
-mod expanded_connection;
 mod nodes;
 
 use checks::{check_type, initializer, supported_type, typed_initializer, width};
@@ -19,7 +51,7 @@ use checks::{check_type, initializer, supported_type, typed_initializer, width};
 /// Read-only model, instances and values visible at the current validation position.
 struct ValidationContext<'scope, 'view, 'ast> {
     model: &'ast Model<'ast>,
-    instances: &'scope BTreeMap<&'view str, EffectiveInstance<'view, 'ast, 'ast>>,
+    instances: &'scope BTreeMap<&'view str, &'ast Instantiation<'ast>>,
     scope: &'scope Scope<'view>,
     reactor_name: Option<&'ast Identifier<'ast>>,
 }
@@ -49,7 +81,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
             errors.push(ValidationError { message: "anonymous reactors are not supported; name the reactor and instantiate it in deployment".into(), span: None, label: None, help: None, severity: miette::Severity::Error });
             continue;
         };
-        if reactor_names.insert(name.value, "reactor").is_some() {
+        if reactor_names.insert(&*name.value, "reactor").is_some() {
             errors.push(ValidationError::at(
                 format!("duplicate reactor `{}`", name.value),
                 name.span,
@@ -76,13 +108,15 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
             // the caller's scope or repeating diagnostics for each instance.
             for p in &params.params {
                 if let Some(init) = &p.initializer {
-                    initializer(init, &scope, &mut errors);
+                    initializer(init, p.type_ref.as_ref(), &scope, &mut errors);
                     if p.type_ref.is_some() {
                         typed_initializer(init, p.type_ref.as_ref(), &scope, &mut errors);
                     }
                     if let Expression::ParamRef(reference) = &init.expr {
                         if let Some(expected) = parameter_type(p) {
-                            if scope.get(reference.name.value).and_then(Option::as_ref)
+                            if scope
+                                .get(&*reference.name.value)
+                                .and_then(|value| value.ty.as_ref())
                                 == Some(&expected)
                             {
                                 errors.push(ValidationError::at(
@@ -99,7 +133,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
         for b in &r.body {
             match b {
                 ReactorBodyItem::InputPort(p) => {
-                    if register_value(&mut scope, p.name.value, body_declaration(b).unwrap().1) {
+                    if register_value(&mut scope, &*p.name.value, body_declaration(b).unwrap().1) {
                         errors.push(ValidationError::at(
                             format!("duplicate declaration `{}`", p.name.value),
                             p.name.span,
@@ -109,7 +143,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                     check_type(p.type_ref.as_ref(), &p.name, &mut errors);
                 }
                 ReactorBodyItem::OutputPort(p) => {
-                    if register_value(&mut scope, p.name.value, body_declaration(b).unwrap().1) {
+                    if register_value(&mut scope, &*p.name.value, body_declaration(b).unwrap().1) {
                         errors.push(ValidationError::at(
                             format!("duplicate declaration `{}`", p.name.value),
                             p.name.span,
@@ -124,6 +158,11 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
         let mut instances = BTreeMap::new();
         // Reaction symbols are separate from SSA value names (e.g. states).
         let mut reaction_names = BTreeMap::new();
+        // Connections and reactions may refer to declarations that follow
+        // them, as in LF, so they are checked once every declaration is
+        // known. Initializers still only see what is declared before them.
+        // Each entry remembers where its diagnostics belong in `errors`.
+        let mut deferred = Vec::new();
         for b in &r.body {
             let declared = match b {
                 ReactorBodyItem::StateVar(s) => {
@@ -163,8 +202,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                     body_declaration(b)
                 }
                 ReactorBodyItem::Instantiation(i) => {
-                    let instance = EffectiveInstance::from_source(i);
-                    instance.validate_for_emission(
+                    i.validate_for_emission(
                         &ValidationContext {
                             model,
                             instances: &instances,
@@ -173,25 +211,17 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                         },
                         &mut errors,
                     );
-                    instances.insert(instance.name, instance);
+                    instances.insert(&*i.instance.value, i);
                     body_declaration(b)
                 }
-                ReactorBodyItem::Connection(c) => {
-                    c.validate_for_emission(
-                        &ValidationContext {
-                            model,
-                            instances: &instances,
-                            scope: &scope,
-                            reactor_name: Some(name),
-                        },
-                        &mut errors,
-                    );
+                ReactorBodyItem::Connection(_) => {
+                    deferred.push((errors.len(), b));
                     None
                 }
                 ReactorBodyItem::Reaction(reaction) => {
                     if let Some(reaction_name) = &reaction.name {
                         if reaction_names
-                            .insert(reaction_name.value, reaction_name.span)
+                            .insert(&*reaction_name.value, reaction_name.span)
                             .is_some()
                         {
                             errors.push(
@@ -206,15 +236,7 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                             );
                         }
                     }
-                    reaction.validate_for_emission(
-                        &ValidationContext {
-                            model,
-                            instances: &instances,
-                            scope: &scope,
-                            reactor_name: Some(name),
-                        },
-                        &mut errors,
-                    );
+                    deferred.push((errors.len(), b));
                     None
                 }
                 ReactorBodyItem::Preamble(preamble) => {
@@ -237,23 +259,31 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                 _ => None,
             };
             if let Some((id, value_type)) = declared {
-                if register_value(&mut scope, id.value, value_type) {
-                    errors.push(ValidationError::at(
-                        format!("duplicate declaration `{}`", id.value),
-                        id.span,
-                    ));
+                if let Some(previous) = scope.insert(&*id.value, value_type) {
+                    errors.push(duplicate("declaration", id, previous.bank.as_deref()));
                 }
             }
         }
+        let context = ValidationContext {
+            model,
+            instances: &instances,
+            scope: &scope,
+            reactor_name: Some(name),
+        };
+        splice_deferred(&mut errors, deferred, |b, errors| match b {
+            ReactorBodyItem::Connection(c) => c.validate_for_emission(&context, errors),
+            ReactorBodyItem::Reaction(reaction) => reaction.validate_for_emission(&context, errors),
+            _ => {}
+        });
     }
     if let Some(d) = &model.deployment {
         let mut instances = BTreeMap::new();
         let scope = Scope::new();
+        let mut deferred = Vec::new();
         for b in &d.body {
             match b {
                 DeploymentBodyItem::Instantiation(i) => {
-                    let instance = EffectiveInstance::from_source(i);
-                    instance.validate_for_emission(
+                    i.validate_for_emission(
                         &ValidationContext {
                             model,
                             instances: &instances,
@@ -262,26 +292,47 @@ pub fn validate<'a>(model: &'a Model<'a>) -> Vec<ValidationError> {
                         },
                         &mut errors,
                     );
-                    if instances.insert(instance.name, instance).is_some() {
-                        errors.push(ValidationError::at(
-                            format!("duplicate instance `{}`", i.instance.value),
-                            i.instance.span,
-                        ));
+                    if let Some(previous) = instances.insert(&*i.instance.value, i) {
+                        let bank = previous
+                            .instance
+                            .is_generated()
+                            .then(|| previous.instance.span.as_str());
+                        errors.push(duplicate("instance", &i.instance, bank));
                     }
                 }
-                DeploymentBodyItem::Connection(c) => c.validate_for_emission(
-                    &ValidationContext {
-                        model,
-                        instances: &instances,
-                        scope: &scope,
-                        reactor_name: None,
-                    },
-                    &mut errors,
-                ),
+                DeploymentBodyItem::Connection(c) => deferred.push((errors.len(), c)),
             }
         }
+        let context = ValidationContext {
+            model,
+            instances: &instances,
+            scope: &scope,
+            reactor_name: None,
+        };
+        splice_deferred(&mut errors, deferred, |c, errors| {
+            c.validate_for_emission(&context, errors)
+        });
     }
     errors
+}
+
+/// Checks the deferred items and inserts their diagnostics where the items
+/// were met, so diagnostics stay in source order.
+fn splice_deferred<T>(
+    errors: &mut Vec<ValidationError>,
+    deferred: Vec<(usize, T)>,
+    mut check: impl FnMut(T, &mut Vec<ValidationError>),
+) {
+    let mut found = Vec::new();
+    for (position, item) in deferred {
+        let mut item_errors = Vec::new();
+        check(item, &mut item_errors);
+        found.push((position, item_errors));
+    }
+    // Insert from the back so earlier positions stay valid.
+    for (position, item_errors) in found.into_iter().rev() {
+        errors.splice(position..position, item_errors);
+    }
 }
 
 fn parameter_type(p: &Parameter<'_>) -> Option<String> {
@@ -291,183 +342,74 @@ fn parameter_type(p: &Parameter<'_>) -> Option<String> {
 /// Declarations use the same type and namespace rules in both scope walks.
 fn body_declaration<'a, 'src>(
     item: &'a ReactorBodyItem<'src>,
-) -> Option<(&'a Identifier<'src>, Option<String>)> {
-    match item {
-        ReactorBodyItem::InputPort(p) => Some((
+) -> Option<(&'a Identifier<'src>, ScopeValue)> {
+    let (id, kind, ty) = match item {
+        ReactorBodyItem::InputPort(p) => (
             &p.name,
+            DeclarationKind::Input,
             supported_type(p.type_ref.as_ref()).map(|t| format!("!rflow.input<{t}>")),
-        )),
-        ReactorBodyItem::OutputPort(p) => Some((
+        ),
+        ReactorBodyItem::OutputPort(p) => (
             &p.name,
+            DeclarationKind::Output,
             supported_type(p.type_ref.as_ref()).map(|t| format!("!rflow.output<{t}>")),
-        )),
-        ReactorBodyItem::StateVar(s) => Some((
+        ),
+        ReactorBodyItem::StateVar(s) => (
             &s.name,
+            DeclarationKind::State,
             supported_type(s.type_ref.as_ref()).filter(|t| t != "none"),
-        )),
-        ReactorBodyItem::Timer(t) => Some((&t.name, Some("!rflow.timer".into()))),
-        ReactorBodyItem::Action(a) => Some((
+        ),
+        ReactorBodyItem::Timer(t) => (&t.name, DeclarationKind::Timer, Some("!rflow.timer".into())),
+        ReactorBodyItem::Action(a) => (
             &a.name,
+            DeclarationKind::Action,
             supported_type(a.type_ref.as_ref()).map(|_| "!rflow.action".into()),
-        )),
-        ReactorBodyItem::Instantiation(i) => Some((&i.instance, Some("!rflow.instance".into()))),
-        // Reaction symbols are not values in initializer scope.
-        _ => None,
-    }
-}
-
-/// Revalidate generated instances only. The source model must already have
-/// passed source validation; this is not a replacement for validate(Model).
-pub fn validate_elaborated(expanded: &ElaboratedModel<'_, '_>) -> Vec<ValidationError> {
-    // elaborate() preserves reactor order and returns Err for the entire model
-    // if any scope fails, so successful plans correspond one-to-one to sources.
-    debug_assert_eq!(expanded.reactors.len(), expanded.source.reactors.len());
-    let mut errors = Vec::new();
-    for (index, body) in expanded.reactors.iter().enumerate() {
-        let Some(reactor) = expanded.source.reactors.get(index) else {
-            continue;
-        };
-        let mut scope = Scope::new();
-        for p in reactor.params.iter().flat_map(|p| &p.params) {
-            register_parameter(&mut scope, p);
-        }
-        for item in &reactor.body {
-            if matches!(
-                item,
-                ReactorBodyItem::InputPort(_) | ReactorBodyItem::OutputPort(_)
-            ) {
-                if let Some((id, ty)) = body_declaration(item) {
-                    register_value(&mut scope, id.value, ty);
-                }
-            }
-        }
-        validate_expanded_scope(
-            expanded.source,
-            body,
-            reactor.name.as_ref(),
-            scope,
-            &mut errors,
-        );
-    }
-    if let Some(body) = &expanded.deployment {
-        validate_expanded_scope(expanded.source, body, None, Scope::new(), &mut errors);
-    }
-    errors
-}
-
-fn validate_expanded_scope<'a>(
-    model: &'a Model<'a>,
-    body: &'a crate::elaboration::Scope<'a, 'a>,
-    reactor_name: Option<&'a Identifier<'a>>,
-    mut scope: Scope<'a>,
-    errors: &mut Vec<ValidationError>,
-) {
-    let sources: Vec<_> = if let Some(name) = reactor_name {
-        model
-            .reactors
-            .iter()
-            .find(|r| r.name.as_ref().is_some_and(|n| n.value == name.value))
-            .into_iter()
-            .flat_map(|r| &r.body)
-            .filter_map(|b| match b {
-                ReactorBodyItem::Connection(c) => Some(c),
-                _ => None,
-            })
-            .collect()
-    } else {
-        model
-            .deployment
-            .iter()
-            .flat_map(|d| &d.body)
-            .filter_map(|b| match b {
-                DeploymentBodyItem::Connection(c) => Some(c),
-                _ => None,
-            })
-            .collect()
+        ),
+        ReactorBodyItem::Instantiation(i) => (
+            &i.instance,
+            DeclarationKind::Instance,
+            Some("!rflow.instance".into()),
+        ),
+        // Reaction symbols are separate from lexical values.
+        _ => return None,
     };
-    expanded_connection::validate_groups(model, body, &sources, errors);
-    let mut instances = BTreeMap::new();
-    for item in &body.body {
-        match item {
-            BodyItem::Instance(instance) => {
-                let view = instance.effective();
-                let start = errors.len();
-                view.validate_for_emission(
-                    &ValidationContext {
-                        model,
-                        instances: &instances,
-                        scope: &scope,
-                        reactor_name,
-                    },
-                    errors,
-                );
-                for error in &mut errors[start..] {
-                    error.message = format!(
-                        "elaboration produced invalid instance `{}`: {}",
-                        view.name, error.message
-                    );
-                }
-                let name = view.name;
-                let span = view.source.instance.span;
-                let duplicate = if reactor_name.is_some() {
-                    register_value(&mut scope, name, Some("!rflow.instance".into()))
-                } else {
-                    instances.contains_key(name)
-                };
-                if duplicate {
-                    errors.push(ValidationError::at(
-                        format!(
-                            "elaboration produced duplicate {} `{name}`",
-                            if reactor_name.is_some() {
-                                "declaration"
-                            } else {
-                                "instance"
-                            }
-                        ),
-                        span,
-                    ));
-                }
-                instances.insert(name, view);
-            }
-            BodyItem::Original(original) => {
-                // Ports are registered up front; unchanged nodes are not revalidated.
-                if matches!(
-                    original,
-                    ReactorBodyItem::InputPort(_) | ReactorBodyItem::OutputPort(_)
-                ) {
-                    continue;
-                }
-                if let Some((id, ty)) = body_declaration(original) {
-                    if register_value(&mut scope, id.value, ty) {
-                        let span = instances
-                            .get(id.value)
-                            .map_or(id.span, |i| i.source.instance.span);
-                        errors.push(ValidationError::at(
-                            format!("elaboration produced duplicate declaration `{}`", id.value),
-                            span,
-                        ));
-                    }
-                }
-            }
-            BodyItem::Connection { .. } | BodyItem::Channel(_) => {
-                item.connection().unwrap().validate_for_emission(
-                    &ValidationContext {
-                        model,
-                        instances: &instances,
-                        scope: &scope,
-                        reactor_name,
-                    },
-                    errors,
-                );
-            }
-        }
+    let bank = id.is_generated().then(|| id.span.as_str().to_owned());
+    Some((id, ScopeValue { kind, ty, bank }))
+}
+
+/// A name declared twice in one scope. When either declaration is a bank
+/// member generated by elaboration, the bank is named, since the user did not
+/// write that name. `earlier_bank` is the bank of the first declaration.
+fn duplicate(kind: &str, id: &Identifier<'_>, earlier_bank: Option<&str>) -> ValidationError {
+    let bank = id.is_generated().then(|| id.span.as_str()).or(earlier_bank);
+    if let Some(bank) = bank {
+        return ValidationError::at(
+            format!(
+                "bank `{bank}` generates member `{}`, which is already declared",
+                id.value
+            ),
+            id.span,
+        )
+        .help(format!(
+            "rename the bank `{bank}` or the other declaration `{}`",
+            id.value
+        ));
     }
+    ValidationError::at(format!("duplicate {kind} `{}`", id.value), id.span)
 }
 
-fn register_value<'a>(scope: &mut Scope<'a>, name: &'a str, ty: Option<String>) -> bool {
-    scope.insert(name, ty).is_some()
+fn register_value<'a>(scope: &mut Scope<'a>, name: &'a str, value: ScopeValue) -> bool {
+    scope.insert(name, value).is_some()
 }
 
-fn register_parameter<'a>(scope: &mut Scope<'a>, p: &Parameter<'a>) -> bool {
-    register_value(scope, p.name.value, parameter_type(p))
+fn register_parameter<'a>(scope: &mut Scope<'a>, p: &'a Parameter<'a>) -> bool {
+    register_value(
+        scope,
+        &*p.name.value,
+        ScopeValue {
+            kind: DeclarationKind::Parameter,
+            ty: parameter_type(p),
+            bank: None,
+        },
+    )
 }

@@ -27,6 +27,11 @@ private:
   CodeGenTimeValue period_;
 
   static auto get_time_expression(mlir::Value value) -> CodeGenTimeValue;
+  // A period of zero means the timer fires once. reactor-uc reschedules any
+  // period above NEVER, so it must be NEVER, as lfc emits for a missing period.
+  static auto period_expression(int64_t period) -> CodeGenTimeValue {
+    return period == 0 ? CodeGenTimeValue(std::string("NEVER")) : CodeGenTimeValue(std::to_string(period));
+  }
 
 public:
   CodeGenTimer(mlir::rflow::TimerOp timer_op, mlir::rflow::InstanceOp instance_op,
@@ -34,7 +39,7 @@ public:
       : timer_op_(timer_op)
       , rflow_context_(rflow_context)
       , offset_(mlir::rflow::analysis::resolveTimerOperand(timer_op.getOffset(), instance_op))
-      , period_(mlir::rflow::analysis::resolveTimerOperand(timer_op.getPeriod(), instance_op)) {
+      , period_(period_expression(mlir::rflow::analysis::resolveTimerOperand(timer_op.getPeriod(), instance_op))) {
     auto parent_reactor = timer_op_.getParentOp<mlir::rflow::ReactorOp>();
 
     reactor_name_ = parent_reactor.getName().str();

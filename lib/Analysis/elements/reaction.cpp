@@ -143,6 +143,28 @@ unsigned countPrecedingReactions(ReactionOp reaction, ReactorOp reactor) {
   return count;
 }
 
+GetPortOp getChildPort(mlir::Value value) { return value.getDefiningOp<GetPortOp>(); }
+
+unsigned countChildPortReactions(InstanceOp instance, unsigned port, bool isOutput, ReactionRole role) {
+  auto refersToPort = [&](mlir::Value value) {
+    auto get_port = getChildPort(value);
+    return get_port && get_port.getInstance() == instance.getResult() && get_port.getPort() == port &&
+           get_port.getIsoutput() == isOutput;
+  };
+  unsigned count = 0;
+  for (auto& op : *instance->getBlock()) {
+    auto reaction = dyn_cast<ReactionOp>(&op);
+    if (!reaction)
+      continue;
+    auto operands = role == ReactionRole::Source     ? reaction.getSourcetypes()
+                    : role == ReactionRole::Observer ? reaction.getObservertypes()
+                                                     : reaction.getEffecttypes();
+    if (llvm::any_of(operands, refersToPort))
+      count++;
+  }
+  return count;
+}
+
 } // namespace analysis
 } // namespace rflow
 } // namespace mlir

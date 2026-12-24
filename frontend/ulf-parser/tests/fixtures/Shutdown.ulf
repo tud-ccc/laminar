@@ -1,5 +1,5 @@
 // Adapted from reactor-uc/test/lf/src/Shutdown.lf.
-// Preserve the one-shot timer to test the unsupported syntax diagnostic.
+// Its one-shot timer has an offset and no period.
 reactor Shutdown {
   state cnt:int=0;
   timer t(10 msec)
