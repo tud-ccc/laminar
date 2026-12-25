@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor Foo {
   input in: int
   output out: int
@@ -16,9 +12,11 @@ reactor Foo {
 }
 
 reactor Main {
-  instance a:Foo=Foo()instance b:Foo=Foo()a.out ~> b.in
+  instance a:Foo=Foo()
+  instance b:Foo=Foo()
+
+  a.out ~> b.in
   b.out -> a.in
 }
 
 deployment { instance main:Main=Main() }
-

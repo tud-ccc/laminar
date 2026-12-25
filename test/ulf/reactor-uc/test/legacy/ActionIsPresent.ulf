@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor Main(offset: time = 1 nsec, period: time = 500 msec) {
   logical action a
   state success: bool = false
@@ -35,4 +31,3 @@ reactor Main(offset: time = 1 nsec, period: time = 500 msec) {
 }
 
 deployment { instance main:Main=Main() }
-

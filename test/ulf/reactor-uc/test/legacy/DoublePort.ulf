@@ -3,6 +3,7 @@
 preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
+
 reactor Count(offset: time = 0, period: time = 1 sec) {
   state count: int = 1
   output out: int
@@ -12,16 +13,6 @@ reactor Count(offset: time = 0, period: time = 1 sec) {
     lf_set(out, self->count++);
   =}
 }
-
-
-
-
-
-
-
-
-
-
 
 reactor CountMicrostep {
   state count: int = 1
@@ -57,9 +48,11 @@ reactor Print {
 }
 
 reactor Main {
-  instance c:Count=Count()instance cm:CountMicrostep=CountMicrostep()instance p:Print=Print()c.out -> p.in
+  instance c:Count=Count()
+  instance cm:CountMicrostep=CountMicrostep()
+  instance p:Print=Print()
+  c.out -> p.in
   cm.out -> p.in2
 }
 
 deployment { instance main:Main=Main() }
-

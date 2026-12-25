@@ -3,18 +3,6 @@
 preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
-preamble {=
-  #include "reactor-uc/reactor-c.h"
-=}
-
-
-
-
-
-
-
-
-
 
 reactor TestCount(start: int = 1, stride: int = 1, num_inputs: int = 1) {
   state count: int = start
@@ -41,11 +29,6 @@ reactor TestCount(start: int = 1, stride: int = 1, num_inputs: int = 1) {
   =}
 }
 
-
-
-
-
-
 reactor CountSelf2(delay: time = 100 msec) {
   output out: int
   logical action a: int
@@ -62,8 +45,9 @@ reactor CountSelf2(delay: time = 100 msec) {
 }
 
 reactor Main {
-  instance d:CountSelf2=CountSelf2()instance t:TestCount=TestCount(num_inputs=11, start=0)d.out -> t.in
+  instance d:CountSelf2=CountSelf2()
+  instance t:TestCount=TestCount(num_inputs=11, start=0)
+  d.out -> t.in
 }
 
 deployment { instance main:Main=Main() }
-

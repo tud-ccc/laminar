@@ -4,28 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 reactor Ping(count: int = 10) {
   input receive: int
   output send: int
@@ -67,9 +45,10 @@ reactor Pong(expected: int = 10) {
 }
 
 reactor Main {
-  instance ping:Ping=Ping()instance pong:Pong=Pong()ping.send -> pong.receive
+  instance ping:Ping=Ping()
+  instance pong:Pong=Pong()
+  ping.send -> pong.receive
   pong.send -> ping.receive
 }
 
 deployment { instance main:Main=Main() }
-

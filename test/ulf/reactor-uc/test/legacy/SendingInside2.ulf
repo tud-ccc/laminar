@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor Printer {
   input x: int
 
@@ -21,10 +18,11 @@ reactor Printer {
 
 reactor Main {
   timer t(0)
-  instance p:Printer=Printer()reaction(t) -> p.x {=
+  instance p:Printer=Printer()
+
+  reaction(t) -> p.x {=
     lf_set(p.x, 1);
   =}
 }
 
 deployment { instance main:Main=Main() }
-

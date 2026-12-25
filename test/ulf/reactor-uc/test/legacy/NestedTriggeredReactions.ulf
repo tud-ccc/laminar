@@ -4,15 +4,14 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor Container {
   input in: bool
 
   state triggered: bool = false
 
-  instance contained:Contained=Contained()in -> contained.in
+  instance contained:Contained=Contained()
+
+  in -> contained.in
 
   reaction(in) {=
     self->triggered = true;
@@ -42,10 +41,11 @@ reactor Contained {
 }
 
 reactor Main {
-  instance container:Container=Container()reaction(startup) -> container.in {=
+  instance container:Container=Container()
+
+  reaction(startup) -> container.in {=
     lf_set(container.in, true);
   =}
 }
 
 deployment { instance main:Main=Main() }
-

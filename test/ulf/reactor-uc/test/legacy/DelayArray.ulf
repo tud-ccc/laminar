@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor DelayPointer(delay: time = 100 msec) {
   input in: int[3]
   output out: int[3]
@@ -37,7 +34,6 @@ reactor Source {
   =}
 }
 
-
 reactor Print(scale: int = 1) {
   input in: int[3]
 
@@ -63,9 +59,11 @@ reactor Print(scale: int = 1) {
 }
 
 reactor Main {
-  instance s:Source=Source()instance d:DelayPointer=DelayPointer()instance p:Print=Print()s.out -> d.in
+  instance s:Source=Source()
+  instance d:DelayPointer=DelayPointer()
+  instance p:Print=Print()
+  s.out -> d.in
   d.out -> p.in
 }
 
 deployment { instance main:Main=Main() }
-

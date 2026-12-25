@@ -6,10 +6,6 @@ preamble {=
   #include <stdio.h>
 =}
 
-
-
-
-
 reactor DelayPointer(delay: time = 100 msec) {
   input in: hello_t*
   output out: hello_t*
@@ -45,7 +41,6 @@ reactor Source {
   =}
 }
 
-
 reactor Print(expected: int = 42) {
   input in: hello_t*
   state invoked: bool = false
@@ -68,9 +63,11 @@ reactor Print(expected: int = 42) {
 }
 
 reactor Main {
-  instance s:Source=Source()instance d:DelayPointer=DelayPointer()instance p:Print=Print()s.out -> d.in
+  instance s:Source=Source()
+  instance d:DelayPointer=DelayPointer()
+  instance p:Print=Print()
+  s.out -> d.in
   d.out -> p.in
 }
 
 deployment { instance main:Main=Main() }
-

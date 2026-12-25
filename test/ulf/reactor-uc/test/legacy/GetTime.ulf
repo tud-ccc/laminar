@@ -4,11 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
-
 reactor Main {
   timer t(0, 1 sec)
 
@@ -30,4 +25,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

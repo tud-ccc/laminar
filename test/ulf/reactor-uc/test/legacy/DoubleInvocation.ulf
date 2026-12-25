@@ -4,15 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
-
-
-
-
-
 reactor Ball {
   output position: int
   output velocity: int
@@ -47,11 +38,13 @@ reactor Print {
 }
 
 reactor Main {
-  instance b1:Ball=Ball()instance p:Print=Print()instance plot:Print=Print()b1.position -> p.position
+  instance b1:Ball=Ball()
+  instance p:Print=Print()
+  instance plot:Print=Print()
+  b1.position -> p.position
   b1.velocity -> p.velocity
   b1.position -> plot.position
   b1.velocity -> plot.velocity
 }
 
 deployment { instance main:Main=Main() }
-

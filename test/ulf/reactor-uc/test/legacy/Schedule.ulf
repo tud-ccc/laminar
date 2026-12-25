@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor Schedule2 {
   input x: int
   logical action a
@@ -27,7 +23,8 @@ reactor Schedule2 {
 }
 
 reactor Main {
-  instance a:Schedule2=Schedule2()timer t(0)
+  instance a:Schedule2=Schedule2()
+  timer t(0)
 
   reaction(t) -> a.x {=
     lf_set(a.x, 1);
@@ -35,4 +32,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor Contained {
   output trigger: int
   input in1: int
@@ -44,11 +40,12 @@ reactor Contained {
 }
 
 reactor Main {
-  instance c:Contained=Contained()reaction(c.trigger) -> c.in1, c.in2 {=
+  instance c:Contained=Contained()
+
+  reaction(c.trigger) -> c.in1, c.in2 {=
     lf_set(c.in1, c.trigger->value);
     lf_set(c.in2, c.trigger->value);
   =}
 }
 
 deployment { instance main:Main=Main() }
-

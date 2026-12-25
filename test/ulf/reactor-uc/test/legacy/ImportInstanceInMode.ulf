@@ -12,17 +12,12 @@ reactor B {
   reaction(startup) {=  =}
 
   initial mode A {
-    instance u:U=U()}
+    instance u:U=U()
+  }
 }
 
-
-
-
-
-
-
 reactor Main {
-  instance b:B=B()}
+  instance b:B=B()
+}
 
 deployment { instance main:Main=Main() }
-

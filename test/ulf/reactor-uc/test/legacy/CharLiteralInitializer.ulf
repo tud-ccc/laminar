@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor Main {
   state c: char = 'x'
 
@@ -21,4 +17,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

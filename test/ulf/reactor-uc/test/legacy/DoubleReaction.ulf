@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor Clock(offset: time = 0, period: time = 1 sec) {
   output y: int
   timer t(offset, period)
@@ -42,9 +38,11 @@ reactor Destination {
 }
 
 reactor Main {
-  instance c1:Clock=Clock()instance c2:Clock=Clock()instance d:Destination=Destination()c1.y -> d.x
+  instance c1:Clock=Clock()
+  instance c2:Clock=Clock()
+  instance d:Destination=Destination()
+  c1.y -> d.x
   c2.y -> d.w
 }
 
 deployment { instance main:Main=Main() }
-

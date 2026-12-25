@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor Super {
   state count: int = 0
 
@@ -44,7 +41,8 @@ reactor SubB(name: char = 'B') extends Super {
 }
 
 reactor Main {
-  instance a:SubA=SubA()instance b:SubB=SubB()}
+  instance a:SubA=SubA()
+  instance b:SubB=SubB()
+}
 
 deployment { instance main:Main=Main() }
-

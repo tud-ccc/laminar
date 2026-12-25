@@ -4,8 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
 reactor Self {
   input x: int
   output y: int
@@ -40,8 +38,8 @@ reactor Self {
 }
 
 reactor Main {
-  instance u:Self=Self()u.y -> u.x
+  instance u:Self=Self()
+  u.y -> u.x
 }
 
 deployment { instance main:Main=Main() }
-

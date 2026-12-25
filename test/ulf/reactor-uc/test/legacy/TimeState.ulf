@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor Foo(bar: int = 42) {
   state baz: instant_t = 500 msec
 
@@ -16,7 +13,7 @@ reactor Foo(bar: int = 42) {
 }
 
 reactor Main {
-  instance a:Foo=Foo()}
+  instance a:Foo=Foo()
+}
 
 deployment { instance main:Main=Main() }
-

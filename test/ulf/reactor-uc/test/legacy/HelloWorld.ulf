@@ -4,8 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
 reactor HelloWorld2 {
   state success: bool = false
 
@@ -24,7 +22,7 @@ reactor HelloWorld2 {
 }
 
 reactor Main {
-  instance a:HelloWorld2=HelloWorld2()}
+  instance a:HelloWorld2=HelloWorld2()
+}
 
 deployment { instance main:Main=Main() }
-

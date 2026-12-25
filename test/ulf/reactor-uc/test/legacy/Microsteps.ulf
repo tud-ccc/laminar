@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor Destination {
   input x: int
   input y: int
@@ -37,7 +34,9 @@ reactor Destination {
 reactor Main {
   timer start(0)
   logical action repeat
-  instance d:Destination=Destination()reaction(start) -> d.x, repeat {=
+  instance d:Destination=Destination()
+
+  reaction(start) -> d.x, repeat {=
     lf_set(d.x, 1);
     lf_schedule(repeat, 0);
   =}
@@ -48,4 +47,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

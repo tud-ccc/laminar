@@ -4,15 +4,12 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor GeneratedDelay {
   input y_in: int
   output y_out: int
   state y_state: int = 0
 
-  physical action act(0 msec)  
+  physical action act(0 msec)
 
   reaction(y_in) -> act {=
     self->y_state = y_in->value;
@@ -28,7 +25,6 @@ reactor Source {
   output out: int
   timer t(0)
 
-  
   reaction(t) -> out {=
     lf_set(out, 1);
   =}
@@ -50,9 +46,12 @@ reactor Sink {
 }
 
 reactor Main {
-  instance source:Source=Source()instance sink:Sink=Sink()instance g:GeneratedDelay=GeneratedDelay()source.out -> g.y_in  
+  instance source:Source=Source()
+  instance sink:Sink=Sink()
+  instance g:GeneratedDelay=GeneratedDelay()
+
+  source.out -> g.y_in
   g.y_out -> sink.in
 }
 
 deployment { instance main:Main=Main() }
-

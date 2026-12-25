@@ -4,13 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
-
-
-
 reactor Main {
   logical action a(100 msec)
   state interval: instant_t = 100 msec
@@ -48,4 +41,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

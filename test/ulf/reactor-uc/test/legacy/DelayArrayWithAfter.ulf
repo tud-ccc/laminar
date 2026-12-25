@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor Source {
   output out: int[3]
   state iteration: int = 1
@@ -23,7 +20,6 @@ reactor Source {
     self->iteration++;
   =}
 }
-
 
 reactor Print(scale: int = 1) {
   input in: int[3]
@@ -66,9 +62,11 @@ reactor Print(scale: int = 1) {
 }
 
 reactor Main {
-  instance s:Source=Source()instance p:Print=Print()@buffer(2)
+  instance s:Source=Source()
+  instance p:Print=Print()
+
+  @buffer(2)
   s.out -> p.in after 1500 msec
 }
 
 deployment { instance main:Main=Main() }
-

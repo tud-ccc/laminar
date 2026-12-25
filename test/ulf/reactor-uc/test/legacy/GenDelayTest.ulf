@@ -4,10 +4,10 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
   typedef int message_t;
 =}
+
 preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
-
 
 reactor Source {
   output out: message_t
@@ -25,18 +25,10 @@ reactor Sink {
   =}
 }
 
-
-
-
-
-
-
-
-
-
 reactor Main {
-  instance source:Source=Source()instance sink:Sink=Sink()source.out -> sink.in after 10 ms
+  instance source:Source=Source()
+  instance sink:Sink=Sink()
+  source.out -> sink.in after 10 ms
 }
 
 deployment { instance main:Main=Main() }
-

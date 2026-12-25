@@ -3,14 +3,6 @@
 preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
-preamble {=
-  #include "reactor-uc/reactor-c.h"
-=}
-
-
-
-
-
 
 reactor Source(size: int = 3) {
   output out: int[3]
@@ -28,7 +20,6 @@ reactor Source(size: int = 3) {
     lf_set_array(out, array);
   =}
 }
-
 
 reactor Print(scale: int = 1, size: int = 3) {
   input in: int[3]
@@ -54,16 +45,6 @@ reactor Print(scale: int = 1, size: int = 3) {
   =}
 }
 
-
-
-
-
-
-
-
-
-
-
 reactor Scale(scale: int = 2) {
   input in: int[3]
   output out: int[3]
@@ -77,9 +58,11 @@ reactor Scale(scale: int = 2) {
 }
 
 reactor Main {
-  instance s:Source=Source()instance c:Scale=Scale()instance p:Print=Print(scale=2)s.out -> c.in
+  instance s:Source=Source()
+  instance c:Scale=Scale()
+  instance p:Print=Print(scale=2)
+  s.out -> c.in
   c.out -> p.in
 }
 
 deployment { instance main:Main=Main() }
-

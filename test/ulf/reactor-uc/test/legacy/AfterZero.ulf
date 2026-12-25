@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor foo {
   input x: int
   output y: int
@@ -53,7 +49,9 @@ reactor print {
 }
 
 reactor Main {
-  instance f:foo=foo()instance p:print=print()timer t(0, 1 sec)
+  instance f:foo=foo()
+  instance p:print=print()
+  timer t(0, 1 sec)
   f.y -> p.x after 0
 
   reaction(t) -> f.x {=
@@ -62,4 +60,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

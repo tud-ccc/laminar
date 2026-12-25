@@ -4,11 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
-
 reactor Source {
   output out: int[3]
 
@@ -17,7 +12,6 @@ reactor Source {
     lf_set_array(out, val);
   =}
 }
-
 
 reactor Print(scale: int = 1) {
   input in: int[3]
@@ -44,8 +38,9 @@ reactor Print(scale: int = 1) {
 }
 
 reactor Main {
-  instance s:Source=Source()instance p:Print=Print()s.out -> p.in
+  instance s:Source=Source()
+  instance p:Print=Print()
+  s.out -> p.in
 }
 
 deployment { instance main:Main=Main() }
-

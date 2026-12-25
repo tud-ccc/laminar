@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor A_Really_Long_Name_For_A_Source(period: time = 2 sec) {
   output y: int
   timer t(1 sec, period)
@@ -33,8 +30,9 @@ reactor Another_Really_Long_Name_For_A_Test_Class {
 }
 
 reactor Main {
-  instance a_really_long_name_for_a_source_instance:A_Really_Long_Name_For_A_Source=A_Really_Long_Name_For_A_Source()instance another_really_long_name_for_a_test_instance:Another_Really_Long_Name_For_A_Test_Class=Another_Really_Long_Name_For_A_Test_Class()a_really_long_name_for_a_source_instance.y -> another_really_long_name_for_a_test_instance.x
+  instance a_really_long_name_for_a_source_instance:A_Really_Long_Name_For_A_Source=A_Really_Long_Name_For_A_Source()
+  instance another_really_long_name_for_a_test_instance:Another_Really_Long_Name_For_A_Test_Class=Another_Really_Long_Name_For_A_Test_Class()
+  a_really_long_name_for_a_source_instance.y -> another_really_long_name_for_a_test_instance.x
 }
 
 deployment { instance main:Main=Main() }
-

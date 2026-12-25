@@ -3,10 +3,10 @@
 preamble {=
   static int test3 = 22;
 =}
+
 preamble {=
   static int test2 = 32;
 =}
-
 
 reactor ImportedPreamble {
   reaction(startup) {=
@@ -14,12 +14,10 @@ reactor ImportedPreamble {
   =}
 }
 
-
-
-
-
 reactor Main {
-  instance imported:ImportedPreamble=ImportedPreamble()preamble {=
+  instance imported:ImportedPreamble=ImportedPreamble()
+
+preamble {=
     static int test = 42;
 =}
   reaction(startup) {=
@@ -30,4 +28,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

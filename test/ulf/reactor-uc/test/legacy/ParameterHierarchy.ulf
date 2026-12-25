@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor Deep(p0: int = 0) {
   reaction(startup) {=
     if (self->p0 != 42) {
@@ -19,13 +15,15 @@ reactor Deep(p0: int = 0) {
 }
 
 reactor Intermediate(p1: int = 10) {
-  instance a0:Deep=Deep(p0=p1)}
+  instance a0:Deep=Deep(p0=p1)
+}
 
 reactor Another(p2: int = 20) {
-  instance a1:Intermediate=Intermediate(p1=p2)}
+  instance a1:Intermediate=Intermediate(p1=p2)
+}
 
 reactor Main {
-  instance a2:Another=Another(p2=42)}
+  instance a2:Another=Another(p2=42)
+}
 
 deployment { instance main:Main=Main() }
-

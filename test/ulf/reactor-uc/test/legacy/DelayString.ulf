@@ -3,6 +3,7 @@
 preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
+
 preamble {=
   #ifdef __cplusplus
   extern "C" {
@@ -12,12 +13,6 @@ preamble {=
   }
   #endif
 =}
-
-
-
-
-
-
 
 reactor DelayString2(delay: time = 100 msec) {
   input in: char[5]
@@ -54,7 +49,9 @@ reactor Test {
 }
 
 reactor Main {
-  instance d:DelayString2=DelayString2()instance t:Test=Test()d.out -> t.in
+  instance d:DelayString2=DelayString2()
+  instance t:Test=Test()
+  d.out -> t.in
 
   reaction(startup) -> d.in {=
     lf_set(d.in, "Hello");
@@ -62,4 +59,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

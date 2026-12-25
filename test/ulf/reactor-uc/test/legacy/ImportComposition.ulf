@@ -4,7 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
 reactor Gain {
   input x: int
   output y: int
@@ -17,19 +16,16 @@ reactor Gain {
 reactor ImportedComposition {
   input x: int
   output y: int
-  instance g1:Gain=Gain()instance g2:Gain=Gain()x -> g1.x after 10 msec
+  instance g1:Gain=Gain()
+  instance g2:Gain=Gain()
+  x -> g1.x after 10 msec
   g1.y -> g2.x after 30 msec
   g2.y -> y after 15 msec
 }
 
-
-
-
-
-
-
 reactor Main {
-  instance a:ImportedComposition=ImportedComposition()state received: bool = false
+  instance a:ImportedComposition=ImportedComposition()
+  state received: bool = false
 
   reaction(startup) -> a.x {=
     lf_set(a.x, 42);
@@ -58,4 +54,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

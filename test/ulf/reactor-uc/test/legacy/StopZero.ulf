@@ -4,15 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
-
-
-
-
-
 reactor Sender {
   output out: int
   state reaction_invoked_correctly: bool = false
@@ -106,8 +97,10 @@ reactor Receiver {
 }
 
 reactor Main {
-  instance sender:Sender=Sender()instance receiver:Receiver=Receiver()sender.out -> receiver.in
+  instance sender:Sender=Sender()
+  instance receiver:Receiver=Receiver()
+
+  sender.out -> receiver.in
 }
 
 deployment { instance main:Main=Main() }
-

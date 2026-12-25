@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor Source {
   output out: int
   state count: int = 1
@@ -101,10 +97,12 @@ reactor Destination {
 }
 
 reactor Main {
-  instance source:Source=Source()instance sieve:Sieve=Sieve()instance destination:Destination=Destination()source.out -> sieve.in
+  instance source:Source=Source()
+  instance sieve:Sieve=Sieve()
+  instance destination:Destination=Destination()
+  source.out -> sieve.in
   sieve.out -> destination.ok
   source.out -> destination.in
 }
 
 deployment { instance main:Main=Main() }
-

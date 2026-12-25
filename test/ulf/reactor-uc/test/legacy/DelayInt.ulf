@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor Delay(delay: time = 100 msec) {
   input in: int
   output out: int
@@ -60,7 +56,9 @@ reactor Test {
 }
 
 reactor Main {
-  instance d:Delay=Delay()instance t:Test=Test()d.out -> t.in
+  instance d:Delay=Delay()
+  instance t:Test=Test()
+  d.out -> t.in
 
   reaction(startup) -> d.in {=
     lf_set(d.in, 42);
@@ -68,4 +66,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

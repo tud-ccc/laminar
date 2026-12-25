@@ -4,26 +4,20 @@ preamble {=
   #include <stdio.h>
 =}
 
-
 reactor BenchmarkRunner(num_iterations: size_t = 12) {
-  
+
   input inStart: bool
 
-  
   output start: bool
   input finish: bool
 
-  
   logical action nextIteration
   logical action done
 
-  
   state count: unsigned = 0
 
-  
   state startTime: instant_t
 
-  
   state measuredTimes: interval_t*
 
   preamble {=
@@ -131,27 +125,6 @@ reactor BenchmarkRunner(num_iterations: size_t = 12) {
   =}
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
- 
-
 reactor Ping(count: size_t = 1000000) {
   input receive: size_t
   input start: bool
@@ -206,4 +179,3 @@ reactor Main {
     pong.send -> ping.receive;
 }
 deployment { instance main:Main=Main() }
-

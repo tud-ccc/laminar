@@ -4,15 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
-
-
-
-
-
 reactor SuperDenseSender(number_of_iterations: int = 10) {
   logical action loop
   output out: int
@@ -68,8 +59,10 @@ reactor SuperDenseReceiver(number_of_iterations: int = 10) {
 }
 
 reactor Main {
-  instance sender:SuperDenseSender=SuperDenseSender()instance receiver:SuperDenseReceiver=SuperDenseReceiver()sender.out -> receiver.in
+  instance sender:SuperDenseSender=SuperDenseSender()
+  instance receiver:SuperDenseReceiver=SuperDenseReceiver()
+
+  sender.out -> receiver.in
 }
 
 deployment { instance main:Main=Main() }
-

@@ -5,10 +5,6 @@ preamble {=
   #include "hello.h"
 =}
 
-
-
-
-
 reactor Source {
   output out: hello_t*
   timer t(0, 1 sec)
@@ -28,7 +24,6 @@ reactor Source {
     lf_set(out, hello);
   =}
 }
-
 
 reactor Print {
   input in: hello_t*
@@ -52,9 +47,11 @@ reactor Print {
 }
 
 reactor Main {
-  instance s:Source=Source()instance p:Print=Print()@buffer(2)
+  instance s:Source=Source()
+  instance p:Print=Print()
+
+  @buffer(2)
   s.out -> p.in after 1500 msec
 }
 
 deployment { instance main:Main=Main() }
-

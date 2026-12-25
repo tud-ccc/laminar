@@ -4,7 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
 reactor ImportedAgain {
   input x: int
 
@@ -17,26 +16,22 @@ reactor ImportedAgain {
   =}
 }
 
-
-
 reactor Imported {
   input x: int
-  instance a:ImportedAgain=ImportedAgain()reaction(x) -> a.x {=
+  instance a:ImportedAgain=ImportedAgain()
+
+  reaction(x) -> a.x {=
     lf_set(a.x, x->value);
   =}
 }
 
-
-
-
-
-
 reactor Main {
   timer t(0)
-  instance a:Imported=Imported()reaction(t) -> a.x {=
+  instance a:Imported=Imported()
+
+  reaction(t) -> a.x {=
     lf_set(a.x, 42);
   =}
 }
 
 deployment { instance main:Main=Main() }
-

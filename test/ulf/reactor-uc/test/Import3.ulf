@@ -10,10 +10,11 @@ reactor Ramp(period:time=1 msec){
   =}
 }
 
-
 reactor Main {
-  instance ramp:Ramp=Ramp(period=1 msec)state check: bool = false
-  
+  instance ramp:Ramp=Ramp(period=1 msec)
+
+  state check: bool = false
+
   reaction(ramp.out) {=
     validate(ramp.out->value == env->get_elapsed_logical_time(env)/MSEC(1));
     self->check = true; 
@@ -27,4 +28,3 @@ reactor Main {
   =}
 }
 deployment { instance main:Main=Main() }
-

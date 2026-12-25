@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor Source {
   output out1: int
   output out2: int
@@ -44,10 +40,13 @@ reactor Print {
 }
 
 reactor Main {
-  instance source:Source=Source()instance work:Work=Work()instance print:Print=Print()source.out1 -> work.in1
+  instance source:Source=Source()
+  instance work:Work=Work()
+  instance print:Print=Print()
+
+  source.out1 -> work.in1
   source.out2 -> work.in2
   work.out -> print.in
 }
 
 deployment { instance main:Main=Main() }
-

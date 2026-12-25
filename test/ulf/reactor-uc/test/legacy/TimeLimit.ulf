@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor Clock(offset: time = 0, period: time = 1 sec) {
   output y: int
   timer t(offset, period)
@@ -44,7 +40,9 @@ reactor Destination {
 
 reactor Main(period: time = 1 sec) {
   timer stop(10 sec)
-  instance c:Clock=Clock(period=period)instance d:Destination=Destination()c.y -> d.x
+  instance c:Clock=Clock(period=period)
+  instance d:Destination=Destination()
+  c.y -> d.x
 
   reaction(stop) {=
     lf_request_stop();
@@ -52,4 +50,3 @@ reactor Main(period: time = 1 sec) {
 }
 
 deployment { instance main:Main=Main() }
-

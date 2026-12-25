@@ -3,14 +3,10 @@
 preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
+
 preamble {=
   extern int child_ids[10];
 =}
-
-
-
-
-
 
 reactor Child(bank_index: int = 0, parent_index: int = 0, value: int = 0) {
   preamble {=
@@ -27,13 +23,15 @@ reactor Parent(bank_index: int = 0, n_parents: int = 0, n_children: int = 1) {
       parent_index=bank_index,
       value = {=
         child_ids[(self->bank_index * self->n_children + bank_index) % (sizeof(child_ids) / sizeof(*child_ids))]
-      =})reaction(startup) {=
+      =})
+
+  reaction(startup) {=
     printf("Parent[%d/%d] bank_index:%d\n", self->bank_index + 1, self->n_parents, self->bank_index);
   =}
 }
 
 reactor Main(n_parents: int = 2, per_parent_n_children: int = 3) {
-  instance [n_parents] p:Parent=Parent(n_parents=n_parents, n_children=per_parent_n_children)}
+  instance [n_parents] p:Parent=Parent(n_parents=n_parents, n_children=per_parent_n_children)
+}
 
 deployment { instance main:Main=Main() }
-

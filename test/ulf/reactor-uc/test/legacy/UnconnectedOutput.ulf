@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor B(bank_index: int = 0) {
   input in: int
   output out_problem: int
@@ -22,12 +19,14 @@ reactor A {
   output out2: int
   output out3: int
 
-  instance [3] b:B=B()(in)+ -> b.in
+  instance [3] b:B=B()
+  (in)+ -> b.in
   b.out_problem -> out1, out2, out3
 }
 
 reactor Main {
-  instance m:A=A()timer t(0, 10 ms)
+  instance m:A=A()
+  timer t(0, 10 ms)
 
   reaction(t) -> m.in {=
     lf_set(m.in, 42);
@@ -42,4 +41,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

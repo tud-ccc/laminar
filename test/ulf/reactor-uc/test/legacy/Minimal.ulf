@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor Main {
   reaction(startup) {=
     printf("Hello World.\n");
@@ -15,4 +11,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

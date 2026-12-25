@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor Bar {
   output out: int
 
@@ -16,7 +13,9 @@ reactor Bar {
 }
 
 reactor Main {
-  instance bar:Bar=Bar()reaction(startup) => bar.out {=
+  instance bar:Bar=Bar()
+
+  reaction(startup) => bar.out {=
     printf("Output from bar: %d\n", bar.out->value);
     if (bar.out->value != 42) {
       fprintf(stderr, "Expected 42!\n");
@@ -26,4 +25,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

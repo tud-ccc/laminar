@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor Main {
   reaction(shutdown) {=
     tag_t current_tag = lf_tag();
@@ -18,4 +15,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

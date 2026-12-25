@@ -3,16 +3,10 @@
 preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
+
 preamble {=
   typedef int* int_pointer;
 =}
-
-
-
-
-
-
-
 
 reactor SendsPointer {
   output out: int_pointer
@@ -22,7 +16,6 @@ reactor SendsPointer {
     lf_set(out, &my_constant);
   =}
 }
-
 
 reactor Print(expected: int = 42) {
   input in: int_pointer
@@ -37,8 +30,9 @@ reactor Print(expected: int = 42) {
 }
 
 reactor Main {
-  instance s:SendsPointer=SendsPointer()instance p:Print=Print()s.out -> p.in
+  instance s:SendsPointer=SendsPointer()
+  instance p:Print=Print()
+  s.out -> p.in
 }
 
 deployment { instance main:Main=Main() }
-

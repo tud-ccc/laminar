@@ -10,18 +10,17 @@ reactor Ramp(period:time=1 msec){
   =}
 }
 
-
 reactor RampChild extends Ramp {
-  
-  
+
   reaction(t) -> out {=
     lf_set(out, self->cnt+1);
   =}
 }
 
-
 reactor Main {
-  instance r:RampChild=RampChild()reaction(r.out) {=
+  instance r:RampChild=RampChild()
+
+  reaction(r.out) {=
     // printf("Got %d\n", r.out->value);
     validate(MSEC(r.out->value)  == (env->get_elapsed_logical_time(env) + MSEC(2)));
 
@@ -31,4 +30,3 @@ reactor Main {
   =}
 }
 deployment { instance main:Main=Main() }
-

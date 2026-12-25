@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor Gain {
   input gainin: int
   output y: int
@@ -21,12 +17,15 @@ reactor Gain {
 reactor Wrapper {
   input x: int
   output y: int
-  instance gain:Gain=Gain()x -> gain.gainin
+  instance gain:Gain=Gain()
+  x -> gain.gainin
   gain.y -> y
 }
 
 reactor Main {
-  instance wrapper:Wrapper=Wrapper()reaction(startup) -> wrapper.x {=
+  instance wrapper:Wrapper=Wrapper()
+
+  reaction(startup) -> wrapper.x {=
     lf_set(wrapper.x, 42);
   =}
 
@@ -40,4 +39,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

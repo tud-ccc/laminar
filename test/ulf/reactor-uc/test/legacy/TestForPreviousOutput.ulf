@@ -3,6 +3,7 @@
 preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
+
 preamble {=
   #ifdef __cplusplus
   extern "C" {
@@ -12,13 +13,6 @@ preamble {=
   }
   #endif
 =}
-
-
-
-
-
-
-
 
 reactor Source {
   output out: int
@@ -54,8 +48,9 @@ reactor Sink {
 }
 
 reactor Main {
-  instance s:Source=Source()instance d:Sink=Sink()s.out -> d.in
+  instance s:Source=Source()
+  instance d:Sink=Sink()
+  s.out -> d.in
 }
 
 deployment { instance main:Main=Main() }
-

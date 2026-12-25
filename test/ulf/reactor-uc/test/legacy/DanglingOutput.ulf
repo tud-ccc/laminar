@@ -4,11 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
-
 reactor Source {
   output out: int
   timer t(1 msec)
@@ -29,8 +24,9 @@ reactor Gain {
 }
 
 reactor Main {
-  instance source:Source=Source()instance container:Gain=Gain()source.out -> container.in
+  instance source:Source=Source()
+  instance container:Gain=Gain()
+  source.out -> container.in
 }
 
 deployment { instance main:Main=Main() }
-

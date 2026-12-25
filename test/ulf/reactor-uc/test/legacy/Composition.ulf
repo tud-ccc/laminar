@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor Source(period: time = 2 sec) {
   output y: int
   timer t(1 sec, period)
@@ -40,8 +37,10 @@ reactor Test {
 }
 
 reactor Main {
-  instance s:Source=Source()instance d:Test=Test()s.y -> d.x
+  instance s:Source=Source()
+
+  instance d:Test=Test()
+  s.y -> d.x
 }
 
 deployment { instance main:Main=Main() }
-

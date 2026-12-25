@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor OnlySuccess {
   input start: bool
   output success: bool
@@ -33,14 +29,18 @@ reactor Sequence {
   input start: bool
   output success: bool
   output failure: bool
-  instance s:OnlySuccess=OnlySuccess()instance f:ForwardFailure=ForwardFailure()start -> s.start
+  instance s:OnlySuccess=OnlySuccess()
+  instance f:ForwardFailure=ForwardFailure()
+  start -> s.start
   s.success -> success
   s.failure -> f.in
   f.out -> failure
 }
 
 reactor Main {
-  instance s:Sequence=Sequence()reaction(startup) -> s.start {=
+  instance s:Sequence=Sequence()
+
+  reaction(startup) -> s.start {=
     lf_print("Start");
     lf_set(s.start, true);
   =}
@@ -51,4 +51,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

@@ -3,9 +3,7 @@
 preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
-preamble {=
-  #include "reactor-uc/reactor-c.h"
-=}
+
 reactor Count(offset: time = 0, period: time = 1 sec) {
   state count: int = 1
   output out: int
@@ -15,16 +13,6 @@ reactor Count(offset: time = 0, period: time = 1 sec) {
     lf_set(out, self->count++);
   =}
 }
-
-
-
-
-
-
-
-
-
-
 
 reactor TestCount(start: int = 1, stride: int = 1, num_inputs: int = 1) {
   state count: int = start
@@ -51,13 +39,10 @@ reactor TestCount(start: int = 1, stride: int = 1, num_inputs: int = 1) {
   =}
 }
 
-
-
-
-
 reactor Main {
-  instance count:Count=Count()instance test:TestCount=TestCount(num_inputs=4)count.out -> test.in
+  instance count:Count=Count()
+  instance test:TestCount=TestCount(num_inputs=4)
+  count.out -> test.in
 }
 
 deployment { instance main:Main=Main() }
-

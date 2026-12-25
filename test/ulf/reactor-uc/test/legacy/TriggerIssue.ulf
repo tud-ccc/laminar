@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor Source {
   output x: bool
   output y: bool
@@ -35,8 +32,10 @@ reactor Destination {
 }
 
 reactor Main {
-  instance ui:Source=Source()instance dlc:Destination=Destination()ui.y -> dlc.y
+  instance ui:Source=Source()
+  instance dlc:Destination=Destination()
+
+  ui.y -> dlc.y
 }
 
 deployment { instance main:Main=Main() }
-

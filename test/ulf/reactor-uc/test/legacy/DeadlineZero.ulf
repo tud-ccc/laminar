@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor Detector {
   input trigger: int
   state cnt: int = 0
@@ -29,8 +26,9 @@ reactor Generator {
 }
 
 reactor Main {
-  instance g:Generator=Generator()instance d:Detector=Detector()g.pulse -> d.trigger
+  instance g:Generator=Generator()
+  instance d:Detector=Detector()
+  g.pulse -> d.trigger
 }
 
 deployment { instance main:Main=Main() }
-

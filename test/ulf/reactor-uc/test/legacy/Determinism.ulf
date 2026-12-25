@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor Source {
   output y: int
 
@@ -45,11 +42,14 @@ reactor Pass {
 }
 
 reactor Main {
-  instance s:Source=Source()instance d:Destination=Destination()instance p1:Pass=Pass()instance p2:Pass=Pass()s.y -> d.y
+  instance s:Source=Source()
+  instance d:Destination=Destination()
+  instance p1:Pass=Pass()
+  instance p2:Pass=Pass()
+  s.y -> d.y
   s.y -> p1.x
   p1.y -> p2.x
   p2.y -> d.x
 }
 
 deployment { instance main:Main=Main() }
-

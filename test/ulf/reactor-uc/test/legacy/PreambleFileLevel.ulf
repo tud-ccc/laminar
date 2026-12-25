@@ -4,23 +4,17 @@ preamble {=
   #define FOO 2
 =}
 
-
-
 reactor FileLevelPreamble {
   reaction(startup) {=
     printf("FOO: %d\n", FOO);
   =}
 }
 
-
-
-
-
 reactor B extends FileLevelPreamble {
 }
 
 reactor Main {
-  instance b:B=B()}
+  instance b:B=B()
+}
 
 deployment { instance main:Main=Main() }
-

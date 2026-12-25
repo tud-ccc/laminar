@@ -4,9 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
 reactor Source {
   output out: int
   timer t(0, 1 sec)
@@ -57,15 +54,19 @@ reactor Print {
 reactor AddCount {
   input in: int
   output out: int
-  instance count:Count=Count()instance add:Add=Add()in -> add.in1
+  instance count:Count=Count()
+  instance add:Add=Add()
+  in -> add.in1
   count.out -> add.in2
   add.out -> out
 }
 
 reactor Main {
-  instance source:Source=Source()instance addCount:AddCount=AddCount()instance print:Print=Print()source.out -> addCount.in
+  instance source:Source=Source()
+  instance addCount:AddCount=AddCount()
+  instance print:Print=Print()
+  source.out -> addCount.in
   addCount.out -> print.in
 }
 
 deployment { instance main:Main=Main() }
-

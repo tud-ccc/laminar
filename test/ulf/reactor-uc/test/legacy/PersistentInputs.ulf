@@ -4,8 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
 reactor Source {
   output out: int
   timer t(100 ms, 200 ms)
@@ -19,7 +17,7 @@ reactor Source {
 reactor Sink {
   input in: int
   timer t(0, 100 ms)
-  state count: int = 0  
+  state count: int = 0
   timer t2(100 ms, 200 ms)
 
   reaction(t2) {=
@@ -35,8 +33,9 @@ reactor Sink {
 }
 
 reactor Main {
-  instance source:Source=Source()instance sink:Sink=Sink()source.out -> sink.in
+  instance source:Source=Source()
+  instance sink:Sink=Sink()
+  source.out -> sink.in
 }
 
 deployment { instance main:Main=Main() }
-

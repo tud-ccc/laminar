@@ -120,7 +120,7 @@ def convert(path, seen, notes, imported_file=False):
         width = m.group(2) or ""
         return f"instance {width}{m.group(1)}:{m.group(3)}={m.group(3)}({m.group(5)})"
     text = re.sub(
-        r"(\w+)\s*=\s*new\s*(\[[^\]]*\]\s*)?(\w+)\s*(<[^>]*>)?\s*\(([^)]*)\)\s*;?",
+        r"(\w+)\s*=\s*new\s*(\[[^\]]*\]\s*)?(\w+)\s*(<[^>]*>)?\s*\(([^)]*)\)(?:\s*;)?",
         instance, text)
     # LF lists reaction sources after the triggers; uLF marks them with `=>`.
     text = re.sub(
@@ -129,6 +129,10 @@ def convert(path, seen, notes, imported_file=False):
     text, preambles = top_level_preambles(text)
     if main:
         text += "\ndeployment { instance main:Main=Main() }\n"
+    # Tidy what the removed comments, imports and preambles leave behind, while
+    # the code bodies are still masked.
+    text = re.sub(r"[ \t]+$", "", text, flags=re.M)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip("\n")
     pre = [unmask(p, blocks) for p in preambles]
     body = unmask(text, blocks)
     pres = [p for ps, _ in imported for p in ps] + pre
@@ -142,7 +146,9 @@ def to_ulf(src, header=""):
     src = Path(src).resolve()
     preambles, bodies = convert(src, {src}, notes)
     # File-level preambles must precede every reactor; the deployment stays last.
-    return header + "\n".join(preambles + bodies) + "\n", sorted(notes)
+    # Imported files often repeat the same preamble; keep one of each.
+    parts = list(dict.fromkeys(preambles)) + [b for b in bodies if b]
+    return header + "\n\n".join(parts) + "\n", sorted(notes)
 
 
 def import_tree(reactor_uc):

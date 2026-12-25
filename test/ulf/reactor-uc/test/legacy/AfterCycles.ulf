@@ -4,11 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
-
 reactor Source {
   output out: unsigned
 
@@ -28,7 +23,11 @@ reactor Work {
 
 reactor Main {
   state count: int = 0
-  instance s:Source=Source()instance w0:Work=Work()instance w1:Work=Work()s.out -> w0.in after 10 msec
+  instance s:Source=Source()
+  instance w0:Work=Work()
+  instance w1:Work=Work()
+
+  s.out -> w0.in after 10 msec
   s.out -> w1.in after 20 msec
 
   reaction(w0.out) {=
@@ -68,4 +67,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

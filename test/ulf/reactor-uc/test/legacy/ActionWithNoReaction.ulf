@@ -4,18 +4,11 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
-
-
 reactor foo {
   input x: int
   output y: int
   logical action a: int*
 
-  
   reaction(x) -> y, a {=
     lf_set(y, 2*x->value);
     lf_schedule(a, MSEC(500), NULL);
@@ -33,7 +26,9 @@ reactor print {
 }
 
 reactor Main {
-  instance f:foo=foo()instance p:print=print()timer t(0, 1 sec)
+  instance f:foo=foo()
+  instance p:print=print()
+  timer t(0, 1 sec)
   f.y -> p.x after 10 msec
 
   reaction(t) -> f.x {=
@@ -42,4 +37,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

@@ -4,11 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
-
 reactor Deadline(threshold: time = 100 msec) {
   input x: int
   output deadlineViolation: bool
@@ -34,7 +29,9 @@ reactor Print {
 
 reactor Main {
   timer start(0)
-  instance d:Deadline=Deadline(threshold = 10 msec)instance p:Print=Print()d.deadlineViolation -> p.in
+  instance d:Deadline=Deadline(threshold = 10 msec)
+  instance p:Print=Print()
+  d.deadlineViolation -> p.in
 
   reaction(start) -> d.x {=
     instant_t sleep_time_ns = 20000000;
@@ -44,4 +41,3 @@ reactor Main {
 }
 
 deployment { instance main:Main=Main() }
-

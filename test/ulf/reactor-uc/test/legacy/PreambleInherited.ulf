@@ -4,10 +4,6 @@ preamble {=
   #include "reactor-uc/reactor-c.h"
 =}
 
-
-
-
-
 reactor A {
   preamble {=
     #define FOO 2
@@ -25,7 +21,7 @@ reactor B extends A {
 }
 
 reactor Main {
-  instance b:B=B()}
+  instance b:B=B()
+}
 
 deployment { instance main:Main=Main() }
-

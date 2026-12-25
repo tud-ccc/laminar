@@ -5,14 +5,11 @@ preamble {=
   #include "hello.h"
   #include <stdio.h>
 =}
+
 preamble {=
   #include "reactor-uc/reactor-c.h"
   #include "hello.h"
 =}
-
-
-
-
 
 reactor DelayPointer(delay: time = 100 msec) {
   input in: hello_t*
@@ -49,7 +46,6 @@ reactor Source {
   =}
 }
 
-
 reactor Print(expected: int = 42) {
   input in: hello_t*
   state invoked: bool = false
@@ -71,16 +67,10 @@ reactor Print(expected: int = 42) {
   =}
 }
 
-
-
-
-
-
-
-
 reactor Main {
-  instance s:Source=Source()instance p:Print=Print()s.out -> p.in after 100 msec
+  instance s:Source=Source()
+  instance p:Print=Print()
+  s.out -> p.in after 100 msec
 }
 
 deployment { instance main:Main=Main() }
-
