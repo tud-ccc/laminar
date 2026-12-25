@@ -11,7 +11,7 @@ the frontend.
     RFLOW_PARSER=... RFLOW_OPT=... python3 test/ulf/scripts/run_reactor_uc.py
     LAMINAR=... REACTOR_UC=... (also)                 # build and run the C too
     ... run_reactor_uc.py --update                    # rewrite expected.tsv (needs C)
-    ... run_reactor_uc.py test/Action.ulf --keep DIR  # one test, keep its files
+    ... run_reactor_uc.py basic/Bank.ulf --keep DIR  # one test, keep its files
 
 Any change from expected.tsv fails, improvements too, so that the file always
 says what works. A test passes `run` when it exits with 0 within the timeout;
@@ -81,7 +81,7 @@ def check(test, env, work):
         ok, log = run(["cmake", "--build", "build"], work, timeout=300)
     if not ok:
         return "build", log
-    if test.startswith("test/only_build/"):
+    if "/only_build/" in test:
         return "pass", ""
     ok, log = run([str(work / "build" / "Main")], work, timeout=TIMEOUT)
     return ("pass", "") if ok else ("run", log)
