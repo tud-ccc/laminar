@@ -1,4 +1,4 @@
-# test	first failing stage, or pass (written by run.py --update)
+# test	first failing stage, or pass (written by run_reactor_uc.py --update)
 benchmarks/BenchmarkRunnerC.ulf	parse
 benchmarks/BenchmarkRunnerUc.ulf	parse
 benchmarks/PingPongC.ulf	parse

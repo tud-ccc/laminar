@@ -8,10 +8,10 @@ REACTOR_UC is set, and LAMINAR or RFLOW_TRANSLATE, which generates the C (lamina
 them, a test that is expected to get past the frontend only has to get past
 the frontend.
 
-    RFLOW_PARSER=... RFLOW_OPT=... python3 test/ulf/reactor-uc/run.py
-    LAMINAR=... REACTOR_UC=... (also)              # build and run the C too
-    ... run.py --update                         # rewrite expected.tsv (needs C)
-    ... run.py test/Action.ulf --keep DIR       # one test, keep its files
+    RFLOW_PARSER=... RFLOW_OPT=... python3 test/ulf/scripts/run_reactor_uc.py
+    LAMINAR=... REACTOR_UC=... (also)                 # build and run the C too
+    ... run_reactor_uc.py --update                    # rewrite expected.tsv (needs C)
+    ... run_reactor_uc.py test/Action.ulf --keep DIR  # one test, keep its files
 
 Any change from expected.tsv fails, improvements too, so that the file always
 says what works. A test passes `run` when it exits with 0 within the timeout;
@@ -25,8 +25,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-EXPECTED = HERE / "expected.tsv"
+TESTS = Path(__file__).resolve().parent.parent / "reactor-uc"
+EXPECTED = TESTS / "expected.tsv"
 FRONTEND = ["parse", "opt"]
 C_STAGES = ["translate", "build", "run"]
 TIMEOUT = 10
@@ -50,7 +50,7 @@ def check(test, env, work):
     """The first failing stage of one test, or `pass`, and the log of that stage."""
     work.mkdir(parents=True, exist_ok=True)
     try:
-        parsed = subprocess.run([env["RFLOW_PARSER"], str(HERE / test)], cwd=work,
+        parsed = subprocess.run([env["RFLOW_PARSER"], str(TESTS / test)], cwd=work,
                                 capture_output=True, text=True, timeout=120)
     except subprocess.TimeoutExpired:
         return "parse", "timed out after 120 s"
@@ -64,7 +64,7 @@ def check(test, env, work):
     if not with_c(env):
         return "frontend", ""
     if env.get("LAMINAR"):
-        ok, log = run([env["LAMINAR"], str(HERE / test), "--emit", "reactor-uc"], work)
+        ok, log = run([env["LAMINAR"], str(TESTS / test), "--emit", "reactor-uc"], work)
     else:
         ok, log = run([env["RFLOW_TRANSLATE"], "checked.mlir", "--emit-reactor-uc"], work)
     if not ok:
@@ -102,7 +102,7 @@ def matches(actual, expected):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("tests", nargs="*", help="paths relative to this directory")
+    parser.add_argument("tests", nargs="*", help="paths relative to test/ulf/reactor-uc")
     parser.add_argument("--update", action="store_true", help="rewrite expected.tsv")
     parser.add_argument("--keep", type=Path, help="keep the work files in this directory")
     parser.add_argument("-j", type=int, default=max(1, (os.cpu_count() or 2) // 2))
@@ -120,7 +120,7 @@ def main():
             if line and not line.startswith("#"):
                 test, status = line.split("\t")
                 expected[test] = status
-    tests = args.tests or sorted(str(p.relative_to(HERE)) for p in HERE.rglob("*.ulf"))
+    tests = args.tests or sorted(str(p.relative_to(TESTS)) for p in TESTS.rglob("*.ulf"))
 
     with tempfile.TemporaryDirectory(prefix="reactor-uc-tests-") as tmp:
         root = args.keep.resolve() if args.keep else Path(tmp)
@@ -132,7 +132,7 @@ def main():
             results = sorted(pool.map(one, tests))
 
     if args.update:
-        lines = ["# test\tfirst failing stage, or pass (written by run.py --update)"]
+        lines = ["# test\tfirst failing stage, or pass (written by run_reactor_uc.py --update)"]
         lines += [f"{test}\t{status}" for test, status, _ in results]
         EXPECTED.write_text("\n".join(lines) + "\n")
 

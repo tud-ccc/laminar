@@ -34,10 +34,10 @@ jobs:
           nix build .#laminar --out-link laminar -L
 
       # Only the frontend (ulf-parser and rflow-opt) for now: the backend is
-      # still changing. Locally, test/ulf/ci.sh also builds and runs the C of
+      # still changing. Locally, test/ulf/scripts/ci.sh also builds and runs the C of
       # the reactor-uc tests and runs the static tests.
       - name: Run the frontend on the reactor-uc tests
         run: |
           export RFLOW_PARSER=$PWD/laminar/bin/ulf-parser
           export RFLOW_OPT=$PWD/rflow/bin/rflow-opt
-          python3 test/ulf/reactor-uc/run.py
+          python3 test/ulf/scripts/run_reactor_uc.py

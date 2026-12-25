@@ -1,4 +1,4 @@
-# test	1 core	2 cores	(first failing stage, or pass; written by run.py --update)
+# test	1 core	2 cores	(first failing stage, or pass; written by run_static.py --update)
 Chain.ulf	pass	run|pass
 Count.ulf	pass	run|pass
 Delay.ulf	compile	compile

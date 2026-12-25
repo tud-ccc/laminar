@@ -6,9 +6,9 @@ one core it is run REPEAT times, since races show up only sometimes. A test
 checks itself: it exits with 0 when its result is right, and with 1
 otherwise. The result is the first stage that fails, or `pass`.
 
-    LAMINAR=... python3 test/ulf/static/run.py
-    ... run.py --update                  # rewrite expected.tsv
-    ... run.py Count.ulf --keep DIR      # one test, keep its files
+    LAMINAR=... python3 test/ulf/scripts/run_static.py
+    ... run_static.py --update              # rewrite expected.tsv
+    ... run_static.py Count.ulf --keep DIR  # one test, keep its files
 
 Any change from expected.tsv fails, improvements too, so that the file always
 says what works. An entry may list several statuses, as in `run|pass`, when
@@ -24,8 +24,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-EXPECTED = HERE / "expected.tsv"
+TESTS = Path(__file__).resolve().parent.parent / "static"
+EXPECTED = TESTS / "expected.tsv"
 CORES = [1, 2]
 TIMEOUT = 10
 # On more than one core a race may show up only sometimes; a test passes there
@@ -57,7 +57,7 @@ def check(test, cores, laminar, work):
     work.mkdir(parents=True, exist_ok=True)
     # laminar puts its temporary files in TMPDIR; keep parallel runs apart.
     env = dict(os.environ, TMPDIR=str(work))
-    ok, log = run([laminar, str(HERE / test), "--cores", str(cores), "-o", "Main"], work, env, 120)
+    ok, log = run([laminar, str(TESTS / test), "--cores", str(cores), "-o", "Main"], work, env, 120)
     if not ok:
         return "compile", log
     for i in range(1 if cores == 1 else REPEAT):
@@ -69,7 +69,7 @@ def check(test, cores, laminar, work):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("tests", nargs="*", help="paths relative to this directory")
+    parser.add_argument("tests", nargs="*", help="paths relative to test/ulf/static")
     parser.add_argument("--update", action="store_true", help="rewrite expected.tsv")
     parser.add_argument("--keep", type=Path, help="keep the work files in this directory")
     parser.add_argument("-j", type=int, default=max(1, (os.cpu_count() or 2) // 2))
@@ -85,7 +85,7 @@ def main():
             if line and not line.startswith("#"):
                 test, *statuses = line.split("\t")
                 expected[test] = [s.split("|") for s in statuses]
-    tests = args.tests or sorted(str(p.relative_to(HERE)) for p in HERE.rglob("*.ulf"))
+    tests = args.tests or sorted(str(p.relative_to(TESTS)) for p in TESTS.rglob("*.ulf"))
     jobs = [(test, cores) for test in tests for cores in CORES]
 
     with tempfile.TemporaryDirectory(prefix="static-tests-") as tmp:
@@ -101,7 +101,7 @@ def main():
 
     if args.update:
         lines = ["# test\t" + "\t".join(f"{c} core{'s' if c > 1 else ''}" for c in CORES)
-                 + "\t(first failing stage, or pass; written by run.py --update)"]
+                 + "\t(first failing stage, or pass; written by run_static.py --update)"]
 
         def entry(test, i, cores):
             # Keep an entry with several statuses while the result is one of them.

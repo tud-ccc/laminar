@@ -5,9 +5,9 @@ executable. The reactor-uc tests in `../reactor-uc` cannot be used here,
 since their bodies call the reactor-uc API (`reactor-uc/reactor-c.h`,
 `validate`, `lf_is_present`, actions).
 
-    LAMINAR=path/to/laminar python3 test/ulf/static/run.py
-    ... run.py --update                  # rewrite expected.tsv
-    ... run.py Count.ulf --keep DIR      # one test, keep its files
+    LAMINAR=path/to/laminar python3 test/ulf/scripts/run_static.py
+    ... run_static.py --update              # rewrite expected.tsv
+    ... run_static.py Count.ulf --keep DIR  # one test, keep its files
 
 Each test is compiled and run on 1 and on 2 cores. On 2 cores it has to pass
 20 runs in a row, since races show up only sometimes. `expected.tsv` records

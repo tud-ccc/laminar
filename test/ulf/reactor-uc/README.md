@@ -18,7 +18,7 @@ static scheduler (`rflow-opt --rflow-to-qsrir`).
 
 ## Conversion
 
-`lf2ulf.py` only rewrites what uLF spells differently: it drops the `target`
+`../scripts/lf2ulf.py` only rewrites what uLF spells differently: it drops the `target`
 declaration, turns `main reactor` into `reactor Main` plus a deployment,
 `x = new R()` into `instance x: R = R()`, marks reaction sources with `=>`,
 and inlines imports. Everything else is left as written, so a test fails where
@@ -26,17 +26,17 @@ the toolchain lacks a feature, not where the conversion guessed. The files are
 generated; regenerate them rather than editing them:
 
 ```bash
-python3 test/ulf/reactor-uc/lf2ulf.py --import /path/to/reactor-uc
+python3 test/ulf/scripts/lf2ulf.py --import /path/to/reactor-uc
 ```
 
 ## Running
 
 ```bash
 RFLOW_PARSER=.../ulf-parser RFLOW_OPT=.../rflow-opt \
-  python3 test/ulf/reactor-uc/run.py              # frontend only, seconds
+  python3 test/ulf/scripts/run_reactor_uc.py  # frontend only, seconds
 LAMINAR=.../laminar REACTOR_UC=/path/to/reactor-uc \
-  ... run.py                                      # also build and run the C, minutes
-... run.py --update                               # rewrite expected.tsv after a change
+  ... run_reactor_uc.py                       # also build and run the C, minutes
+... run_reactor_uc.py --update                # rewrite expected.tsv after a change
 ```
 
 `expected.tsv` records for each test the first stage that fails, or `pass`:

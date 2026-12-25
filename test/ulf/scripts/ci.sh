@@ -2,9 +2,9 @@
 # Runs the uLF test suites on the checked-out commit and posts each result to
 # GitHub as a commit status (CI in tests.yml runs only the frontend):
 #
-#   reactor-uc/run.py -> `ulf-tests (local)`     needs RFLOW_PARSER, RFLOW_OPT
+#   run_reactor_uc.py -> `ulf-tests (local)`     needs RFLOW_PARSER, RFLOW_OPT
 #                                                (and LAMINAR, REACTOR_UC for C)
-#   static/run.py     -> `static-tests (local)`  needs LAMINAR
+#   run_static.py     -> `static-tests (local)`  needs LAMINAR
 #
 #   ci.sh                    # every suite whose tools are set
 #   ci.sh --dry-run          # run, but do not post
@@ -29,15 +29,15 @@ fi
 [[ $dry == 1 ]] || repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 
 failed=0
-suite() {  # suite <run.py> <status context>
+suite() {  # suite <script> <status context>
     echo "== $1"
     set +e
     output=$(python3 "$1" 2>&1)
     code=$?
     set -e
     echo "$output"
-    # The summary line of run.py: "parse: 77 ... (184 tests ...)"
-    summary=$(grep -m1 -E '^[a-z]+: [0-9]+.*tests' <<<"$output" || echo "run.py failed")
+    # The summary line of the script: "parse: 77 ... (184 tests ...)"
+    summary=$(grep -m1 -E '^[a-z]+: [0-9]+.*tests' <<<"$output" || echo "$1 failed")
     if [[ $code == 0 ]]; then state=success; else state=failure; failed=1; fi
     description="$summary"
     [[ $code == 0 ]] || description="changed from expected.tsv; $summary"
@@ -55,10 +55,10 @@ suite() {  # suite <run.py> <status context>
 
 ran=0
 if [[ -n ${RFLOW_PARSER:-} && -n ${RFLOW_OPT:-} ]]; then
-    suite reactor-uc/run.py "ulf-tests (local)"; ran=1
+    suite run_reactor_uc.py "ulf-tests (local)"; ran=1
 fi
 if [[ -n ${LAMINAR:-} ]]; then
-    suite static/run.py "static-tests (local)"; ran=1
+    suite run_static.py "static-tests (local)"; ran=1
 fi
 if [[ $ran == 0 ]]; then
     echo "set RFLOW_PARSER and RFLOW_OPT, or LAMINAR" >&2

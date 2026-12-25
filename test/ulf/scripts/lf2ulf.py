@@ -11,7 +11,7 @@ feature is left as written, so the frontend accepts or rejects it on its own:
 - imports are inlined and file-level preambles moved before all reactors.
 
     lf2ulf.py FILE.lf                 # print one converted file
-    lf2ulf.py --import REACTOR_UC     # regenerate the tree next to this script
+    lf2ulf.py --import REACTOR_UC     # regenerate test/ulf/reactor-uc
 """
 import argparse
 import re
@@ -152,12 +152,12 @@ def to_ulf(src, header=""):
 
 
 def import_tree(reactor_uc):
-    here = Path(__file__).resolve().parent
+    tests = Path(__file__).resolve().parent.parent / "reactor-uc"
     commit = subprocess.run(["git", "-C", str(reactor_uc), "rev-parse", "--short=12", "HEAD"],
                             capture_output=True, text=True).stdout.strip() or "unknown"
     count = 0
     for source, target in SOURCES.items():
-        out = here / target
+        out = tests / target
         out.mkdir(parents=True, exist_ok=True)
         for old in out.glob("*.ulf"):
             old.unlink()
