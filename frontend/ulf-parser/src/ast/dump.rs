@@ -89,15 +89,28 @@ fn loc(name: &Identifier<'_>) -> (usize, usize) {
     name.span.start_pos().line_col()
 }
 
-/// `{"kind":..,"name":..,"loc":{..},<fields>,"inner":[..]}`, like `clang -ast-dump=json`.
+/// `{"kind":..,"name":..,"loc":{..},<fields>,"inner":[..]}`, laid out like
+/// `clang -ast-dump=json`: one field per line, so FileCheck can match it.
 #[derive(Default)]
 pub struct Json {
     out: String,
-    /// One entry per open node: has its `"inner":[` been written yet?
+    /// One entry per open node: has its `"inner": [` been written yet?
     open: Vec<bool>,
 }
 
 impl Json {
+    /// Starts a new line, `extra` spaces deeper than the innermost open node.
+    fn line(&mut self, extra: usize) {
+        let indent = 2 * self.open.len().saturating_sub(1) + extra;
+        self.out.push('\n');
+        self.out.push_str(&" ".repeat(indent));
+    }
+
+    fn key(&mut self, key: &str) {
+        self.line(1);
+        self.out.push_str(&format!("\"{key}\": "));
+    }
+
     fn string(&mut self, s: &str) {
         self.out.push('"');
         for c in s.chars() {
@@ -116,37 +129,52 @@ impl Json {
 impl Format for Json {
     fn open(&mut self, node: &dyn AstNode) {
         if let Some(parent_has_inner) = self.open.last_mut() {
-            if *parent_has_inner {
-                self.out.push(',');
-            } else {
-                *parent_has_inner = true;
-                self.out.push_str(",\"inner\":[");
+            let first = !std::mem::replace(parent_has_inner, true);
+            self.out.push(',');
+            if first {
+                self.key("inner");
+                self.out.push('[');
             }
-        }
-        self.out.push_str("{\"kind\":");
-        self.string(node.kind());
-        if let Some(name) = node.name() {
-            self.out.push_str(",\"name\":");
-            self.string(&name.value);
-            let (line, col) = loc(name);
-            self.out
-                .push_str(&format!(",\"loc\":{{\"line\":{line},\"col\":{col}}}"));
-        }
-        for (key, value) in node.fields() {
-            self.out.push_str(&format!(",\"{key}\":"));
-            self.string(&value);
+            self.line(2);
         }
         self.open.push(false);
+        self.out.push('{');
+        self.key("kind");
+        self.string(node.kind());
+        if let Some(name) = node.name() {
+            self.out.push(',');
+            self.key("name");
+            self.string(&name.value);
+            let (line, col) = loc(name);
+            self.out.push(',');
+            self.key("loc");
+            self.out.push('{');
+            self.line(2);
+            self.out.push_str(&format!("\"line\": {line},"));
+            self.line(2);
+            self.out.push_str(&format!("\"col\": {col}"));
+            self.line(1);
+            self.out.push('}');
+        }
+        for (key, value) in node.fields() {
+            self.out.push(',');
+            self.key(key);
+            self.string(&value);
+        }
     }
 
     fn close(&mut self) {
-        if self.open.pop() == Some(true) {
+        if self.open.last() == Some(&true) {
+            self.line(1);
             self.out.push(']');
         }
+        self.line(0);
         self.out.push('}');
+        self.open.pop();
     }
 
     fn finish(&mut self) -> String {
+        self.out.push('\n');
         std::mem::take(&mut self.out)
     }
 }
@@ -742,7 +770,67 @@ mod tests {
     fn json() {
         assert_eq!(
             run(DumpFormat::Json),
-            r#"{"kind":"Model","inner":[{"kind":"Reactor","name":"A","loc":{"line":1,"col":9},"inner":[{"kind":"Parameter","name":"n","loc":{"line":1,"col":11},"type":"int","init":"2"},{"kind":"Timer","name":"t","loc":{"line":2,"col":9},"offset":"0","period":"10 msec"}]},{"kind":"Deployment","inner":[{"kind":"Instantiation","name":"a","loc":{"line":5,"col":12},"reactor":"A","inner":[{"kind":"Assignment","name":"n","loc":{"line":5,"col":21},"value":"3"}]}]}]}"#
+            r#"{
+ "kind": "Model",
+ "inner": [
+  {
+   "kind": "Reactor",
+   "name": "A",
+   "loc": {
+    "line": 1,
+    "col": 9
+   },
+   "inner": [
+    {
+     "kind": "Parameter",
+     "name": "n",
+     "loc": {
+      "line": 1,
+      "col": 11
+     },
+     "type": "int",
+     "init": "2"
+    },
+    {
+     "kind": "Timer",
+     "name": "t",
+     "loc": {
+      "line": 2,
+      "col": 9
+     },
+     "offset": "0",
+     "period": "10 msec"
+    }
+   ]
+  },
+  {
+   "kind": "Deployment",
+   "inner": [
+    {
+     "kind": "Instantiation",
+     "name": "a",
+     "loc": {
+      "line": 5,
+      "col": 12
+     },
+     "reactor": "A",
+     "inner": [
+      {
+       "kind": "Assignment",
+       "name": "n",
+       "loc": {
+        "line": 5,
+        "col": 21
+       },
+       "value": "3"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
+"#
         );
     }
 
