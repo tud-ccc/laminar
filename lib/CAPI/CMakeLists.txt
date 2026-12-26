@@ -16,6 +16,7 @@ add_mlir_library(RFlowCAPI SHARED
     RFlowTransforms
     RFlowCodeGen
     RFlowTargetReactionBodies
+    RFlowTargetRFlowToReactorUC
 
     # qsrir dialect libraries
     QSRIRIR
