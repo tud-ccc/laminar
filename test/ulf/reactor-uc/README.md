@@ -40,6 +40,7 @@ python3 test/ulf/scripts/lf2ulf.py --import /path/to/reactor-uc
 ```bash
 RFLOW_PARSER=.../ulf-parser RFLOW_OPT=.../rflow-opt \
   python3 test/ulf/scripts/run_reactor_uc.py  # frontend only, seconds
+LAMINAR=.../laminar ... run_reactor_uc.py     # also generate the C, as in CI
 LAMINAR=.../laminar REACTOR_UC=/path/to/reactor-uc \
   ... run_reactor_uc.py                       # also build and run the C, minutes
 ... run_reactor_uc.py --update                # rewrite expected.tsv after a change

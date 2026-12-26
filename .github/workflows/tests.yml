@@ -28,16 +28,15 @@ jobs:
       - uses: DeterminateSystems/nix-installer-action@v14
       - uses: DeterminateSystems/magic-nix-cache-action@v8
 
-      - name: Build rflow-opt and laminar
-        run: |
-          nix build .#default --out-link rflow -L
-          nix build .#laminar --out-link laminar -L
+      - name: Build laminar
+        run: nix build .#laminar --out-link laminar -L
 
-      # Only the frontend (ulf-parser and rflow-opt) for now: the backend is
-      # still changing. Locally, test/ulf/scripts/ci.sh also builds and runs the C of
-      # the reactor-uc tests and runs the static tests.
-      - name: Run the frontend on the reactor-uc tests
+      # Only checks that the C is generated; it is not built or run here.
+      # Locally, test/ulf/scripts/ci.sh also does that and runs the static tests.
+      - name: Generate the C of the reactor-uc tests
         run: |
+          export LAMINAR=$PWD/laminar/bin/laminar
           export RFLOW_PARSER=$PWD/laminar/bin/ulf-parser
-          export RFLOW_OPT=$PWD/rflow/bin/rflow-opt
+          # rflow is a dependency of laminar, so it is already in the store.
+          export RFLOW_OPT=$(nix path-info .#default)/bin/rflow-opt
           python3 test/ulf/scripts/run_reactor_uc.py
