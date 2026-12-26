@@ -11,6 +11,7 @@ use melior::{
 };
 
 use crate::ast::Model;
+use crate::elaboration::Elaborate;
 
 use crate::ir::emission::{EmitMLIRComponent, EmitMLIRStructure, Named};
 
@@ -24,10 +25,10 @@ pub fn get_context() -> Context {
     context
 }
 
-/// Emit an elaborated model (`elaboration::is_elaborated`).
+/// Emit an elaborated model (`Elaborate::is_fully_elaborated`).
 pub fn model_to_mlir<'i>(model: &Model<'i>, context: &'i Context) -> Module<'i> {
     assert!(
-        crate::elaboration::is_elaborated(model),
+        model.is_fully_elaborated(),
         "emission requires an elaborated model"
     );
     let loc = Location::unknown(&context);

@@ -4,16 +4,16 @@ Elaboration is an AST-to-AST transformation. The pipeline is
 
 ```text
 parse -> validate -> [ elaborate one round -> validate ]* -> emit
-                       repeated until is_elaborated
+                       repeated until is_fully_elaborated
 ```
 
 Every validation run uses the same `validation::validate`. The elaborated model
 is an ordinary LF AST, so each later run checks it like user input and thereby
 also checks the elaboration itself. A round does not have to lower everything:
-`elaborate` repeats rounds until `is_elaborated` holds, up to `MAX_ROUNDS` as a
-guard. Banks need one round; a future construct (a compile-time loop, say) may
-expand into constructs that need another. Elaborating a fully elaborated model
-changes nothing.
+`elaborate` repeats rounds until `is_fully_elaborated` holds, up to `MAX_ROUNDS`
+as a guard. Banks need one round; a future construct (a compile-time loop, say)
+may expand into constructs that need another. Elaborating a fully elaborated
+model changes nothing.
 
 Elaboration is a recursive walk through the `Elaborate` trait:
 
@@ -29,20 +29,28 @@ Model::elaborate          phase 2: one scope per reactor and for the deployment
  └─ Deployment::elaborate  same walk as Reactor
 ```
 
-Each round has two phases. Phase 1 (`Rewrites::collect`) visits every body
-and records each bank, with the member names from `member_name(bank, i)`, the
-one naming rule. Phase 2 rebuilds the bodies: a bank is replaced by the members
-named in phase 1, and every reference to it, in connection endpoints and in
-reaction source, observer and effect lists, is renamed only through
-`Rewrites::rewrite`. Phase 2 therefore does not depend on
-the order of reactors or declarations. Containers only orchestrate; each
-expandable node owns its rule. The `ElabContext` carries the model (for port
-lookup), the phase 1 table, and the instance declarations of the current body.
+Every item in a reactor or deployment body answers `is_fully_elaborated`: a bank
+says no, and items that nothing expands say yes. The model, reactors and the
+deployment ask their children. A new body item does not compile until it
+answers. A connection or reaction that refers to a bank says yes, since the bank
+itself is what is left to expand. Top-level preambles, `mod` and `use` are not
+asked, since nothing expands them.
 
-- `mod.rs`: `elaborate`, which runs rounds of the walk and `validate`, and
-  `is_elaborated`, which ends the rounds and which emission asserts.
-- `expansion.rs`: `Rewrites` (phase 1 and `rewrite`), the `Elaborate` impls,
-  member naming and the bank connection checks.
+Each round has two phases. Phase 1 (`Rewrites::collect`) visits every body and
+lets each node that is not fully elaborated `declare` what it replaces: a bank
+records its member names from `member_name(bank, i)`, the one naming rule.
+Phase 2 rebuilds the bodies: a bank is replaced by the members named in phase 1,
+and every reference to it, in connection endpoints and in reaction source,
+observer and effect lists, is renamed only through `Rewrites::rewrite`. Phase 2
+therefore does not depend on the order of reactors or declarations. Containers
+only orchestrate; each expandable node owns its rule. The `ElabContext` carries
+the model (for port lookup), the phase 1 table, and the instance declarations of
+the current body.
+
+- `mod.rs`: `elaborate`, which runs rounds of the walk and `validate` until
+  `is_fully_elaborated` holds; emission asserts the same.
+- `expansion.rs`: `Rewrites` (phase 1 and `rewrite`), the `Elaborate` trait and
+  impls, member naming and the bank connection checks.
 
 Supported:
 

@@ -17,6 +17,17 @@ pub type Elaborated<T> = Result<T, Vec<ValidationError>>;
 /// own their own rule. Unchanged nodes are cloned as they are.
 pub trait Elaborate<'src> {
     type Output;
+
+    /// Whether this node and its children need no further expansion. A
+    /// reference to a bank does not count: the bank itself is what is left.
+    fn is_fully_elaborated(&self) -> bool;
+
+    /// Phase 1, called only when the node is not fully elaborated: records the
+    /// declarations of `body` that it replaces. Not every expansion renames
+    /// something, so the default records nothing.
+    fn declare(&self, _body: &Body, _rewrites: &mut Rewrites) {}
+
+    /// Phase 2: the nodes that replace this one.
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output>;
 }
 
@@ -48,46 +59,20 @@ impl Rewrites {
     /// declared.
     fn collect(model: &Model<'_>) -> Self {
         let mut rewrites = Self::default();
-        let reactors = model.reactors.iter().map(|r| {
-            let name = r.name.as_ref().map_or("", |n| &*n.value);
-            (
-                Body::Reactor(name.to_owned()),
-                r.body
-                    .iter()
-                    .filter_map(|item| match item {
-                        ReactorBodyItem::Instantiation(i) => Some(i),
-                        _ => None,
-                    })
-                    .collect::<Vec<_>>(),
-            )
-        });
-        let deployment = model.deployment.iter().map(|d| {
-            (
-                Body::Deployment,
-                d.body
-                    .iter()
-                    .filter_map(|item| match item {
-                        DeploymentBodyItem::Instantiation(i) => Some(i),
-                        DeploymentBodyItem::Connection(_) => None,
-                    })
-                    .collect::<Vec<_>>(),
-            )
-        });
-        for (body, instances) in reactors.chain(deployment) {
-            for instance in instances {
-                if let Ok(Some(count)) = member_count(instance) {
-                    let bank = &instance.instance.value;
-                    rewrites.0.insert(
-                        Declared::Instance {
-                            body: body.clone(),
-                            name: bank.to_string(),
-                        },
-                        (0..count).map(|i| member_name(bank, i)).collect(),
-                    );
-                }
-            }
+        for reactor in &model.reactors {
+            let name = reactor.name.as_ref().map_or("", |n| &*n.value);
+            rewrites.declare_all(&Body::Reactor(name.to_owned()), &reactor.body);
+        }
+        if let Some(deployment) = &model.deployment {
+            rewrites.declare_all(&Body::Deployment, &deployment.body);
         }
         rewrites
+    }
+
+    fn declare_all<'src>(&mut self, body: &Body, items: &[impl Elaborate<'src>]) {
+        for item in items.iter().filter(|item| !item.is_fully_elaborated()) {
+            item.declare(body, self);
+        }
     }
 
     /// The names that replace instance `name` of `body`, if it is deleted.
@@ -183,6 +168,10 @@ impl<'m, 'src> ElabContext<'m, 'src> {
 
 impl<'src> Elaborate<'src> for Model<'src> {
     type Output = Model<'src>;
+    fn is_fully_elaborated(&self) -> bool {
+        self.reactors.iter().all(|r| r.is_fully_elaborated())
+            && self.deployment.iter().all(|d| d.is_fully_elaborated())
+    }
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         // Each body is its own naming and connection scope.
         let mut errors = Vec::new();
@@ -210,6 +199,9 @@ impl<'src> Elaborate<'src> for Model<'src> {
 
 impl<'src> Elaborate<'src> for Reactor<'src> {
     type Output = Reactor<'src>;
+    fn is_fully_elaborated(&self) -> bool {
+        self.body.iter().all(|item| item.is_fully_elaborated())
+    }
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         let name = self.name.as_ref().map_or("", |n| &*n.value);
         cx.enter(
@@ -228,6 +220,9 @@ impl<'src> Elaborate<'src> for Reactor<'src> {
 
 impl<'src> Elaborate<'src> for Deployment<'src> {
     type Output = Deployment<'src>;
+    fn is_fully_elaborated(&self) -> bool {
+        self.body.iter().all(|item| item.is_fully_elaborated())
+    }
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         cx.enter(
             Body::Deployment,
@@ -263,8 +258,34 @@ where
     }
 }
 
+/// Evaluates `$do` with the node inside a reactor body item. There is no
+/// catch-all, so a new item does not compile until it is listed.
+macro_rules! with_node {
+    ($item:expr, $node:ident => $do:expr) => {
+        match $item {
+            ReactorBodyItem::Instantiation($node) => $do,
+            ReactorBodyItem::Connection($node) => $do,
+            ReactorBodyItem::Reaction($node) => $do,
+            ReactorBodyItem::Preamble($node) => $do,
+            ReactorBodyItem::Init($node) => $do,
+            ReactorBodyItem::StateVar($node) => $do,
+            ReactorBodyItem::Method($node) => $do,
+            ReactorBodyItem::InputPort($node) => $do,
+            ReactorBodyItem::OutputPort($node) => $do,
+            ReactorBodyItem::Timer($node) => $do,
+            ReactorBodyItem::Action($node) => $do,
+        }
+    };
+}
+
 impl<'src> Elaborate<'src> for ReactorBodyItem<'src> {
     type Output = Vec<ReactorBodyItem<'src>>;
+    fn is_fully_elaborated(&self) -> bool {
+        with_node!(self, node => node.is_fully_elaborated())
+    }
+    fn declare(&self, body: &Body, rewrites: &mut Rewrites) {
+        with_node!(self, node => node.declare(body, rewrites))
+    }
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         Ok(match self {
             Self::Instantiation(i) => i
@@ -292,6 +313,9 @@ macro_rules! unchanged {
     ($($node:ident),*) => {$(
         impl<'src> Elaborate<'src> for $node<'src> {
             type Output = $node<'src>;
+            fn is_fully_elaborated(&self) -> bool {
+                true
+            }
             fn elaborate(&self, _: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
                 Ok(self.clone())
             }
@@ -303,6 +327,18 @@ unchanged!(Preamble, Init, StateVar, Method, InputPort, OutputPort, Timer, Actio
 
 impl<'src> Elaborate<'src> for DeploymentBodyItem<'src> {
     type Output = Vec<DeploymentBodyItem<'src>>;
+    fn is_fully_elaborated(&self) -> bool {
+        match self {
+            Self::Instantiation(i) => i.is_fully_elaborated(),
+            Self::Connection(c) => c.is_fully_elaborated(),
+        }
+    }
+    fn declare(&self, body: &Body, rewrites: &mut Rewrites) {
+        match self {
+            Self::Instantiation(i) => i.declare(body, rewrites),
+            Self::Connection(c) => c.declare(body, rewrites),
+        }
+    }
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         Ok(match self {
             Self::Instantiation(i) => i
@@ -321,6 +357,21 @@ impl<'src> Elaborate<'src> for DeploymentBodyItem<'src> {
 /// reported by the following validation.
 impl<'src> Elaborate<'src> for Instantiation<'src> {
     type Output = Vec<Instantiation<'src>>;
+    fn is_fully_elaborated(&self) -> bool {
+        self.width.is_none()
+    }
+    fn declare(&self, body: &Body, rewrites: &mut Rewrites) {
+        if let Ok(Some(count)) = member_count(self) {
+            let bank = &self.instance.value;
+            rewrites.0.insert(
+                Declared::Instance {
+                    body: body.clone(),
+                    name: bank.to_string(),
+                },
+                (0..count).map(|i| member_name(bank, i)).collect(),
+            );
+        }
+    }
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         member_count(self).map_err(|e| vec![e])?;
         Ok(match cx.rewrites.instance(&cx.body, &self.instance.value) {
@@ -343,6 +394,9 @@ impl<'src> Elaborate<'src> for Instantiation<'src> {
 /// them by port width. All copies keep the source location for diagnostics.
 impl<'src> Elaborate<'src> for Connection<'src> {
     type Output = Vec<Connection<'src>>;
+    fn is_fully_elaborated(&self) -> bool {
+        true
+    }
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         if !check_bank_connection(cx, self).map_err(|e| vec![e])? {
             return Ok(vec![self.clone()]);
@@ -369,6 +423,9 @@ impl<'src> Elaborate<'src> for Connection<'src> {
 /// `reaction(x_0.out, x_1.out, x_2.out)`.
 impl<'src> Elaborate<'src> for Reaction<'src> {
     type Output = Reaction<'src>;
+    fn is_fully_elaborated(&self) -> bool {
+        true
+    }
     fn elaborate(&self, cx: &mut ElabContext<'_, 'src>) -> Elaborated<Self::Output> {
         let rewrite_all = |refs: &[VarRef<'src>]| -> Vec<VarRef<'src>> {
             refs.iter().flat_map(|r| cx.rewrite(r)).collect()

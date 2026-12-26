@@ -30,7 +30,7 @@ pub fn elaborate_rounds<'src>(model: &Model<'src>) -> Elaborated<(Model<'src>, u
         if errors.iter().any(|e| e.is_error()) {
             return Err(errors);
         }
-        if is_elaborated(&current) {
+        if current.is_fully_elaborated() {
             return Ok((current, round));
         }
     }
@@ -41,30 +41,6 @@ pub fn elaborate_rounds<'src>(model: &Model<'src>) -> Elaborated<(Model<'src>, u
         help: Some("an expandable construct keeps producing new expandable constructs".into()),
         severity: miette::Severity::Error,
     }])
-}
-
-/// Whether nothing expandable is left; emission requires this. Today only
-/// banks are expandable.
-pub fn is_elaborated(model: &Model<'_>) -> bool {
-    let instances = model
-        .reactors
-        .iter()
-        .flat_map(|r| &r.body)
-        .filter_map(|b| match b {
-            ReactorBodyItem::Instantiation(i) => Some(i),
-            _ => None,
-        })
-        .chain(
-            model
-                .deployment
-                .iter()
-                .flat_map(|d| &d.body)
-                .filter_map(|b| match b {
-                    DeploymentBodyItem::Instantiation(i) => Some(i),
-                    _ => None,
-                }),
-        );
-    instances.into_iter().all(|i| i.width.is_none())
 }
 
 #[cfg(test)]
