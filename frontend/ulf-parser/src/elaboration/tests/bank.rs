@@ -35,9 +35,32 @@ fn expands_members_and_connections_preserving_sources() {
 fn elaborated_model_passes_the_same_validation() {
     check(BANKS, |model| {
         let expanded = elaborate(model).unwrap();
-        assert!(is_elaborated(&expanded));
-        assert!(!is_elaborated(model));
+        assert!(expanded.is_fully_elaborated());
+        assert!(!model.is_fully_elaborated());
         assert!(crate::validation::validate(&expanded).is_empty());
+    });
+}
+
+#[test]
+fn only_the_bank_itself_needs_elaboration() {
+    let source = r#"
+        reactor Sink { input inp:int }
+        reactor Main { timer t(0, 1 sec) instance [2] x:Sink=Sink() reaction(t) -> x.inp {= =} }
+        deployment { instance main:Main=Main() }"#;
+    check(source, |model| {
+        let done = |m: &Model<'_>| {
+            m.reactors
+                .iter()
+                .map(|r| r.is_fully_elaborated())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(done(model), [true, false]);
+        assert!(model.deployment.as_ref().unwrap().is_fully_elaborated());
+        for item in &model.reactors[1].body {
+            let bank = matches!(item, ReactorBodyItem::Instantiation(_));
+            assert_eq!(item.is_fully_elaborated(), !bank);
+        }
+        assert_eq!(done(&elaborate(model).unwrap()), [true, true]);
     });
 }
 
