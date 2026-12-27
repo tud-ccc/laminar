@@ -1,0 +1,12 @@
+// A startup reaction runs.
+preamble {=
+#include <stdio.h>
+#include <stdlib.h>
+=}
+reactor Main {
+    reaction(startup) {=
+        printf("Hello\n");
+        exit(0);
+    =}
+}
+deployment { instance main: Main = Main() }

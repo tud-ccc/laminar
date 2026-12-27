@@ -14,6 +14,7 @@
 #include "laminar/Dialect/QSRIR/Transforms/Passes.h"
 #include "laminar/Dialect/RFlow/IR/RFlowBase.h"
 #include "laminar/Dialect/RFlow/Transforms/Passes.h"
+#include "laminar/Target/RFlowToReactorUC/ReactorUC.h"
 
 #include "mlir/Target/LLVMIR/Dialect/All.h"
 #include "mlir/Target/LLVMIR/Export.h"
@@ -132,6 +133,12 @@ char* emitReactionBodies(MlirModule module) {
     return nullptr;
   std::memcpy(result, buf.data(), buf.size() + 1);
   return result;
+}
+
+MlirLogicalResult emitReactorUC(MlirModule module) {
+  auto module_op = unwrap(module);
+  // The code goes to files; the stream only gets a header comment.
+  return toC(mlir::rflow::emitRFlowToReactorUC(module_op.getOperation(), llvm::nulls()));
 }
 
 void freeString(char* s) { std::free(s); }
