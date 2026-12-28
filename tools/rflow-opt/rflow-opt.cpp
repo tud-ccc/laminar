@@ -12,6 +12,7 @@
 #include "mlir/Tools/mlir-opt/MlirOptMain.h"
 #include "laminar/Dialect/RFlow/IR/RFlowBase.h"
 #include "laminar/Dialect/QSRIR/IR/QSRIRBase.h"
+#include "laminar/Dialect/RHPAL/IR/RHPALBase.h"
 #include "laminar/Dialect/QSRIR/Transforms/Passes.h"
 #include "laminar/Dialect/RFlow/Transforms/Passes.h"
 #include "mlir/Conversion/Passes.h"
@@ -112,6 +113,7 @@ int main(int argc, char* argv[]) {
 
   registry.insert<rflow::RFlowDialect>();
   registry.insert<qsrir::QSRIRDialect>();
+  registry.insert<rhpal::RHPALDialect>();
   registry.insert<mlir::scf::SCFDialect>();
 
   return asMainReturnCode(MlirOptMain(argc, argv, "rflow-mlir optimizer driver\n", registry));

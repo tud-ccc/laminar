@@ -12,7 +12,7 @@ include "mlir/IR/BuiltinTypes.td"
 include "mlir/IR/OpBase.td"
 
 def QSRIR_Dialect : Dialect {
-    let summary = "Reactor Dataflow Dialect";
+    let summary = "Quasi Static Reactor Intermediate Representation";
 
     let description = [{
         The dialect implements the quasi-static scheduling instructions for the reactor MoC
